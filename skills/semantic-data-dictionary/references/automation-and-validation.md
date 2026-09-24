@@ -6,7 +6,20 @@ Keep editable dictionary knowledge distinct from derived navigation. A page gene
 
 A global-map generator must be deterministic, idempotent, and safe for internal links. A relationship generator needs a no-write preview, repeatable apply behavior, durable curated content, invalid-curated detection, and invisible provenance when it creates edges.
 
-Do not consider preservation demonstrated merely because it works against an earlier revision. In a temporary copy, prove that a candidate can be finalized, regenerated, manually curated, regenerated again, have an automatic edge manually edited into human ownership, and then regenerated a second time with no unexpected difference.
+## Durability after finalization
+
+Do not consider preservation proven merely because it works while the candidate still points to its earlier baseline. Test explicitly in a temporary copy, after finalizing the candidate, in this order:
+
+1. Run the generators.
+2. Add a manual curation.
+3. Run the generators again.
+4. Confirm that the manual curation survives.
+5. Edit an `AUTO` edge.
+6. Confirm that the edited edge takes human ownership.
+7. Run the generators a second time after that edit.
+8. Confirm that this final run produces `0 diff`.
+
+PASS requires every preservation and ownership check above to succeed and the final regeneration to have `0 diff`. FAIL if any manual curation is lost, an edited automatic edge remains automatic, or the final regeneration changes the result. This proves that the generators do not accidentally depend on the earlier baseline.
 
 ## Domain workflow and gates
 

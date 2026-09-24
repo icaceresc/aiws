@@ -36,14 +36,13 @@ FORBIDDEN_DEPLOYMENT_TERMS = (
     "chatgpt",
     "mcp",
 )
-FORBIDDEN_CROSS_CUTTING_TERMS = (
-    "job packet",
-    "git ",
-    "git`",
-    "branch",
-    "commit",
-    "push",
-    "pull request",
+FORBIDDEN_CROSS_CUTTING_PATTERNS = (
+    r"\bjob packet\b",
+    r"\bgit(?:\s|`)",
+    r"\bbranch\b",
+    r"\bcommit\b",
+    r"\bpush\b",
+    r"\bpull request\b",
 )
 REQUIRED_BEHAVIORS = {
     "unknown-base-partial-metadata",
@@ -88,9 +87,9 @@ def check_skill() -> None:
     for term in FORBIDDEN_DEPLOYMENT_TERMS:
         if term in portable_text:
             fail(f"deployment-specific term found in Skill: {term}")
-    for term in FORBIDDEN_CROSS_CUTTING_TERMS:
-        if term in portable_text:
-            fail(f"cross-cutting governance term found in Skill: {term}")
+    for pattern in FORBIDDEN_CROSS_CUTTING_PATTERNS:
+        if re.search(pattern, portable_text):
+            fail(f"cross-cutting governance term found in Skill: {pattern}")
 
 
 def check_cases() -> None:

@@ -32,6 +32,18 @@ Apply these hard rules:
 
 Use a readable visual distinction between identity, reference, and shared context. A Mermaid flowchart is a suitable rendering when supported: use a solid identity edge, a directed `ref` edge for references, and a dotted `contexto` edge for context. Display cardinality only when demonstrated; its absence means it has not been demonstrated, not that the dictionary is defective.
 
+```mermaid
+flowchart LR
+    OP["OPERACION"]
+    CUO["CUOTA"]
+    GAR["GARANTIA"]
+    SOL["SOLICITUD"]
+
+    OP ---|"operation_id = operation_id"| CUO
+    OP -->|"N:1 · ref · guarantee_id = guarantee_id"| GAR
+    OP -.->|"contexto · branch_id = branch_id"| SOL
+```
+
 An automated renderer may use an invisible deterministic provenance marker for generated edges. If the marker no longer matches an edited edge, treat the edge as curated; a manually edited automatic edge therefore takes human ownership. Do not expose implementation provenance in reader-facing labels. A weaker automatic context edge may be hidden when a stronger edge already makes it unhelpful, but never silently suppress curated content.
 
 ## Ownership precedence
