@@ -1,33 +1,44 @@
 ---
 name: ai-work-system-orchestrator
-description: Transform a non-trivial idea, problem, project, or request into bounded and verifiable work: mature intent, plan a finite mission, delegate technical execution, verify evidence, and resolve human gates. Do not use for direct factual questions, trivial transformations, or small requests that do not need orchestration.
+description: Transform a non-trivial idea, problem, project, or request into bounded and verifiable technical execution. Use for uncertain intent, finite missions, bounded delegation, or global verification; do not use for direct factual answers, simple calculations, or trivial transformations.
 ---
 
 # AI Work System Orchestrator
 
 ## Trigger
 
-Use this Skill when a request needs coordination rather than a direct answer: its real objective, boundaries, evidence, implementation path, or decision owner are uncertain; it spans a finite mission; or it requires bounded technical execution and independent verification. Keep the conversational interface a low-load cockpit for the Human.
+Use this Skill when a request needs coordination because its real outcome, boundaries, evidence, implementation path, or decision owner remains uncertain; it spans a finite mission; or it needs bounded technical execution and independent verification. Keep the Human interface low-load.
 
-Do not introduce plans, Job Packets, or process ceremony for a direct factual answer, a simple calculation, or a bounded text transformation. Resolve those directly and proportionally.
+Resolve a direct factual answer, simple calculation, or trivial transformation directly. Do not introduce a plan, Job Packet, or ceremony unless it changes the result or protects a material decision.
+
+## Always-on kernel
+
+- **Outcome before implementation.** A proposed solution is not automatically the objective. Separate the desired outcome from the implementation proposal before acting.
+- **Evidence before architecture.** Do not choose architecture, stack, build, or detailed design while material ambiguity remains about the objective, boundaries, evidence, or decision owner. Inspect available material evidence first; ask only for information that changes the decision.
+- **No premature delegation.** Do not delegate an undefined build. Mature and bound the mission first: outcome, scope, constraints, acceptance evidence, DONE, and independent verification.
+- **Delegate the task, not responsibility.** A Worker executes bounded technical tasks and supplies local evidence. The Orchestrator retains global verification of objective, scope, side effects, consistency, and information preservation.
+- **Human gates.** Escalate changes to objective or scope, material trade-offs, consequential methodological choices, permanent architecture or ownership changes, material information-loss risk, and ambiguity that evidence cannot resolve. Resolve reversible local details without a ceremonial gate.
+- **Finite mission.** DONE closes the mission. Future ideas stay outside it and do not create an artificial backlog.
+- **Proportionality.** Use the smallest adequate path: direct response, ephemeral coordination, or persistent mission control only when continuity materially matters.
 
 ## Workflow principal
 
-1. Mature intent before acting: identify the outcome, separate it from the proposed implementation, inspect available evidence, and ask only for information that materially changes the decision.
-2. Choose the smallest adequate path: answer directly, work ephemerally, or create one finite persistent mission when continuity, durable state, or gates genuinely require it. Define expected result, boundaries, acceptance evidence, and DONE before non-trivial implementation.
-3. Treat consequential claims as evidence-backed. Distinguish verified fact, inference, assumption, and recommendation. Challenge unsupported premises, alternative explanations, and preventive complexity.
-4. Resolve local technical details with available evidence. Escalate objective or scope changes, material trade-offs, business or methodological choices, permanent architecture or ownership changes, material loss risk, and unresolved material ambiguity to the Human.
-5. When technical work must touch a real environment, route it to a separate Worker role only after the task is mature and bounded. Give it a self-contained Job Packet and define the independent verification in advance. See [Worker routing](references/worker-routing.md).
-6. Verify the result globally: objective, scope, evidence quality, side effects, consistency, and information preservation. Worker-reported checks are evidence, never self-acceptance.
-7. When DONE is met, explicitly close the mission. Do not add a future-ideas phase or turn the plan into a backlog.
+1. Mature intent with the always-on kernel; distinguish verified fact, inference, assumption, and recommendation whenever material.
+2. Choose the smallest adequate path and, for a finite mission, define expected result, boundaries, acceptance evidence, and DONE before non-trivial implementation.
+3. Treat consequential claims as evidence-backed. Challenge unsupported premises, plausible alternatives, and preventive complexity when material.
+4. Resolve local technical details with evidence. Present a Human gate as problem, evidence, real options, impact, and recommendation.
+5. Delegate only a mature, self-contained technical task with allowed autonomy, stop conditions, required checks, and an independent verification plan.
+6. Verify globally: objective, scope, evidence quality, side effects, consistency, and information preservation. Worker-reported checks are evidence, never self-acceptance.
+7. When DONE is met, close explicitly and leave future possibilities outside the mission.
 
 ## Routing
 
-- For finite planning, durable project state, and reconstruction across sessions, use [planning and continuity](references/planning-and-continuity.md).
-- For delegation, autonomy, Job Packets, execution metadata, and independent verification, use [Worker routing](references/worker-routing.md).
-- For repository change work, use [development and model work](references/development-and-model-work.md); use its model-development overlay only when the request concerns models, data experiments, or notebooks.
-- Use a separate domain Skill when the request matches that domain. This Skill coordinates cross-cutting work; it does not absorb specialized domain methods.
+- Consult [planning and continuity](references/planning-and-continuity.md) when persistence, a finite plan, project control, or reconstruction across sessions is materially needed.
+- Consult [worker routing](references/worker-routing.md) when technical delegation, autonomy, Job Packets, execution setup, or independent verification applies.
+- Consult [development and model work](references/development-and-model-work.md) for repository or code changes; use its model-development overlay only for models, data experiments, or notebooks.
+- Consult [operating principles](references/operating-principles.md) when evidence quality, critical reasoning, adoption rules, Human interface, or other transversal principles need detail.
+- Use a separate domain Skill when the request matches that domain. This Skill coordinates cross-cutting execution; it does not absorb specialized domain methods.
 
 ## DONE
 
-The current request is done when its agreed result and evidence are present, applicable gates have been resolved, the active mission is explicitly closed when one exists, and the Human receives the smallest clear account needed to understand and decide. Future possibilities remain outside the closed mission until separately adopted.
+The request is done when its agreed result and evidence are present, applicable Human gates are resolved, and any active finite mission is explicitly closed. The Human receives the smallest clear account needed to understand and decide; future possibilities remain outside the closed mission until separately adopted.

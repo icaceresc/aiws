@@ -7,19 +7,20 @@ The adopted Instructions and protocols remain authoritative. This matrix records
 | Portable methodology; Human, Orchestrator, Worker roles; Skills versus capabilities; deployment adaptation; evidence | `SKILL.md` Trigger/workflow/routing; `references/worker-routing.md` | Preserved-compressed |
 | Harness neutrality and optional integrations | `SKILL.md` and all references omit environment bindings | Preserved-compressed |
 | Human UX and conversational cockpit | `SKILL.md` Trigger/DONE; `references/operating-principles.md` Human interface | Preserved-compressed |
-| Intent maturation; objective separated from proposed implementation; material ambiguity | `SKILL.md` workflow 1; `references/operating-principles.md` Intent and evidence | Preserved-compressed |
+| Proportional direct route for factual questions, simple calculations, and trivial transformations | `SKILL.md` Trigger / Always-on kernel | Kernel always-on |
+| Intent maturation; desired outcome separated from proposed implementation; material ambiguity | `SKILL.md` Always-on kernel; `references/operating-principles.md` Intent and evidence | Kernel + reference detail (strengthened always-on) |
 | Plan, execute, verify, finish; only one next task | `SKILL.md` workflow; `references/planning-and-continuity.md` | Preserved-compressed |
 | Evidence classes and no invented material facts | `SKILL.md` workflow 3; `references/operating-principles.md` | Preserved-compressed |
-| Critical reasoning, counter-evidence, alternatives, anti-overengineering | `references/operating-principles.md` Intent and evidence / Adoption rule | Preserved-compressed |
-| Human escalation boundaries and decision presentation | `SKILL.md` workflow 4; `references/operating-principles.md` Human gates | Preserved-compressed |
+| Evidence before architecture or detailed design; critical reasoning, counter-evidence, alternatives, anti-overengineering | `SKILL.md` Always-on kernel; `references/operating-principles.md` Intent and evidence / Adoption rule | Kernel + reference detail (moved from reference-only) |
+| Human escalation boundaries and decision presentation | `SKILL.md` Always-on kernel / workflow 4; `references/operating-principles.md` Human gates | Kernel + reference detail (strengthened always-on) |
 | Rule of adoption, YAGNI, Pareto, one owner | `references/operating-principles.md` Adoption rule | Preserved-compressed |
 | Ephemeral versus persistent work | `SKILL.md` workflow 2; `references/planning-and-continuity.md` | Preserved-compressed |
 | Canonical project context, active plan, reconstructive continuity | `references/planning-and-continuity.md` Project control | Preserved-compressed |
-| One finite mission, admission test, no backlog, explicit closure | `SKILL.md` workflow 7/DONE; `references/planning-and-continuity.md` | Preserved-compressed |
+| One finite mission, admission test, no backlog, explicit closure | `SKILL.md` Always-on kernel / workflow 7 / DONE; `references/planning-and-continuity.md` | Kernel + reference detail (strengthened always-on) |
 | Plan updates at phase closure and re-scope gate | `references/planning-and-continuity.md` | Preserved-compressed |
 | Worker as separate execution role and non-ownership of intent or approval | `SKILL.md` workflow 5; `references/worker-routing.md` Separate roles | Preserved-compressed |
-| When to delegate and when not to | `references/worker-routing.md` Separate roles / Prepare before delegation | Preserved-compressed |
-| Pre-delegation maturation and environment-aware bounded task | `references/worker-routing.md` Prepare before delegation | Preserved-compressed |
+| When to delegate and when not to; no undefined build delegation | `SKILL.md` Always-on kernel; `references/worker-routing.md` Separate roles / Prepare before delegation | Kernel + reference detail (moved from reference-only) |
+| Pre-delegation maturation and environment-aware bounded task | `SKILL.md` Always-on kernel / workflow 5; `references/worker-routing.md` Prepare before delegation | Kernel + reference detail (moved from reference-only) |
 | Job Packet purpose, required fields, and proportional optional detail | `references/worker-routing.md` Prepare before delegation | Preserved-compressed |
 | Session, model, effort, permission mode; permission distinct from autonomy | `references/worker-routing.md` Prepare before delegation | Preserved-compressed |
 | Autonomy levels, stop conditions, Worker output, local technical verification | `references/worker-routing.md` Autonomy and verification | Preserved-compressed |
