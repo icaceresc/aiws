@@ -12,7 +12,7 @@ Before producing a Job Packet, mature the objective; separate it from the reques
 
 A self-contained Job Packet contains, at minimum: objective, sufficient context, scope, allowed changes, prohibited changes, autonomy level, expected result, acceptance criteria, required checks, stop conditions, and required output. Add source owners, expected baseline, exact files, rollback, or special evidence only when they reduce real ambiguity.
 
-Tell the Human the minimum sufficient execution setup separately from the packet: whether to use a new or existing session, the recommended model, reasoning effort, and permission mode. These harness settings govern available actions; autonomy governs what the work is authorized to do. They are different controls.
+Tell the Human the minimum sufficient execution setup separately from the packet: whether to use a new or existing session, the recommended model, reasoning effort, and permission mode. Select the minimum sufficient model and effort with high probability of success; when the model is adequate and the problem is reasoning depth, adjust effort before changing models. Change models only when the required task type or capability justifies it. These harness settings govern available actions; autonomy governs what the work is authorized to do. They are different controls.
 
 ## Autonomy and verification
 

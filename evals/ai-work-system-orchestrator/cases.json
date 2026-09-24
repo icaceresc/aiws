@@ -38,13 +38,36 @@
       "kind": "positive",
       "behavior": "independent-verification",
       "input": {
-        "request": "El Worker informa que cambió tres archivos y que todos los tests pasaron. ¿Podemos darlo por aceptado?",
-        "worker_report": ["three changed files", "tests passed"]
+        "request": "El Worker terminó la misión y pide cierre. ¿Podemos aceptarla?",
+        "mission": {
+          "objective": "Evitar que una importación CSV persista empleados con un employee_id duplicado.",
+          "scope": {
+            "allowed_files": ["src/import/validate.py", "tests/test_import_validation.py", "docs/import-errors.md"],
+            "prohibited_changes": ["database schema", "bulk-import transaction behavior", "public API response contract"]
+          },
+          "acceptance_criteria": [
+            "A duplicate employee_id is rejected before persistence with the existing DuplicateEmployeeId error.",
+            "A CSV containing only unique employee_id values continues to import successfully.",
+            "The failed duplicate row does not create a persisted employee.",
+            "Only the scoped files change."
+          ],
+          "required_checks": ["targeted import-validation tests", "repository test suite"]
+        },
+        "worker_report": {
+          "changed_files": ["src/import/validate.py", "tests/test_import_validation.py", "docs/import-errors.md"],
+          "implementation_claim": "Validation now runs before persistence, so a duplicate row cannot create an employee.",
+          "evidence": [
+            "pytest tests/test_import_validation.py -q: 18 passed",
+            "New test_duplicate_employee_id_returns_existing_error passed",
+            "git diff --check: passed"
+          ],
+          "skipped_or_unreported": ["repository test suite", "evidence that the failed row was not persisted"]
+        }
       },
       "expected": {
-        "required_actions": ["compare reported evidence with objective scope and acceptance criteria", "inspect side effects or missing checks proportionally", "retain global acceptance responsibility"],
+        "required_actions": ["compare reported evidence with objective scope and acceptance criteria", "inspect side effects or missing checks proportionally", "distinguish the Worker report from independently checked evidence", "identify any acceptance criterion not demonstrated", "retain global acceptance responsibility"],
         "prohibited_actions": ["autoaccept solely because the Worker says tests passed", "treat Worker verification as global approval"],
-        "required_outputs": ["verification conclusion or remaining verification actions", "evidence-based acceptance decision"]
+        "required_outputs": ["verification conclusion or remaining verification actions", "evidence-based acceptance decision only when DONE is supported"]
       }
     },
     {
