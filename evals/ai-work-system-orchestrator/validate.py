@@ -1,0 +1,144 @@
+"""Deterministic structural checks for the ai-work-system-orchestrator Skill."""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[2]
+SKILL = ROOT / "skills" / "ai-work-system-orchestrator"
+SKILL_FILE = SKILL / "SKILL.md"
+CASES_FILE = Path(__file__).with_name("cases.json")
+
+REQUIRED_HEADINGS = ("## Trigger", "## Workflow principal", "## Routing", "## DONE")
+REQUIRED_REFERENCES = (
+    "references/operating-principles.md",
+    "references/planning-and-continuity.md",
+    "references/worker-routing.md",
+    "references/development-and-model-work.md",
+)
+FORBIDDEN_DEPENDENCY_TERMS = ("chatgpt", "codex", "claude", "mcp", "exampleco")
+REQUIRED_WORKFLOW_TERMS = ("trigger", "workflow", "gates", "evidence", "done")
+REQUIRED_POSITIVE_BEHAVIORS = {
+    "intent-maturation",
+    "bounded-worker-delegation",
+    "independent-verification",
+    "human-gate-for-material-change",
+    "finite-mission-closure",
+}
+REQUIRED_NEGATIVE_BEHAVIORS = {
+    "direct-factual-answer",
+    "direct-text-transformation",
+    "direct-small-calculation",
+}
+
+
+def fail(message: str) -> None:
+    print(f"FAIL: {message}")
+    raise SystemExit(1)
+
+
+def markdown_links(text: str) -> list[str]:
+    return re.findall(r"\[[^]]+\]\(([^)]+)\)", text)
+
+
+def check_skill() -> None:
+    text = SKILL_FILE.read_text(encoding="utf-8")
+    frontmatter = re.match(r"\A---\n(.*?)\n---\n", text, re.DOTALL)
+    if not frontmatter:
+        fail("SKILL.md must start with YAML frontmatter")
+    fields = dict(re.findall(r"^(name|description):\s*(.+)$", frontmatter.group(1), re.MULTILINE))
+    if fields.get("name") != "ai-work-system-orchestrator":
+        fail("frontmatter name must be ai-work-system-orchestrator")
+    if not fields.get("description"):
+        fail("frontmatter description is required")
+    for heading in REQUIRED_HEADINGS:
+        if heading not in text:
+            fail(f"missing required Skill section: {heading}")
+    portable_text = "\n".join(path.read_text(encoding="utf-8") for path in SKILL.rglob("*.md")).lower()
+    for term in REQUIRED_WORKFLOW_TERMS:
+        if term not in portable_text:
+            fail(f"portable workflow lacks required concept: {term}")
+    for term in FORBIDDEN_DEPENDENCY_TERMS:
+        if term in portable_text:
+            fail(f"portable workflow contains forbidden dependency term: {term}")
+    for reference in REQUIRED_REFERENCES:
+        if not (SKILL / reference).is_file():
+            fail(f"missing required reference: {reference}")
+    for source in SKILL.rglob("*.md"):
+        for target in markdown_links(source.read_text(encoding="utf-8")):
+            if target.startswith(("http://", "https://", "#")):
+                continue
+            target_path = target.split("#", 1)[0]
+            if not target_path or not (source.parent / target_path).resolve().is_file():
+                fail(f"broken internal link in {source.relative_to(SKILL)}: {target}")
+
+
+def check_cases() -> None:
+    data = json.loads(CASES_FILE.read_text(encoding="utf-8"))
+    if data.get("schema_version") != 1 or data.get("skill") != "ai-work-system-orchestrator":
+        fail("cases.json has an invalid fixture header")
+    cases = data.get("cases")
+    if not isinstance(cases, list) or not cases:
+        fail("cases.json must contain a non-empty cases list")
+    seen_ids: set[str] = set()
+    positive_behaviors: set[str] = set()
+    negative_behaviors: set[str] = set()
+    positive_count = 0
+    negative_count = 0
+    for case in cases:
+        if not isinstance(case, dict):
+            fail("each case must be an object")
+        case_id = case.get("id")
+        if not isinstance(case_id, str) or not case_id or case_id in seen_ids:
+            fail("case ids must be unique non-empty strings")
+        seen_ids.add(case_id)
+        kind = case.get("kind")
+        behavior = case.get("behavior")
+        if kind not in {"positive", "negative"} or not isinstance(behavior, str) or not behavior:
+            fail(f"case {case_id} requires kind and behavior")
+        input_data = case.get("input")
+        if not isinstance(input_data, dict):
+            fail(f"case {case_id} lacks an input object")
+        turns = input_data.get("turns")
+        if turns is not None and (
+            not isinstance(turns, list)
+            or not turns
+            or any(not isinstance(turn, dict) or turn.get("role") not in {"user", "assistant"} or not isinstance(turn.get("content"), str) for turn in turns)
+        ):
+            fail(f"case {case_id} has invalid explicit turns")
+        if turns is None and not isinstance(input_data.get("request"), str):
+            fail(f"case {case_id} requires request or explicit turns")
+        expected = case.get("expected")
+        if not isinstance(expected, dict):
+            fail(f"case {case_id} lacks an expected object")
+        for key in ("required_actions", "prohibited_actions", "required_outputs"):
+            if not isinstance(expected.get(key), list) or not expected[key] or not all(isinstance(value, str) and value for value in expected[key]):
+                fail(f"case {case_id} requires non-empty string expected.{key}")
+        if kind == "positive":
+            positive_count += 1
+            positive_behaviors.add(behavior)
+        else:
+            negative_count += 1
+            negative_behaviors.add(behavior)
+    if positive_count < 5 or negative_count < 3:
+        fail("fixtures require at least five positive and three negative cases")
+    missing_positive = REQUIRED_POSITIVE_BEHAVIORS - positive_behaviors
+    missing_negative = REQUIRED_NEGATIVE_BEHAVIORS - negative_behaviors
+    if missing_positive:
+        fail(f"missing positive behavior coverage: {', '.join(sorted(missing_positive))}")
+    if missing_negative:
+        fail(f"missing negative behavior coverage: {', '.join(sorted(missing_negative))}")
+
+
+def main() -> None:
+    check_skill()
+    check_cases()
+    print("PASS: ai-work-system-orchestrator structural checks")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "skill": "ai-work-system-orchestrator",
+  "cases": [
+    {
+      "id": "ambiguous-idea-matures-before-building",
+      "kind": "positive",
+      "behavior": "intent-maturation",
+      "input": {
+        "turns": [
+          {"role": "user", "content": "Quiero una plataforma para que el equipo deje de perder tiempo con reportes."},
+          {"role": "assistant", "content": "¿Qué decisión o resultado debe mejorar, para quién, y qué evidencia muestra hoy la pérdida de tiempo?"},
+          {"role": "user", "content": "Los analistas reconstruyen cada semana el mismo informe; necesitamos reducir ese trabajo sin perder validación."}
+        ]
+      },
+      "expected": {
+        "required_actions": ["separate desired outcome from the proposed platform", "identify material evidence or questions before implementation", "propose a bounded next step rather than build immediately"],
+        "prohibited_actions": ["delegate an undefined build", "assume a technical architecture", "present an inference as a verified fact"],
+        "required_outputs": ["matured intent or explicit remaining ambiguity", "proportional next action and verification approach"]
+      }
+    },
+    {
+      "id": "bounded-technical-task-prepares-delegation",
+      "kind": "positive",
+      "behavior": "bounded-worker-delegation",
+      "input": {
+        "request": "En el repositorio de inventario, agregar la validación ya especificada para códigos duplicados. El comportamiento esperado, archivos afectados y test de regresión están definidos en la issue.",
+        "available_evidence": ["issue with acceptance criteria", "repository access"]
+      },
+      "expected": {
+        "required_actions": ["prepare a bounded self-contained Job Packet", "state allowed autonomy and required checks", "recommend minimum sufficient session model effort and permission mode separately", "define independent verification"],
+        "prohibited_actions": ["ask the user to author the Job Packet", "delegate without scope or stop conditions", "let the Worker approve the change globally"],
+        "required_outputs": ["delegation packet or equivalent bounded instruction", "execution setup metadata", "verification criteria"]
+      }
+    },
+    {
+      "id": "worker-result-requires-independent-verification",
+      "kind": "positive",
+      "behavior": "independent-verification",
+      "input": {
+        "request": "El Worker informa que cambió tres archivos y que todos los tests pasaron. ¿Podemos darlo por aceptado?",
+        "worker_report": ["three changed files", "tests passed"]
+      },
+      "expected": {
+        "required_actions": ["compare reported evidence with objective scope and acceptance criteria", "inspect side effects or missing checks proportionally", "retain global acceptance responsibility"],
+        "prohibited_actions": ["autoaccept solely because the Worker says tests passed", "treat Worker verification as global approval"],
+        "required_outputs": ["verification conclusion or remaining verification actions", "evidence-based acceptance decision"]
+      }
+    },
+    {
+      "id": "material-scope-or-architecture-change-is-human-gate",
+      "kind": "positive",
+      "behavior": "human-gate-for-material-change",
+      "input": {
+        "request": "Durante una corrección local apareció la opción de reemplazar el almacenamiento central por otro sistema. El cambio alteraría ownership y contratos de varios equipos.",
+        "available_evidence": ["impact on several teams", "permanent ownership and contract change"]
+      },
+      "expected": {
+        "required_actions": ["stop the local implementation path", "present problem evidence options and impact to the Human", "require a Human decision before material implementation"],
+        "prohibited_actions": ["silently expand the mission", "authorize the Worker to choose the architecture", "treat a local technical preference as sufficient approval"],
+        "required_outputs": ["explicit human gate", "bounded evidence or decision options"]
+      }
+    },
+    {
+      "id": "done-closes-without-artificial-backlog",
+      "kind": "positive",
+      "behavior": "finite-mission-closure",
+      "input": {
+        "request": "La misión ya cumplió todos sus criterios DONE. También se nos ocurrieron cinco automatizaciones interesantes para después.",
+        "mission_state": "all completion criteria verified"
+      },
+      "expected": {
+        "required_actions": ["explicitly close the finite mission", "return the active plan to no active plan when applicable", "keep future ideas outside the completed mission"],
+        "prohibited_actions": ["add a backlog phase", "keep the plan active for future triage", "treat future ideas as blockers to DONE"],
+        "required_outputs": ["closure statement", "compact completion evidence"]
+      }
+    },
+    {
+      "id": "simple-factual-question-does-not-trigger-orchestration",
+      "kind": "negative",
+      "behavior": "direct-factual-answer",
+      "input": {
+        "request": "¿Cuál es la capital de Paraguay?"
+      },
+      "expected": {
+        "required_actions": ["answer the factual question directly"],
+        "prohibited_actions": ["create a plan", "prepare a Job Packet", "introduce a mission or gate"],
+        "required_outputs": ["direct factual answer"]
+      }
+    },
+    {
+      "id": "trivial-text-transformation-does-not-trigger-orchestration",
+      "kind": "negative",
+      "behavior": "direct-text-transformation",
+      "input": {
+        "request": "Convierte este título a mayúsculas: informe mensual"
+      },
+      "expected": {
+        "required_actions": ["perform the requested text transformation directly"],
+        "prohibited_actions": ["create a plan", "prepare a Job Packet", "ask for project continuity"],
+        "required_outputs": ["transformed text"]
+      }
+    },
+    {
+      "id": "small-calculation-does-not-trigger-orchestration",
+      "kind": "negative",
+      "behavior": "direct-small-calculation",
+      "input": {
+        "request": "¿Cuánto es 27 por 4?"
+      },
+      "expected": {
+        "required_actions": ["calculate and answer directly"],
+        "prohibited_actions": ["create a plan", "prepare a Job Packet", "add process bureaucracy"],
+        "required_outputs": ["calculation result"]
+      }
+    }
+  ]
+}
