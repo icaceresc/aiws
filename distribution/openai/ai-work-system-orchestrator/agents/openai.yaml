@@ -1,5 +1,5 @@
 interface:
   display_name: "Orchestrator Prime"
   short_description: "AI Work System conversational orchestrator"
-  icon_small: "./assets/logo.png"
-  icon_large: "./assets/logo.png"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"

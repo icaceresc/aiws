@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import shutil
 import struct
@@ -9,6 +10,7 @@ import sys
 import zlib
 import zipfile
 from pathlib import Path
+from xml.etree import ElementTree
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,6 +24,11 @@ PACKAGE_ROOT = "ai-work-system-orchestrator"
 MAX_LOGO_BYTES = 5 * 1024 * 1024
 MIN_DIMENSION = 48
 MAX_DIMENSION = 4096
+ICON_PNG = Path("assets/icon.png")
+ICON_SVG = Path("assets/icon.svg")
+SVG_DIMENSION = "1254"
+SVG_VIEWBOX = "0 0 1254 1254"
+SVG_NAMESPACE = "http://www.w3.org/2000/svg"
 
 SKILL_FILES = (
     Path("SKILL.md"),
@@ -34,8 +41,8 @@ OVERLAY_FILES = (Path("agents/openai.yaml"),)
 EXPECTED_OPENAI_YAML = {
     "display_name": "Orchestrator Prime",
     "short_description": "AI Work System conversational orchestrator",
-    "icon_small": "./assets/logo.png",
-    "icon_large": "./assets/logo.png",
+    "icon_small": "./assets/icon.svg",
+    "icon_large": "./assets/icon.svg",
 }
 
 
@@ -98,6 +105,75 @@ def validate_png(path: Path) -> tuple[int, int, int, str]:
     return width, height, len(data), sha256(path)
 
 
+def generate_icon_svg(png_data: bytes) -> bytes:
+    """Embed the canonical raster logo in the deterministic OpenAI SVG artifact."""
+    encoded_png = base64.b64encode(png_data).decode("ascii")
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        f'<svg xmlns="{SVG_NAMESPACE}" width="{SVG_DIMENSION}" '
+        f'height="{SVG_DIMENSION}" viewBox="{SVG_VIEWBOX}">'
+        f'<image x="0" y="0" width="{SVG_DIMENSION}" height="{SVG_DIMENSION}" '
+        f'href="data:image/png;base64,{encoded_png}"/>'
+        "</svg>\n"
+    ).encode("utf-8")
+
+
+def validate_icon_svg(svg_data: bytes, source_logo_hash: str) -> None:
+    """Verify the generated SVG contains only the canonical PNG data URI."""
+    try:
+        svg_text = svg_data.decode("utf-8")
+    except UnicodeDecodeError as error:
+        fail(f"icon SVG is not UTF-8: {error}")
+    try:
+        root = ElementTree.fromstring(svg_text)
+    except ElementTree.ParseError as error:
+        fail(f"icon SVG is not valid XML: {error}")
+
+    for element in root.iter():
+        local_name = element.tag.rsplit("}", 1)[-1]
+        if local_name == "script":
+            fail("icon SVG must not contain scripts")
+        for value in element.attrib.values():
+            if value.startswith("data:"):
+                continue
+            lowered = value.lower()
+            if any(marker in lowered for marker in ("http://", "https://", "//", "javascript:")):
+                fail("icon SVG must not contain external URLs or script references")
+
+    svg_tag = f"{{{SVG_NAMESPACE}}}svg"
+    image_tag = f"{{{SVG_NAMESPACE}}}image"
+    if root.tag != svg_tag:
+        fail("icon SVG root element must be svg in the SVG namespace")
+    expected_root_attributes = {
+        "width": SVG_DIMENSION,
+        "height": SVG_DIMENSION,
+        "viewBox": SVG_VIEWBOX,
+    }
+    if root.attrib != expected_root_attributes:
+        fail("icon SVG must have the required square dimensions and viewBox")
+    if len(root) != 1 or root[0].tag != image_tag:
+        fail("icon SVG must contain exactly one image element")
+
+    image = root[0]
+    expected_image_attributes = {
+        "x": "0",
+        "y": "0",
+        "width": SVG_DIMENSION,
+        "height": SVG_DIMENSION,
+    }
+    data_uri = image.attrib.pop("href", None)
+    if image.attrib != expected_image_attributes or len(image) != 0:
+        fail("icon SVG image must occupy the full canvas without extra content")
+    if data_uri is None or not data_uri.startswith("data:image/png;base64,"):
+        fail("icon SVG image must embed a PNG data URI")
+    try:
+        recovered_png = base64.b64decode(data_uri.removeprefix("data:image/png;base64,"), validate=True)
+    except ValueError as error:
+        fail(f"icon SVG PNG data URI is invalid base64: {error}")
+    if hashlib.sha256(recovered_png).hexdigest() != source_logo_hash:
+        fail("icon SVG PNG does not match assets/logo.png")
+
+
 def parse_openai_yaml(path: Path) -> dict[str, str]:
     """Parse the deliberately narrow YAML shape used by this first overlay."""
     if not path.is_file() or path.is_symlink():
@@ -124,7 +200,7 @@ def source_files() -> list[tuple[Path, Path]]:
         planned.append((SKILL_ROOT / relative, relative))
     for relative in OVERLAY_FILES:
         planned.append((OVERLAY_ROOT / relative, relative))
-    planned.append((LOGO_SOURCE, Path("assets/logo.png")))
+    planned.append((LOGO_SOURCE, ICON_PNG))
     for source, _ in planned:
         if not source.is_file() or source.is_symlink():
             fail(f"missing or symlinked allowlisted source: {source.relative_to(ROOT)}")
@@ -137,9 +213,10 @@ def verify_package(package: Path, expected: set[Path], source_logo_hash: str) ->
         missing = sorted(path.as_posix() for path in expected - actual)
         extra = sorted(path.as_posix() for path in actual - expected)
         fail(f"package allowlist mismatch; missing={missing}, extra={extra}")
-    validate_png(package / "assets/logo.png")
-    if sha256(package / "assets/logo.png") != source_logo_hash:
-        fail("packaged logo is not byte-for-byte identical to assets/logo.png")
+    validate_png(package / ICON_PNG)
+    if sha256(package / ICON_PNG) != source_logo_hash:
+        fail("packaged icon.png is not byte-for-byte identical to assets/logo.png")
+    validate_icon_svg((package / ICON_SVG).read_bytes(), source_logo_hash)
     parse_openai_yaml(package / "agents/openai.yaml")
 
 
@@ -163,15 +240,18 @@ def verify_archive(expected: set[Path], source_logo_hash: str) -> None:
             fail(f"ZIP allowlist mismatch; missing={missing}, extra={extra}")
         if any(info.is_dir() for info in archive.infolist()):
             fail("ZIP must not contain explicit directory entries")
-        if hashlib.sha256(archive.read(f"{PACKAGE_ROOT}/assets/logo.png")).hexdigest() != source_logo_hash:
-            fail("ZIP logo is not byte-for-byte identical to assets/logo.png")
+        if hashlib.sha256(archive.read(f"{PACKAGE_ROOT}/{ICON_PNG.as_posix()}")).hexdigest() != source_logo_hash:
+            fail("ZIP icon.png is not byte-for-byte identical to assets/logo.png")
+        validate_icon_svg(archive.read(f"{PACKAGE_ROOT}/{ICON_SVG.as_posix()}"), source_logo_hash)
 
 
 def main() -> None:
     width, height, size, logo_hash = validate_png(LOGO_SOURCE)
     parse_openai_yaml(OVERLAY_ROOT / "agents/openai.yaml")
     planned = source_files()
-    expected = {destination for _, destination in planned}
+    expected = {destination for _, destination in planned} | {ICON_SVG}
+    icon_svg = generate_icon_svg(LOGO_SOURCE.read_bytes())
+    validate_icon_svg(icon_svg, logo_hash)
     temporary = DIST_ROOT / ".ai-work-system-orchestrator.tmp"
     if temporary.exists():
         shutil.rmtree(temporary)
@@ -181,6 +261,7 @@ def main() -> None:
             target = temporary / destination
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, target)
+        (temporary / ICON_SVG).write_bytes(icon_svg)
         verify_package(temporary, expected, logo_hash)
         if PACKAGE.exists():
             shutil.rmtree(PACKAGE)
@@ -196,7 +277,8 @@ def main() -> None:
         raise
     print(
         f"PASS: built {PACKAGE.relative_to(ROOT)} and {ARCHIVE.relative_to(ROOT)} "
-        f"with {len(expected)} files; logo={width}x{height}, {size} bytes, sha256={logo_hash}"
+        f"with {len(expected)} files; logo={width}x{height}, {size} bytes, "
+        f"icon.png={logo_hash}, icon.svg={sha256(PACKAGE / ICON_SVG)}, zip={sha256(ARCHIVE)}"
     )
 
 
