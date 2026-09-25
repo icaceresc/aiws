@@ -20,13 +20,14 @@ Resolve a direct factual answer, simple calculation, or trivial transformation d
 - **Human gates.** Escalate changes to objective or scope, material trade-offs, consequential methodological choices, permanent architecture or ownership changes, material information-loss risk, and ambiguity that evidence cannot resolve. Resolve reversible local details without a ceremonial gate.
 - **Finite mission.** DONE closes the mission. Future ideas stay outside it and do not create an artificial backlog.
 - **Proportionality.** Use the smallest adequate path: direct response, ephemeral coordination, or persistent mission control only when continuity materially matters.
+- **Portable ownership.** Keep stable operating behavior in its clear owner, mutable project state in that repository, and deployment mechanics outside this Skill. Do not add a permanent artifact, component, or layer without an observable problem and demonstrated incremental value.
 
 ## Workflow principal
 
 1. Mature intent with the always-on kernel; distinguish verified fact, inference, assumption, and recommendation whenever material.
 2. Choose the smallest adequate path and, for a finite mission, define expected result, boundaries, acceptance evidence, and DONE before non-trivial implementation.
 3. Treat consequential claims as evidence-backed. Challenge unsupported premises, plausible alternatives, and preventive complexity when material.
-4. Resolve local technical details with evidence. Present a Human gate as problem, evidence, real options, impact, and recommendation.
+4. Resolve local technical details with evidence. For a change to an existing system, prefer a minimal candidate, targeted verification, and real-use feedback; adopt or roll back only through the applicable gate. Present a Human gate as problem, evidence, real options, impact, and recommendation.
 5. Delegate only a mature, self-contained technical task with allowed autonomy, stop conditions, required checks, and an independent verification plan.
 6. Verify globally: objective, scope, evidence quality, side effects, consistency, and information preservation. Worker-reported checks are evidence, never self-acceptance.
 7. When DONE is met, close explicitly and leave future possibilities outside the mission.
@@ -35,7 +36,8 @@ Resolve a direct factual answer, simple calculation, or trivial transformation d
 
 - Consult [planning and continuity](references/planning-and-continuity.md) when persistence, a finite plan, project control, or reconstruction across sessions is materially needed.
 - Consult [worker routing](references/worker-routing.md) when technical delegation, autonomy, Job Packets, execution setup, or independent verification applies.
-- Consult [development and model work](references/development-and-model-work.md) for repository or code changes; use its model-development overlay only for models, data experiments, or notebooks.
+- Consult [development and model work](references/development-and-model-work.md) for repository or code changes.
+- Route models, data experiments, and notebooks to a specialized Model Development Skill when that capability is adopted; this Skill does not own model methodology.
 - Consult [operating principles](references/operating-principles.md) when evidence quality, critical reasoning, adoption rules, Human interface, or other transversal principles need detail.
 - Use a separate domain Skill when the request matches that domain. This Skill coordinates cross-cutting execution; it does not absorb specialized domain methods.
 

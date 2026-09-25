@@ -28,12 +28,66 @@ REQUIRED_POSITIVE_BEHAVIORS = {
     "independent-verification",
     "human-gate-for-material-change",
     "finite-mission-closure",
+    "repository-local-project-control",
+    "material-rescope-gate",
+    "repository-development-discipline",
+    "repository-owned-tooling",
 }
 REQUIRED_NEGATIVE_BEHAVIORS = {
     "direct-factual-answer",
     "direct-text-transformation",
     "direct-small-calculation",
 }
+REQUIRED_REFERENCE_CONCEPTS = {
+    "references/planning-and-continuity.md": (
+        "Planning → Execution → Verification → Finalization",
+        "project/context.md",
+        "project/plans/<mission>.md",
+        "Q1",
+        "Q2",
+        "re-scope",
+        "DONE terminates",
+    ),
+    "references/worker-routing.md": (
+        "self-contained Job Packet",
+        "A0",
+        "A1",
+        "A2",
+        "A3",
+        "Permission mode controls",
+        "stop and report",
+        "never globally accepts",
+    ),
+    "references/development-and-model-work.md": (
+        "working tree",
+        "dirty tree",
+        "PRD",
+        "failure for the expected reason",
+        "YAGNI",
+        "semantic diff review",
+        "reversible/read-only path",
+        "Repository-owned executable tooling",
+        "uv sync",
+        "uv run",
+        "bare `pip` or `python`",
+        "Do not introduce Docker into every project",
+        "repository's real commands",
+    ),
+}
+REQUIRED_TRACEABILITY_TERMS = (
+    "planning_protocol.md",
+    "worker_protocol.md",
+    "development_protocol.md",
+    "gpt_design_protocol.md",
+    "model_development_protocol.md",
+    "semantic_data_dictionary_protocol.md",
+    "worker/worker_core.md",
+    "Repository-owned executable tooling",
+    "Deliberately deferred",
+    "canonical portable owner",
+    "legacy/orchestrator-prime",
+    "specialist sources remain authoritative",
+)
 
 
 def fail(message: str) -> None:
@@ -68,6 +122,11 @@ def check_skill() -> None:
     for reference in REQUIRED_REFERENCES:
         if not (SKILL / reference).is_file():
             fail(f"missing required reference: {reference}")
+    for reference, concepts in REQUIRED_REFERENCE_CONCEPTS.items():
+        reference_text = (SKILL / reference).read_text(encoding="utf-8")
+        for concept in concepts:
+            if concept not in reference_text:
+                fail(f"reference loses required concept {concept!r}: {reference}")
     for source in SKILL.rglob("*.md"):
         for target in markdown_links(source.read_text(encoding="utf-8")):
             if target.startswith(("http://", "https://", "#")):
@@ -134,9 +193,17 @@ def check_cases() -> None:
         fail(f"missing negative behavior coverage: {', '.join(sorted(missing_negative))}")
 
 
+def check_traceability() -> None:
+    traceability = Path(__file__).with_name("traceability.md").read_text(encoding="utf-8")
+    for term in REQUIRED_TRACEABILITY_TERMS:
+        if term not in traceability:
+            fail(f"traceability lacks required source or status: {term}")
+
+
 def main() -> None:
     check_skill()
     check_cases()
+    check_traceability()
     print("PASS: ai-work-system-orchestrator structural checks")
 
 

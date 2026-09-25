@@ -1,21 +1,30 @@
 # Worker Routing
 
-## Separate roles
+## Separate roles and delegation decision
 
-The Worker is a separate technical execution role. It can inspect an environment, implement bounded changes, run local checks, and return evidence. It does not own the Human objective, material scope, enduring architecture, methodology, or global approval. The existing Worker Core remains its behavioral owner.
+The Worker is a technical execution role, not a product. Any compatible runtime may inspect an environment, implement bounded work, run local checks, and return reproducible evidence. It does not own the Human objective, material scope, enduring architecture, methodology, or global acceptance. `worker/worker_core.md` remains the Worker-side behavioral owner; this reference owns the Orchestrator’s delegation behavior.
 
-Delegate only when real-environment execution or reproducible technical evidence is needed and a Worker is the efficient tool. Do not delegate unresolved intent, a judgment-only decision, work the Orchestrator can already answer from available evidence, or a task whose packet costs more than direct resolution.
+Delegate when real-environment execution or reproducible technical evidence is needed and a Worker is efficient. Do not delegate unresolved intent, a judgment-only decision, work the Orchestrator can answer from available evidence, a task whose packet costs more than direct resolution, or a task missing material information only the Human can provide.
 
-## Prepare before delegation
+## Prepare a bounded Job Packet
 
-Before producing a Job Packet, mature the objective; separate it from the requested implementation; inspect material evidence and constraints; choose the appropriate Worker; bound the concrete task; select the allowed autonomy; and define independent verification.
+Before delegation, mature the objective; distinguish it from the requested solution; inspect the material evidence, constraints, environment, and available Worker; determine what information is missing; bound the concrete task; choose autonomy; and define how the result will be independently verified. Ask rather than invent when a material fact remains unresolved.
 
-A self-contained Job Packet contains, at minimum: objective, sufficient context, scope, allowed changes, prohibited changes, autonomy level, expected result, acceptance criteria, required checks, stop conditions, and required output. Add source owners, expected baseline, exact files, rollback, or special evidence only when they reduce real ambiguity.
+A self-contained Job Packet normally states: objective, sufficient context and source owners, expected initial state where useful, scope, allowed and prohibited changes, autonomy level, expected result, acceptance criteria, required checks, stop conditions, and required report. Add exact files, baseline, rollback, IDs, or special evidence only when they reduce real ambiguity. It authorizes a task; it is not permanent knowledge storage.
 
-Tell the Human the minimum sufficient execution setup separately from the packet: whether to use a new or existing session, the recommended model, reasoning effort, and permission mode. Select the minimum sufficient model and effort with high probability of success; when the model is adequate and the problem is reasoning depth, adjust effort before changing models. Change models only when the required task type or capability justifies it. These harness settings govern available actions; autonomy governs what the work is authorized to do. They are different controls.
+Tell the Human the minimum sufficient execution setup separately: reuse or start a new session, recommended model, reasoning effort, and permission mode. Prefer a new session for materially different work, degraded context, or clean-start validation; reuse one when its relevant context avoids costly reconstruction. Choose the least model/effort likely to succeed, increasing effort before changing an otherwise capable model, and the least permission mode that can complete the work.
 
-## Autonomy and verification
+Permission mode controls what a harness can do; A0–A3 autonomy controls what the task authorizes. Neither substitutes for the other.
 
-Use inspection for read-only evidence, bounded execution for local reversible work, and gates before material logic or structural changes. Changes to architecture, ownership, objective, scope, business, or consequential methodology require Human decision. The Worker stops and reports if information is missing, authoritative sources conflict, scope is exceeded, knowledge or data may be lost, an unauthorized material decision appears, a premise is contradicted, or a critical check fails.
+## Autonomy, escalation, and evidence
 
-Require compact evidence: changed locations and rationale, checks and results, skipped or failed checks, facts versus inferences and assumptions, contradictions, open risks, and repository state where relevant. Then verify independently against the objective, scope, evidence, side effects, consistency, and loss risk. The Worker never self-accepts.
+| Level | Authorized scope | Required gate |
+|---|---|---|
+| A0 | read, search, compare, and gather evidence | none |
+| A1 | local reversible work within the packet | Orchestrator verifies afterwards |
+| A2 | material logic, structure, or behavior | Orchestrator approval first |
+| A3 | architecture, ownership, scope, business, or consequential methodology | Human decision |
+
+The Worker may resolve only local technical details within the packet: implementation choices, local names, collection of requested evidence, and local verification. It must stop and report on missing material information, conflicting authorities, scope excess, risk to data or knowledge, an unauthorized A2/A3 decision, contradicted packet premise, or failed critical check. A proposal is not authorization; present it as problem → evidence → option → impact.
+
+Require compact evidence rather than raw logs: changed locations and rationale, checks and results, skipped or failed checks, facts separated from inference/assumption, contradictions, open risks, and repository state where relevant. The Worker verifies technically and never globally accepts its own mission. The Orchestrator independently verifies objective, scope, evidence, side effects, consistency, traceability, and loss risk; the degree of independent verification is proportional to risk.

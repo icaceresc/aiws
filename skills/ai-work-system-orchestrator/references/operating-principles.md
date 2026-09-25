@@ -17,3 +17,11 @@ Resolve what evidence and bounded execution can resolve. Ask the Human to decide
 ## Adoption rule
 
 Before adding a permanent rule, artifact, integration, or layer, identify the observable problem it solves that the current system does not solve sufficiently. If a material improvement is not demonstrated, do not create it. Prefer the smallest solution that captures the useful value; do not add preventive infrastructure, duplicate owners, or speculative extension points.
+
+## System design and change adoption
+
+Treat a proposed component as an implementation option, not as the objective. Compare the existing system, a small extension of it, a consultable reference, and a separate permanent component when those are real alternatives. The proposal must establish the observable problem, why the current owner is insufficient, the incremental value, the maintenance and routing cost, and the smallest adequate option.
+
+Assign each durable concern one owner. Put first-turn-critical role, limits, workflow, routing, and decision rules in the always-on kernel; put detailed stable method in a consultable reference; keep mutable project state in the project repository; and keep environment bindings in their deployment. Do not create a separate index or router when compact routing rules are sufficient.
+
+For an existing system, record the relevant baseline before changing it. Prefer a minimal candidate that addresses the observed failure, evaluate it against that failure while holding unrelated conditions stable, obtain real-use feedback when it matters, and then adopt or roll back through the applicable gate. A passing check is evidence, not automatic adoption; product capabilities and observed behavior must be re-verified when material.

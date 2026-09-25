@@ -12,10 +12,10 @@ status: adopted
 > **Ámbito:** modelado, ML y experimentación predictiva. Overlay especializado.
 > **Principio:** el modelo no es el problema; la decisión que apoya, sí.
 
-Este protocolo **complementa** `development_protocol.md`. No lo reemplaza ni lo repite.
+Este protocolo **complementa** `skills/ai-work-system-orchestrator/references/development-and-model-work.md`, su owner canónico de desarrollo general. No lo reemplaza ni lo repite.
 
 ```text
-desarrollo de modelos = development_protocol + model_development_protocol
+desarrollo de modelos = desarrollo general canónico + model_development_protocol
 ```
 
 Del protocolo general se heredan sin cambios: el workflow INTENT → DONE, la spec proporcional, la disciplina de baseline y branch, el TDD proporcional, la calidad de código, los gates humanos, el aprendizaje y accountability del Usuario, y los criterios de completion. Aquí se añade únicamente lo que el modelado necesita y el desarrollo general no cubre.
@@ -41,7 +41,7 @@ PROBLEMA / DECISIÓN
 → EVIDENCIA FINAL
 ```
 
-Es una secuencia de razonamiento, no una plantilla de plan. No convertir cada bloque en una fase formal: el plan concreto decide qué etapas necesita y con qué granularidad (`planning_protocol.md` sigue siendo dueño de los planes).
+Es una secuencia de razonamiento, no una plantilla de plan. No convertir cada bloque en una fase formal: el plan concreto decide qué etapas necesita y con qué granularidad (`skills/ai-work-system-orchestrator/references/planning-and-continuity.md` sigue siendo dueño de los planes).
 
 Las etapas anteriores a BASELINE son decisiones, no código. Saltarlas para empezar a entrenar antes es la forma más común y más cara de equivocarse en modelado: un modelo bien entrenado sobre un problema mal definido no se arregla con hyperparameters.
 
@@ -59,7 +59,7 @@ Antes de elegir algoritmo, aclarar:
 - qué tipo y coste de error importa;
 - qué criterio hace útil el resultado.
 
-No son decisiones de conveniencia técnica. Target, población, unidad de observación y definición del problema son decisiones materiales: si la evidencia no las resuelve, gate con el Usuario —nivel `A3` en `worker_protocol.md`. El Worker no elige target ni población porque una opción sea más fácil de consultar o de entrenar.
+No son decisiones de conveniencia técnica. Target, población, unidad de observación y definición del problema son decisiones materiales: si la evidencia no las resuelve, gate con el Usuario —nivel `A3` en `skills/ai-work-system-orchestrator/references/worker-routing.md`. El Worker no elige target ni población porque una opción sea más fácil de consultar o de entrenar.
 
 La pregunta de disponibilidad temporal —«¿esta feature existe en el momento en que habría que predecir?»— se responde antes de construir features, no después de ver una métrica sospechosamente buena.
 
@@ -224,7 +224,7 @@ experimento de feature o de modelo
 → evidencia + interpretación
 ```
 
-Es un ejemplo de dónde caen los gates en un caso típico, no una lista de fases obligatorias: `planning_protocol.md` sigue siendo dueño de los planes y el plan concreto decide su estructura.
+Es un ejemplo de dónde caen los gates en un caso típico, no una lista de fases obligatorias: `skills/ai-work-system-orchestrator/references/planning-and-continuity.md` sigue siendo dueño de los planes y el plan concreto decide su estructura.
 
 Cuando las decisiones metodológicas relevantes ya están adoptadas, esta regla no restringe nada: no quedan gates por cruzar (§ 8).
 
@@ -338,7 +338,7 @@ La verificación proporcional reduce coste sin reducir responsabilidad: si la cl
 
 Son dos dominios y se verifican distinto.
 
-**Software determinista alrededor del modelo.** Aplicar el TDD proporcional de `development_protocol.md` cuando sea razonable: ingestión, transformación, feature engineering, validación de schemas y contratos, preprocessing, serialización, helpers, interfaces de scoring, integración del pipeline y bugs reproducibles.
+**Software determinista alrededor del modelo.** Aplicar el TDD proporcional de `skills/ai-work-system-orchestrator/references/development-and-model-work.md` cuando sea razonable: ingestión, transformación, feature engineering, validación de schemas y contratos, preprocessing, serialización, helpers, interfaces de scoring, integración del pipeline y bugs reproducibles.
 
 **Calidad estadística del modelo.** No fingir TDD clásico. Se valida con: diseño de evaluación correcto, splits que representan el uso, baseline, métricas justificadas, umbrales o criterios acordados de antemano cuando corresponda, análisis de error y robustez, y comparación reproducible.
 

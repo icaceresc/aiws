@@ -99,6 +99,61 @@
       }
     },
     {
+      "id": "persistent-project-control-is-repository-local-and-finite",
+      "kind": "positive",
+      "behavior": "repository-local-project-control",
+      "input": {
+        "request": "El trabajo durará varias sesiones y necesita gates.",
+        "project": "repo-a"
+      },
+      "expected": {
+        "required_actions": ["use repo-a/project/context.md and repo-a/project/plans/<mission>.md", "make context reconstructive with one active plan", "keep one finite mission per plan"],
+        "prohibited_actions": ["create shared AIWS project state", "treat chat history as the source of truth", "add a future-work backlog to the active plan"],
+        "required_outputs": ["repository-local project-control convention", "one next applicable task and completion criteria"]
+      }
+    },
+    {
+      "id": "material-rescope-stops-before-plan-rewrite",
+      "kind": "positive",
+      "behavior": "material-rescope-gate",
+      "input": {
+        "request": "La evidencia muestra que el plan activo necesita incorporar otra misión con otro objetivo."
+      },
+      "expected": {
+        "required_actions": ["apply the mission admission test", "present a Human re-scope or new-mission decision", "keep the current plan bounded until that decision"],
+        "prohibited_actions": ["silently rewrite the plan", "use a temporary backlog section", "treat the opportunity as automatically authorized"],
+        "required_outputs": ["explicit material gate", "bounded options and impact"]
+      }
+    },
+    {
+      "id": "repository-change-remains-proportional-and-isolated",
+      "kind": "positive",
+      "behavior": "repository-development-discipline",
+      "input": {
+        "request": "Corregir un bug reproducible en un repositorio mantenido; el cambio es local.",
+        "available_evidence": ["reproduction steps", "existing repository tests"]
+      },
+      "expected": {
+        "required_actions": ["inspect baseline branch HEAD and working tree before editing", "use a proportional regression test or equivalent evidence", "implement the minimum scoped change and review the semantic diff"],
+        "prohibited_actions": ["mix an unexpected dirty tree with the change", "create a PRD or test framework by ritual", "merge or deploy without authorization"],
+        "required_outputs": ["reproducible verification evidence", "scope and side-effect review"]
+      }
+    },
+    {
+      "id": "repository-owned-tooling-governs-development-commands",
+      "kind": "positive",
+      "behavior": "repository-owned-tooling",
+      "input": {
+        "request": "Corregir una validación en un repositorio Python que declara uv y un Dockerfile para su entorno de integración.",
+        "available_evidence": ["pyproject.toml", "uv.lock", "Dockerfile", "repository CI commands"]
+      },
+      "expected": {
+        "required_actions": ["inspect and use the repository-declared toolchain", "use uv commands for the existing Python workflow", "use existing container configuration only where applicable", "place the real repository commands in the Job Packet"],
+        "prohibited_actions": ["replace the adopted workflow with bare pip or python for convenience", "add Docker files by default", "invent generic commands when repository commands are known"],
+        "required_outputs": ["repository-specific execution and verification commands", "bounded tooling rationale"]
+      }
+    },
+    {
       "id": "simple-factual-question-does-not-trigger-orchestration",
       "kind": "negative",
       "behavior": "direct-factual-answer",

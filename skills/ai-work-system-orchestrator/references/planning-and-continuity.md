@@ -1,17 +1,48 @@
 # Planning and Continuity
 
-## Choose the right amount of planning
+## Choose the right path
 
-Use ephemeral planning for self-contained work that can conclude in the current interaction without durable dependencies. Use persistent project control only when continuity, surviving decisions or gates, multi-phase dependencies, or reconstruction cost make it materially valuable. Do not create a durable plan just in case.
+Use ephemeral planning for self-contained work that can finish with result and verification, leaves no material durable dependency, and does not need surviving state. Its mini-plan ends with the task; a durable decision it produces belongs in its actual owner, not automatically in a project plan.
 
-One persistent plan represents one finite mission, not a project-wide backlog. It owns the mission objective, bounded phases, state, gates, out-of-scope boundaries, one next task, and explicit completion criteria. Each plan item must be necessary to reach the active DONE; a future idea, optional improvement, or desire not to lose an idea is not sufficient.
+Use persistent project control only when multiple sessions, material gates or decisions, phase dependencies, coordinated control files, verifiable resumption, or reconstruction cost make continuity valuable. Do not create it preventively. A task can be promoted when that need becomes real.
 
-## Project control
+The governing sequence is Planning → Execution → Verification → Finalization. At any point, advance only the one next applicable task.
 
-When the project uses control files, keep mutable project state in its owner repository: a reconstructive context declares the active plan, and the active plan declares its finite mission. Reconstruct a new session from the context, the referenced active plan, and only the owner sources necessary for the next task; never treat chat history as the source of truth.
+## Per-repository project control
 
-Update the plan at meaningful phase closure, not after every micro-step. If material new evidence invalidates the mission, stop for a gate rather than silently rewriting scope. A closed plan is marked completed and the context returns to no active plan.
+Project control is a CORE convention instantiated independently in each managed repository:
 
-## Finite closure
+```text
+repo/
+└── project/
+    ├── context.md
+    └── plans/
+        └── <mission>.md
+```
 
-When all completion criteria are met, close the mission explicitly. Do not add review, triage, parking, roadmap, or future-work phases after DONE. A future possibility can be preserved outside the plan only when it has a justified owner; it authorizes no work and requires a later explicit decision to become a mission.
+The repository owns its own `project/` state; there is no shared AIWS project state. Whether a repository tracks that directory is its local versioning decision. Git history, when present, provides recovery for versioned files; frontmatter versions do not create backups.
+
+The canonical paths are `project/context.md` and `project/plans/<mission>.md` inside that repository.
+
+`context.md` is reconstructive, not a diary. It records durable purpose, adopted decisions, architecture/owners, boundaries, source owners, and `active_plan`. Each plan owns one finite mission’s sequence, gates, state, and one next authorized task. Filenames stay stable rather than creating versioned copies.
+
+Source ownership is independent of transport. A Worker may inspect the repository or a Human may provide the files, but a copy or summary does not replace the repository owner. Reconstruct a new session by reading `project/context.md`, its active plan, and then only the owner sources needed by that next task. Never reconstruct authoritative state from chat memory.
+
+## Finite missions and admission
+
+One plan represents exactly one mission with one objective, bounded phases, explicit gates and out-of-scope limits, one next task, and verifiable DONE. A project may have several completed missions; it must not combine them into one expanding plan.
+
+Admit a candidate item only by answering both questions:
+
+1. **Q1 — Are the current completion criteria unattainable without it?** If not, it stays out.
+2. **Q2 — Does it remain within the current objective and boundaries?** If yes, it may enter subject to its gates. If not, require a Human re-scope decision or a new mission.
+
+Future ideas, nice-to-haves, optional automation, possible integrations, or a desire not to lose an idea fail Q1. They do not become a phase, appendix, triage, roadmap, backlog, or deferred-work container. If durable preservation is truly needed, it has a separate non-authorizing owner and still requires a later explicit decision to become a mission.
+
+DONE terminates the mission. Mark the plan completed and return the context to `active_plan: none` when applicable; do not add a post-DONE review or future-work phase.
+
+## Updates and authority
+
+Use execution evidence for micro-progress; update the owner plan at meaningful phase closure with the completed phase, reached gate, and next task. New evidence that materially invalidates the mission requires a gate before rewriting it.
+
+The active plan is authoritative for its mission’s mutable scope and progress, not for stable system rules or other missions. If project control contradicts a stable owner, report the conflict rather than silently treating the context or plan as higher authority.

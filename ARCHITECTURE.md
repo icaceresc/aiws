@@ -59,8 +59,8 @@ El CORE define reglas y contratos portables. Cada deployment conecta las capabil
 
 ## Estado actual y North Star
 
-**Implemented today:** roles Human/Orchestrator/Worker, protocols, project control, deployment adapter pattern y trabajo basado en evidencia.
+**Implemented today:** roles Human/Orchestrator/Worker, the canonical portable Orchestrator Skill for general behavior, Worker Core, per-repository project control, deployment adapter pattern, and evidence-based work.
 
-**North Star / evolving primitives:** portable Skills, logical capabilities/resources, automated evals y MCP bindings.
+**North Star / evolving primitives:** additional specialized Skills, logical capabilities/resources, automated evals, and MCP bindings.
 
-Este North Star no afirma que exista hoy un capability registry formal, un MCP server, un generic eval framework, un portable Skill ya adoptado ni bootstrap automático de deployments.
+The AI Work System Plugin is an OpenAI deployment and invocation surface: it contains and routes Skills, but is not CORE. This North Star does not claim that a formal capability registry, MCP server, generic eval framework, or automatic deployment bootstrap already exists.

@@ -1,37 +1,50 @@
 # Source-to-Candidate Traceability
 
-The adopted Instructions and protocols remain authoritative. This matrix records extraction into a portable candidate; it does not adopt, replace, or migrate any current deployment.
+`skills/ai-work-system-orchestrator/` is the canonical portable owner for general Orchestrator behavior. This matrix retains historical protocol mappings as migration provenance; it does not make legacy sources authoritative. Model Development and Semantic Data Dictionary remain authoritative specialist sources until their separate adoption gates.
 
-| Source concept | Candidate location | Treatment |
+## Canonical general Orchestrator ownership
+
+| Source / material invariant | Candidate location | Treatment |
 |---|---|---|
-| Portable methodology; Human, Orchestrator, Worker roles; Skills versus capabilities; deployment adaptation; evidence | `SKILL.md` Trigger/workflow/routing; `references/worker-routing.md` | Preserved-compressed |
-| Harness neutrality and optional integrations | `SKILL.md` and all references omit environment bindings | Preserved-compressed |
-| Human UX and conversational cockpit | `SKILL.md` Trigger/DONE; `references/operating-principles.md` Human interface | Preserved-compressed |
-| Proportional direct route for factual questions, simple calculations, and trivial transformations | `SKILL.md` Trigger / Always-on kernel | Kernel always-on |
-| Intent maturation; desired outcome separated from proposed implementation; material ambiguity | `SKILL.md` Always-on kernel; `references/operating-principles.md` Intent and evidence | Kernel + reference detail (strengthened always-on) |
-| Plan, execute, verify, finish; only one next task | `SKILL.md` workflow; `references/planning-and-continuity.md` | Preserved-compressed |
-| Evidence classes and no invented material facts | `SKILL.md` workflow 3; `references/operating-principles.md` | Preserved-compressed |
-| Evidence before architecture or detailed design; critical reasoning, counter-evidence, alternatives, anti-overengineering | `SKILL.md` Always-on kernel; `references/operating-principles.md` Intent and evidence / Adoption rule | Kernel + reference detail (moved from reference-only) |
-| Human escalation boundaries and decision presentation | `SKILL.md` Always-on kernel / workflow 4; `references/operating-principles.md` Human gates | Kernel + reference detail (strengthened always-on) |
-| Rule of adoption, YAGNI, Pareto, one owner | `references/operating-principles.md` Adoption rule | Preserved-compressed |
-| Ephemeral versus persistent work | `SKILL.md` workflow 2; `references/planning-and-continuity.md` | Preserved-compressed |
-| Canonical project context, active plan, reconstructive continuity | `references/planning-and-continuity.md` Project control | Preserved-compressed |
-| One finite mission, admission test, no backlog, explicit closure | `SKILL.md` Always-on kernel / workflow 7 / DONE; `references/planning-and-continuity.md` | Kernel + reference detail (strengthened always-on) |
-| Plan updates at phase closure and re-scope gate | `references/planning-and-continuity.md` | Preserved-compressed |
-| Worker as separate execution role and non-ownership of intent or approval | `SKILL.md` workflow 5; `references/worker-routing.md` Separate roles | Preserved-compressed |
-| When to delegate and when not to; no undefined build delegation | `SKILL.md` Always-on kernel; `references/worker-routing.md` Separate roles / Prepare before delegation | Kernel + reference detail (moved from reference-only) |
-| Pre-delegation maturation and environment-aware bounded task | `SKILL.md` Always-on kernel / workflow 5; `references/worker-routing.md` Prepare before delegation | Kernel + reference detail (moved from reference-only) |
-| Job Packet purpose, required fields, and proportional optional detail | `references/worker-routing.md` Prepare before delegation | Preserved-compressed |
-| Session, model, effort, permission mode; permission distinct from autonomy | `references/worker-routing.md` Prepare before delegation | Preserved-compressed |
-| Autonomy levels, stop conditions, Worker output, local technical verification | `references/worker-routing.md` Autonomy and verification | Preserved-compressed |
-| Orchestrator global verification and non-self-acceptance | `SKILL.md` workflow 6; `references/worker-routing.md` | Preserved-compressed |
-| Development: understand, specify, baseline, isolate, minimum implementation, proportional verification | `references/development-and-model-work.md` Repository development | Preserved-compressed |
-| Repository branch discipline, dirty-tree stop, external-effect limits, gated adoption | `references/development-and-model-work.md` Repository development | Preserved-compressed |
-| Proportional tests, code quality, no ceremonial artifacts, Human accountability | `references/development-and-model-work.md` Repository development | Preserved-compressed |
-| Model problem, target, population, observation unit, horizon, feature availability | `references/development-and-model-work.md` Model development overlay | Preserved-compressed |
-| Validation design, leakage, baseline, decision-aligned metrics, incremental experiments | `references/development-and-model-work.md` Model development overlay | Preserved-compressed |
-| Guided units, methodological gates, human-first notebooks, reproducibility | `references/development-and-model-work.md` Model development overlay | Preserved-compressed |
-| Semantic data dictionary domain method | Existing `semantic-data-dictionary` Skill | Excluded-owner |
-| Existing semantic dictionary protocol as a direct Orchestrator reference | Separate domain Skill owner; not linked by this candidate | Excluded-intentionally |
-| Product-specific Custom GPT design, preview, and deployment mechanics | Existing `gpt_design_protocol.md`, which remains authoritative for that deployment-specific work | Excluded-owner |
-| Generic evaluation framework, capability registry, integration registry, or deployment configuration | No candidate artifact; no observable need established | Excluded-intentionally |
+| Human/Orchestrator/Worker responsibilities; evidence; harness neutrality | `SKILL.md` Trigger, kernel, workflow, routing | Preserved — compact kernel |
+| Human interface, outcome versus implementation, evidence classes, critical reasoning, Human gates | `references/operating-principles.md` Human interface, Intent and evidence, Human gates | Preserved — reference detail |
+| Observable problem before permanent artifact; smallest adequate architecture; one owner; placement of always-on/reference/project/deployment material | `SKILL.md` Portable ownership; `references/operating-principles.md` System design and change adoption | Preserved from reusable GPT-design principles |
+| Baseline → minimal candidate → targeted verification → real-use feedback → adopt or rollback | `SKILL.md` workflow 4; `references/operating-principles.md` System design and change adoption | Preserved from reusable GPT-design principles |
+| Ephemeral versus persistent work; promotion only when continuity is material | `references/planning-and-continuity.md` Choose the right path | Preserved from `planning_protocol.md` §§1–2 |
+| Planning → Execution → Verification → Finalization; one next applicable task | `references/planning-and-continuity.md` Choose the right path | Preserved from `planning_protocol.md` |
+| Per-repository `project/context.md` and `project/plans/<mission>.md`; no global state | `references/planning-and-continuity.md` Per-repository project control | Preserved from `planning_protocol.md` §3 |
+| Repository remains owner despite attachment, copy, summary, or Worker transport | `references/planning-and-continuity.md` Per-repository project control | Preserved from `planning_protocol.md` §3 |
+| Reconstruct from context, active plan, then only needed owners; never chat memory | `references/planning-and-continuity.md` Per-repository project control | Preserved from `planning_protocol.md` §§3–4 |
+| Reconstructive context, stable filenames, active plan, one finite mission per plan | `references/planning-and-continuity.md` Per-repository project control and Finite missions and admission | Preserved from `planning_protocol.md` §§3–5 |
+| DONE closes; no disguised backlog; admission test Q1/Q2; material re-scope gate | `SKILL.md` Finite mission; `references/planning-and-continuity.md` Finite missions and admission | Preserved from `planning_protocol.md` §5 |
+| Phase-level persistence; no noisy micro-updates; plan authority is limited to its mission | `references/planning-and-continuity.md` Updates and authority | Preserved from `planning_protocol.md` §§6–7 |
+| Worker is a role, not a product; Worker Core is the Worker-side owner | `references/worker-routing.md` Separate roles and delegation decision | Preserved from `worker_protocol.md` §§1–2; no Worker Core ownership switch |
+| When to delegate and mandatory task maturation | `SKILL.md` No premature delegation; `references/worker-routing.md` Separate roles and Prepare a bounded Job Packet | Preserved from `worker_protocol.md` §§2–3 |
+| Self-contained Job Packet, minimum fields, optional details only when useful | `references/worker-routing.md` Prepare a bounded Job Packet | Preserved from `worker_protocol.md` §§4–5 |
+| Worker selection; session reuse/new session; model, effort, and permission mode | `references/worker-routing.md` Prepare a bounded Job Packet | Preserved from `worker_protocol.md` §§6–7 without runtime-specific syntax |
+| A0–A3; permission mode distinct from autonomy | `references/worker-routing.md` Autonomy, escalation, and evidence | Preserved from `worker_protocol.md` §§8 and 15 |
+| Local technical decisions, escalation, stop conditions, proposal format | `references/worker-routing.md` Autonomy, escalation, and evidence | Preserved from `worker_protocol.md` §§9–11 |
+| Compact evidence report; local Worker verification; Orchestrator global responsibility and proportional independent verification | `SKILL.md` workflow 5–6; `references/worker-routing.md` Autonomy, escalation, and evidence | Preserved from `worker_protocol.md` §§12–14 |
+| Intent, sufficient inspection, proportional specification, Job Packet as sufficient spec, no mandatory PRD | `references/development-and-model-work.md` Understand and specify | Preserved from `development_protocol.md` §§1–3 |
+| Material decision agreement before implementation | `SKILL.md` Human gates; `references/operating-principles.md` Human gates | Preserved from `development_protocol.md` §4 |
+| Repo/branch/HEAD/working-tree baseline; isolation; dirty tree stop; authorization for merge/push/deploy/tag | `references/development-and-model-work.md` Baseline, isolation, and effects | Preserved from `development_protocol.md` §5 |
+| Git does not protect external effects; reversible/read-only path before irreversible effects | `references/development-and-model-work.md` Baseline, isolation, and effects | Preserved from `development_protocol.md` §6 |
+| Proportional TDD; failure for expected reason; reproducible alternative checks | `references/development-and-model-work.md` Minimum implementation and verification | Preserved from `development_protocol.md` §7 |
+| Minimum implementation, YAGNI, repository conventions, owned technical configuration | `references/development-and-model-work.md` Minimum implementation and verification | Preserved from `development_protocol.md` §§8–9 |
+| Repository-owned executable tooling; `uv` for adopted/new Python workflows; conditional Docker; real Job Packet commands | `references/development-and-model-work.md` Repository-owned executable tooling | Human-approved methodology refinement; no project tooling change or deployment abstraction |
+| Human-defensible explanation, semantic diff review, report skipped checks, authorized merge/rollback | `references/development-and-model-work.md` Minimum implementation and verification | Preserved from `development_protocol.md` §§10–11 |
+
+## Deferred and non-transfer material
+
+| Current protocol / material | Intended future owner | Treatment in this transfer |
+|---|---|---|
+| `model_development_protocol.md` including the former model overlay in the Orchestrator reference | Specialized Model Development Skill using CRISP-DM | Deliberately deferred; source protocol remains authoritative and the general development reference now routes out of model methodology |
+| `semantic_data_dictionary_protocol.md` | Specialized Semantic Data Dictionary Skill | Deliberately deferred; existing candidate and source remain unchanged |
+| GPT-specific UI, configuration, account behavior, preview mechanics, and product-specific terminology from `gpt_design_protocol.md` | Legacy or OpenAI Deployment when separately justified | Explicit non-transfer; no portable GPT-specific protocol or Skill created |
+| Environment adapters, native tools, provider bindings, manifests, branding, and package mechanics | Deployment | Explicit non-transfer; portable references contain no deployment binding |
+| Worker implementation behavior | `worker/worker_core.md` | Not copied as a competing owner; the Orchestrator reference states the delegation boundary only |
+| Generic evaluation framework, capability registry, or new integration layer | No owner established | Not created; no demonstrated need |
+
+## Authority status
+
+This traceability matrix records the completed adoption: the portable Skill is the canonical owner of Planning, Worker Delegation, Development, and reusable orchestration principles. Historical sources are non-authoritative under `legacy/orchestrator-prime/`; `worker/worker_core.md` remains canonical for Worker-side behavior. Only the Model Development and Semantic Data Dictionary specialist sources remain authoritative in `orchestrator/knowledge/`.

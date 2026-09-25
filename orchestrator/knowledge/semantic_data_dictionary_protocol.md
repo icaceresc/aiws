@@ -155,8 +155,8 @@ Un conocimiento debe tener un solo dueño.
 | explicación del estándar | `data_dictionary_guide.md` |
 | navegación global | README derivado |
 | estado mutable de una misión de implementación | Project plan/context del proyecto |
-| reglas de delegación | `worker_protocol.md` |
-| reglas de desarrollo | `development_protocol.md` |
+| reglas de delegación | `skills/ai-work-system-orchestrator/references/worker-routing.md` |
+| reglas de desarrollo | `skills/ai-work-system-orchestrator/references/development-and-model-work.md` |
 
 No duplicar conocimiento estable en varios artifacts “por comodidad”.
 
@@ -1167,7 +1167,7 @@ Ideas futuras no bloquean DONE.
 
 # 23. Estrategia de ejecución para Orchestrator Prime
 
-Este protocolo gobierna la **metodología**. La delegación técnica sigue perteneciendo a `worker_protocol.md`; desarrollo sobre repos a `development_protocol.md`; planificación persistente a `planning_protocol.md`.
+Este protocolo gobierna la **metodología**. La delegación técnica sigue perteneciendo a `skills/ai-work-system-orchestrator/references/worker-routing.md`; desarrollo sobre repos a `skills/ai-work-system-orchestrator/references/development-and-model-work.md`; planificación persistente a `skills/ai-work-system-orchestrator/references/planning-and-continuity.md`.
 
 El Orchestrator debe:
 
