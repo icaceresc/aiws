@@ -26,11 +26,27 @@ evidence → verification → DONE
 |---|---|---|
 | `skills/ai-work-system-orchestrator/` | Orchestrator | Canonical portable kernel and references for planning, delegation, development, and adoption behavior |
 | `worker/worker_core.md` | Worker | Canonical Worker-side execution behavior |
-| `orchestrator/knowledge/model_development_protocol.md` | Model Development | Still-authoritative specialist source pending its CRISP-DM Skill migration |
+| `skills/model-development/` | Model Development | Canonical portable CRISP-DM specialist methodology |
 | `orchestrator/knowledge/semantic_data_dictionary_protocol.md` | Semantic Data Dictionary | Still-authoritative specialist source pending its adoption gate |
 | `legacy/orchestrator-prime/` | Legacy | Non-authoritative historical Orchestrator Prime / Custom GPT sources |
+| `legacy/model-development/` | Legacy | Non-authoritative historical Model Development protocol |
 
 The old `orchestrator/` general-source paths are compatibility redirects only. They do not define current AIWS behavior.
+
+```text
+CORE
+├── Orchestrator Skill
+└── Worker Core
+
+Specialized Skills
+├── Model Development / CRISP-DM      canonical
+└── Semantic Data Dictionary          pending canonical adoption
+
+OpenAI Deployment
+└── AI Work System Plugin
+    ├── Orchestrator
+    └── Model Development
+```
 
 ## OpenAI deployment
 
@@ -41,7 +57,9 @@ OpenAI Chat
   ↓
 AI Work System Plugin
   ↓
-contained and routed Skills
+Orchestrator Skill
+  ├── general orchestration
+  └── when relevant → Model Development Skill
 ```
 
 Individual Skills are not the user-facing invocation surface. The Plugin is an OpenAI deployment, not portable CORE; its manifests, branding, and concrete bindings belong under `distribution/openai/` and its builders. Generated `dist/` outputs are not sources of truth.

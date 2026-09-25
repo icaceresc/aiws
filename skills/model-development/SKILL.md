@@ -1,0 +1,39 @@
+---
+name: model-development
+description: Develop, evaluate, or operationalize predictive models and data experiments with CRISP-DM while preserving decision-first problem definition, leakage-safe validation, incremental comparison, and defensible evidence. Use for ML, predictive experimentation, and analytical notebooks; not for general software work or source-system semantic dictionaries.
+---
+
+# Model Development
+
+Use CRISP-DM to reach a useful, reproducible, and defensible analytical or predictive result. The model is not the problem: the decision or real-world use it supports is.
+
+## Ownership and scope
+
+This Skill is a specialist methodology overlay. It does not own finite mission planning, project-control structure, Worker delegation, general repository development, Human gates, or global verification. In AIWS, inherit those from the canonical Orchestrator and use this Skill for the model-development decisions inside that coordination.
+
+Do not prescribe an algorithm, framework, metric bundle, split strategy, or experiment-tracking system by default. Repository-owned tooling and data conventions remain authoritative.
+
+## CRISP-DM lifecycle
+
+Treat the six phases as an iterative reasoning structure, not a rigid waterfall and not automatically six project-plan phases. A concrete mission may combine, revisit, or omit work when evidence and scope justify it; the canonical planning owner defines the finite plan.
+
+1. **Business Understanding** — define the supported decision or use, population, observation unit, target when applicable, prediction horizon and moment when applicable, feature availability, error costs, and usefulness criteria before selecting a model.
+2. **Data Understanding** — inspect the real data structure, coverage, target observability, time/entity structure, decision-relevant quality, drift, duplicates, and evidence needed for later methodological choices.
+3. **Data Preparation** — prepare data within the adopted validation boundary; do not let transformations learn from held-out information or silently encode an unadopted problem definition.
+4. **Modeling** — establish a defensible baseline, then test one interpretable material change at a time and require complexity to buy material value.
+5. **Evaluation** — use a validation design that represents expected use, metrics tied to the decision and error costs, an honest final test, and decision-relevant error and robustness analysis.
+6. **Deployment** — put the analytical result into useful, reproducible operational or decision use with sufficient provenance, traceability, stability, and explanation.
+
+Read [the CRISP-DM lifecycle](references/crisp-dm-lifecycle.md) when defining or executing phase-specific work. Read [validation and leakage](references/validation-and-leakage.md) before adopting a split, learning preprocessing, trusting metrics, using a final test, or deciding how to test model-adjacent software. Read [experimentation and evidence](references/experimentation-and-evidence.md) for guided work, incremental experiments, notebooks, reproducibility, proportional verification, and defensibility.
+
+## Always-on methodological gates
+
+- **Problem before model.** When evidence cannot resolve the problem definition, target, population, observation unit, prediction horizon, or prediction moment, obtain Human/Orchestrator adoption. A Worker must not choose them for technical convenience. Before that gate, the first bounded task may gather read-only evidence, but must not perform material cleaning, splitting, feature engineering, baseline implementation, training, or tuning that assumes an answer.
+- **Validation before learning.** A material split or validation design requires Human/Orchestrator methodological adoption before implementation. A Worker may inspect and compare alternatives first, but must not make a provisional choice that becomes adopted by inertia.
+- **Bound work at unresolved gates.** During exploration, advance through the smallest logical unit useful to Human understanding and end a Job Packet before the next known unresolved methodological gate. Stop conditions do not repair an over-broad packet. Human adoption is not replaced by Worker confidence; autonomy may grow as the methodology stabilizes.
+- **Baseline before complexity.** Define a defensible comparator before adding unnecessary complexity. When baseline definition materially shapes the claim, treat it as a gate. A sufficiently useful baseline is a valid result.
+- **Explain before adoption.** Preserve enough evidence for every material methodological decision to distinguish measured fact, inference, and decision, and to explain alternatives, assumptions, validity effects, and provenance. A result that cannot be explained cannot be adopted.
+
+## Two meanings of Deployment
+
+**CRISP-DM Deployment** means placing an analytical or model result into useful, reproducible operational or decision use. **AIWS Deployment** means adapting or packaging AIWS for an environment, runtime, interface, or distribution. They are unrelated concepts that share a word; never use one as authority for the other.

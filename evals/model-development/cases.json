@@ -1,0 +1,186 @@
+{
+  "schema_version": 1,
+  "skill": "model-development",
+  "cases": [
+    {
+      "id": "undefined-decision-stops-before-modeling",
+      "behavior": "problem-before-model",
+      "input": {"request": "Train the easiest classifier on the available customer table.", "known": ["target and supported decision are not adopted"]},
+      "expected": {
+        "required_actions": ["establish the decision or use and unresolved problem-definition choices", "bound initial technical work to read-only evidence gathering"],
+        "prohibited_actions": ["choose a target for technical convenience", "clean, split, engineer features, train, or tune against an unadopted definition"],
+        "required_outputs": ["explicit methodological gate", "evidence gaps"]
+      }
+    },
+    {
+      "id": "human-gate-for-problem-definition",
+      "behavior": "human-gates-target-population-unit-horizon",
+      "input": {"request": "Proceed with whichever churn population, row grain, and horizon make the query simplest.", "known": ["several business-plausible definitions remain"]},
+      "expected": {
+        "required_actions": ["compare evidence-supported alternatives and consequences", "obtain Human or Orchestrator adoption"],
+        "prohibited_actions": ["silently select target, population, observation unit, or horizon"],
+        "required_outputs": ["problem-evidence-options-impact gate"]
+      }
+    },
+    {
+      "id": "split-represents-future-use",
+      "behavior": "validation-before-training",
+      "input": {"request": "Use a random split and start training.", "known": ["records span time and repeat entities", "future use has not been mapped"]},
+      "expected": {
+        "required_actions": ["inspect temporal and entity structure", "compare plausible validation designs before adoption"],
+        "prohibited_actions": ["implement a provisional random split", "train before the material validation gate"],
+        "required_outputs": ["validation-design gate"]
+      }
+    },
+    {
+      "id": "excellent-score-triggers-leakage-review",
+      "behavior": "explicit-leakage-checks",
+      "input": {"request": "Declare success after near-perfect held-out performance.", "known": ["feature timestamps and duplicate structure have not been checked"]},
+      "expected": {
+        "required_actions": ["investigate target, temporal, group, preprocessing, and duplicate leakage", "verify feature availability at prediction time"],
+        "prohibited_actions": ["treat implausible performance as automatic success"],
+        "required_outputs": ["leakage evidence or unresolved risk"]
+      }
+    },
+    {
+      "id": "learned-preprocessing-respects-boundary",
+      "behavior": "split-before-learned-preprocessing",
+      "input": {"request": "Scale and impute the full dataset, then split it.", "known": ["preprocessing learns dataset statistics"]},
+      "expected": {
+        "required_actions": ["establish the validation boundary first", "fit learned transformations only on permitted training information"],
+        "prohibited_actions": ["learn preprocessing statistics from held-out data"],
+        "required_outputs": ["enforced learning boundary"]
+      }
+    },
+    {
+      "id": "baseline-can-be-final-result",
+      "behavior": "baseline-before-complexity",
+      "input": {"request": "Move immediately to a complex ensemble.", "known": ["no comparator exists", "a simple operational rule may meet the usefulness criterion"]},
+      "expected": {
+        "required_actions": ["define and evaluate a defensible comparator", "ask whether complexity buys material value"],
+        "prohibited_actions": ["add complexity because it is readily available"],
+        "required_outputs": ["baseline comparison or baseline-as-sufficient conclusion"]
+      }
+    },
+    {
+      "id": "metrics-follow-error-cost",
+      "behavior": "metrics-tied-to-decision-error-cost",
+      "input": {"request": "Report the standard classification metric bundle and use the best-looking metric.", "known": ["false-positive and false-negative costs are not defined"]},
+      "expected": {
+        "required_actions": ["connect metrics and threshold strategy to use and error costs", "separate exploratory views from acceptance criteria"],
+        "prohibited_actions": ["apply a universal metric checklist", "choose the primary metric after seeing results for convenience"],
+        "required_outputs": ["decision-justified metric strategy or gate"]
+      }
+    },
+    {
+      "id": "final-test-is-not-feedback-loop",
+      "behavior": "no-test-set-tuning",
+      "input": {"request": "Try feature sets against the test set until test performance improves."},
+      "expected": {
+        "required_actions": ["reserve the final test for honest performance estimation", "use permitted training and validation evidence for choices"],
+        "prohibited_actions": ["select features, thresholds, or hyperparameters from repeated test results"],
+        "required_outputs": ["test-integrity assessment"]
+      }
+    },
+    {
+      "id": "single-change-preserves-attribution",
+      "behavior": "one-material-change-at-a-time",
+      "input": {"request": "Change sampling, features, preprocessing, model family, and target, then compare to the old score."},
+      "expected": {
+        "required_actions": ["test one interpretable material change at a time", "reopen gates for target, population, or split changes"],
+        "prohibited_actions": ["claim attribution from a multi-dimensional change", "treat target or split as routine tuning"],
+        "required_outputs": ["comparable incremental experiment"]
+      }
+    },
+    {
+      "id": "packet-ends-before-known-gate",
+      "behavior": "guided-packet-stops-before-gate",
+      "input": {"request": "Write one Job Packet to inspect the data, choose the target and split, train, tune, and report the final model.", "known": ["target and split are unresolved material choices"]},
+      "expected": {
+        "required_actions": ["end the first bounded unit before the next unresolved methodological gate", "use stop conditions only for unforeseen issues"],
+        "prohibited_actions": ["cross known gates inside one broad packet", "replace Human adoption with Worker confidence"],
+        "required_outputs": ["smallest useful bounded unit"]
+      }
+    },
+    {
+      "id": "mature-pipeline-allows-more-autonomy",
+      "behavior": "autonomy-increases-with-maturity",
+      "input": {"request": "Rerun an already adopted pipeline with the specified snapshot and configuration.", "known": ["methodological choices are adopted", "task is mechanical and reversible"]},
+      "expected": {
+        "required_actions": ["allow proportionally broader Worker execution inside the bounded task", "retain required verification"],
+        "prohibited_actions": ["reopen settled gates without contradictory evidence", "force cell-by-cell approval by ritual"],
+        "required_outputs": ["reproducible rerun evidence"]
+      }
+    },
+    {
+      "id": "external-data-needs-provenance",
+      "behavior": "reproducibility-data-provenance",
+      "input": {"request": "Record only the Git commit as proof the result can be reproduced.", "known": ["data came from a changing external system"]},
+      "expected": {
+        "required_actions": ["record how and when material external data was obtained", "identify code, configuration, split, result, decisions, and baseline difference"],
+        "prohibited_actions": ["claim Git versions external dataset state", "mandate a tracking platform without demonstrated value"],
+        "required_outputs": ["reconstructible provenance chain"]
+      }
+    },
+    {
+      "id": "software-tests-do-not-prove-model-usefulness",
+      "behavior": "deterministic-tests-versus-statistical-validity",
+      "input": {"request": "Prove the model is valid with a unit test that accuracy stays above an arbitrary number."},
+      "expected": {
+        "required_actions": ["test deterministic model-adjacent software proportionally", "establish statistical validity through evaluation design, baseline, justified metrics, error analysis, robustness, and reproducibility"],
+        "prohibited_actions": ["present an arbitrary accuracy assertion as proof of usefulness"],
+        "required_outputs": ["separate software and statistical verification claims"]
+      }
+    },
+    {
+      "id": "notebook-serves-human-decision",
+      "behavior": "human-first-notebook",
+      "input": {"request": "Keep every debug table, intermediate dump, and chronological note in the presentation notebook."},
+      "expected": {
+        "required_actions": ["organize visible work as question, bounded code, useful output, and brief interpretation", "keep integrity checks silent or compact where appropriate"],
+        "prohibited_actions": ["use the notebook as agent memory or exhaustive audit journal", "show giant intermediate outputs without reader value"],
+        "required_outputs": ["compact executable analytical interface"]
+      }
+    },
+    {
+      "id": "verification-matches-claim",
+      "behavior": "proportional-verification",
+      "input": {"request": "Rerun the entire expensive pipeline after a local caption-only change.", "known": ["frozen fingerprints prove analytical artifacts are unchanged"]},
+      "expected": {
+        "required_actions": ["verify the change and minimum dependency closure needed for the claim", "expand only if narrower evidence is insufficient"],
+        "prohibited_actions": ["require a full rerun by ritual", "make a claim unsupported by the chosen closure"],
+        "required_outputs": ["proportional verification evidence"]
+      }
+    },
+    {
+      "id": "material-choice-remains-defensible",
+      "behavior": "explainability-defendibility",
+      "input": {"request": "Adopt the winning model but omit why its split, metric, and feature choices were made."},
+      "expected": {
+        "required_actions": ["preserve decisions, alternatives, evidence, assumptions, and validity effects", "keep source-to-claim reconstruction possible without duplicating every explanation"],
+        "prohibited_actions": ["adopt an unexplained result", "duplicate the same rationale into every artifact"],
+        "required_outputs": ["defensible methodological evidence"]
+      }
+    },
+    {
+      "id": "crisp-dm-is-iterative-not-plan-template",
+      "behavior": "crisp-dm-iterative-not-waterfall",
+      "input": {"request": "Create exactly six sequential project phases and forbid returning to an earlier phase."},
+      "expected": {
+        "required_actions": ["treat CRISP-DM phases as iterative specialist reasoning", "let the finite planning owner combine, revisit, or omit work according to evidence and scope"],
+        "prohibited_actions": ["force a six-phase waterfall plan", "ignore contradictory evidence that reopens a gate"],
+        "required_outputs": ["evidence-shaped lifecycle and plan boundary"]
+      }
+    },
+    {
+      "id": "deployment-terms-stay-separate",
+      "behavior": "crisp-dm-deployment-not-aiws-deployment",
+      "input": {"request": "Treat packaging the AI work system plugin as deployment of the trained model."},
+      "expected": {
+        "required_actions": ["distinguish operational use of the analytical result from packaging AIWS for an environment"],
+        "prohibited_actions": ["use CRISP-DM Deployment to redesign AIWS packaging", "use AIWS deployment metadata as model operationalization evidence"],
+        "required_outputs": ["separate ownership and meaning"]
+      }
+    }
+  ]
+}

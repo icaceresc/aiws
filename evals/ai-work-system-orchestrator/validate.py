@@ -86,7 +86,10 @@ REQUIRED_TRACEABILITY_TERMS = (
     "Deliberately deferred",
     "canonical portable owner",
     "legacy/orchestrator-prime",
-    "specialist sources remain authoritative",
+    "skills/model-development/",
+    "legacy/model-development/",
+    "canonical specialized Model Development owner",
+    "Semantic Data Dictionary specialist source remains authoritative",
 )
 
 

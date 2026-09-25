@@ -1,6 +1,6 @@
-# Source-to-Candidate Traceability
+# Historical Source-to-Canonical Traceability
 
-`skills/ai-work-system-orchestrator/` is the canonical portable owner for general Orchestrator behavior. This matrix retains historical protocol mappings as migration provenance; it does not make legacy sources authoritative. Model Development and Semantic Data Dictionary remain authoritative specialist sources until their separate adoption gates.
+`skills/ai-work-system-orchestrator/` is the canonical portable owner for general Orchestrator behavior. This matrix retains historical protocol mappings as migration provenance; it does not make legacy sources authoritative. `skills/model-development/` is the canonical specialized Model Development owner. The Semantic Data Dictionary specialist source remains authoritative until its separate adoption gate.
 
 ## Canonical general Orchestrator ownership
 
@@ -34,11 +34,16 @@
 | Repository-owned executable tooling; `uv` for adopted/new Python workflows; conditional Docker; real Job Packet commands | `references/development-and-model-work.md` Repository-owned executable tooling | Human-approved methodology refinement; no project tooling change or deployment abstraction |
 | Human-defensible explanation, semantic diff review, report skipped checks, authorized merge/rollback | `references/development-and-model-work.md` Minimum implementation and verification | Preserved from `development_protocol.md` §§10–11 |
 
+## Adopted specialist routing
+
+| Historical material | Canonical owner | Treatment |
+|---|---|---|
+| `model_development_protocol.md` including the former model overlay in the Orchestrator reference | `skills/model-development/` using CRISP-DM | Canonically adopted after independent verification; historical source preserved under `legacy/model-development/`; general development routes to the specialist without duplicating it |
+
 ## Deferred and non-transfer material
 
 | Current protocol / material | Intended future owner | Treatment in this transfer |
 |---|---|---|
-| `model_development_protocol.md` including the former model overlay in the Orchestrator reference | Specialized Model Development Skill using CRISP-DM | Deliberately deferred; source protocol remains authoritative and the general development reference now routes out of model methodology |
 | `semantic_data_dictionary_protocol.md` | Specialized Semantic Data Dictionary Skill | Deliberately deferred; existing candidate and source remain unchanged |
 | GPT-specific UI, configuration, account behavior, preview mechanics, and product-specific terminology from `gpt_design_protocol.md` | Legacy or OpenAI Deployment when separately justified | Explicit non-transfer; no portable GPT-specific protocol or Skill created |
 | Environment adapters, native tools, provider bindings, manifests, branding, and package mechanics | Deployment | Explicit non-transfer; portable references contain no deployment binding |
@@ -47,4 +52,4 @@
 
 ## Authority status
 
-This traceability matrix records the completed adoption: the portable Skill is the canonical owner of Planning, Worker Delegation, Development, and reusable orchestration principles. Historical sources are non-authoritative under `legacy/orchestrator-prime/`; `worker/worker_core.md` remains canonical for Worker-side behavior. Only the Model Development and Semantic Data Dictionary specialist sources remain authoritative in `orchestrator/knowledge/`.
+This traceability matrix records the completed general Orchestrator and Model Development adoptions: the Orchestrator Skill owns Planning, Worker Delegation, Development, and reusable orchestration principles; the Model Development Skill owns the CRISP-DM specialist methodology. Historical sources are non-authoritative under `legacy/orchestrator-prime/` and `legacy/model-development/`; `worker/worker_core.md` remains canonical for Worker-side behavior. Only the Semantic Data Dictionary specialist source remains authoritative in `orchestrator/knowledge/`.

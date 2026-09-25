@@ -2,7 +2,7 @@
 
 ## Scope and workflow
 
-This reference governs portable development workflow for maintained repositories. It does not prescribe a stack, framework, tool, or configuration, and it does not own model methodology. Route models, experiments, and notebooks to the specialized Model Development owner when adopted.
+This reference governs portable development workflow for maintained repositories. It does not prescribe a stack, framework, tool, or configuration, and it does not own model methodology. Route models, predictive experiments, data experiments, and analytical notebooks to the canonical Model Development Skill; retain general development discipline here.
 
 Use this reasoning sequence proportionally: Intent → Understand → Specify → Baseline → Isolate → define a failing check or other evidence → implement the minimum → verify → explain → Human gate when required → merge or rollback → DONE. A trivial change may traverse it in seconds without ceremonial artifacts; a material stage must not be silently skipped.
 

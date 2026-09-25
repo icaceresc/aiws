@@ -14,7 +14,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PORTABLE_MANIFEST = ROOT / "distribution" / "agent-plugin" / "plugin.json"
 LOGO_SOURCE = ROOT / "assets" / "logo.png"
-SKILL_SOURCE = ROOT / "skills" / "ai-work-system-orchestrator"
+SKILL_NAMES = (
+    "ai-work-system-orchestrator",
+    "model-development",
+)
 DIST_ROOT = ROOT / "dist" / "openai"
 PACKAGE = DIST_ROOT / "ai-work-system"
 ARCHIVE = DIST_ROOT / "ai-work-system.zip"
@@ -24,7 +27,6 @@ MAX_LOGO_BYTES = 5 * 1024 * 1024
 MIN_DIMENSION = 48
 MAX_DIMENSION = 4096
 LOGO_DESTINATION = Path("assets/logo.png")
-SKILL_DESTINATION = Path("skills/ai-work-system-orchestrator")
 
 OPENAI_INTERFACE = {
     "displayName": "AI Work System",
@@ -161,17 +163,21 @@ def validate_openai_manifest(data: bytes, portable_manifest: dict[str, object]) 
 
 
 def source_files() -> list[tuple[Path, Path]]:
-    require_regular_file(SKILL_SOURCE / "SKILL.md", "Orchestrator Skill")
-    references = SKILL_SOURCE / "references"
-    if not references.is_dir() or references.is_symlink():
-        fail("Orchestrator Skill references directory must be a real directory")
+    planned = [(LOGO_SOURCE, LOGO_DESTINATION)]
+    for skill_name in SKILL_NAMES:
+        skill_source = ROOT / "skills" / skill_name
+        skill_destination = Path("skills") / skill_name
+        require_regular_file(skill_source / "SKILL.md", f"{skill_name} Skill")
+        references = skill_source / "references"
+        if not references.is_dir() or references.is_symlink():
+            fail(f"{skill_name} Skill references directory must be a real directory")
 
-    planned = [(LOGO_SOURCE, LOGO_DESTINATION), (SKILL_SOURCE / "SKILL.md", SKILL_DESTINATION / "SKILL.md")]
-    for source in sorted(references.rglob("*")):
-        if source.is_symlink():
-            fail(f"symlinked Skill reference is not allowed: {source.relative_to(ROOT)}")
-        if source.is_file():
-            planned.append((source, SKILL_DESTINATION / source.relative_to(SKILL_SOURCE)))
+        planned.append((skill_source / "SKILL.md", skill_destination / "SKILL.md"))
+        for source in sorted(references.rglob("*")):
+            if source.is_symlink():
+                fail(f"symlinked Skill reference is not allowed: {source.relative_to(ROOT)}")
+            if source.is_file():
+                planned.append((source, skill_destination / source.relative_to(skill_source)))
 
     for source, destination in planned:
         require_regular_file(source, "allowlisted source")

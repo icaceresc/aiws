@@ -59,8 +59,8 @@ El CORE define reglas y contratos portables. Cada deployment conecta las capabil
 
 ## Estado actual y North Star
 
-**Implemented today:** roles Human/Orchestrator/Worker, the canonical portable Orchestrator Skill for general behavior, Worker Core, per-repository project control, deployment adapter pattern, and evidence-based work.
+**Implemented today:** roles Human/Orchestrator/Worker, the canonical portable Orchestrator Skill for general behavior, the canonical CRISP-DM Model Development Skill, Worker Core, per-repository project control, deployment adapter pattern, and evidence-based work. The Semantic Data Dictionary exists as a specialized candidate pending its own canonical-adoption gate.
 
 **North Star / evolving primitives:** additional specialized Skills, logical capabilities/resources, automated evals, and MCP bindings.
 
-The AI Work System Plugin is an OpenAI deployment and invocation surface: it contains and routes Skills, but is not CORE. This North Star does not claim that a formal capability registry, MCP server, generic eval framework, or automatic deployment bootstrap already exists.
+The AI Work System Plugin is an OpenAI deployment and invocation surface: it contains the Orchestrator and Model Development Skills, routes specialist model work through the Orchestrator, and is not CORE. This North Star does not claim that a formal capability registry, MCP server, generic eval framework, or automatic deployment bootstrap already exists.

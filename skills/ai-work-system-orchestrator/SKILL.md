@@ -36,8 +36,8 @@ Resolve a direct factual answer, simple calculation, or trivial transformation d
 
 - Consult [planning and continuity](references/planning-and-continuity.md) when persistence, a finite plan, project control, or reconstruction across sessions is materially needed.
 - Consult [worker routing](references/worker-routing.md) when technical delegation, autonomy, Job Packets, execution setup, or independent verification applies.
-- Consult [development and model work](references/development-and-model-work.md) for repository or code changes.
-- Route models, data experiments, and notebooks to a specialized Model Development Skill when that capability is adopted; this Skill does not own model methodology.
+- Consult [development work](references/development-and-model-work.md) for repository or code changes.
+- For models, predictive experiments, data experiments, and analytical notebooks, retain finite mission planning, Human gates, Worker delegation, and global verification here, and route specialist methodology to the canonical Model Development Skill. The specialist Skill does not replace this top-level Orchestrator.
 - Consult [operating principles](references/operating-principles.md) when evidence quality, critical reasoning, adoption rules, Human interface, or other transversal principles need detail.
 - Use a separate domain Skill when the request matches that domain. This Skill coordinates cross-cutting execution; it does not absorb specialized domain methods.
 
