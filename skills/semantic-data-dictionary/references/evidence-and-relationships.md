@@ -17,7 +17,15 @@ Publish only useful, defensible connections:
 - `CONTEXT`: demonstrates shared operating context without identifying a related row.
 - `VALUE_PROPAGATION`: a copied, calculated, or propagated value. Do not render it as a relationship view by default.
 
-Candidate evidence can be curated domain knowledge, an explicit reconstructed join predicate, read-then-write key propagation, shared identifier generation without reassignment, or a real declared constraint.
+Evidence sources use this canonical vocabulary:
+
+- `CURATED`: a relation added by a human with valid domain knowledge.
+- `SQL_JOIN`: an explicit, correctly reconstructed join predicate.
+- `READ_THEN_INSERT`: a key read from one object and written into another.
+- `SHARED_GENERATION`: the same generated identifier assigned to both objects without reassignment.
+- a real declared constraint, when one exists.
+
+Do not invent additional evidence-source categories beyond this list unless the source protocol requires one.
 
 Apply these hard rules:
 
@@ -52,4 +60,4 @@ Valid human curation has highest ownership priority. Demonstrated automatic evid
 
 ## Common failures to prevent
 
-Do not mix semantic axes, preserve obsolete duplicate content after its unique knowledge has been audited, classify for a downstream convenience label, use lineage as a join, invent cardinality, treat uncertainty as failure, confuse source semantics with the target analytical model, create needless ownership sidecars, reorganize paths without comprehension value, or publish before understanding affected consumers.
+Do not mix semantic axes, preserve obsolete duplicate content after its unique knowledge has been audited, assign a semantic classification merely because a downstream consumer treats it as a convenient label, use lineage as a join, invent cardinality, treat uncertainty as failure, confuse source semantics with the target analytical model, create needless ownership sidecars, reorganize paths without comprehension value, or publish before understanding affected consumers.

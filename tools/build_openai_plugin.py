@@ -17,6 +17,7 @@ LOGO_SOURCE = ROOT / "assets" / "logo.png"
 SKILL_NAMES = (
     "ai-work-system-orchestrator",
     "model-development",
+    "semantic-data-dictionary",
 )
 DIST_ROOT = ROOT / "dist" / "openai"
 PACKAGE = DIST_ROOT / "ai-work-system"
@@ -43,7 +44,6 @@ FORBIDDEN_PATH_MARKERS = (
     "/worker/",
     "/secrets/",
     "/deployment/",
-    "/semantic-data-dictionary/",
 )
 
 

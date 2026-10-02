@@ -83,13 +83,13 @@ REQUIRED_TRACEABILITY_TERMS = (
     "semantic_data_dictionary_protocol.md",
     "worker/worker_core.md",
     "Repository-owned executable tooling",
-    "Deliberately deferred",
     "canonical portable owner",
     "legacy/orchestrator-prime",
     "skills/model-development/",
     "legacy/model-development/",
     "canonical specialized Model Development owner",
-    "Semantic Data Dictionary specialist source remains authoritative",
+    "skills/semantic-data-dictionary/",
+    "canonical specialized Semantic Data Dictionary owner",
 )
 
 

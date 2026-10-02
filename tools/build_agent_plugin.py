@@ -15,6 +15,7 @@ ARCHIVE = DIST / "ai-work-system.zip"
 MANIFEST = ROOT / "distribution" / "agent-plugin" / "plugin.json"
 SKILLS = (
     "ai-work-system-orchestrator",
+    "model-development",
     "semantic-data-dictionary",
 )
 FORBIDDEN_PATH_MARKERS = (

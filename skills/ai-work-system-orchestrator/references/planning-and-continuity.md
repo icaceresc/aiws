@@ -45,4 +45,6 @@ DONE terminates the mission. Mark the plan completed and return the context to `
 
 Use execution evidence for micro-progress; update the owner plan at meaningful phase closure with the completed phase, reached gate, and next task. New evidence that materially invalidates the mission requires a gate before rewriting it.
 
+When moving to a new session, project control remains the durable source: update the plan only when these rules require it, never merely to hand off. If transient mid-phase state needed to resume belongs in neither `context.md` nor the plan, give a short handoff containing only that residual state. The new session reconstructs as above first; the handoff only supplements it and never becomes a source of truth.
+
 The active plan is authoritative for its mission’s mutable scope and progress, not for stable system rules or other missions. If project control contradicts a stable owner, report the conflict rather than silently treating the context or plan as higher authority.

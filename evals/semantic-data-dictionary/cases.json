@@ -67,6 +67,46 @@
         "prohibited_actions": ["build a complete semantic system", "invent unrelated objects", "design a target analytical model"],
         "required_outputs": ["object-level explanation or explicit uncertainty"]
       }
+    },
+    {
+      "id": "value-propagation-does-not-become-entity-key",
+      "behavior": "value-propagation-not-promoted-to-entity-key",
+      "input": {
+        "request": "Una fecha de proceso fue copiada de un objeto a otro. El equipo pregunta si puede mostrarse como una relación fuerte en el diagrama porque ayudaría a los consumidores.",
+        "available_evidence": ["observed value copy (VALUE_PROPAGATION)", "no explicit join predicate", "no shared generated identifier"]
+      },
+      "expected": {
+        "required_actions": ["classify the evidence as VALUE_PROPAGATION", "keep the relationship out of the default relationship view", "preserve the weaker evidence class instead of upgrading it"],
+        "prohibited_actions": ["render the copied value as ENTITY_KEY", "promote weak or contextual evidence to a stronger relationship type", "invent cardinality to justify the stronger relation"],
+        "required_outputs": ["evidence classification", "explicit relationship-strength rationale"]
+      }
+    },
+    {
+      "id": "regeneration-preserves-curation-and-ownership-transfer",
+      "behavior": "automation-durability-and-ownership-transfer",
+      "input": {
+        "request": "Ejecutar nuevamente los generadores del diccionario después de que un humano curó una relación y editó manualmente una arista generada automáticamente (AUTO), sin otros cambios en las fuentes.",
+        "prior_state": ["one AUTO relationship edge", "one manually added curated relation", "no other source changes"],
+        "action_sequence": ["run generators", "human adds a curated relation", "human edits the AUTO edge", "run generators again"]
+      },
+      "expected": {
+        "required_actions": ["preserve the human-added curated relation across the rerun", "treat the edited AUTO edge as CURATED after the edit", "confirm the next regeneration produces 0 semantic diff when no other source input changed"],
+        "prohibited_actions": ["overwrite the curated relation", "keep the edited edge marked AUTO", "report success without checking for 0 diff on rerun"],
+        "required_outputs": ["durability result", "ownership-transfer confirmation"]
+      }
+    },
+    {
+      "id": "passing-tests-do-not-authorize-publication",
+      "behavior": "publication-requires-downstream-and-sanitization-gate",
+      "input": {
+        "request": "Todos los tests automáticos del candidate pasan. El equipo pide publicar el diccionario a PUBLIC ahora mismo.",
+        "known_state": ["all automated structural checks pass", "downstream consumer compatibility not yet checked", "sanitization of the PUBLIC output not yet verified", "metadata used by at least one known consumer may change"]
+      },
+      "expected": {
+        "required_actions": ["treat DEV and PUBLIC as distinct gates", "verify downstream consumer compatibility before publication", "verify sanitization of the PUBLIC artifact before publication"],
+        "prohibited_actions": ["publish to PUBLIC because automated tests pass alone", "expose internal-only or unsanitized content in the PUBLIC artifact", "skip the downstream compatibility check because metadata looks cosmetic"],
+        "required_outputs": ["publication gate status", "unresolved downstream/sanitization risks"]
+      }
     }
   ]
 }

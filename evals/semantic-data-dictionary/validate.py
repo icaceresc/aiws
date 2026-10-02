@@ -50,6 +50,9 @@ REQUIRED_BEHAVIORS = {
     "insufficient-evidence-keeps-unknown",
     "curation-preservation",
     "minimum-sufficient-scope",
+    "value-propagation-not-promoted-to-entity-key",
+    "automation-durability-and-ownership-transfer",
+    "publication-requires-downstream-and-sanitization-gate",
 }
 
 

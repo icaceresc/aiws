@@ -29,7 +29,7 @@ Preserve valid human curation and detect mechanically invalid curation for revie
 4. Reconstruct only evidence-backed relationships. Classify their strength and keep value propagation separate from a usable join; apply [the evidence and relationship rules](references/evidence-and-relationships.md).
 5. Produce a candidate with a navigable global map, canonical object pages, one interpretive guide, and explicit relationship views. Keep each item of durable knowledge with one owner.
 6. Run semantic coherence, preservation, navigation, automation, consumer-compatibility, and human-comprehension gates. Apply [the automation and validation reference](references/automation-and-validation.md) when generation or regeneration is in scope.
-7. Hand the candidate to the applicable project change-control, review, adoption, and distribution owners. This Skill defines the domain gates; it does not replace those cross-cutting processes.
+7. Move the candidate through this Skill's own DEV → human review → downstream compatibility/sanitization → PUBLIC gate (see [automation and validation](references/automation-and-validation.md)), then hand it to the applicable project change-control and deployment owners for generic version-control and release mechanics. This Skill owns the domain-specific publication gates; it does not replace those cross-cutting mechanics.
 
 ## Salidas
 

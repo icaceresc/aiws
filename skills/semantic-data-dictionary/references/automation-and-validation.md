@@ -6,6 +6,32 @@ Keep editable dictionary knowledge distinct from derived navigation. A page gene
 
 A global-map generator must be deterministic, idempotent, and safe for internal links. A relationship generator needs a no-write preview, repeatable apply behavior, durable curated content, invalid-curated detection, and invisible provenance when it creates edges.
 
+## Cosmetic metadata as a downstream contract
+
+Metadata, headings, or structure that looks cosmetic to a human reviewer may be a functional contract for a downstream consumer that parses it. Do not rename, remove, or restructure such elements casually. When a change to structure or metadata is material, inspect the actual consumers before making it, and confirm that semantic cleanup does not silently break downstream compatibility. This is distinct from editorial cleanup of genuinely redundant content once its unique knowledge has been audited away.
+
+## Publication lifecycle ownership (DEV and PUBLIC)
+
+This Skill owns the domain-specific publication lifecycle of a semantic data dictionary. DEV and PUBLIC are distinct semantic and publication gates, not the same state under two names.
+
+The specialist topology, where it exists:
+
+```text
+DEV candidate
+  → Human review
+    → downstream compatibility and sanitization gate
+      → PUBLIC
+```
+
+Apply the following rules within that topology:
+
+- a PUBLIC artifact must be intentionally sanitized before distribution; internal-only references, project state, secrets, and scratch content must not reach it;
+- downstream consumers must be checked against the real candidate before publication, not assumed compatible;
+- a passing automated or structural check is evidence for the DEV gate; it does not by itself authorize crossing the downstream compatibility/sanitization gate into PUBLIC;
+- apparently cosmetic metadata, headings, or structure may be a functional contract for a downstream consumer (see above); changing it before publication is a downstream-compatibility concern, not a purely editorial one.
+
+This lifecycle is a specialist methodology constraint, not a mandatory phase sequence imposed on every mission. Generic version-control mechanics, environment-promotion mechanics, and deployment/change-control authorization remain owned by the applicable development and change-control owners; this Skill does not duplicate or replace them.
+
 ## Durability after finalization
 
 Do not consider preservation proven merely because it works while the candidate still points to its earlier baseline. Test explicitly in a temporary copy, after finalizing the candidate, in this order:
@@ -31,7 +57,7 @@ PASS requires every preservation and ownership check above to succeed and the fi
 6. Check vocabulary validity, exclusivity of analytical unknowns, plausible role/temporal/profile/grain coherence, and representative contradictions.
 7. Prove automation durability when automation is used.
 8. Have a domain-informed reviewer inspect the map, an entity, a reference object, an event, a snapshot, an unknown case, and the guide. The question is whether each can be understood quickly and defensibly.
-9. Before any adoption or external distribution, verify relevant consumers, restricted-output sanitization, the real target output, and a recoverable prior version. Follow the applicable project owners for change control and distribution execution.
+9. Before any adoption or external distribution, apply this Skill's own DEV/PUBLIC gate: verify relevant consumers, restricted-output sanitization, the real target output, and a recoverable prior version. Follow the applicable project owners only for the generic version-control and distribution execution mechanics, not for the domain-specific gate itself.
 
 ## Validation matrix
 

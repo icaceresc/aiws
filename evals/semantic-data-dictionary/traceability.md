@@ -1,6 +1,6 @@
 # Protocol-to-Candidate Traceability
 
-The adopted source remains `orchestrator/knowledge/semantic_data_dictionary_protocol.md`. This matrix records how its material was handled by the candidate; it does not replace the source.
+`skills/semantic-data-dictionary/` is the canonical portable owner. The historical source, `semantic_data_dictionary_protocol.md`, is preserved as non-authoritative Legacy at `legacy/orchestrator-prime/knowledge/semantic_data_dictionary_protocol.md`. This matrix records how its material was carried into the canonical Skill.
 
 | Source concept | Candidate location | Treatment |
 |---|---|---|
@@ -20,7 +20,8 @@ The adopted source remains `orchestrator/knowledge/semantic_data_dictionary_prot
 | Safe page/map/relation automation and durability | `references/automation-and-validation.md` | Preserved — compressed |
 | Construction phases through human review | `SKILL.md` workflow; `references/automation-and-validation.md` | Preserved — compressed |
 | Consumer compatibility, restricted output, recoverable prior state | `SKILL.md` gates; `references/automation-and-validation.md` | Preserved — compressed |
-| Version commands, branch mechanics, release sequencing, rollback commands | Applicable development and publication owners | Excluded — owner: applicable development and publication owners |
+| DEV/PUBLIC as distinct gates; DEV candidate → human review → downstream/sanitization gate → PUBLIC topology; cosmetic metadata as a downstream functional contract | `references/automation-and-validation.md` (“Cosmetic metadata as a downstream contract”, “Publication lifecycle ownership”) | Preserved — specialist-owned by this Skill; not deferred to generic Development |
+| Generic version-control mechanics (branch/tag mechanics, release sequencing execution, rollback commands) | Applicable development and change-control owners | Excluded — owner: applicable development and change-control owners; the domain-specific gate topology itself is owned by this Skill, not by that generic owner |
 | Manual everyday change sequence | Applicable development owner | Excluded — owner: applicable development owner |
 | Anti-patterns | `references/evidence-and-relationships.md`; `references/automation-and-validation.md` | Preserved — compressed |
 | Validation matrix and Definition of Done | `SKILL.md` gates; `references/automation-and-validation.md` | Preserved — compressed |

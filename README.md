@@ -27,8 +27,8 @@ evidence → verification → DONE
 | `skills/ai-work-system-orchestrator/` | Orchestrator | Canonical portable kernel and references for planning, delegation, development, and adoption behavior |
 | `worker/worker_core.md` | Worker | Canonical Worker-side execution behavior |
 | `skills/model-development/` | Model Development | Canonical portable CRISP-DM specialist methodology |
-| `orchestrator/knowledge/semantic_data_dictionary_protocol.md` | Semantic Data Dictionary | Still-authoritative specialist source pending its adoption gate |
-| `legacy/orchestrator-prime/` | Legacy | Non-authoritative historical Orchestrator Prime / Custom GPT sources |
+| `skills/semantic-data-dictionary/` | Semantic Data Dictionary | Canonical portable specialist methodology |
+| `legacy/orchestrator-prime/` | Legacy | Non-authoritative historical Orchestrator Prime / Custom GPT sources, including the former Semantic Data Dictionary protocol |
 | `legacy/model-development/` | Legacy | Non-authoritative historical Model Development protocol |
 
 The old `orchestrator/` general-source paths are compatibility redirects only. They do not define current AIWS behavior.
@@ -40,12 +40,13 @@ CORE
 
 Specialized Skills
 ├── Model Development / CRISP-DM      canonical
-└── Semantic Data Dictionary          pending canonical adoption
+└── Semantic Data Dictionary          canonical
 
 OpenAI Deployment
 └── AI Work System Plugin
     ├── Orchestrator
-    └── Model Development
+    ├── Model Development
+    └── Semantic Data Dictionary
 ```
 
 ## OpenAI deployment
@@ -59,10 +60,11 @@ AI Work System Plugin
   ↓
 Orchestrator Skill
   ├── general orchestration
-  └── when relevant → Model Development Skill
+  ├── when relevant → Model Development Skill
+  └── when relevant → Semantic Data Dictionary Skill
 ```
 
-Individual Skills are not the user-facing invocation surface. The Plugin is an OpenAI deployment, not portable CORE; its manifests, branding, and concrete bindings belong under `distribution/openai/` and its builders. Generated `dist/` outputs are not sources of truth.
+Individual Skills are not the user-facing invocation surface. The Plugin is an OpenAI deployment, not portable CORE; `tools/build_openai_plugin.py` derives it from the portable manifest in `distribution/agent-plugin/` and owns its OpenAI-specific branding. Generated `dist/` outputs are not sources of truth.
 
 ## Worker deployment
 
