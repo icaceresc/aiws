@@ -1,6 +1,6 @@
 ---
 artifact_id: context_ai_work_system
-artifact_version: 11
+artifact_version: 12
 artifact_type: context
 owner: orchestrator_prime
 status: active
@@ -51,10 +51,10 @@ The repository/source-distribution boundary is private by default; this does not
 
 ## 8. Project workspace and Human-UX conventions mission
 
-[Adopt a minimal, portable and dogfooded convention separating durable project state, ephemeral agent work and Human-facing communication; preserve efficient Worker delegation metadata; and leave AIWS ready for use from ChatGPT through its Plugin](plans/project-workspace-and-human-ux-conventions.md) is **active**. Phases 1–2 are complete: the Orchestrator Skill's planning reference now owns the explicit `project/` tracking decision and the optional Git-ignored `scratch/` workspace, its operating principles own Human-first representation and Human- vs agent-facing optimization, and its worker-routing reference owns the Worker/session/model/effort/mode setup that precedes the Job Packet; no new file or owner was introduced. Phase 3 dogfood evidence is gathered (scratch proven ephemeral and deleted, UX and delegation boundary exercised, Plugin readiness inspected, validators passing); the Human gate adopted Git tracking of AIWS's own `project/` for history, rollback, Git transport and cross-machine continuity. Plugin 0.4.0 was clean-built from an emptied `dist/` (import artifact `dist/openai/ai-work-system.zip`, reproducible). Phase 3 remains open until the Human installs it and performs the real Orchestrator delegation dogfood in a new normal ChatGPT conversation.
+[Adopt a minimal, portable and dogfooded convention separating durable project state, ephemeral agent work and Human-facing communication; preserve efficient Worker delegation metadata; and leave AIWS ready for use from ChatGPT through its Plugin](plans/project-workspace-and-human-ux-conventions.md) is **completed**. The Orchestrator Skill's planning reference owns the explicit `project/` tracking decision and the optional Git-ignored `scratch/` workspace, its operating principles own Human-first representation and Human- vs agent-facing optimization, and its worker-routing reference owns the Worker/session/model/effort/mode setup that precedes the Job Packet. AIWS's own `project/` is tracked in Git by Human decision. Plugin 0.4.0 packages the three canonical Skills. Real Orchestrator → Worker delegation through the Plugin was exercised, independent verification passed, and the Orchestrator closed this finite mission with every original DONE criterion satisfied.
 
 ## Reconstruction
 
 Read this context, then its `active_plan` if one is set, then only the named owners needed for the next task; never reconstruct state from chat history.
 
-active_plan: plans/project-workspace-and-human-ux-conventions.md
+active_plan: none
