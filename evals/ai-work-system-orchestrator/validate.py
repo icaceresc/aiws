@@ -32,6 +32,7 @@ REQUIRED_POSITIVE_BEHAVIORS = {
     "material-rescope-gate",
     "repository-development-discipline",
     "repository-owned-tooling",
+    "ephemeral-scratch-promotion",
 }
 REQUIRED_NEGATIVE_BEHAVIORS = {
     "direct-factual-answer",
@@ -47,9 +48,15 @@ REQUIRED_REFERENCE_CONCEPTS = {
         "Q2",
         "re-scope",
         "DONE terminates",
+        "explicit project-level decision",
+        "local-only",
+        "`scratch/`",
+        "only owner",
     ),
     "references/worker-routing.md": (
         "self-contained Job Packet",
+        "precedes the Job Packet",
+        "consciously enables",
         "A0",
         "A1",
         "A2",

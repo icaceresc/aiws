@@ -84,13 +84,14 @@ Each managed repository owns its own project state:
 
 ```text
 <managed-repo>/
-└── project/
-    ├── context.md
-    └── plans/
-        └── <finite-mission>.md
+├── project/                    durable, reconstructive project state
+│   ├── context.md
+│   └── plans/
+│       └── <finite-mission>.md
+└── scratch/                    optional ephemeral agent workspace (Git-ignored by default)
 ```
 
-There is no shared AIWS project state. The convention and reconstruction rules are owned by `skills/ai-work-system-orchestrator/references/planning-and-continuity.md`.
+There is no shared AIWS project state. Whether Git tracks `project/` is a per-project decision. `scratch/` holds only disposable work; anything that acquires durable value moves to its maintained owner. The convention and reconstruction rules are owned by `skills/ai-work-system-orchestrator/references/planning-and-continuity.md`.
 
 ## Architecture
 

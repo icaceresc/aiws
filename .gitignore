@@ -25,9 +25,6 @@ desktop.ini
 tmp/
 scratch/
 
-# Internal project control (this repo's own state, not part of the public product)
-/project/
-
 # Deterministic local package output
 /dist/
 

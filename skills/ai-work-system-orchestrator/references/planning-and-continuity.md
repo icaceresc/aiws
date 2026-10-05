@@ -20,13 +20,15 @@ repo/
         └── <mission>.md
 ```
 
-The repository owns its own `project/` state; there is no shared AIWS project state. Whether a repository tracks that directory is its local versioning decision. Git history, when present, provides recovery for versioned files; frontmatter versions do not create backups.
+The repository owns its own `project/` state; there is no shared AIWS project state. Whether Git tracks that directory is an explicit project-level decision, not an AIWS mandate: when tracked, Git can provide history and recovery, push/pull transport, and cross-machine or shared continuity; when ignored, project control remains repository-owned but is local-only, absent from Git history, and not transported by Git. Frontmatter versions do not create backups in either case.
 
 The canonical paths are `project/context.md` and `project/plans/<mission>.md` inside that repository.
 
 `context.md` is reconstructive, not a diary. It records durable purpose, adopted decisions, architecture/owners, boundaries, source owners, and `active_plan`. Each plan owns one finite mission’s sequence, gates, state, and one next authorized task. Filenames stay stable rather than creating versioned copies.
 
 Source ownership is independent of transport. A Worker may inspect the repository or a Human may provide the files, but a copy or summary does not replace the repository owner. Reconstruct a new session by reading `project/context.md`, its active plan, and then only the owner sources needed by that next task. Never reconstruct authoritative state from chat memory.
+
+`scratch/` is the optional ephemeral workspace beside project control for disposable execution artifacts such as one-off scripts, probes, extracts, debug output, or temporary notes. It is Git-ignored by default in ordinary projects, and nothing gains authority merely by existing there. Nothing whose loss matters may have `scratch/` as its only owner: when temporary work acquires durable value, promote it to its maintained owner outside `scratch/`, and let project control record the resulting decision or state when that matters, not the disposable artifact.
 
 ## Finite missions and admission
 

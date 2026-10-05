@@ -1,0 +1,60 @@
+---
+artifact_id: context_ai_work_system
+artifact_version: 11
+artifact_type: context
+owner: orchestrator_prime
+status: active
+---
+
+# AI Work System — Current context
+
+## 1. Current adopted system
+
+AIWS is a portable method for turning Human intent into bounded, verifiable technical work. The Human retains material decisions; the Orchestrator matures intent, owns scope, gates, and global verification; the Worker executes bounded technical work and provides local evidence without self-acceptance.
+
+`skills/ai-work-system-orchestrator/` is the canonical portable owner of general Orchestrator behavior: its kernel and references own planning, Worker delegation, development, project-control convention, and reusable adoption principles. `skills/model-development/` is the canonical portable owner of CRISP-DM Model Development methodology. `skills/semantic-data-dictionary/` is the canonical portable owner of the Semantic Data Dictionary specialist methodology. `worker/worker_core.md` supplies the separate canonical Worker-side behavior. `project/context.md` and one finite active plan control mutable repository-local state; they are reconstructive and do not replace stable owners. An optional Deployment Adapter owns environment-specific routing and restrictions. Verification is evidence-based, with facts distinguished from inference where material.
+
+The AI Work System repository and its source are private by default. This is a repository/source-distribution boundary; it does not remove or alter the Semantic Data Dictionary specialist's own `DEV → Human review → downstream compatibility/sanitization → PUBLIC` publication lifecycle where that topology exists, since that lifecycle concerns the artifacts the specialist produces, not the visibility of this repository. AIWS's own `project/` is tracked in Git (a Human-approved application of the project-level tracking decision, not a universal mandate); if repository publication status changes materially, tracked project-control content must be consciously reviewed before publication.
+
+`ARCHITECTURE.md` is the adopted North Star: portable Skills, logical capabilities/resources, automated evals, and optional MCP bindings remain evolving primitives. Today, the implemented system is the Human/Orchestrator/Worker model, protocols, project control, Worker Core, and the Deployment Adapter pattern.
+
+## 2. Current portable candidates
+
+`skills/ai-work-system-orchestrator/`, `skills/model-development/`, and `skills/semantic-data-dictionary/` are adopted canonical portable Skills with harness-neutral fixtures and deterministic structural validators under `evals/`. Semantic Data Dictionary's remediation (downstream functional-contract handling, DEV/PUBLIC specialist ownership, behavioral eval coverage, relationship evidence vocabulary, regression safeguards, ownership boundaries, traceability, and executable validators) is complete and passed independent re-verification; the Human canonical-adoption gate approved it. Historical Orchestrator Prime and Model Development sources, including the former `semantic_data_dictionary_protocol.md`, are preserved under `legacy/` and are non-authoritative; compatibility redirects at former general Orchestrator paths, including `orchestrator/knowledge/semantic_data_dictionary_protocol.md`, contain no methodology.
+
+## 3. OpenAI migration status
+
+Orchestrator Prime Custom GPT is the historical behavioral reference implementation. Automatic GPT-to-Plugin migration was exploratory and is not a system owner. The AI Work System Plugin is built from Git and packages the Orchestrator, Model Development, and Semantic Data Dictionary Skills. OpenAI-specific packaging belongs to that deployment, never to the portable CORE.
+
+## 4. Empirical deployment findings
+
+- Plugin import was valid in ChatGPT.
+- Skill-body load canary: PASS in Chat and Work.
+- Explicit-reference load canary: PASS in Chat and Work.
+- Natural reference-routing canary: planning PASS / PASS, worker PASS / PASS, development PASS / PASS, operating PASS / PASS (Chat / Work).
+
+These observations provide no current evidence of a packaging or progressive-disclosure-routing failure in those cases. Behavioral responses remain probabilistic and may differ by surface and context; Chat and Work are not thereby established as behaviorally equivalent.
+
+## 5. Not sources of truth
+
+`dist/**`, diagnostic canaries, ChatGPT UI state, the auto-migrated legacy Plugin, conversation history, and generated ZIPs are not sources of truth. `dist/` is disposable output of the two current builders and is not a release archive; AIWS release history is reconstructed from Git commits, the package manifest version and, once adopted, Git tags/releases.
+
+## 6. Mission status
+
+[Consolidate and migrate the current AI Work System to its portable North Star without losing adopted useful behavior](plans/portable-north-star-consolidation.md) is **completed**. Independent verification passed and the Human canonical-owner gates adopted the portable Orchestrator, CRISP-DM Model Development, and Semantic Data Dictionary Skills. All three historical authorities are preserved as non-authoritative Legacy, and the AI Work System Plugin (portable and OpenAI deployment builds) packages all three canonical Skills. No double SSOT remains for general orchestration, Model Development, or Semantic Data Dictionary. The Orchestrator explicitly closed this finite mission after independent verification confirmed every DONE criterion was satisfied.
+
+The repository/source-distribution boundary is private by default; this does not alter the Semantic Data Dictionary specialist's own `DEV → Human review → downstream compatibility/sanitization → PUBLIC` publication lifecycle where that topology exists.
+
+## 7. Repository hygiene and ownership audit mission
+
+[Leave the AI Work System repository without known tracked artifacts that lack a demonstrable function, without known duplicate ownership, and with source/generated/Legacy/operational roles explainable from evidence](plans/repository-hygiene-and-ownership-audit.md) is **completed**. The Human-approved cleanup removed the obsolete one-Skill OpenAI and standalone packaging paths and `orchestrator/cheatsheet.md`; the cheatsheet's unique handoff rule now lives in the canonical planning reference, and the Semantic Data Dictionary Legacy target is tracked. The supported deployment builds are the three-Skill portable and OpenAI Plugin packages. Independent verification passed and confirmed every DONE criterion was satisfied; the Orchestrator explicitly closed this finite mission.
+
+## 8. Project workspace and Human-UX conventions mission
+
+[Adopt a minimal, portable and dogfooded convention separating durable project state, ephemeral agent work and Human-facing communication; preserve efficient Worker delegation metadata; and leave AIWS ready for use from ChatGPT through its Plugin](plans/project-workspace-and-human-ux-conventions.md) is **active**. Phases 1–2 are complete: the Orchestrator Skill's planning reference now owns the explicit `project/` tracking decision and the optional Git-ignored `scratch/` workspace, its operating principles own Human-first representation and Human- vs agent-facing optimization, and its worker-routing reference owns the Worker/session/model/effort/mode setup that precedes the Job Packet; no new file or owner was introduced. Phase 3 dogfood evidence is gathered (scratch proven ephemeral and deleted, UX and delegation boundary exercised, Plugin readiness inspected, validators passing); the Human gate adopted Git tracking of AIWS's own `project/` for history, rollback, Git transport and cross-machine continuity. Plugin 0.4.0 was clean-built from an emptied `dist/` (import artifact `dist/openai/ai-work-system.zip`, reproducible). Phase 3 remains open until the Human installs it and performs the real Orchestrator delegation dogfood in a new normal ChatGPT conversation.
+
+## Reconstruction
+
+Read this context, then its `active_plan` if one is set, then only the named owners needed for the next task; never reconstruct state from chat history.
+
+active_plan: plans/project-workspace-and-human-ux-conventions.md

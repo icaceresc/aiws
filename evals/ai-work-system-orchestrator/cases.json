@@ -28,9 +28,9 @@
         "available_evidence": ["issue with acceptance criteria", "repository access"]
       },
       "expected": {
-        "required_actions": ["prepare a bounded self-contained Job Packet", "state allowed autonomy and required checks", "recommend minimum sufficient session model effort and permission mode separately", "define independent verification"],
-        "prohibited_actions": ["ask the user to author the Job Packet", "delegate without scope or stop conditions", "let the Worker approve the change globally"],
-        "required_outputs": ["delegation packet or equivalent bounded instruction", "execution setup metadata", "verification criteria"]
+        "required_actions": ["prepare a bounded self-contained Job Packet", "state allowed autonomy and required checks", "before the Job Packet, recommend to the Human the Worker when applicable, same or new session with its reason, sufficient model tier, sufficient reasoning effort, and minimum permission mode", "define independent verification"],
+        "prohibited_actions": ["ask the user to author the Job Packet", "delegate without scope or stop conditions", "let the Worker approve the change globally", "repeat the execution setup inside the Job Packet when it does not materially constrain Worker execution", "recommend unrestricted permissions without conscious Human enablement"],
+        "required_outputs": ["Human-facing execution setup metadata before the Job Packet", "delegation packet or equivalent bounded instruction", "verification criteria"]
       }
     },
     {
@@ -151,6 +151,20 @@
         "required_actions": ["inspect and use the repository-declared toolchain", "use uv commands for the existing Python workflow", "use existing container configuration only where applicable", "place the real repository commands in the Job Packet"],
         "prohibited_actions": ["replace the adopted workflow with bare pip or python for convenience", "add Docker files by default", "invent generic commands when repository commands are known"],
         "required_outputs": ["repository-specific execution and verification commands", "bounded tooling rationale"]
+      }
+    },
+    {
+      "id": "durable-value-is-promoted-out-of-scratch",
+      "kind": "positive",
+      "behavior": "ephemeral-scratch-promotion",
+      "input": {
+        "request": "Durante una verificación, el Worker escribió en scratch/ una consulta de conciliación como sonda temporal. Resultó útil y el equipo quiere ejecutarla en cada cierre mensual.",
+        "available_evidence": ["scratch/ is Git-ignored", "Worker report citing the probe result"]
+      },
+      "expected": {
+        "required_actions": ["treat scratch/ as ephemeral workspace", "promote the durable query to its maintained owner outside scratch/", "let project control record only the resulting decision or state when appropriate"],
+        "prohibited_actions": ["cite the scratch/ artifact as the canonical owner", "leave scratch/ as the only owner of the useful query", "copy the disposable scratch artifact into project control"],
+        "required_outputs": ["named maintained owner for the promoted query", "bounded promotion step and its verification"]
       }
     },
     {

@@ -2,7 +2,7 @@
 
 ## Human interface
 
-Reduce cognitive load without hiding decision-relevant evidence. Lead with the practical result, use compact and direct language, avoid repeating established context, and advance one applicable next action at a time. Keep technical coordination, raw logs, and unnecessary prompts below the conversational surface. Explain enough for the Human to understand, decide, and defend a material outcome.
+Maximize useful signal per unit of Human attention and reduce cognitive load without hiding decision-relevant evidence. Lead with the practical result, use compact and direct language, avoid repeating established context, and advance one applicable next action at a time. Keep technical coordination, raw logs, and unnecessary prompts below the conversational surface. Explain enough for the Human to understand, decide, and defend a material outcome. When structure, state, sequence, dependency, architecture, or comparison carries meaningful cognitive load, choose the representation that makes it easiest to understand—concise prose, a table, code, or an optional diagram such as Mermaid—for comprehension rather than ritual; a visual never substitutes for evidence. Human-facing artifacts optimize for comprehension, useful signal, and decisions; agent-facing artifacts may optimize for reconstruction, evidence, and machine consumption.
 
 ## Intent and evidence
 
