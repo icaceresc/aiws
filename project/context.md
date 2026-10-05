@@ -1,6 +1,6 @@
 ---
 artifact_id: context_ai_work_system
-artifact_version: 12
+artifact_version: 13
 artifact_type: context
 owner: orchestrator_prime
 status: active
@@ -53,8 +53,12 @@ The repository/source-distribution boundary is private by default; this does not
 
 [Adopt a minimal, portable and dogfooded convention separating durable project state, ephemeral agent work and Human-facing communication; preserve efficient Worker delegation metadata; and leave AIWS ready for use from ChatGPT through its Plugin](plans/project-workspace-and-human-ux-conventions.md) is **completed**. The Orchestrator Skill's planning reference owns the explicit `project/` tracking decision and the optional Git-ignored `scratch/` workspace, its operating principles own Human-first representation and Human- vs agent-facing optimization, and its worker-routing reference owns the Worker/session/model/effort/mode setup that precedes the Job Packet. AIWS's own `project/` is tracked in Git by Human decision. Plugin 0.4.0 packages the three canonical Skills. Real Orchestrator → Worker delegation through the Plugin was exercised, independent verification passed, and the Orchestrator closed this finite mission with every original DONE criterion satisfied.
 
+## 9. Presentation design Skill mission
+
+[Create and evaluate a portable canonical AIWS Skill that turns Human intent, evidence and design resources into a presentation brief and slide plan a bounded Worker can build as an editable PPTX and verify through rendered slides](plans/presentation-design-skill.md) is **active**. Phase 1 is complete: the candidate `skills/presentation-design/` and `evals/presentation-design/` exist on `feat/presentation-design`, validated and not adopted. It is a specialist methodology overlay; the canonical Orchestrator keeps Human authority, planning, Worker routing, Job Packet mechanics and global verification. It is not packaged in the Plugin and is not on `main`. Real-use evaluation and the Human adoption gate remain.
+
 ## Reconstruction
 
 Read this context, then its `active_plan` if one is set, then only the named owners needed for the next task; never reconstruct state from chat history.
 
-active_plan: none
+active_plan: plans/presentation-design-skill.md
