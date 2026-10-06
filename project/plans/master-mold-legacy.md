@@ -1,9 +1,9 @@
 ---
 artifact_id: plan_master_mold_legacy
-artifact_version: 2
+artifact_version: 3
 artifact_type: plan
 owner: orchestrator_prime
-status: active
+status: completed
 ---
 
 # Master Mold historical legacy
@@ -19,7 +19,7 @@ Owner: `legacy/master-mold/`. It is Legacy: non-authoritative, not edited to cha
 1. **Historical curation, README, lineage** - complete on `feat/master-mold-legacy`. Created `legacy/master-mold/README.md` and `lineage.md` from the original repository's read-only Git history (FACT / INFERENCE / HUMAN RECOLLECTION labelled, no source text copied, no `selected-sources/`, no empty `assets/`). Continuous-improvement audit: **No durable gap found; existing owner already covers the Master Mold lesson.** `skills/ai-work-system-orchestrator/references/operating-principles.md` (Adoption rule; System design and change adoption) already requires an observed problem, a single owner, the smallest candidate, evaluation against the observed failure, real-use feedback, then adoption or rollback through the applicable gate, and states that a passing check is not automatic adoption. It was not modified.
 2. **Original visual homage asset** - complete. The Human approved the generated pixel-art homage. It is original AIWS-owned/generated artwork, versioned at `legacy/master-mold/assets/master-mold-lineage.png`. It is historical and emotional, not authoritative architecture. No third-party reference artwork was copied into the repository.
 3. **Integration** - complete. The asset is displayed at the top of `legacy/master-mold/README.md` under the NON-AUTHORITATIVE banner, and the root `README.md` Current owners table lists `legacy/master-mold/`.
-4. **Independent verification and closure** - next. Includes merge to `main` through its own authorization.
+4. **Independent verification and closure** - complete. Independent verification: **VERDICT: PASS**. Every DONE criterion below is satisfied. Integration to `main` was authorized, by fast-forward only.
 
 ## Visual homage brief (Phase 2)
 
@@ -36,7 +36,7 @@ An original asset, owned by AIWS, placed at the top of `legacy/master-mold/READM
 
 ## Next task
 
-Phase 4: independent verification of the feature branch, then closure and merge through the applicable gate.
+None. The mission is completed.
 
 ## Gates
 
