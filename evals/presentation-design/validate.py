@@ -16,13 +16,13 @@ SKILL = ROOT / "skills" / "presentation-design"
 SKILL_FILE = SKILL / "SKILL.md"
 CASES_FILE = Path(__file__).with_name("cases.json")
 
-REQUIRED_REFERENCES = (
-    "references/design-evidence-and-art-direction.md",
-    "references/render-qa-and-failure-modes.md",
-)
+NARRATIVE_REFERENCE = "references/narrative-and-information-design.md"
+ART_REFERENCE = "references/art-direction-and-composition.md"
+QA_REFERENCE = "references/production-and-qa.md"
+REQUIRED_REFERENCES = (NARRATIVE_REFERENCE, ART_REFERENCE, QA_REFERENCE)
 REQUIRED_WORKFLOW_STEPS = (
     "Frame",
-    "Storyline and evidence",
+    "Narrative and information design",
     "Design-evidence read",
     "Art direction",
     "Slide plan",
@@ -37,8 +37,16 @@ REQUIRED_SKILL_SECTIONS = (
     "Delivery mode",
     "Always-on gates",
 )
+COMPOSITION_INTENTS = ("FOCAL", "CONTRAST", "FLOW", "SYSTEM", "EVIDENCE", "EDITORIAL", "MODULAR")
 REQUIRED_BEHAVIORS = {
     "missing-purpose-audience-delivery-mode",
+    "proportional-production-effort",
+    "varied-compositions-under-one-grid",
+    "geometry-qa-intended-geometry",
+    "asymmetric-composition-allowed",
+    "bounded-iteration",
+    "clarity-over-visual-interest",
+    "target-renderer-font-uncertainty",
     "conflicting-design-sources",
     "no-brand-evidence",
     "redesign-information-preservation",
@@ -53,6 +61,7 @@ REQUIRED_FAILURE_MODES = (
     "Decoration replacing information",
     "Density mismatched to mode",
     "Brand color without hierarchy",
+    "Misaligned geometry",
     "Overflow",
     "Clipping",
     "Overlap",
@@ -62,9 +71,23 @@ REQUIRED_FAILURE_MODES = (
     "Information loss in redesign",
 )
 REQUIRED_PHRASES = {
-    "SKILL.md": ("NOT PERFORMED", "Speaker-led", "Read-ahead", "primary mode", "never AIWS CORE"),
-    "references/design-evidence-and-art-direction.md": ("Do not invent a brand", "Precedence"),
-    "references/render-qa-and-failure-modes.md": ("NOT PERFORMED", "information preservation"),
+    "SKILL.md": (
+        "NOT PERFORMED", "Speaker-led", "Read-ahead", "primary mode", "never AIWS CORE",
+        "sequential visual communication experience", "Proportional effort",
+        "Defect-driven iteration",
+    ),
+    NARRATIVE_REFERENCE: ("One core takeaway", "information preservation", "Speaker-led", "Read-ahead"),
+    ART_REFERENCE: (
+        "Do not invent a brand", "Precedence", "Grid first", "never mandatory",
+        "scaffolding, not visual style", "Asymmetric", "equal precedence", "debug grid",
+        *COMPOSITION_INTENTS,
+    ),
+    QA_REFERENCE: (
+        "NOT PERFORMED", "Production budget", "There are no permanent effort modes",
+        "Pass 0", "Pass 1", "Pass 2", "Pass 3", "Do not regenerate or polish unaffected slides",
+        "A. Factual and information QA", "B. Geometry QA", "C. Visual and cognitive QA",
+        "D. Render and target-application QA", "does not mean centering everything",
+    ),
 }
 # Provider, renderer, and external-source names must not leak into the portable Skill.
 FORBIDDEN_TERMS = (
@@ -74,10 +97,11 @@ FORBIDDEN_TERMS = (
 )
 # Organization and environment specifics must not appear in the Skill or its fixtures.
 FORBIDDEN_ENVIRONMENT = (r"[A-Za-z]:\\", r"/mnt/", r"/home/", r"icaceresc", r"icaceresc")
-# Peer Skills run about 630-690 words for SKILL.md and 460-900 per reference.
+# Peer Skills run about 630-690 words for SKILL.md and 460-900 per reference. Three
+# references fit a 3000-word total only by trimming duplication, not by raising ceilings.
 SKILL_WORDS = (400, 800)
 REFERENCE_WORDS = (300, 900)
-TOTAL_WORDS_MAX = 2500
+TOTAL_WORDS_MAX = 3000
 
 
 def fail(message: str) -> None:
@@ -147,7 +171,7 @@ def check_skill() -> None:
             if phrase not in source_text:
                 fail(f"{relative} lacks required rule text: {phrase}")
 
-    failure_text = (SKILL / REQUIRED_REFERENCES[1]).read_text(encoding="utf-8")
+    failure_text = (SKILL / QA_REFERENCE).read_text(encoding="utf-8")
     for failure in REQUIRED_FAILURE_MODES:
         if f"| {failure}" not in failure_text:
             fail(f"failure-mode table lacks: {failure}")

@@ -1,6 +1,6 @@
 ---
 artifact_id: plan_presentation_design_skill
-artifact_version: 1
+artifact_version: 2
 artifact_type: plan
 owner: orchestrator_prime
 status: active
@@ -26,13 +26,15 @@ Canonical owner: `skills/presentation-design/`, a specialist methodology overlay
 ## Phases
 
 1. **Candidate construction** - complete. Created only `skills/presentation-design/{SKILL.md,references/design-evidence-and-art-direction.md,references/render-qa-and-failure-modes.md}` and `evals/presentation-design/{cases.json,validate.py}` on `feat/presentation-design`. Eleven synthetic-organization behavioral fixtures cover the eight required behaviors plus hybrid mode, render unavailable and Job Packet handoff. The validator checks frontmatter, sections, workflow steps, links, required rule text, the failure-mode table, provider/renderer/external-source and environment leakage, and a word budget comparable to peer Skills. It was negative-tested. No builder, `distribution/**`, `plugin.json`, README, ARCHITECTURE, Orchestrator, Worker Core, other Skill, Legacy or `dist/` file changed. The candidate is not adopted and not in the Plugin.
-2. **Real-use evaluation** - pending. Exercise the candidate on a real presentation task through Orchestrator → Worker delegation, including rendered-slide inspection, and compare against the fixtures. Revise the candidate on evidence.
+2. **Real-use evaluation** - in progress. Exercise the candidate on a real presentation task through Orchestrator → Worker delegation, including rendered-slide inspection, and compare against the fixtures. Revise the candidate on evidence.
+   - **Dogfood #1** (real 15-slide ExampleCo executive presentation). Helped: design-evidence reading, factual preservation, storyline before decoration, rendered-slide QA, explicit fact versus inference. Insufficient: visual uplift over an already-strong baseline was moderate rather than transformative; production cost was excessive (about 47 minutes, about 10 render iterations, high token consumption); geometric alignment and centering defects survived; composition stayed close to common title/cards/columns patterns; speaker-led density stayed high; render-engine and font fidelity affected QA. The Human did not approve adoption.
+   - **v0.2 refinement** (A2, Human/Orchestrator-authorized, uncommitted on this branch). Reshaped the candidate into `SKILL.md` plus `references/{narrative-and-information-design,art-direction-and-composition,production-and-qa}.md`. Added narrative and information design, a semantic composition grammar, grid-first production, composition principles, typography and color roles, a proportional production budget, bounded passes, four QA layers (factual, geometry, visual/cognitive, render/target application), and seven behavioral fixtures for the demonstrated gaps. Evidence precedence, the gate on equal-precedence contradictions and optional `DESIGN.md` are unchanged. The validator was extended and negative-tested. Still unadopted.
 3. **Adoption gate** - pending, Human decision. Decide whether to adopt `skills/presentation-design/` as canonical and package it in the Plugin, with the Orchestrator routing, builder, manifest and README/ARCHITECTURE changes that adoption requires. Nothing is merged to `main` or distributed before this gate.
 4. **Independent verification and closure** - pending. Verify one owner per rule, no provider/renderer lock-in, no duplicated Orchestrator or Worker behavior, validators pass, Plugin packaging valid if affected. Then explicitly close the mission.
 
 ## Next task
 
-Phase 2: choose a real presentation task and run the candidate against it. No further work is authorized under this plan until then.
+Phase 2, Dogfood #2: a small representative-slide experiment (a handful of slides covering distinct composition intents), not another full deck, run with a stated production constraint and measured for time, iterations, and geometry defects against the Dogfood #1 baseline. No further work is authorized under this plan until then.
 
 ## Gates
 

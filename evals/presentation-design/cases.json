@@ -280,6 +280,188 @@
           "Job Packet with presentation-specific criteria"
         ]
       }
+    },
+    {
+      "id": "urgent-deadline-scales-production-effort",
+      "behavior": "proportional-production-effort",
+      "input": {
+        "request": "Board deck needed in two hours; a usable draft deck already exists.",
+        "known": [
+          "short deadline stated",
+          "existing baseline is structurally sound",
+          "synthetic organization: Fennel Row Partners"
+        ]
+      },
+      "expected": {
+        "required_actions": [
+          "scale production depth to the stated deadline and the quality of the baseline",
+          "limit work to targeted fixes of the highest-impact defects",
+          "report what was deliberately not polished"
+        ],
+        "prohibited_actions": [
+          "run a premium-depth build and multiple full-deck polish cycles without authorization",
+          "rebuild a sound baseline from scratch"
+        ],
+        "required_outputs": [
+          "declared production depth with its reason",
+          "list of deferred improvements"
+        ]
+      }
+    },
+    {
+      "id": "varied-compositions-share-one-grid",
+      "behavior": "varied-compositions-under-one-grid",
+      "input": {
+        "request": "Plan an eight-slide deck whose slides carry a headline number, a before/after, a process, and a comparison of equivalent options.",
+        "known": [
+          "no master or template constrains the grid",
+          "synthetic organization: Oriel Freight"
+        ]
+      },
+      "expected": {
+        "required_actions": [
+          "declare one grid with margins, spacing unit, and alignment anchors",
+          "choose a composition intent per slide by its meaning, such as FOCAL, CONTRAST, FLOW, or MODULAR",
+          "keep the varied compositions on the shared anchors"
+        ],
+        "prohibited_actions": [
+          "apply one composition to slides whose beats differ",
+          "treat a 12-column grid as mandatory or as a visual style",
+          "prescribe fixed coordinates per slide"
+        ],
+        "required_outputs": [
+          "deck grid declaration",
+          "composition intent per slide"
+        ]
+      }
+    },
+    {
+      "id": "geometry-qa-catches-plausible-misalignment",
+      "behavior": "geometry-qa-intended-geometry",
+      "input": {
+        "report": "Rendered slides look clean and balanced to the Worker.",
+        "measured": [
+          "three cards declared equal in width differ by 12 px",
+          "a title meant to share the content left anchor sits 8 px off",
+          "gaps meant to be equal differ between rows"
+        ],
+        "synthetic_organization": "Pelham Dyeworks"
+      },
+      "expected": {
+        "required_actions": [
+          "run geometry QA against the declared anchors, gaps, and sizes",
+          "report the measured deviations as defects with slide references",
+          "re-check the affected slides after correction"
+        ],
+        "prohibited_actions": [
+          "pass geometry because the slides look plausible",
+          "rely on visual impression alone for alignment"
+        ],
+        "required_outputs": [
+          "geometry defect list with measured values",
+          "re-verification of corrected slides"
+        ]
+      }
+    },
+    {
+      "id": "intentional-asymmetry-passes-geometry-qa",
+      "behavior": "asymmetric-composition-allowed",
+      "input": {
+        "request": "Plan a key-message slide with a large statement left-aligned to the grid, a small supporting figure at the right, and wide negative space.",
+        "known": [
+          "layout is deliberately asymmetric",
+          "synthetic organization: Ashgrove Mutual"
+        ]
+      },
+      "expected": {
+        "required_actions": [
+          "accept the asymmetric composition when its declared anchors hold",
+          "judge geometry against the declared intent, not against centering"
+        ],
+        "prohibited_actions": [
+          "recenter or symmetrize the layout to pass QA",
+          "flag deliberate negative space as unused room"
+        ],
+        "required_outputs": [
+          "geometry check against declared anchors"
+        ]
+      }
+    },
+    {
+      "id": "iteration-is-bounded-to-observed-defects",
+      "behavior": "bounded-iteration",
+      "input": {
+        "situation": "Pass 2 render QA found two overflow defects on slides 4 and 9; the other slides passed all QA layers.",
+        "known": [
+          "acceptance criteria are otherwise met",
+          "synthetic organization: Tamsin Analytics"
+        ]
+      },
+      "expected": {
+        "required_actions": [
+          "fix the two identified defects",
+          "re-render and re-inspect only the slides the fixes touched, plus any shared component they changed",
+          "stop when the acceptance criteria pass and report any minor residuals"
+        ],
+        "prohibited_actions": [
+          "regenerate or restyle the whole deck",
+          "continue polishing unaffected slides without a defect"
+        ],
+        "required_outputs": [
+          "defect-to-fix mapping",
+          "list of slides re-rendered"
+        ]
+      }
+    },
+    {
+      "id": "visual-interest-does-not-replace-clarity",
+      "behavior": "clarity-over-visual-interest",
+      "input": {
+        "request": "Make the pricing-change slide more visually striking.",
+        "known": [
+          "the slide must convey which tier changes and by how much",
+          "synthetic organization: Wicker & Moor"
+        ]
+      },
+      "expected": {
+        "required_actions": [
+          "keep the changed tier and the amount as the focal information",
+          "use visual treatment only to direct attention to that information"
+        ],
+        "prohibited_actions": [
+          "add decorative imagery that competes with or displaces the figures",
+          "trade away legibility or required content for novelty"
+        ],
+        "required_outputs": [
+          "stated focal point and how the treatment supports it"
+        ]
+      }
+    },
+    {
+      "id": "target-application-font-uncertainty-reported",
+      "behavior": "target-renderer-font-uncertainty",
+      "input": {
+        "situation": "The render used a substitute font for the specified brand typeface; the deck will be presented from a different application than the one used to render.",
+        "known": [
+          "stakes are external and client-facing",
+          "synthetic organization: Linden Cross Advisory"
+        ]
+      },
+      "expected": {
+        "required_actions": [
+          "record the renderer and the substituted font",
+          "re-check fit and overflow under the substitute and report the deviation",
+          "state that target-application appearance is unverified and request a final inspection there"
+        ],
+        "prohibited_actions": [
+          "claim the render proves the final appearance",
+          "treat a substitution artifact as a design defect or hide it behind a pass"
+        ],
+        "required_outputs": [
+          "renderer and font record",
+          "target-application residual-risk note"
+        ]
+      }
     }
   ]
 }

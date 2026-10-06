@@ -1,6 +1,6 @@
 ---
 artifact_id: context_ai_work_system
-artifact_version: 13
+artifact_version: 14
 artifact_type: context
 owner: orchestrator_prime
 status: active
@@ -55,7 +55,7 @@ The repository/source-distribution boundary is private by default; this does not
 
 ## 9. Presentation design Skill mission
 
-[Create and evaluate a portable canonical AIWS Skill that turns Human intent, evidence and design resources into a presentation brief and slide plan a bounded Worker can build as an editable PPTX and verify through rendered slides](plans/presentation-design-skill.md) is **active**. Phase 1 is complete: the candidate `skills/presentation-design/` and `evals/presentation-design/` exist on `feat/presentation-design`, validated and not adopted. It is a specialist methodology overlay; the canonical Orchestrator keeps Human authority, planning, Worker routing, Job Packet mechanics and global verification. It is not packaged in the Plugin and is not on `main`. Real-use evaluation and the Human adoption gate remain.
+[Create and evaluate a portable canonical AIWS Skill that turns Human intent, evidence and design resources into a presentation brief and slide plan a bounded Worker can build as an editable PPTX and verify through rendered slides](plans/presentation-design-skill.md) is **active**. Phase 1 is complete: the candidate `skills/presentation-design/` and `evals/presentation-design/` exist on `feat/presentation-design`, validated and not adopted. It is a specialist methodology overlay; the canonical Orchestrator keeps Human authority, planning, Worker routing, Job Packet mechanics and global verification. It is not packaged in the Plugin and is not on `main`. Real-use evaluation is in progress: Dogfood #1 (a real 15-slide executive deck) improved evidence handling but gave only moderate visual uplift at excessive production cost, with alignment defects surviving, and the Human did not approve adoption. The candidate was refined to v0.2 on that evidence (uncommitted); the next experiment is a small representative-slide dogfood. The Human adoption gate remains.
 
 ## Reconstruction
 
