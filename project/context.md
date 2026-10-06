@@ -1,6 +1,6 @@
 ---
 artifact_id: context_ai_work_system
-artifact_version: 16
+artifact_version: 17
 artifact_type: context
 owner: orchestrator_prime
 status: active
@@ -57,8 +57,12 @@ The repository/source-distribution boundary is private by default; this does not
 
 [Create and evaluate a portable canonical AIWS Skill that turns Human intent, evidence and design resources into a presentation brief and slide plan a bounded Worker can build as an editable PPTX and verify through rendered slides](plans/presentation-design-skill.md) is **completed**. Phase 1 (candidate) and Phase 2 (real-use evaluation) were completed: Dogfood #1 exposed excessive cost and surviving geometry defects, v0.2 added grid-first composition, Geometry QA, composition intents and a proportional production budget, and Dogfood #2 produced five representative slides in about 10 minutes against a 20-minute budget, with deterministic Geometry QA catching a real 6 pt alignment defect; the Human preferred the result and approved adoption. `skills/presentation-design/` is a canonical specialist Skill (Orchestrator-side methodology overlay), routed from the Orchestrator Skill and packaged in both builds; Plugin 0.5.0 (four canonical Skills) is on `main`, merged by fast-forward at `ca29beb`. Independent verification passed and the Orchestrator explicitly closed this finite mission with every DONE criterion satisfied. No presentation artifacts or organization-specific design resources are stored in AIWS.
 
+## 10. Master Mold historical legacy mission
+
+[Preserve Master Mold inside AIWS as curated, sanitized, non-authoritative historical lineage](plans/master-mold-legacy.md) is **active**. `legacy/master-mold/` holds a README and a lineage document; it is Legacy, not a Skill, Worker type or authoritative owner, and the original repository and private raw archive remain untouched and outside AIWS. Work happens on `feat/master-mold-legacy`; nothing is merged to `main` without separate authorization.
+
 ## Reconstruction
 
 Read this context, then its `active_plan` if one is set, then only the named owners needed for the next task; never reconstruct state from chat history.
 
-active_plan: none
+active_plan: plans/master-mold-legacy.md
