@@ -1,9 +1,9 @@
 ---
 artifact_id: plan_presentation_design_skill
-artifact_version: 3
+artifact_version: 4
 artifact_type: plan
 owner: orchestrator_prime
-status: active
+status: completed
 ---
 
 # Presentation design Skill
@@ -30,16 +30,16 @@ Canonical owner: `skills/presentation-design/`, a specialist methodology overlay
    - **Dogfood #1** (real 15-slide ExampleCo executive presentation). Helped: design-evidence reading, factual preservation, storyline before decoration, rendered-slide QA, explicit fact versus inference. Insufficient: visual uplift over an already-strong baseline was moderate rather than transformative; production cost was excessive (about 47 minutes, about 10 render iterations, high token consumption); geometric alignment and centering defects survived; composition stayed close to common title/cards/columns patterns; speaker-led density stayed high; render-engine and font fidelity affected QA. The Human did not approve adoption.
    - **v0.2 refinement** (A2, Human/Orchestrator-authorized, uncommitted on this branch). Reshaped the candidate into `SKILL.md` plus `references/{narrative-and-information-design,art-direction-and-composition,production-and-qa}.md`. Added narrative and information design, a semantic composition grammar, grid-first production, composition principles, typography and color roles, a proportional production budget, bounded passes, four QA layers (factual, geometry, visual/cognitive, render/target application), and seven behavioral fixtures for the demonstrated gaps. Evidence precedence, the gate on equal-precedence contradictions and optional `DESIGN.md` are unchanged. The validator was extended and negative-tested. Committed on this branch.
    - **Dogfood #2** (five representative slides covering distinct composition intents under a shared grid, with a 20-minute production budget). Produced in about 10 minutes; deterministic Geometry QA found and fixed a real 6 pt alignment defect that visual inspection alone missed; the Human preferred the v0.2 result, observed lower token usage, and found no further methodology patch necessary before adoption. Dogfood presentation artifacts and organization-specific design resources are not stored in AIWS.
-3. **Adoption** - Human gate **approved** after Dogfood #1 and #2; the decision is not reopened. Implementation complete (A2, Human-authorized): `presentation-design` added to the explicit allowlists of `tools/build_agent_plugin.py` and `tools/build_openai_plugin.py`; Plugin version 0.4.0 -> 0.5.0 (backward-compatible Skill addition); one routing bullet in the Orchestrator Skill; README, ARCHITECTURE and Orchestrator traceability updated. Both builds package the four canonical Skills. Nothing is merged to `main`; the feature branch is retained.
-4. **Independent verification and closure** - pending, next. Verify one owner per rule, no provider/renderer lock-in, no duplicated Orchestrator or Worker behavior, validators pass, Plugin packaging valid if affected. Then explicitly close the mission.
+3. **Adoption** - Human gate **approved** after Dogfood #1 and #2; the decision is not reopened. Implementation complete (A2, Human-authorized): `presentation-design` added to the explicit allowlists of `tools/build_agent_plugin.py` and `tools/build_openai_plugin.py`; Plugin version 0.4.0 -> 0.5.0 (backward-compatible Skill addition); one routing bullet in the Orchestrator Skill; README, ARCHITECTURE and Orchestrator traceability updated. Both builds package the four canonical Skills. Merged to `main` as the adoption commit `ca29beb` (see Phase 4).
+4. **Independent verification and closure** - complete. Independent verification of the adopted Skill, its Orchestrator routing and both package builds: **PASS** (one owner per rule, no provider/renderer lock-in, no duplicated Orchestrator or Worker behavior, validators pass, packaging valid). The adoption was fast-forwarded to `main` as `ca29beb` (`origin/main == main`, working tree clean); both builds from `main` package the four canonical Skills at Plugin 0.5.0. The feature branch is fully contained in `main` and is removed as closure cleanup. The Orchestrator closed this mission.
 
 ## Next task
 
-Phase 4: independent verification of the adopted Skill, its Orchestrator routing and both package builds, in a fresh session. Merge to `main`, deleting the feature branch, tagging and any commit/push of the adoption checkpoint need separate authorization. No further work is authorized under this plan until then.
+None. This plan is closed; no further work is authorized under it.
 
 ## Gates
 
-- The Skill remains on `feat/presentation-design` until independent verification passes and merge is separately authorized.
+- Resolved: independent verification passed and the Skill is merged to `main` (`ca29beb`).
 - Any change to Worker Core, the Orchestrator kernel beyond the single routing line, the builders beyond their allowlists, or methodology redesign is outside the adopted scope and requires its own gate.
 - A new permanent layer, an organization-specific path or resource, or a hard-coded renderer or provider is a stop condition.
 - Any commit, merge, push, tag or deployment beyond the authorized candidate checkpoint requires the applicable authorization.
@@ -58,7 +58,7 @@ Phase 4: independent verification of the adopted Skill, its Orchestrator routing
 - The Skill covers framing, storyline and evidence, design-evidence read, art direction, slide plan, handoff through the existing Job Packet, production and rendered-slide QA, and global verification.
 - Behavioral fixtures and a deterministic validator exist and pass.
 - The candidate has proven useful in real use before any adoption (met: Dogfood #1 and #2).
-- The Human adoption gate is resolved (met: approved), and the adoption it authorizes passes validation and packaging checks (met: validators and both builds pass; independent confirmation pending Phase 4).
-- Independent verification passes and this finite plan is explicitly closed.
+- The Human adoption gate is resolved (met: approved), and the adoption it authorizes passes validation and packaging checks (met: validators and both builds pass; independent verification PASS).
+- Independent verification passes and this finite plan is explicitly closed (met: independent PASS; merged to `main` at `ca29beb`; mission closed).
 
 Future improvement opportunities do not block DONE.
