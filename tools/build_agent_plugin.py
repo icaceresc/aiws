@@ -17,6 +17,7 @@ SKILLS = (
     "ai-work-system-orchestrator",
     "model-development",
     "semantic-data-dictionary",
+    "presentation-design",
 )
 FORBIDDEN_PATH_MARKERS = (
     "/project/",

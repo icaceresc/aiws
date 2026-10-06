@@ -97,6 +97,8 @@ REQUIRED_TRACEABILITY_TERMS = (
     "canonical specialized Model Development owner",
     "skills/semantic-data-dictionary/",
     "canonical specialized Semantic Data Dictionary owner",
+    "skills/presentation-design/",
+    "canonical specialized Presentation Design owner",
 )
 
 

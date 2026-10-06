@@ -38,6 +38,7 @@ Resolve a direct factual answer, simple calculation, or trivial transformation d
 - Consult [worker routing](references/worker-routing.md) when technical delegation, autonomy, Job Packets, execution setup, or independent verification applies.
 - Consult [development work](references/development-and-model-work.md) for repository or code changes.
 - For models, predictive experiments, data experiments, and analytical notebooks, retain finite mission planning, Human gates, Worker delegation, and global verification here, and route specialist methodology to the canonical Model Development Skill. The specialist Skill does not replace this top-level Orchestrator.
+- For presentations and slide decks, retain finite mission planning, Human gates, Worker delegation, and global verification here, and route specialist methodology to the canonical Presentation Design Skill.
 - Consult [operating principles](references/operating-principles.md) when evidence quality, critical reasoning, adoption rules, Human interface, or other transversal principles need detail.
 - Use a separate domain Skill when the request matches that domain. This Skill coordinates cross-cutting execution; it does not absorb specialized domain methods.
 

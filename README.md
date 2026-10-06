@@ -28,6 +28,7 @@ evidence → verification → DONE
 | `worker/worker_core.md` | Worker | Canonical Worker-side execution behavior |
 | `skills/model-development/` | Model Development | Canonical portable CRISP-DM specialist methodology |
 | `skills/semantic-data-dictionary/` | Semantic Data Dictionary | Canonical portable specialist methodology |
+| `skills/presentation-design/` | Presentation Design | Canonical portable specialist methodology for presentations and slide decks |
 | `legacy/orchestrator-prime/` | Legacy | Non-authoritative historical Orchestrator Prime / Custom GPT sources, including the former Semantic Data Dictionary protocol |
 | `legacy/model-development/` | Legacy | Non-authoritative historical Model Development protocol |
 
@@ -40,13 +41,15 @@ CORE
 
 Specialized Skills
 ├── Model Development / CRISP-DM      canonical
-└── Semantic Data Dictionary          canonical
+├── Semantic Data Dictionary          canonical
+└── Presentation Design               canonical
 
 OpenAI Deployment
 └── AI Work System Plugin
     ├── Orchestrator
     ├── Model Development
-    └── Semantic Data Dictionary
+    ├── Semantic Data Dictionary
+    └── Presentation Design
 ```
 
 ## OpenAI deployment
@@ -61,7 +64,8 @@ AI Work System Plugin
 Orchestrator Skill
   ├── general orchestration
   ├── when relevant → Model Development Skill
-  └── when relevant → Semantic Data Dictionary Skill
+  ├── when relevant → Semantic Data Dictionary Skill
+  └── when relevant → Presentation Design Skill
 ```
 
 Individual Skills are not the user-facing invocation surface. The Plugin is an OpenAI deployment, not portable CORE; `tools/build_openai_plugin.py` derives it from the portable manifest in `distribution/agent-plugin/` and owns its OpenAI-specific branding. Generated `dist/` outputs are not sources of truth.
