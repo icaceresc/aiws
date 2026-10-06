@@ -1,6 +1,6 @@
 ---
 artifact_id: context_ai_work_system
-artifact_version: 17
+artifact_version: 18
 artifact_type: context
 owner: orchestrator_prime
 status: active
@@ -59,7 +59,7 @@ The repository/source-distribution boundary is private by default; this does not
 
 ## 10. Master Mold historical legacy mission
 
-[Preserve Master Mold inside AIWS as curated, sanitized, non-authoritative historical lineage](plans/master-mold-legacy.md) is **active**. `legacy/master-mold/` holds a README and a lineage document; it is Legacy, not a Skill, Worker type or authoritative owner, and the original repository and private raw archive remain untouched and outside AIWS. Work happens on `feat/master-mold-legacy`; nothing is merged to `main` without separate authorization.
+[Preserve Master Mold inside AIWS as curated, sanitized, non-authoritative historical lineage](plans/master-mold-legacy.md) is **active**. `legacy/master-mold/` holds a README, a lineage document and an original, Human-approved pixel-art visual homage (`assets/master-mold-lineage.png`, displayed in the README as a historical/emotional tribute, not architecture); the root `README.md` lists it as a Legacy area. It is Legacy, not a Skill, Worker type or authoritative owner, and the original repository and private raw archive remain untouched and outside AIWS. Work happens on `feat/master-mold-legacy`; independent verification, merge to `main` and closure remain, and nothing is merged without separate authorization.
 
 ## Reconstruction
 

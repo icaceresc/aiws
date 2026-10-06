@@ -2,6 +2,15 @@
 
 **NON-AUTHORITATIVE — HISTORICAL LINEAGE ONLY**
 
+<p align="center">
+  <img src="assets/master-mold-lineage.png"
+       alt="Pixel-art homage showing the conceptual lineage from Master Mold to AI Work System"
+       width="100%">
+</p>
+
+<p align="center"><em>From a dream of persistent AI agents to a practical system for reliable AI work.</em><br>
+Original AIWS artwork: a historical and emotional tribute, not an architecture diagram.</p>
+
 This directory preserves, in curated form, the history of **Master Mold**: an earlier attempt to give AI agents persistent, reusable learning. It is the conceptual spark that eventually led to AI Work System (AIWS). It does not define, constrain or supply any current AIWS behavior. The authoritative system is `skills/`, `worker/worker_core.md` and `project/`.
 
 The faithful, unedited record lives in a private raw archive outside this repository. What follows is an interpretation, not a copy.

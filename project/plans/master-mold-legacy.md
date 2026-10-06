@@ -1,6 +1,6 @@
 ---
 artifact_id: plan_master_mold_legacy
-artifact_version: 1
+artifact_version: 2
 artifact_type: plan
 owner: orchestrator_prime
 status: active
@@ -17,13 +17,13 @@ Owner: `legacy/master-mold/`. It is Legacy: non-authoritative, not edited to cha
 ## Phases
 
 1. **Historical curation, README, lineage** - complete on `feat/master-mold-legacy`. Created `legacy/master-mold/README.md` and `lineage.md` from the original repository's read-only Git history (FACT / INFERENCE / HUMAN RECOLLECTION labelled, no source text copied, no `selected-sources/`, no empty `assets/`). Continuous-improvement audit: **No durable gap found; existing owner already covers the Master Mold lesson.** `skills/ai-work-system-orchestrator/references/operating-principles.md` (Adoption rule; System design and change adoption) already requires an observed problem, a single owner, the smallest candidate, evaluation against the observed failure, real-use feedback, then adoption or rollback through the applicable gate, and states that a passing check is not automatic adoption. It was not modified.
-2. **Original visual homage asset** - pending Human/Orchestrator approval. See the brief below. No artwork is generated or copied in Phase 1.
-3. **Independent verification and integration** - pending. Includes deciding whether the root README repository table should list `legacy/master-mold/`, which Phase 1 did not touch.
-4. **Closure** - pending.
+2. **Original visual homage asset** - complete. The Human approved the generated pixel-art homage. It is original AIWS-owned/generated artwork, versioned at `legacy/master-mold/assets/master-mold-lineage.png`. It is historical and emotional, not authoritative architecture. No third-party reference artwork was copied into the repository.
+3. **Integration** - complete. The asset is displayed at the top of `legacy/master-mold/README.md` under the NON-AUTHORITATIVE banner, and the root `README.md` Current owners table lists `legacy/master-mold/`.
+4. **Independent verification and closure** - next. Includes merge to `main` through its own authorization.
 
 ## Visual homage brief (Phase 2)
 
-An original asset, owned by AIWS, placed at the top of `legacy/master-mold/README.md` as `assets/master-mold-lineage.png`. The README must not reference it before the file exists.
+An original asset, owned by AIWS, placed at the top of `legacy/master-mold/README.md` as `assets/master-mold-lineage.png`.
 
 - pixel art, chibi;
 - cute ("uwu"), not threatening;
@@ -36,11 +36,11 @@ An original asset, owned by AIWS, placed at the top of `legacy/master-mold/READM
 
 ## Next task
 
-Phase 1 verification and feature-branch push, then await Human/Orchestrator approval for Phase 2.
+Phase 4: independent verification of the feature branch, then closure and merge through the applicable gate.
 
 ## Gates
 
-- Phase 2 asset creation and its approval belong to the Human/Orchestrator.
+- Phase 2 asset creation and approval were the Human/Orchestrator's and are complete.
 - Merge to `main` requires its own authorization.
 - Any change to Worker Core, Skills, `operating-principles.md`, Plugin packaging or builders is outside this mission and needs a separate decision.
 - Material copied from the original repository or the raw archive requires a fresh sensitivity review first.
@@ -57,5 +57,5 @@ Phase 1 verification and feature-branch push, then await Human/Orchestrator appr
 
 - `legacy/master-mold/` has a respectful, sanitized, evidence-backed README and lineage, and nothing in it is authoritative.
 - The raw archive and original repository are untouched.
-- The visual homage is specified; once approved it is built as an original asset (Phase 2).
+- The visual homage is an approved original asset displayed in the legacy README (Phases 2-3).
 - Independent verification passes and the work is integrated through the applicable gate.
