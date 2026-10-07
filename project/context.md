@@ -1,6 +1,6 @@
 ---
 artifact_id: context_ai_work_system
-artifact_version: 24
+artifact_version: 25
 artifact_type: context
 owner: orchestrator_prime
 status: active
@@ -24,7 +24,7 @@ The AI Work System repository and its source are private by default. This is a r
 
 ## 3. OpenAI migration status
 
-Orchestrator Prime Custom GPT is the historical behavioral reference implementation. Automatic GPT-to-Plugin migration was exploratory and is not a system owner. The AI Work System Plugin is built from Git and packages the four canonical Skills (Orchestrator, Model Development, Semantic Data Dictionary, Presentation Design), manifest version 0.5.1 (visual identity patch over 0.5.0; deployed Plugin remains 0.5.0 until Phase 4 of the visual identity mission). OpenAI-specific packaging belongs to that deployment, never to the portable CORE.
+Orchestrator Prime Custom GPT is the historical behavioral reference implementation. Automatic GPT-to-Plugin migration was exploratory and is not a system owner. The AI Work System Plugin is built from Git and packages the four canonical Skills (Orchestrator, Model Development, Semantic Data Dictionary, Presentation Design), manifest version 0.5.1 (visual identity patch over 0.5.0), deployed live. OpenAI-specific packaging belongs to that deployment, never to the portable CORE.
 
 ## 4. Empirical deployment findings
 
@@ -63,10 +63,10 @@ The repository/source-distribution boundary is private by default; this does not
 
 ## 11. AIWS visual identity mission
 
-[Give AIWS a Human-approved canonical visual identity, roll it out to the repository and the OpenAI Plugin, and preserve its visual evolution as non-authoritative history](plans/aiws-visual-identity.md) is **active**. Phases 1-2 are complete: the canonical banner is `assets/banner.png`, displayed in the root `README.md`; the Human-approved AIWS medallion is the canonical logo at `assets/logo.png`; and `legacy/visual-history/` preserves the visual evolution, including the former Orchestrator Prime logo, as non-authoritative Legacy. Human-approved semantics: A.I.W.S. = whole system, ORCHESTRATOR = central giant, WORKERS = small agents. The visual language is owned by visual identity/assets, not by Orchestrator Skill behavior. Phase 3 is implemented on the branch: Plugin 0.5.1 packages the alpha-cleaned medallion as both logo and composer icon (no dark variants), adds `brandColor` `#0338E0` and `brandColorDark` `#0B80F8`, and `assets/social-preview.png` holds the GitHub social preview. Phase 4's first independent verification exposed non-reproducible ZIP bytes across Windows and POSIX (native `Path` member ordering and an unset portable `create_system`); both builders now sort members by POSIX path and the portable builder sets `create_system = 3`, and Windows and WSL builds reproduce identical hashes. Next is Phase 4: rerun independent verification, Human visual deployment check, then merge/closure. No AIWS architecture changed.
+[Give AIWS a Human-approved canonical visual identity, roll it out to the repository and the OpenAI Plugin, and preserve its visual evolution as non-authoritative history](plans/aiws-visual-identity.md) is **completed**. The adopted identity: `assets/banner.png` (canonical banner, displayed in the root `README.md`), `assets/logo.png` (canonical AIWS medallion, also the Plugin composer icon on light and dark themes) and `assets/social-preview.png` (GitHub social preview derived from the banner; upload deferred while the private repository's settings do not offer it). Plugin 0.5.1 carries the medallion with `brandColor` `#0338E0` and `brandColorDark` `#0B80F8`. Human-approved semantics: A.I.W.S. = whole system, ORCHESTRATOR = central giant, WORKERS = small agents; the visual language is owned by visual identity/assets, not by Orchestrator Skill behavior. `legacy/visual-history/` preserves the visual evolution, including the former Orchestrator Prime logo, as non-authoritative Legacy. Independent verification passed after a cross-platform ZIP reproducibility fix (both builders sort members by POSIX path; the portable builder sets `create_system = 3`), and Windows and WSL builds reproduce identical hashes. Plugin 0.5.1 was deployed live and the Human live visual validation passed. The mission was integrated into `main` by fast-forward. No AIWS architecture changed.
 
 ## Reconstruction
 
 Read this context, then its `active_plan` if one is set, then only the named owners needed for the next task; never reconstruct state from chat history.
 
-active_plan: plans/aiws-visual-identity.md
+active_plan: none
