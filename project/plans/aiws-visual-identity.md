@@ -1,6 +1,6 @@
 ---
 artifact_id: plan_aiws_visual_identity
-artifact_version: 4
+artifact_version: 5
 artifact_type: plan
 owner: orchestrator_prime
 status: active
@@ -33,11 +33,15 @@ Visual language: pixel art; retro sci-fi / mecha; magenta, violet, fuchsia, elec
    - **Brand colors:** `brandColor` `#0338E0`, the medallion ring's electric blue (median-cut centroid covering 7.65% of opaque logo pixels; the banner's dominant `#1E44B6` belongs to the same family); 7.94:1 against white. `brandColorDark` `#0B80F8`, the ring's mid electric blue (logo ring centroid, 5.48%); 4.18:1 against `#212121`. Both exceed the official OpenAI Plugin requirement of >= 2:1 (brandColor against white, brandColorDark against `#212121`). Correction: the Phase 3 claim that `brandColorDark` is unsupported came from the Codex manifest parser; the official OpenAI Plugin documentation supports `brandColor`, `brandColorDark`, `composerIcon`, `composerIconDark`, `logo` and `logoDark`.
    - **Social preview:** `assets/social-preview.png`, 1280x640 RGB, area-averaged (box) from the banner because the generated banner has no integer pixel grid and nearest-neighbour broke outlines and lettering; channels rounded to 6 bits (PSNR 46.6 dB, max error 2/255) to fit 990260 bytes. SHA-256 `323b1a1e76e99ac8aec213922fb0355f92e97a74f9960443a8e737b0029ee607`. To be uploaded manually in GitHub repository settings.
    - **Plugin 0.5.1** (visual identity patch; no Skill, capability or architecture change). Final OpenAI interface: `displayName`, `shortDescription`, `developerName`, `composerIcon` and `logo` (both `./assets/logo.png`), `brandColor` `#0338E0`, `brandColorDark` `#0B80F8`; no separate dark icon assets. `tools/build_openai_plugin.py` adds both brand colors and validates them as `#RRGGBB`; its allowlist is unchanged (one packaged visual asset, `assets/logo.png`). Portable package: 18 files, 0.5.1, ZIP SHA-256 `3ef7ba3e25326c3b0e2bea80d982efb6828b9969517a3c19dd8b2353cc9e3dfc`. OpenAI package: 19 files, 0.5.1, ZIP SHA-256 `312d534c2390ce193cb476b9ff927360d45d4f7cf59bf8744c90fa6babea8467`, packaged logo byte-identical to source. Both builds were reproduced with identical hashes.
-4. **Independent verification + closure** - pending.
+4. **Independent verification + closure** - pending; verification must be rerun independently.
+   - **First independent verification:** passed visual, manifest, package-content, security and scope checks, but failed cross-platform reproducibility: unchanged builders produced deterministic ZIPs on Windows whose bytes differed from the POSIX-built reference hashes.
+   - **Cause:** both builders ordered ZIP members with native `Path` sorting, which orders `SKILL.md` against `references/` differently on Windows than on POSIX, and `tools/build_agent_plugin.py` left `ZipInfo.create_system` at the platform default.
+   - **Remediation:** both builders now sort ZIP members by their package-relative POSIX path string, and the portable builder sets `create_system = 3` like the OpenAI builder. Package content, inventories, manifests and version 0.5.1 are unchanged.
+   - **Cross-platform evidence:** two consecutive builds each on Windows Python 3.9.13 (zlib 1.2.12), Windows Python 3.13.9 (zlib 1.3.1) and WSL Linux Python 3.13.5 (zlib 1.3.1) all produced portable `3ef7ba3e25326c3b0e2bea80d982efb6828b9969517a3c19dd8b2353cc9e3dfc` (18 files) and OpenAI `312d534c2390ce193cb476b9ff927360d45d4f7cf59bf8744c90fa6babea8467` (19 files). Before the fix, Windows Python 3.9.13 produced portable `4f1e1788…` and OpenAI `bee8553a…`.
 
 ## Next task
 
-Phase 4: independent verification, Human visual deployment check of Plugin 0.5.1 (composer icon, logo, card color, social preview upload), then merge/closure through their gates.
+Phase 4: rerun independent verification (including cross-platform ZIP reproducibility), Human visual deployment check of Plugin 0.5.1 (composer icon, logo, card color, social preview upload), then merge/closure through their gates.
 
 ## Gates
 

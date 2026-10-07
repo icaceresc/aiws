@@ -83,12 +83,14 @@ def verify_package(package: Path, expected: set[Path]) -> None:
 
 def write_deterministic_zip(package: Path) -> None:
     with zipfile.ZipFile(ARCHIVE, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
-        for file_path in sorted(path for path in package.rglob("*") if path.is_file()):
-            relative = file_path.relative_to(package)
-            entry = zipfile.ZipInfo(f"ai-work-system/{relative.as_posix()}", date_time=(1980, 1, 1, 0, 0, 0))
+        # Sort by POSIX path string: native Path ordering differs on Windows and changes ZIP bytes.
+        members = sorted(path.relative_to(package).as_posix() for path in package.rglob("*") if path.is_file())
+        for relative in members:
+            entry = zipfile.ZipInfo(f"ai-work-system/{relative}", date_time=(1980, 1, 1, 0, 0, 0))
             entry.compress_type = zipfile.ZIP_DEFLATED
+            entry.create_system = 3
             entry.external_attr = 0o100644 << 16
-            archive.writestr(entry, file_path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+            archive.writestr(entry, (package / relative).read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
 
 
 def main() -> None:
