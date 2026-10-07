@@ -1,5 +1,7 @@
 <p align="center">
-  <img src="assets/logo.png" alt="AI Work System" width="300">
+  <img src="assets/banner.png"
+       alt="AI Work System — Orchestrator coordinating Workers"
+       width="100%">
 </p>
 
 # AI Work System
@@ -32,6 +34,7 @@ evidence → verification → DONE
 | `legacy/orchestrator-prime/` | Legacy | Non-authoritative historical Orchestrator Prime / Custom GPT sources, including the former Semantic Data Dictionary protocol |
 | `legacy/model-development/` | Legacy | Non-authoritative historical Model Development protocol |
 | `legacy/master-mold/` | Legacy | Non-authoritative historical lineage of the Master Mold experiment that preceded AIWS |
+| `legacy/visual-history/` | Legacy | Non-authoritative visual history of the AIWS identity, from the Orchestrator Prime logo to the current banner |
 
 The old `orchestrator/` general-source paths are compatibility redirects only. They do not define current AIWS behavior.
 

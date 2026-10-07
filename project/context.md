@@ -1,6 +1,6 @@
 ---
 artifact_id: context_ai_work_system
-artifact_version: 19
+artifact_version: 20
 artifact_type: context
 owner: orchestrator_prime
 status: active
@@ -61,8 +61,12 @@ The repository/source-distribution boundary is private by default; this does not
 
 [Preserve Master Mold inside AIWS as curated, sanitized, non-authoritative historical lineage](plans/master-mold-legacy.md) is **completed**. `legacy/master-mold/` holds a curated README and lineage document and an approved original pixel-art homage (`assets/master-mold-lineage.png`, a historical/emotional tribute, not architecture); the root `README.md` lists it as a Legacy area. It is non-authoritative Legacy, not a Skill, Worker type or owner. The original repository and private raw archive remain untouched and outside AIWS, and no AIWS architecture changed. Independent verification passed (VERDICT: PASS) and the mission was integrated into `main` by fast-forward.
 
+## 11. AIWS visual identity mission
+
+[Give AIWS a Human-approved canonical visual identity, roll it out to the repository and the OpenAI Plugin, and preserve its visual evolution as non-authoritative history](plans/aiws-visual-identity.md) is **active**. Phase 1 is complete: the canonical banner is `assets/banner.png`, displayed in the root `README.md`, and `legacy/visual-history/` preserves the visual evolution as non-authoritative Legacy. Human-approved semantics: A.I.W.S. = whole system, ORCHESTRATOR = central giant, WORKERS = small agents. The visual language is owned by visual identity/assets, not by Orchestrator Skill behavior. `assets/logo.png` remains the operational Plugin 0.5.0 logo until a Human-approved AIWS medallion replaces it (Phases 2-3). No AIWS architecture changed.
+
 ## Reconstruction
 
 Read this context, then its `active_plan` if one is set, then only the named owners needed for the next task; never reconstruct state from chat history.
 
-active_plan: none
+active_plan: plans/aiws-visual-identity.md
