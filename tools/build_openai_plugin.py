@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 import struct
 import zlib
@@ -30,12 +31,15 @@ MIN_DIMENSION = 48
 MAX_DIMENSION = 4096
 LOGO_DESTINATION = Path("assets/logo.png")
 
+# The canonical medallion serves as both composerIcon and logo on light and dark themes.
+# brandColor is the medallion ring's electric blue; the OpenAI interface has no dark-theme color field.
 OPENAI_INTERFACE = {
     "displayName": "AI Work System",
     "shortDescription": "Bounded, evidence-backed technical work workflows.",
     "developerName": "AI Work System",
     "composerIcon": "./assets/logo.png",
     "logo": "./assets/logo.png",
+    "brandColor": "#0338E0",
 }
 FORBIDDEN_PATH_MARKERS = (
     "/project/",
@@ -256,6 +260,8 @@ def verify_archive(
 
 def main() -> None:
     portable_manifest = load_portable_manifest()
+    if not re.fullmatch(r"#[0-9A-F]{6}", OPENAI_INTERFACE["brandColor"]):
+        fail("brandColor must be an uppercase #RRGGBB hex color")
     width, height, size, logo_hash = validate_png(LOGO_SOURCE)
     planned = source_files()
     expected = expected_paths(planned)

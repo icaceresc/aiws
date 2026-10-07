@@ -1,6 +1,6 @@
 ---
 artifact_id: plan_aiws_visual_identity
-artifact_version: 2
+artifact_version: 3
 artifact_type: plan
 owner: orchestrator_prime
 status: active
@@ -12,7 +12,7 @@ status: active
 
 Give AIWS a Human-approved canonical visual identity, roll it out to the repository and the OpenAI Plugin, and preserve the visual evolution that led to it as non-authoritative history. This mission changes visual identity only; it does not change AIWS architecture, semantics or methodology.
 
-Owners: `assets/` holds the current identity (`banner.png` canonical banner; `logo.png` canonical AIWS medallion/logo). `legacy/visual-history/` holds the non-authoritative visual history. These aesthetics belong to visual identity/assets, never to Orchestrator Skill behavior.
+Owners: `assets/` holds the current identity (`banner.png` canonical banner; `logo.png` canonical AIWS medallion/logo; `social-preview.png` GitHub social preview derived from the banner). `legacy/visual-history/` holds the non-authoritative visual history. These aesthetics belong to visual identity/assets, never to Orchestrator Skill behavior.
 
 ## Human-approved visual semantics
 
@@ -26,18 +26,23 @@ Visual language: pixel art; retro sci-fi / mecha; magenta, violet, fuchsia, elec
 
 1. **Visual-history curation + canonical banner** - complete on `feat/aiws-visual-identity`. The Human-approved banner (corrected ORCHESTRATOR typography and hand refinement after a first candidate was blocked) is versioned byte-for-byte at `assets/banner.png` and displayed at the top of the root `README.md`. `legacy/visual-history/` preserves the Orchestrator Prime logo and four AIWS-generated iterations, and references the Master Mold homage instead of duplicating it. No third-party reference artwork entered the repository. `assets/logo.png` was left unchanged in this phase.
 2. **AIWS medallion/logo** - complete on `feat/aiws-visual-identity`. The Human-approved AIWS medallion (1254x1254 PNG with transparent background; the banner's A.I.W.S. lettering in a restrained pixel-medallion form) is versioned byte-for-byte as the canonical logo at `assets/logo.png`. The former Orchestrator Prime logo remains preserved as Legacy at `legacy/visual-history/assets/orchestrator-prime-logo.png`. The builders, Plugin manifest and `dist/` are unchanged; Plugin remains 0.5.0.
-3. **Repository + OpenAI Plugin visual rollout** - pending. Roll the canonical `assets/logo.png` out through the Plugin build: version decision, OpenAI interface assets, brand colors, composer icon strategy, rebuild and deployment validation.
+3. **Repository + OpenAI Plugin visual rollout** - implemented on `feat/aiws-visual-identity`; pending independent verification.
+   - **Logo:** `assets/logo.png` kept as the approved design with a technical alpha cleanup only: the inner disc's unintended 250-254 alpha became fully opaque, stray alpha 1-2 pixels outside the medallion became fully transparent, RGB unchanged elsewhere, re-encoded (1399266 -> 1177162 bytes; largest composited difference 5/255 on white). Now 1254x1254 RGBA, SHA-256 `5439abb7186d28fcb0a8ecd1651b3c094c7301d337327a67b1b605cbe34796a8`. A.I.W.S. stays readable at 256, 64 and 32 px on white, gray and dark backgrounds, with no halo or fringe.
+   - **Composer icon:** reuses `assets/logo.png`. The medallion already fills about 94% of its canvas and reads at 32-64 px; a derived icon would only help below about 24 px through a material simplification that needs Human approval.
+   - **Light/dark:** one transparent asset for both themes; the navy outer outline separates it on light UI and the bright cyan ring on dark UI. No `logoDark`.
+   - **Brand colors:** `brandColor` `#0338E0`, the medallion ring's electric blue (median-cut centroid covering 7.65% of opaque logo pixels; the banner's dominant `#1E44B6` belongs to the same family); white text on it reaches 7.94:1. The dark-theme candidate `#0B80F8` (logo ring centroid, 5.48%; 4.18:1 against `#212121`) is recorded but not emitted: the OpenAI plugin interface parser (`openai/codex` `core-plugins/src/manifest.rs`) reads `brandColor`, `composerIcon`, `logo` and `logoDark` and has no `brandColorDark` or `composerIconDark`.
+   - **Social preview:** `assets/social-preview.png`, 1280x640 RGB, area-averaged (box) from the banner because the generated banner has no integer pixel grid and nearest-neighbour broke outlines and lettering; channels rounded to 6 bits (PSNR 46.6 dB, max error 2/255) to fit 990260 bytes. SHA-256 `323b1a1e76e99ac8aec213922fb0355f92e97a74f9960443a8e737b0029ee607`. To be uploaded manually in GitHub repository settings.
+   - **Plugin 0.5.1** (visual identity patch; no Skill, capability or architecture change). `tools/build_openai_plugin.py` adds `brandColor` to the interface; its allowlist is unchanged (one packaged visual asset, `assets/logo.png`). Portable package: 18 files, 0.5.1, ZIP SHA-256 `3ef7ba3e25326c3b0e2bea80d982efb6828b9969517a3c19dd8b2353cc9e3dfc`. OpenAI package: 19 files, 0.5.1, ZIP SHA-256 `c5f0b7f285301266c8ee9a34f50e37b9c4cc91a2040835c3cb79e766b8639299`, packaged logo byte-identical to source. Both builds were reproduced with identical hashes.
 4. **Independent verification + closure** - pending.
 
 ## Next task
 
-Phase 3: repository + OpenAI Plugin visual rollout.
+Phase 4: independent verification, Human visual deployment check of Plugin 0.5.1 (composer icon, logo, card color, social preview upload), then merge/closure through their gates.
 
 ## Gates
 
 - Each phase is authorized separately; the Human approves every canonical visual asset.
-- The OpenAI builder consumes `assets/logo.png` directly; the deployed Plugin 0.5.0 keeps its previously built logo until the Phase 3 rollout, which owns any rebuild and version change.
-- Plugin manifest/version, builders and `dist/` changes belong to Phase 3 and need their own authorization.
+- The OpenAI builder consumes `assets/logo.png` directly. Plugin 0.5.1 is built but not deployed; the live ChatGPT Plugin stays 0.5.0 until the Human/Orchestrator deploys it after independent verification.
 - Merge to `main` requires its own authorization.
 
 ## Out of scope

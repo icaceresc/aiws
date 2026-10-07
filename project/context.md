@@ -1,6 +1,6 @@
 ---
 artifact_id: context_ai_work_system
-artifact_version: 21
+artifact_version: 22
 artifact_type: context
 owner: orchestrator_prime
 status: active
@@ -24,7 +24,7 @@ The AI Work System repository and its source are private by default. This is a r
 
 ## 3. OpenAI migration status
 
-Orchestrator Prime Custom GPT is the historical behavioral reference implementation. Automatic GPT-to-Plugin migration was exploratory and is not a system owner. The AI Work System Plugin is built from Git and packages the four canonical Skills (Orchestrator, Model Development, Semantic Data Dictionary, Presentation Design), manifest version 0.5.0. OpenAI-specific packaging belongs to that deployment, never to the portable CORE.
+Orchestrator Prime Custom GPT is the historical behavioral reference implementation. Automatic GPT-to-Plugin migration was exploratory and is not a system owner. The AI Work System Plugin is built from Git and packages the four canonical Skills (Orchestrator, Model Development, Semantic Data Dictionary, Presentation Design), manifest version 0.5.1 (visual identity patch over 0.5.0; deployed Plugin remains 0.5.0 until Phase 4 of the visual identity mission). OpenAI-specific packaging belongs to that deployment, never to the portable CORE.
 
 ## 4. Empirical deployment findings
 
@@ -63,7 +63,7 @@ The repository/source-distribution boundary is private by default; this does not
 
 ## 11. AIWS visual identity mission
 
-[Give AIWS a Human-approved canonical visual identity, roll it out to the repository and the OpenAI Plugin, and preserve its visual evolution as non-authoritative history](plans/aiws-visual-identity.md) is **active**. Phases 1-2 are complete: the canonical banner is `assets/banner.png`, displayed in the root `README.md`; the Human-approved AIWS medallion is the canonical logo at `assets/logo.png`; and `legacy/visual-history/` preserves the visual evolution, including the former Orchestrator Prime logo, as non-authoritative Legacy. Human-approved semantics: A.I.W.S. = whole system, ORCHESTRATOR = central giant, WORKERS = small agents. The visual language is owned by visual identity/assets, not by Orchestrator Skill behavior. Next is Phase 3, the repository and OpenAI Plugin rollout; the Plugin remains 0.5.0 and was not rebuilt. No AIWS architecture changed.
+[Give AIWS a Human-approved canonical visual identity, roll it out to the repository and the OpenAI Plugin, and preserve its visual evolution as non-authoritative history](plans/aiws-visual-identity.md) is **active**. Phases 1-2 are complete: the canonical banner is `assets/banner.png`, displayed in the root `README.md`; the Human-approved AIWS medallion is the canonical logo at `assets/logo.png`; and `legacy/visual-history/` preserves the visual evolution, including the former Orchestrator Prime logo, as non-authoritative Legacy. Human-approved semantics: A.I.W.S. = whole system, ORCHESTRATOR = central giant, WORKERS = small agents. The visual language is owned by visual identity/assets, not by Orchestrator Skill behavior. Phase 3 is implemented on the branch: Plugin 0.5.1 packages the alpha-cleaned medallion as both logo and composer icon (no dark variants), adds `brandColor` `#0338E0`, and `assets/social-preview.png` holds the GitHub social preview. Next is Phase 4: independent verification, Human visual deployment check, then merge/closure. No AIWS architecture changed.
 
 ## Reconstruction
 
