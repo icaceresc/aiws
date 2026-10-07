@@ -1,6 +1,6 @@
 ---
 artifact_id: context_ai_work_system
-artifact_version: 22
+artifact_version: 23
 artifact_type: context
 owner: orchestrator_prime
 status: active
@@ -63,7 +63,7 @@ The repository/source-distribution boundary is private by default; this does not
 
 ## 11. AIWS visual identity mission
 
-[Give AIWS a Human-approved canonical visual identity, roll it out to the repository and the OpenAI Plugin, and preserve its visual evolution as non-authoritative history](plans/aiws-visual-identity.md) is **active**. Phases 1-2 are complete: the canonical banner is `assets/banner.png`, displayed in the root `README.md`; the Human-approved AIWS medallion is the canonical logo at `assets/logo.png`; and `legacy/visual-history/` preserves the visual evolution, including the former Orchestrator Prime logo, as non-authoritative Legacy. Human-approved semantics: A.I.W.S. = whole system, ORCHESTRATOR = central giant, WORKERS = small agents. The visual language is owned by visual identity/assets, not by Orchestrator Skill behavior. Phase 3 is implemented on the branch: Plugin 0.5.1 packages the alpha-cleaned medallion as both logo and composer icon (no dark variants), adds `brandColor` `#0338E0`, and `assets/social-preview.png` holds the GitHub social preview. Next is Phase 4: independent verification, Human visual deployment check, then merge/closure. No AIWS architecture changed.
+[Give AIWS a Human-approved canonical visual identity, roll it out to the repository and the OpenAI Plugin, and preserve its visual evolution as non-authoritative history](plans/aiws-visual-identity.md) is **active**. Phases 1-2 are complete: the canonical banner is `assets/banner.png`, displayed in the root `README.md`; the Human-approved AIWS medallion is the canonical logo at `assets/logo.png`; and `legacy/visual-history/` preserves the visual evolution, including the former Orchestrator Prime logo, as non-authoritative Legacy. Human-approved semantics: A.I.W.S. = whole system, ORCHESTRATOR = central giant, WORKERS = small agents. The visual language is owned by visual identity/assets, not by Orchestrator Skill behavior. Phase 3 is implemented on the branch: Plugin 0.5.1 packages the alpha-cleaned medallion as both logo and composer icon (no dark variants), adds `brandColor` `#0338E0` and `brandColorDark` `#0B80F8`, and `assets/social-preview.png` holds the GitHub social preview. Next is Phase 4: independent verification, Human visual deployment check, then merge/closure. No AIWS architecture changed.
 
 ## Reconstruction
 

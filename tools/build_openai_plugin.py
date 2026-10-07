@@ -32,7 +32,8 @@ MAX_DIMENSION = 4096
 LOGO_DESTINATION = Path("assets/logo.png")
 
 # The canonical medallion serves as both composerIcon and logo on light and dark themes.
-# brandColor is the medallion ring's electric blue; the OpenAI interface has no dark-theme color field.
+# Both brand colors are the medallion ring's blues: brandColor needs >= 2:1 contrast against white,
+# brandColorDark >= 2:1 against #212121.
 OPENAI_INTERFACE = {
     "displayName": "AI Work System",
     "shortDescription": "Bounded, evidence-backed technical work workflows.",
@@ -40,6 +41,7 @@ OPENAI_INTERFACE = {
     "composerIcon": "./assets/logo.png",
     "logo": "./assets/logo.png",
     "brandColor": "#0338E0",
+    "brandColorDark": "#0B80F8",
 }
 FORBIDDEN_PATH_MARKERS = (
     "/project/",
@@ -260,8 +262,9 @@ def verify_archive(
 
 def main() -> None:
     portable_manifest = load_portable_manifest()
-    if not re.fullmatch(r"#[0-9A-F]{6}", OPENAI_INTERFACE["brandColor"]):
-        fail("brandColor must be an uppercase #RRGGBB hex color")
+    for field in ("brandColor", "brandColorDark"):
+        if not re.fullmatch(r"#[0-9A-F]{6}", OPENAI_INTERFACE[field]):
+            fail(f"{field} must be an uppercase #RRGGBB hex color")
     width, height, size, logo_hash = validate_png(LOGO_SOURCE)
     planned = source_files()
     expected = expected_paths(planned)
