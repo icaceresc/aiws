@@ -1,6 +1,6 @@
 ---
 artifact_id: context_ai_work_system
-artifact_version: 25
+artifact_version: 26
 artifact_type: context
 owner: orchestrator_prime
 status: active
@@ -24,7 +24,7 @@ The AI Work System repository and its source are private by default. This is a r
 
 ## 3. OpenAI migration status
 
-Orchestrator Prime Custom GPT is the historical behavioral reference implementation. Automatic GPT-to-Plugin migration was exploratory and is not a system owner. The AI Work System Plugin is built from Git and packages the four canonical Skills (Orchestrator, Model Development, Semantic Data Dictionary, Presentation Design), manifest version 0.5.1 (visual identity patch over 0.5.0), deployed live. OpenAI-specific packaging belongs to that deployment, never to the portable CORE.
+Orchestrator Prime Custom GPT is the historical behavioral reference implementation. Automatic GPT-to-Plugin migration was exploratory and is not a system owner. The AI Work System Plugin is built from Git and packages the four canonical Skills (Orchestrator, Model Development, Semantic Data Dictionary, Presentation Design), source/package manifest version 0.6.0, integrating the independently verified Model Development (historical supervision validity, repeated observations, horizon vs. resolution rule, decision value, learner-facing clarity) and Presentation Design (design-asset evidence, requested styles, redesign inventory, delivery checks) improvements (`fc2a044`, `b74aa54`, `b913da1`). The live ChatGPT Plugin remains 0.5.1 (visual identity patch over 0.5.0) until 0.6.0 is deployed. Behavioral model-response evals and real rendered-slide testing for these changes were not performed; the Human accepted that limitation and they will be exercised in real use. OpenAI-specific packaging belongs to that deployment, never to the portable CORE.
 
 ## 4. Empirical deployment findings
 
