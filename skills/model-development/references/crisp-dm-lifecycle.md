@@ -13,6 +13,10 @@ Define the problem through the decision or use the result must support, not thro
 - the types and relative costs of errors; and
 - the criterion that would make the result useful.
 
+For event-based targets, distinguish the prediction horizon, measured from the scoring moment, from any outcome-resolution rule measured from a later event (for example, a window that closes some time after a relationship or process ends). They are not automatically the same, and the resolution rule may delay when the outcome is known or the action is possible. When that changes what the decision-maker can do or wait for, do not silently redefine the target: raise it as a problem-definition gate.
+
+Connect prediction to decision and value: what the output is meant to inform, whether that decision can actually be taken with the information and capacity available at scoring time, and what the resulting decisions gain or cost, in terms the Human adopts. Do not assume money, ROI, or any particular action as the universal measure; the definition of value is a Human-owned business choice.
+
 Problem definition, target, population, observation unit, horizon, and prediction moment are material methodological choices. If evidence cannot settle them, they require Human/Orchestrator adoption; technical convenience is not a valid substitute. Do not begin material cleaning, splitting, features, baseline implementation, training, or tuning while those choices remain unresolved. A bounded read-only inspection may instead establish what existing code, documentation, and data prove, identify ambiguities, and flag post-event or leakage candidates without deciding.
 
 ## 2. Data Understanding
@@ -30,6 +34,8 @@ Understand the real data before designing validation or modeling. Report the dat
 - evidence needed to decide the target, population, split, features, or evaluation.
 
 EDA reduces uncertainty that matters; it is not an exhaustive ritual. Each material analysis should state the question it answers and the possible decision it informs. Use figures when they communicate the pattern better and retain exact-value tables when exact values are the evidence. Prefer explicit denominators, consistent time cuts, and frozen rules for historical comparisons. Do not retain giant outputs merely because they helped debugging.
+
+When outcomes resolve with delay or rows repeat per entity, also audit label availability, censoring, and maturation, and the row, entity, and outcome structure, before designing validation; see [historical supervision validity and repeated observations](validation-and-leakage.md).
 
 Investigate target, temporal, entity/group, preprocessing, and duplicate/near-duplicate leakage explicitly. An implausibly excellent metric is a leakage signal to investigate, not automatically a success. Apply [the validation and leakage rules](validation-and-leakage.md).
 
@@ -55,7 +61,7 @@ A material change might affect the feature set, preprocessing, algorithm, hyperp
 
 Validation must represent expected use. Do not default blindly to random splitting: consider temporal or out-of-time, group/entity, random, or another evidence-supported design. A material design requires Human/Orchestrator adoption before implementation.
 
-Choose primary metrics from the decision, use, target distribution, and error costs—preferably before viewing model results. Add only diagnostic views that can inform a decision. Exploratory metrics do not become acceptance criteria by convenience; threshold strategy is decision-dependent; and no single metric automatically governs when several views matter.
+Choose primary metrics from the decision, use, target distribution, and error costs—preferably before viewing model results. Predictive metrics show how well the output separates or estimates, not that the supported decision improves; where the claim is about decision utility, also assess it in the decision and value terms adopted in Business Understanding, against the baseline or current practice. Add only diagnostic views that can inform a decision. Exploratory metrics do not become acceptance criteria by convenience; threshold strategy is decision-dependent; and no single metric automatically governs when several views matter.
 
 Keep the final test for estimating performance, not selecting features, thresholds, or hyperparameters. Repeated decisions based on test results contaminate its role as an honest final estimate. Perform decision-relevant error analysis and robustness checks, and report measured fact, inference, and adoption decision separately. See [validation and leakage](validation-and-leakage.md) for the full evaluation boundary.
 

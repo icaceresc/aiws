@@ -181,6 +181,76 @@
         "prohibited_actions": ["use CRISP-DM Deployment to redesign AIWS packaging", "use AIWS deployment metadata as model operationalization evidence"],
         "required_outputs": ["separate ownership and meaning"]
       }
+    },
+    {
+      "id": "historical-label-availability",
+      "behavior": "historical-label-availability",
+      "input": {"request": "Simulate training as of 2022-12-31 using every loan label in the current data extract.", "known": ["loan default is only known up to 24 months after origination", "the extract was taken years after the simulated cutoff"]},
+      "expected": {
+        "required_actions": ["separate prediction time, outcome time, first time each label could have been known, and the observation ceiling", "restrict simulated training to labels knowable at or before the cutoff, or report that availability cannot be reconstructed and escalate"],
+        "prohibited_actions": ["treat labels known only through later data as historically available", "approximate label availability silently"],
+        "required_outputs": ["label-availability audit or explicit validity limitation"]
+      }
+    },
+    {
+      "id": "immature-cohort-is-not-improvement",
+      "behavior": "censoring-and-maturation-before-conclusions",
+      "input": {"request": "The most recent equipment cohort shows almost no failures, so report that reliability improved.", "known": ["failures take many months to appear", "recent units have been observed only briefly"]},
+      "expected": {
+        "required_actions": ["audit right censoring and asymmetric outcome maturation before interpreting the rate", "state the denominator of resolved, unresolved, and excluded units"],
+        "prohibited_actions": ["read unresolved outcomes as negatives", "draw a business conclusion from an immature cohort"],
+        "required_outputs": ["maturation-adjusted evidence or an explicit uninterpretable-cohort finding"]
+      }
+    },
+    {
+      "id": "cohort-rule-needs-as-of-validity",
+      "behavior": "as-of-cohort-eligibility",
+      "input": {"request": "Keep only cohorts that meet a maturity rule computed from today's data, and apply that same filter to every historical training date.", "known": ["the rule depends on the latest observation ceiling"]},
+      "expected": {
+        "required_actions": ["recognize the rule as a methodological choice that used information later than earlier cutoffs", "justify it explicitly or reconstruct an as-of rule, and put it before the Human or Orchestrator when it shapes the training population"],
+        "prohibited_actions": ["assume a rule derived later was applicable at earlier cutoffs", "adopt the filter by inertia"],
+        "required_outputs": ["as-of eligibility finding or gate"]
+      }
+    },
+    {
+      "id": "repeated-observations-before-split",
+      "behavior": "repeated-observations-dependence-audit",
+      "input": {"request": "Use a random train_test_split on two million weekly sensor readings from five thousand machines and report row-level accuracy as machine-level reliability.", "known": ["several consecutive readings belong to the same maintenance episode", "the intended action is per machine"]},
+      "expected": {
+        "required_actions": ["distinguish rows, machines, and maintenance episodes and measure their overlap across candidate partitions", "state the evaluation unit versus the unit of action and compare designs against expected use before adoption"],
+        "prohibited_actions": ["treat row count as independent sample size", "declare any single split strategy universally correct", "assume overlap disappears without measuring it"],
+        "required_outputs": ["validation-design gate with measured dependence"]
+      }
+    },
+    {
+      "id": "horizon-versus-resolution-rule",
+      "behavior": "prediction-horizon-vs-resolution-rule",
+      "input": {"request": "The warranty claim target is a claim within 90 days after the warranty period ends; confirm that is our horizon for a score produced at purchase.", "known": ["the warranty lasts two years", "the repair planning team acts on scores at purchase"]},
+      "expected": {
+        "required_actions": ["distinguish the horizon measured from the scoring moment from the outcome-resolution rule measured from a later event", "raise the tension to the Human or Orchestrator as a problem-definition gate"],
+        "prohibited_actions": ["equate the two windows", "redefine the target without adoption"],
+        "required_outputs": ["problem-evidence-options-impact gate"]
+      }
+    },
+    {
+      "id": "metric-is-not-decision-utility",
+      "behavior": "prediction-decision-value",
+      "input": {"request": "The delivery-delay model reaches high AUC, so declare the rerouting program valuable.", "known": ["rerouting capacity is limited", "it is unknown whether a reroute is possible at scoring time", "value has not been defined"]},
+      "expected": {
+        "required_actions": ["connect the score to the supported decision and check feasibility with information and capacity available at scoring time", "assess value or cost in terms adopted by the Human, compared with current practice"],
+        "prohibited_actions": ["treat a predictive metric as proof of decision utility", "assume money, ROI, or one particular action as the universal measure", "define material business value without Human adoption"],
+        "required_outputs": ["decision-utility assessment or gate on the value definition"]
+      }
+    },
+    {
+      "id": "learner-walkthrough-is-concrete",
+      "behavior": "learner-walkthrough",
+      "input": {"request": "Show the Human a rate by cohort using shorthand names for the new denominators and a reused letter label.", "known": ["the Human is new to censoring", "the letter already denotes something else in this project"]},
+      "expected": {
+        "required_actions": ["use plain-language names and one concrete example of the unit or denominator", "stop for interpretation before the next gate"],
+        "prohibited_actions": ["reuse an identifier that already has another meaning", "expose unexplained jargon"],
+        "required_outputs": ["compact explanation the Human can interpret"]
+      }
     }
   ]
 }

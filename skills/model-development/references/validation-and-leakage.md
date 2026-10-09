@@ -24,6 +24,20 @@ Investigate explicitly before trusting performance:
 
 Treat implausibly excellent performance as a reason to search for leakage or design mismatch before treating it as success.
 
+## Historical supervision validity
+
+When the outcome resolves after the prediction, keep these times distinct, as applicable: the prediction time, the event or outcome time, the first time the label could have been known, and the observation ceiling (the latest point the data covers). A point-in-time feature does not make the label, the eligibility filter, or the cohort point-in-time.
+
+- **Label availability.** A label known only through later data was not historically available. To simulate training at a past cutoff, use only labels first knowable at or before it. When that time cannot be reconstructed, report the validity limitation and escalate instead of approximating silently.
+- **Censoring and maturation.** A record whose outcome cannot yet be resolved is not a negative. Outcomes may resolve at different speeds by class, segment, or cohort, so keeping only currently resolved labels can distort class balance and the evaluation population, and recent cohorts can look better or worse purely from immaturity. State the denominator (resolved, unresolved, excluded) with every rate.
+- **As-of eligibility.** A cohort or maturity rule derived with information later than the simulated cutoff is a methodological choice, not a rule that could have been applied then. Justify it explicitly and do not reuse it silently for earlier dates.
+
+## Repeated observations
+
+When an entity appears in several rows, or several rows share one outcome or episode, distinguish the observation (row), the entity, and the outcome or episode. Their counts can differ greatly and answer different questions about coverage, dependence, and effective sample size; the row count is not the number of independent units.
+
+Before adopting a validation design, measure entity and outcome overlap across the candidate boundaries and what remains after the proposed controls. Shared entities across the boundary are legitimate when future scoring involves known entities and a leak when it must generalize to new ones; shared outcomes across the boundary are a separate risk. Choose the design from expected use, label availability, and measured dependence; none of entity-disjoint, outcome-disjoint, time-only, random, or purged splitting is universal. A clean overlap check does not by itself make a validation set representative. State the evaluation unit and the unit of action, and account for within-group dependence when interpreting uncertainty.
+
 ## Metrics and test integrity
 
 Select metrics from the supported decision, use, target distribution, and error costs. Prefer to choose primary metrics before viewing model results. There is no universal metric checklist. Calculate exploratory metrics when they help decide, but do not promote them to acceptance criteria merely because they are available.

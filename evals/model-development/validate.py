@@ -49,6 +49,13 @@ REQUIRED_BEHAVIORS = {
     "explainability-defendibility",
     "crisp-dm-iterative-not-waterfall",
     "crisp-dm-deployment-not-aiws-deployment",
+    "historical-label-availability",
+    "censoring-and-maturation-before-conclusions",
+    "as-of-cohort-eligibility",
+    "repeated-observations-dependence-audit",
+    "prediction-horizon-vs-resolution-rule",
+    "prediction-decision-value",
+    "learner-walkthrough",
 }
 REQUIRED_TRACEABILITY_SECTIONS = (
     "Preamble",
