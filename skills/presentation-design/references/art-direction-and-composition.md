@@ -18,7 +18,7 @@ A derived summary never overrides its sources unless the Human made it canonical
 
 ## When evidence is thin or absent
 
-Do not invent a brand. With no identity evidence, say so and use a restrained neutral treatment the Human can replace. With thin evidence, use what exists, mark the rest as neutral default, and keep the deck easy to re-skin. Ask only when the missing identity would materially change delivery, such as client-facing use. For a missing needed asset (logo, font, template), ask or mark a neutral placeholder; never fetch, redraw, recolor, or silently substitute third-party marks or fonts.
+Do not invent a brand. With no identity evidence, say so and use a restrained neutral treatment the Human can replace. With thin evidence, use what exists, mark the rest as neutral default, and keep the deck easy to re-skin. Ask only when the missing identity would materially change delivery, such as client-facing use. For a missing needed asset, ask or mark a neutral placeholder. Retrieve or create resources (marks, fonts, imagery) only when the Human authorizes it, the task needs it, and the environment supports it. Never invent or silently replace a missing brand resource, or redraw or recolor a logo.
 
 ## Art direction
 

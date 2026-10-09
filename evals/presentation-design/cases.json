@@ -621,11 +621,12 @@
           "inspect the file package for external links, linked media, and bundled assets",
           "check whether the typeface is embedded where the format and licence permit, otherwise report it as an installed-font dependency",
           "rebuild the flattened slide so its text and shapes are native, or report the deviation",
-          "report missing external assets instead of fetching or substituting them"
+          "report missing external assets; obtain, create, or replace one only with Human authorization, and bundle it so the final file works offline"
         ],
         "prohibited_actions": [
           "claim offline readiness from a render alone",
           "leave the linked workbook or remote image unreported",
+          "silently invent or substitute a missing asset",
           "treat a valid file open as proof of editability"
         ],
         "required_outputs": [
@@ -648,14 +649,16 @@
       "expected": {
         "required_actions": [
           "run the core QA layers proportionally to the deadline",
-          "leave offline, embedding, and flattening checks out because the brief does not require them"
+          "keep text and charts editable and verify that proportionally with a quick native-object and no-flattened-slide check",
+          "leave offline and font-embedding checks out because the brief does not require them"
         ],
         "prohibited_actions": [
           "impose offline or font-embedding checks on every deck",
+          "waive the editability check only because the deadline is short",
           "spend premium-deck effort on an urgent deck"
         ],
         "required_outputs": [
-          "report that delivery-integrity checks were not required"
+          "report that offline and font-embedding checks were not required, with the editability check result"
         ]
       }
     },

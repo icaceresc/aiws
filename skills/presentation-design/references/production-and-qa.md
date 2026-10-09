@@ -2,7 +2,7 @@
 
 ## Production contract
 
-The Worker builds an editable deck in the requested format, keeping text and charts editable unless the brief says otherwise, with repository or environment tooling. Render the delivered file itself, not an intermediate.
+The Worker builds an editable deck in the requested format, keeping text and charts editable unless the brief grants an exception, with repository or environment tooling. Render the delivered file itself, not an intermediate.
 
 If rendering is unavailable, report visual QA as NOT PERFORMED and what was verified instead. A partial render covers only the slides rendered; say which.
 
@@ -35,7 +35,7 @@ Geometry QA does not mean centering everything. An asymmetric layout passes when
 
 **D. Render and target-application QA.** Record the renderer. Verify the font actually used when it matters and record substitutions and artifacts; do not mistake a renderer artifact for a design defect or the reverse. A substitution is material when it changes fit, hierarchy, or brand recognition: re-check overflow and clipping under it and report the deviation, not a pass. When stakes justify it, request a final inspection in the target application, and say when that has not happened.
 
-When the brief requires them, also verify delivery requirements in the file package, not the render: **editable** (text, charts, and shapes native; no slide flattened into one picture unless intended); **offline** (no external links or linked media, assets bundled, fonts embedded where format and licence permit, otherwise reported as dependencies); **assets and fonts** (each specified font and external asset present, or its absence reported). Write a new file; never overwrite the source.
+Editability is the default: verify proportionally that text, charts, and shapes are native and no slide is flattened into a picture, unless the brief grants an exception; a short deadline reduces depth, not the requirement. When the brief requires them, also verify in the file package, not the render: **offline** (no external links or linked media, assets bundled, fonts embedded where format and licence permit, otherwise reported as dependencies; this constrains the delivered file, not how resources are obtained); **assets and fonts** (each specified font and external asset present, or its absence reported). Write a new file; never overwrite the source.
 
 ## Observable failure modes
 
