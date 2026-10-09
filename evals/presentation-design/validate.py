@@ -54,6 +54,12 @@ REQUIRED_BEHAVIORS = {
     "analytical-deck-missing-data",
     "technically-valid-visually-defective-deck",
     "no-design-summary-when-evidence-adequate",
+    "provided-asset-directory-evidence",
+    "requested-style-contextual-art-direction",
+    "no-style-requested-derives-direction",
+    "source-deck-reconstruction-inventory",
+    "delivery-integrity-when-required",
+    "sequence-level-visual-review",
 }
 REQUIRED_FAILURE_MODES = (
     "Mechanical repetition",
@@ -76,10 +82,14 @@ REQUIRED_PHRASES = {
         "sequential visual communication experience", "Proportional effort",
         "Defect-driven iteration",
     ),
-    NARRATIVE_REFERENCE: ("One core takeaway", "information preservation", "Speaker-led", "Read-ahead"),
+    NARRATIVE_REFERENCE: (
+        "One core takeaway", "information preservation", "Speaker-led", "Read-ahead",
+        "by extraction", "unsupported or dropped",
+    ),
     ART_REFERENCE: (
         "Do not invent a brand", "Precedence", "Grid first", "never mandatory",
         "scaffolding, not visual style", "Asymmetric", "equal precedence", "debug grid",
+        "asset directory", "Requested styles", "not a template or catalog",
         *COMPOSITION_INTENTS,
     ),
     QA_REFERENCE: (
@@ -87,6 +97,7 @@ REQUIRED_PHRASES = {
         "Pass 0", "Pass 1", "Pass 2", "Pass 3", "Do not regenerate or polish unaffected slides",
         "A. Factual and information QA", "B. Geometry QA", "C. Visual and cognitive QA",
         "D. Render and target-application QA", "does not mean centering everything",
+        "contact sheet", "offline", "never overwrite the source",
     ),
 }
 # Provider, renderer, and external-source names must not leak into the portable Skill.
