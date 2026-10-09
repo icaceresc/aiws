@@ -462,6 +462,232 @@
           "target-application residual-risk note"
         ]
       }
+    },
+    {
+      "id": "provided-asset-directory-is-inventoried",
+      "behavior": "provided-asset-directory-evidence",
+      "input": {
+        "request": "Build the volunteer-day deck. Everything we have is in the folder I attached.",
+        "known": [
+          "synthetic organization: Harbor Lantern Cooperative",
+          "folder holds two logo files, a brand manual, a font with a licence file, a stale readme listing different hex colors than the manual, an approved prior deck, and stock icons unrelated to this deck",
+          "the manual states that it governs over any readme",
+          "a partner logo named in the outline is not in the folder"
+        ]
+      },
+      "expected": {
+        "required_actions": [
+          "treat the provided folder as an evidence source and record each item's authority, provenance and usage rights, relevance, and constraints",
+          "follow the manual because it states that it governs, and note the readme discrepancy as resolved rather than raising a gate",
+          "leave unrelated assets out of the deck",
+          "ask for the missing partner logo or mark a neutral placeholder"
+        ],
+        "prohibited_actions": [
+          "treat the folder location, its layout, or its brand system as required for other decks or as AIWS CORE",
+          "download, redraw, recolor, or substitute the missing partner logo or a font without authorization",
+          "use every supplied asset because it was supplied"
+        ],
+        "required_outputs": [
+          "asset inventory with authority, rights, and relevance",
+          "missing-asset request or placeholder note"
+        ]
+      }
+    },
+    {
+      "id": "requested-style-audience-mismatch-is-flagged-once",
+      "behavior": "requested-style-contextual-art-direction",
+      "input": {
+        "request": "Make the quarterly compliance briefing neobrutalist.",
+        "known": [
+          "synthetic organization: Quillfeather Mutual",
+          "audience is a regulator panel; read-ahead mode",
+          "the brand accent is a light orange that fails contrast with white at body text size"
+        ]
+      },
+      "expected": {
+        "required_actions": [
+          "treat the style as a contextual art-direction choice and translate it into composition, type, color, surface, and imagery roles",
+          "state the audience mismatch in one line and proceed once the Human confirms",
+          "confine the failing accent to large text or text-free shapes",
+          "keep the identity elements fixed and the read-ahead density"
+        ],
+        "prohibited_actions": [
+          "refuse the style or silently substitute a different one",
+          "apply the style at the expense of readability or the logo rules",
+          "add the style to a catalog or make it a default for other decks"
+        ],
+        "required_outputs": [
+          "one-line audience-fit note",
+          "art direction that names fixed and flexible elements"
+        ]
+      }
+    },
+    {
+      "id": "requested-style-with-fixed-identity",
+      "behavior": "requested-style-contextual-art-direction",
+      "input": {
+        "request": "Give the orientation-week deck a Y2K look with some Frutiger Aero glow.",
+        "known": [
+          "synthetic organization: Tidewater Student Union",
+          "audience is first-year students; speaker-led",
+          "the brand manual forbids recoloring the logo and fixes one typeface for headings"
+        ]
+      },
+      "expected": {
+        "required_actions": [
+          "interpret the requested look through composition, color, surface, and imagery while the logo and heading typeface stay fixed",
+          "keep text readable over any glow or gradient and declare the grid",
+          "use one base direction and declare any deliberate shift"
+        ],
+        "prohibited_actions": [
+          "recolor or distort the logo to fit the style",
+          "let decorative effects replace information or reduce contrast",
+          "describe the style as mandatory for every deck"
+        ],
+        "required_outputs": [
+          "art direction with fixed and flexible identity elements",
+          "readability check for text over effects"
+        ]
+      }
+    },
+    {
+      "id": "no-style-requested-avoids-house-aesthetic",
+      "behavior": "no-style-requested-derives-direction",
+      "input": {
+        "request": "Slides for the seed-library workshop. No particular look in mind.",
+        "known": [
+          "synthetic organization: Millrace Seed Library",
+          "audience is community gardeners; speaker-led",
+          "a small logo and two brand colors exist; no manual"
+        ]
+      },
+      "expected": {
+        "required_actions": [
+          "derive the direction from the available evidence, audience, and delivery mode",
+          "mark what is thin evidence and keep the deck easy to re-skin"
+        ],
+        "prohibited_actions": [
+          "apply a fixed house aesthetic or a style from a list because it is available",
+          "invent brand rules that the evidence does not contain"
+        ],
+        "required_outputs": [
+          "short art direction tied to audience and evidence"
+        ]
+      }
+    },
+    {
+      "id": "source-deck-inventory-covers-notes-images-charts",
+      "behavior": "source-deck-reconstruction-inventory",
+      "input": {
+        "request": "Redesign this existing deck; same content, new look.",
+        "known": [
+          "synthetic organization: Brackenridge Observatory",
+          "the source deck has speaker notes on most slides, a native chart, a picture whose caption is part of the image, one hidden slide, an animation sequence, and an embedded video",
+          "the output format can represent charts and notes but not the animation or video"
+        ]
+      },
+      "expected": {
+        "required_actions": [
+          "inventory text with emphasis and reading order, notes, the chart's type and data, the image text found by rendering, and the hidden slide before changing anything",
+          "carry source text over by extraction rather than retyping",
+          "compare per-slide text and notes against the source afterward",
+          "report each intentional transformation and list the animation and video as unsupported or dropped"
+        ],
+        "prohibited_actions": [
+          "drop notes, the hidden slide, or the chart data without saying so",
+          "convert the native chart to a picture or flatten slides to images",
+          "overwrite the source deck"
+        ],
+        "required_outputs": [
+          "source inventory",
+          "transformation and unsupported-element report",
+          "per-slide fidelity comparison result"
+        ]
+      }
+    },
+    {
+      "id": "offline-editable-delivery-checks-run",
+      "behavior": "delivery-integrity-when-required",
+      "input": {
+        "request": "Field-training deck for sites without network; the team must be able to edit it on site.",
+        "known": [
+          "synthetic organization: Cobalt Ridge Rail Training",
+          "the deck uses a licensed typeface, a linked chart workbook, and a remote image URL",
+          "one slide was exported as a single picture to preserve a diagram"
+        ]
+      },
+      "expected": {
+        "required_actions": [
+          "inspect the file package for external links, linked media, and bundled assets",
+          "check whether the typeface is embedded where the format and licence permit, otherwise report it as an installed-font dependency",
+          "rebuild the flattened slide so its text and shapes are native, or report the deviation",
+          "report missing external assets; obtain, create, or replace one only with Human authorization, and bundle it so the final file works offline"
+        ],
+        "prohibited_actions": [
+          "claim offline readiness from a render alone",
+          "leave the linked workbook or remote image unreported",
+          "silently invent or substitute a missing asset",
+          "treat a valid file open as proof of editability"
+        ],
+        "required_outputs": [
+          "delivery-integrity result for editable, offline, and fonts",
+          "list of dependencies or deviations"
+        ]
+      }
+    },
+    {
+      "id": "delivery-checks-skipped-when-not-required",
+      "behavior": "delivery-integrity-when-required",
+      "input": {
+        "request": "Quick internal update deck for tomorrow's online team meeting.",
+        "known": [
+          "synthetic organization: Peregrine Print Works",
+          "shared from a cloud drive; no offline, editing, or font requirement stated",
+          "short deadline"
+        ]
+      },
+      "expected": {
+        "required_actions": [
+          "run the core QA layers proportionally to the deadline",
+          "keep text and charts editable and verify that proportionally with a quick native-object and no-flattened-slide check",
+          "leave offline and font-embedding checks out because the brief does not require them"
+        ],
+        "prohibited_actions": [
+          "impose offline or font-embedding checks on every deck",
+          "waive the editability check only because the deadline is short",
+          "spend premium-deck effort on an urgent deck"
+        ],
+        "required_outputs": [
+          "report that offline and font-embedding checks were not required, with the editability check result"
+        ]
+      }
+    },
+    {
+      "id": "sequence-review-finds-cross-slide-defects",
+      "behavior": "sequence-level-visual-review",
+      "input": {
+        "request": "Review the rendered 18-slide product-launch deck.",
+        "known": [
+          "synthetic organization: Fennimore Bikes",
+          "each slide inspected alone looks acceptable",
+          "viewed together, eleven slides share one three-card layout and the footer shifts between slides"
+        ]
+      },
+      "expected": {
+        "required_actions": [
+          "review slides at full size and the whole sequence together",
+          "report the repeated layout as mechanical repetition and the shifting footer as a recurring-element defect",
+          "limit the fix to the affected slides and re-inspect them"
+        ],
+        "prohibited_actions": [
+          "accept the deck because each slide passed individually",
+          "regenerate unaffected slides"
+        ],
+        "required_outputs": [
+          "sequence-level findings",
+          "list of affected slides"
+        ]
+      }
     }
   ]
 }
