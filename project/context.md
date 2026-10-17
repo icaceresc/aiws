@@ -1,6 +1,6 @@
 ---
 artifact_id: context_ai_work_system
-artifact_version: 29
+artifact_version: 30
 artifact_type: context
 owner: orchestrator_prime
 status: active
@@ -67,7 +67,7 @@ The repository/source-distribution boundary is private by default; this does not
 
 ## 12. Engineering governance stage 1 mission
 
-[Engineering governance — stage 1](plans/engineering-governance-stage1.md) is **completed**. The Human authorized and performed the merge of [PR #2](https://github.com/icaceresc/ai-work-system/pull/2) into `main` at `0813aaf1dd07cd5ac9c1a096ff8c1ab9a99d0dd4`; Codex verified the merge and [post-merge run 39030859852](https://github.com/icaceresc/ai-work-system/actions/runs/39030859852), event `push` to `main`, with `aiws-checks` SUCCESS. Portable development/continuity rules, proportional Orchestrator evals, and this repository's CI are integrated; independent review passed. Under the Human's explicit finalization instruction, the Orchestrator verified DONE and closed the finite mission. `main` remains without technical protection, structural checks do not demonstrate real agent behavior, and this mission made no new Plugin publication or deployment. Worker Core, the Orca deployment, other Skills, and package metadata retain their owners and behavior. This formal closure record is local to `chore/engineering-governance-stage1-closure`, pending authorization to publish; it is not yet integrated into `main`.
+[Engineering governance — stage 1](plans/engineering-governance-stage1.md) is **completed**. The Human authorized and performed the merge of [PR #2](https://github.com/icaceresc/ai-work-system/pull/2) into `main` at `0813aaf1dd07cd5ac9c1a096ff8c1ab9a99d0dd4`; Codex verified the merge and [post-merge run 39030859852](https://github.com/icaceresc/ai-work-system/actions/runs/39030859852), event `push` to `main`, with `aiws-checks` SUCCESS. Portable development/continuity rules, proportional Orchestrator evals, and this repository's CI are integrated; independent review passed. Under the Human's explicit finalization instruction, the Orchestrator verified DONE and closed the finite mission. `main` remains without technical protection, structural checks do not demonstrate real agent behavior, and this mission made no new Plugin publication or deployment. Worker Core, the Orca deployment, other Skills, and package metadata retain their owners and behavior. The formal closure record was prepared on the isolated branch `chore/engineering-governance-stage1-closure` and presented through [PR #3](https://github.com/icaceresc/ai-work-system/pull/3), separately from implementation PR #2. Review and integration authorization for the closure PR belong to the Human and ChatGPT Planner.
 
 ## Reconstruction
 
