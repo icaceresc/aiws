@@ -21,6 +21,7 @@
 | Reconstruct from context, active plan, then only needed owners; never chat memory | `references/planning-and-continuity.md` Per-repository project control | Preserved from `planning_protocol.md` §§3–4 |
 | Reconstructive context, stable filenames, active plan, one finite mission per plan | `references/planning-and-continuity.md` Per-repository project control and Finite missions and admission | Preserved from `planning_protocol.md` §§3–5 |
 | DONE closes; no disguised backlog; admission test Q1/Q2; material re-scope gate | `SKILL.md` Finite mission; `references/planning-and-continuity.md` Finite missions and admission | Preserved from `planning_protocol.md` §5 |
+| Reconstruction from inspected branch and HEAD; branch-local candidate versus accepted integrated baseline; ignored `project/` not isolated or transported by branch switches; one writer or explicit delegation per mission control; reconciliation from evidence before integration; Orchestrator-verified closure; acceptance, integration, and closure distinct | `references/planning-and-continuity.md` Per-repository project control and Branch-local state and closure | Human-authorized stage 1 candidate; acceptance pending; finite-mission admission and no-backlog rules unchanged |
 | Phase-level persistence; no noisy micro-updates; plan authority is limited to its mission | `references/planning-and-continuity.md` Updates and authority | Preserved from `planning_protocol.md` §§6–7 |
 | Worker is a role, not a product; Worker Core is the Worker-side owner | `references/worker-routing.md` Separate roles and delegation decision | Preserved from `worker_protocol.md` §§1–2; no Worker Core ownership switch |
 | When to delegate and mandatory task maturation | `SKILL.md` No premature delegation; `references/worker-routing.md` Separate roles and Prepare a bounded Job Packet | Preserved from `worker_protocol.md` §§2–3 |
@@ -37,6 +38,7 @@
 | Minimum implementation, YAGNI, repository conventions, owned technical configuration | `references/development-and-model-work.md` Minimum implementation and verification | Preserved from `development_protocol.md` §§8–9 |
 | Repository-owned executable tooling; `uv` for adopted/new Python workflows; conditional Docker; real Job Packet commands | `references/development-and-model-work.md` Repository-owned executable tooling | Human-approved methodology refinement; no project tooling change or deployment abstraction |
 | Human-defensible explanation, semantic diff review, report skipped checks, authorized merge/rollback | `references/development-and-model-work.md` Minimum implementation and verification | Preserved from `development_protocol.md` §§10–11 |
+| Stable branch per repository; isolated change; pull/merge request or adopted equivalent; required checks; independent review proportional to risk; explicit integration authorization not implied by green checks or review; escalation of unavailable technical protection; repository-owned toolchain and security configuration, never configured from outside | `references/development-and-model-work.md` Repository governance and integration | Human-authorized stage 1 candidate; acceptance pending; no platform, universal CI, or distinct-identity requirement |
 
 ## Adopted specialist routing
 
@@ -53,7 +55,7 @@
 | GPT-specific UI, configuration, account behavior, preview mechanics, and product-specific terminology from `gpt_design_protocol.md` | Legacy or OpenAI Deployment when separately justified | Explicit non-transfer; no portable GPT-specific protocol or Skill created |
 | Environment adapters, native tools, provider bindings, manifests, branding, and package mechanics | Deployment | Explicit non-transfer; portable references contain no deployment binding |
 | Worker implementation behavior | `worker/worker_core.md` | Not copied as a competing owner; the Orchestrator reference states the delegation boundary only |
-| Generic evaluation framework, capability registry, or new integration layer | No owner established | Not created; no demonstrated need |
+| Generic evaluation framework, capability registry, or new integration layer | No owner established | Not created; no demonstrated need. `cases.json` and `validate.py` are deterministic structural and fixture checks; they do not prove live agent behavior |
 
 ## Authority status
 

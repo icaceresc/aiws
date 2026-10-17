@@ -1,0 +1,83 @@
+name: AIWS checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  aiws-checks:
+    name: aiws-checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.13.11'
+
+      - name: Verify Python baseline
+        run: |
+          python --version
+          python -B -c "import sys; assert sys.version_info[:2] == (3, 13)"
+
+      - name: Validate portable Skills
+        run: |
+          python -B evals/ai-work-system-orchestrator/validate.py
+          python -B evals/model-development/validate.py
+          python -B evals/semantic-data-dictionary/validate.py
+          python -B evals/presentation-design/validate.py
+
+      - name: Build both packages
+        run: |
+          python -B tools/build_agent_plugin.py
+          python -B tools/build_openai_plugin.py
+
+      - name: Verify package membership and source bytes
+        run: |
+          python -B - <<'PY'
+          import importlib.util
+          from pathlib import Path
+          import zipfile
+
+          excluded = {'.github', '.git', 'project', 'scratch', 'worker', 'evals', 'deployment', 'legacy'}
+          for filename in ('build_agent_plugin.py', 'build_openai_plugin.py'):
+              spec = importlib.util.spec_from_file_location(filename, Path('tools') / filename)
+              builder = importlib.util.module_from_spec(spec)
+              spec.loader.exec_module(builder)
+              planned = builder.source_files()
+              expected = {'ai-work-system/' + path.as_posix() for path in builder.expected_paths(planned)}
+              with zipfile.ZipFile(builder.ARCHIVE) as archive:
+                  names = archive.namelist()
+                  assert len(names) == len(set(names)), 'Duplicate ZIP members'
+                  assert set(names) == expected, 'ZIP membership differs from allowlist'
+                  assert archive.testzip() is None, 'ZIP integrity failure'
+                  assert all(not excluded.intersection(Path(name).parts) for name in names), 'Excluded content in ZIP'
+                  for source, destination in planned:
+                      assert archive.read('ai-work-system/' + destination.as_posix()) == source.read_bytes(), source
+                  if filename == 'build_openai_plugin.py':
+                      builder.validate_openai_manifest(archive.read('ai-work-system/plugin.json'), builder.load_portable_manifest())
+              print(f'PASS: {builder.ARCHIVE} matches {len(expected)} allowlisted files and sources')
+          PY
+
+      - name: Verify checkout remains clean
+        run: |
+          git diff --check
+          git diff --exit-code
+          if test -n "$(git status --porcelain=v1 --untracked-files=all)"; then
+            echo 'FAIL: checks produced unexpected repository changes'
+            exit 1
+          fi

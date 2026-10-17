@@ -26,7 +26,7 @@ The canonical paths are `project/context.md` and `project/plans/<mission>.md` in
 
 `context.md` is reconstructive, not a diary. It records durable purpose, adopted decisions, architecture/owners, boundaries, source owners, and `active_plan`. Each plan owns one finite mission’s sequence, gates, state, and one next authorized task. Filenames stay stable rather than creating versioned copies.
 
-Source ownership is independent of transport. A Worker may inspect the repository or a Human may provide the files, but a copy or summary does not replace the repository owner. Reconstruct a new session by reading `project/context.md`, its active plan, and then only the owner sources needed by that next task. Never reconstruct authoritative state from chat memory.
+Source ownership is independent of transport. A Worker may inspect the repository or a Human may provide the files, but a copy or summary does not replace the repository owner. Reconstruct a new session by identifying the inspected branch and HEAD, then reading `project/context.md`, its active plan, and only the owner sources needed by that next task. Never reconstruct authoritative state from chat memory.
 
 `scratch/` is the optional ephemeral workspace beside project control for disposable execution artifacts such as one-off scripts, probes, extracts, debug output, or temporary notes. It is Git-ignored by default in ordinary projects, and nothing gains authority merely by existing there. Nothing whose loss matters may have `scratch/` as its only owner: when temporary work acquires durable value, promote it to its maintained owner outside `scratch/`, and let project control record the resulting decision or state when that matters, not the disposable artifact.
 
@@ -41,7 +41,15 @@ Admit a candidate item only by answering both questions:
 
 Future ideas, nice-to-haves, optional automation, possible integrations, or a desire not to lose an idea fail Q1. They do not become a phase, appendix, triage, roadmap, backlog, or deferred-work container. If durable preservation is truly needed, it has a separate non-authorizing owner and still requires a later explicit decision to become a mission.
 
-DONE terminates the mission. Mark the plan completed and return the context to `active_plan: none` when applicable; do not add a post-DONE review or future-work phase.
+DONE terminates the mission. Once DONE is verified as described below, mark the plan completed and return the context to `active_plan: none` when applicable; do not add a post-DONE review or future-work phase.
+
+## Branch-local state and closure
+
+Project control read on a change branch describes a branch-local candidate; only state integrated into the stable branch is the accepted integrated baseline. Never report a branch-local candidate as accepted or integrated. A Git-ignored `project/` is neither isolated nor transported by branch switches: the same local files persist across checkouts and may describe another branch, so confirm them against the inspected branch and HEAD before relying on them.
+
+Each mission's control files have one writer at a time: the Orchestrator owning the mission, or a writer it explicitly delegates. Others report evidence instead of editing them. Parallel branches remain allowed; this serializes control writes, not work. When project control diverges across branches, copies, or writers, reconcile it from evidence and the current accepted baseline before integration rather than silently choosing a version.
+
+A Worker cannot close a mission by its own initiative. The Orchestrator verifies DONE and the applicable acceptance before marking the plan completed and setting `active_plan: none`. Acceptance, integration, and closure are distinct: integration always needs its own authorization and is a prerequisite to closure only when the mission's DONE includes it. When project control is tracked, recording closure follows the repository's adopted change path and never justifies a direct write to the stable branch.
 
 ## Updates and authority
 

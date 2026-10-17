@@ -1,4 +1,8 @@
-"""Deterministic structural checks for the ai-work-system-orchestrator Skill."""
+"""Deterministic structural checks for the ai-work-system-orchestrator Skill.
+
+These checks verify policy concepts, fixture shape and coverage, and traceability.
+They do not run an agent and do not prove live agent behavior.
+"""
 
 from __future__ import annotations
 
@@ -33,6 +37,9 @@ REQUIRED_POSITIVE_BEHAVIORS = {
     "repository-development-discipline",
     "repository-owned-tooling",
     "ephemeral-scratch-promotion",
+    "integration-authorization-not-implied",
+    "required-check-failure-without-enforced-protection",
+    "divergent-project-control-and-closure",
 }
 REQUIRED_NEGATIVE_BEHAVIORS = {
     "direct-factual-answer",
@@ -52,6 +59,16 @@ REQUIRED_REFERENCE_CONCEPTS = {
         "local-only",
         "`scratch/`",
         "only owner",
+        "inspected branch and HEAD",
+        "branch-local candidate",
+        "accepted integrated baseline",
+        "neither isolated nor transported by branch switches",
+        "one writer at a time",
+        "explicitly delegates",
+        "reconcile it from evidence and the current accepted baseline before integration",
+        "cannot close a mission by its own initiative",
+        "Acceptance, integration, and closure are distinct",
+        "only when the mission's DONE includes it",
     ),
     "references/worker-routing.md": (
         "self-contained Job Packet",
@@ -79,6 +96,19 @@ REQUIRED_REFERENCE_CONCEPTS = {
         "bare `pip` or `python`",
         "Do not introduce Docker into every project",
         "repository's real commands",
+        "Repository governance and integration",
+        "identifies its stable branch",
+        "isolated branch or the repository's adopted equivalent",
+        "pull or merge request, or an adopted equivalent",
+        "required check blocks integration",
+        "Only the Human or an explicitly designated risk authority may accept that risk",
+        "an executing Worker never grants its own waiver",
+        "proportional to risk",
+        "explicit authorization from the Human or the authority the repository designates",
+        "never the authorization itself",
+        "never claim the control is enforced",
+        "Never auto-configure",
+        "do not require a particular hosting platform",
     ),
 }
 REQUIRED_TRACEABILITY_TERMS = (
@@ -99,6 +129,9 @@ REQUIRED_TRACEABILITY_TERMS = (
     "canonical specialized Semantic Data Dictionary owner",
     "skills/presentation-design/",
     "canonical specialized Presentation Design owner",
+    "Repository governance and integration",
+    "Branch-local state and closure",
+    "do not prove live agent behavior",
 )
 
 
