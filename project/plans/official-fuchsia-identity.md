@@ -1,16 +1,16 @@
 ---
 artifact_id: plan_official_fuchsia_identity
-artifact_version: 1
+artifact_version: 2
 artifact_type: plan
 owner: technical_orchestrator
-status: active
+status: completed
 ---
 
 # Official fuchsia identity
 
 ## Contract and baseline
 
-Human decision: adopt fuchsia/magenta/violet consistent with the existing banner, preserving recognizable medallion composition, meaning and legibility. The Human reviewed `scratch/fuchsia/preview-themes.png` and definitively approved the fuchsia medallion, limited legibility at 32 px, the unchanged banner including cyan accents, and branding `#CF02C0` (light) / `#F500FB` (dark). Commit, branch publication and a PR to `main` are explicitly authorized after final verification. Merge, deployment, package version changes, tags and security changes remain prohibited. Methodology, Worker Core and Orca integration are outside scope.
+Human decision: adopt fuchsia/magenta/violet consistent with the existing banner, preserving recognizable medallion composition, meaning and legibility. The Human reviewed `scratch/fuchsia/preview-themes.png` and definitively approved the fuchsia medallion, limited legibility at 32 px, the unchanged banner including cyan accents, and branding `#CF02C0` (light) / `#F500FB` (dark). Implementation commit, branch publication and PR delivery were authorized; the Human subsequently merged PR #4. Finalization was scoped to an isolated closure branch and updates to this plan and `project/context.md`; review and integration of that record follow the repository's PR process with explicit Human authorization. Package version changes, tags, security changes, methodology, Worker Core and Orca integration remain outside scope.
 
 Baseline: clean `main` at `03213188078ce0ce424a54258120b9e8a33ae5df`, equal to remote `main`; PR #3 merged; push CI run `39039453547` / `aiws-checks` succeeded. GitHub branch API also confirms this SHA and `protected: false`; integration controls remain procedural. `active_plan: none` verified before this mission. Candidate branch: `feat/official-fuchsia-identity`. Source package version stays `0.6.0`.
 
@@ -22,11 +22,11 @@ Owners: `assets/banner.png`, `assets/logo.png`, `assets/social-preview.png`; bra
 2. Candidate prepared: `assets/logo.png` is a built-in image generation edit using the original medallion as target and existing banner as palette reference. Prompt: change only cyan/blue ring, arcs and lettering glow toward the verified fuchsia/magenta/violet anchors; preserve circular pixel silhouette, composition, exact `A.I.W.S.` text, dark disc, highlights and outside transparency. PNG remains 1254x1254 RGBA, 1,460,675 bytes, SHA-256 `7714bb39373cd3aec4a3b695ce0b1f17b7d47eca09dc713491d218ec28df451a`. OpenAI branding constants alone change; portable manifest stays unchanged. Banner and social preview remain byte-identical to baseline.
 3. Local verification passed: four canonical validators, both builders, PNG decoding and builder CRC/size checks, ZIP allowlists, member/source bytes, portable manifest preservation and exact packaged logo bytes. Repeated Windows/Python 3.13.11 builds reproduce portable ZIP `ba6f6e6ea122cdac11dad9f4a6e4eef22db19b363db342f73282b294820ce9fa` (18 members) and OpenAI ZIP `49752f44eab3b1171168c66c580e4eb06ef84506914104bc69040e6ddaa82103` (19 members). Debian/WSL cross-platform rerun unavailable: `python3: command not found`; no dependencies installed. Antigravity inspection ended with `UNAUTHENTICATED 401` before a report; its exact supervised terminal was stopped after positive failure evidence, credentials untouched. The same review task was retried through Orca with a fresh Claude Code session, independently of the palette worker; its completed review is recorded below.
 4. Independent review completed through a fresh Claude Code session (`ctx_f01b1fcb46a9`): ready for Human visual review, no blocking findings. It independently inspected images, punctuation, alpha, silhouette, exact banner pixels and existing archive hashes; it did not rerun builds or validators. The comment-only wording finding was resolved without changing behavior. Antigravity's `401` was a failed review attempt, never a successful review.
-5. Human visual gate passed. The approved image hash and the two branding values are fixed by the decision above. Delivery through commit, branch publication and PR is authorized; verify `aiws-checks` on the published head. Publication evidence belongs to that GitHub PR and its check runs, discoverable by head branch `feat/official-fuchsia-identity`. Human adoption is distinct from integration into `main`.
+5. Human visual gate passed; the approved image hash and branding pair were delivered in commit `7c39221772ff36c8e9d4af888a939d870fb54501` through [PR #4](https://github.com/icaceresc/ai-work-system/pull/4). Human adoption and repository integration were separate gates, both now satisfied.
 
-Final pre-publication verification passed on the approved bytes: all four validators, both builders, PNG integrity, banner/social-preview preservation, exact palette coordinates and contrast, ZIP membership/source-byte compatibility, repeated-build hashes and `git diff --check`. Local and remote `main` remain at the baseline SHA. Only the approved logo, branding constants and the two mission-control files are in scope for the commit.
+Final pre-publication verification passed on the approved bytes: all four validators, both builders, PNG integrity, banner/social-preview preservation, exact palette coordinates and contrast, ZIP membership/source-byte compatibility, repeated-build hashes and `git diff --check`. At that stage local and remote `main` remained at the original baseline SHA. The implementation commit contained only the approved logo, branding constants and the two mission-control files.
 
-DONE for the current delivery: the exact approved candidate and acceptance record are committed, the branch and PR are published, `aiws-checks` passes on the published head, and evidence and limits are reported. Final mission closure remains gated on authorized integration, verification of the merged result and applicable acceptance. Keep the mission active until then; no version/distribution work enters this plan.
+DONE is verified: the exact approved identity and acceptance record are committed and integrated through the Human-merged PR #4, the post-merge required checks pass on the actual `main` SHA, and review evidence and accepted limits are preserved. The Human explicitly requested finalization after integration. The Orchestrator closes this finite visual mission; no version/distribution work enters this plan.
 
 ## Palette and review evidence
 
@@ -47,6 +47,11 @@ Known generative differences: visible bounding box shifts about 1-2 pixels; alph
 
 Human decision input from independent review: among vivid banner pixels (S>0.4, V>0.5), approximately 66.2% are blue/cyan and 28.3% violet-magenta; its wordmark remains cyan. The medallion matches fuchsia accent lighting rather than that wordmark. The Human accepted this coexistence; the banner is not claimed to be predominantly fuchsia. The disposable report is `scratch/fuchsia/antigravity-review.md` (authored by the replacement Claude Code reviewer, despite the inherited filename). Full baseline medallion history remains recoverable at Git `0321318:assets/logo.png`.
 
-## Next task
+## Integrated verification and closure
 
-After the authorized PR delivery and passing head checks, await explicit integration authorization. Do not merge or close the mission in this execution. Following authorized integration, verify the actual merged SHA, post-merge checks and unchanged boundaries; obtain applicable closure acceptance before marking the plan completed and returning `active_plan` to `none` through the repository's adopted change path. This plan does not reactivate earlier authorizations or start the separate future version/distribution mission.
+- GitHub confirms PR #4 `MERGED`, head `7c39221772ff36c8e9d4af888a939d870fb54501`, merge commit `a5edc8e094dc352fbf9ee4009e00fbb28bbe62d0`.
+- [Run 39076918061](https://github.com/icaceresc/ai-work-system/actions/runs/39076918061) is completed with SUCCESS for event `push` to `main` at that exact merge SHA. Its `aiws-checks` job passed all four validators, both builders, package membership/source-byte checks and clean-checkout verification.
+- Finalization synchronized local `main` by fast-forward to that remote SHA, confirmed a clean tree and verified that the integrated tree equals the approved implementation commit. The logo hash and branding pair remain approved; the banner, social preview and package version are unchanged. No source, Skill, Worker Core, distribution or remote configuration is modified by closure.
+- The Human's finalization instruction authorized recording `status: completed` and `active_plan: none`. The documentation-only closure record was prepared on isolated branch `chore/official-fuchsia-identity-closure`; only this plan and `project/context.md` were changed. No Workers were used for this trivial closure.
+
+This record documents closure of the finite visual mission. Review and integration of the closure record follow the repository's PR process with explicit Human authorization, separately from the already-integrated visual identity. The separate future version/distribution mission remains unstarted.
