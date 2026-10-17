@@ -1,20 +1,21 @@
 ---
 artifact_id: plan_engineering_governance_stage1
-artifact_version: 2
+artifact_version: 3
 artifact_type: plan
 owner: orchestrator
-status: active
+status: completed
 ---
 
-# Engineering governance — stage 1 candidate
+# Engineering governance — stage 1
 
 ## Objective and authority
 
-Prepare a minimal, verified candidate for portable engineering governance across AIWS-managed repositories and CI specific to this repository. The Human authorized implementation on an isolated branch, proportional fixtures, existing validator/build execution, and independent review, then explicitly authorized recording exactly these eight files, publishing the candidate branch, opening a PR to `main`, and checking real GitHub Actions results. Final acceptance belongs to the Human and ChatGPT Planner. Merge, deployment, tags, protection/settings changes, and changes to another repository remain unauthorized.
+Implement minimal portable engineering governance across AIWS-managed repositories and CI specific to this repository. The Human authorized implementation and publication, then authorized and performed the merge of PR #2. Following the Planner's post-merge verification, the Human explicitly authorized formal mission closure in these two project-control files. The integrated result and applicable DONE evidence are verified below. Publishing this closure record is not yet authorized; no commit, push, PR, merge, deployment, tags, protection/settings changes, or changes to another repository are authorized in this finalization step.
 
 ## Baseline and owners
 
-- Baseline: local and remote `main` at `a0bf644d96512a0af6ecc17b84f5fdd1a1a5ad7d`, initially clean; candidate branch `feature/engineering-governance-stage1`.
+- Implementation baseline: local and remote `main` at `a0bf644d96512a0af6ecc17b84f5fdd1a1a5ad7d`, initially clean; candidate branch `feature/engineering-governance-stage1`.
+- Integrated baseline: `main` at `0813aaf1dd07cd5ac9c1a096ff8c1ab9a99d0dd4`, synchronized and clean before creating `chore/engineering-governance-stage1-closure`. This branch records formal closure only; the closure record is not yet integrated into `main`.
 - Portable policy: existing `skills/ai-work-system-orchestrator/references/development-and-model-work.md` and `planning-and-continuity.md`.
 - Evaluation: existing `evals/ai-work-system-orchestrator/` fixtures, traceability, and validator.
 - Local binding: new `.github/workflows/aiws-checks.yml`; one stable `aiws-checks` job for PRs targeting `main` and pushes to `main`.
@@ -25,8 +26,8 @@ Prepare a minimal, verified candidate for portable engineering governance across
 
 1. **Baseline and bounded design — complete.** Verified canonical owners, clean baseline, and Python 3.13.11; all four existing validators pass. No remote protection or CI execution is claimed.
 2. **Candidate implementation — complete.** Claude implemented the two portable references and three existing Orchestrator eval files. Codex implemented the workflow and project state, then refined the executing Worker's waiver restriction and its matching fixture/validator guard. File ownership was disjoint during execution.
-3. **Local verification and independent review — complete with resource exception below.** Codex reran the four validators and both builders, checked six controlled negative mutations, packages/manifests/sources, workflow security, and the full diff/scope. Antigravity independently reviewed CI and the portable policy/evals: PASS, no material findings. Remote CI remains UNKNOWN.
-4. **Publication and final acceptance — active, Human gate approved for publication only.** Record the eight-file candidate, publish `feature/engineering-governance-stage1`, open its PR to `main`, and inspect actual Actions results on the published revision. The PR owns publication identifiers and remote-run evidence, distinguished from the pre-publication evidence below. Keep this plan active and `active_plan` set until applicable final acceptance and DONE are verified; green CI or publication does not authorize merge or closure.
+3. **Local verification and independent review — complete with resource exception below.** Codex reran the four validators and both builders, checked six controlled negative mutations, packages/manifests/sources, workflow security, and the full diff/scope. Antigravity independently reviewed CI and the portable policy/evals: PASS, no material findings. Both PR and post-merge CI subsequently passed.
+4. **Publication and final acceptance — complete.** The eight-file implementation was committed as `41f81fd5a3e91e497c1e3c960ee8705a75b6dcdb`, published, and integrated through Human-authorized PR #2. Codex independently confirmed the merge and successful PR/push CI. The Human authorized formal closure; the Orchestrator verified DONE and marked this plan completed with `active_plan: none`. Only publication of this two-file closure record remains gated; it does not reopen the completed mission or create another phase.
 
 ## Acceptance evidence
 
@@ -34,8 +35,15 @@ Prepare a minimal, verified candidate for portable engineering governance across
 - Continuity distinguishes branch-local and integrated state, serializes project-control writes, reconciles divergent evidence, and permits closure only after applicable verification and acceptance; integration is required for closure only when part of the mission's DONE.
 - Proportional fixtures and a controlled negative case fail for the intended reason; deterministic checks are not proof of real model behavior.
 - Four validators and two builders pass on the candidate; generated packages have exactly their allowlisted contents, byte-identical source references, valid manifests, and no project, eval, workflow, Worker, or deployment files. Repeated local builds reproduce ZIP hashes in the same environment.
-- Workflow pins verified full action SHAs, uses Python 3.13, `contents: read`, no secrets or persisted checkout credentials, no write permissions or privileged PR execution, and an explicit timeout. Its commands run locally; actual GitHub Actions execution remains UNKNOWN without push.
-- Independent review findings are addressed or explicitly unresolved; coordinator-owned Orca resources are released or a runtime ownership exception is recorded. Worker Core and Orca deployment match baseline. `main` is unchanged, index empty, and only authorized candidate files differ.
+- Workflow pins verified full action SHAs, uses Python 3.13, `contents: read`, no secrets or persisted checkout credentials, no write permissions or privileged PR execution, and an explicit timeout. Actual GitHub Actions execution passed for both the PR and the push to `main`.
+- Independent review findings are addressed or explicitly unresolved; coordinator-owned Orca resources were released or a runtime ownership exception was recorded. Worker Core and Orca deployment were preserved. The implementation is integrated; the closure branch changes only the two authorized project-control files and leaves `main` at the integrated baseline.
+
+## Integrated completion evidence — 2026-10-17
+
+- [PR #2](https://github.com/icaceresc/ai-work-system/pull/2): MERGED at 12:00:45 UTC; merge commit `0813aaf1dd07cd5ac9c1a096ff8c1ab9a99d0dd4`. Codex verified the API result and synchronized local `main`, `origin/main`, and HEAD to this commit before isolating closure.
+- [PR run 39028889478](https://github.com/icaceresc/ai-work-system/actions/runs/39028889478): `pull_request`, candidate head `41f81fd5a3e91e497c1e3c960ee8705a75b6dcdb`, `aiws-checks` SUCCESS.
+- [Post-merge run 39030859852](https://github.com/icaceresc/ai-work-system/actions/runs/39030859852): `push` to `main`, head `0813aaf1dd07cd5ac9c1a096ff8c1ab9a99d0dd4`, completed SUCCESS. Its single `aiws-checks` job passed Python setup/baseline, all four validators, both builders, package/source verification, clean-checkout guard, and cleanup (12:00:50–12:01:11 UTC).
+- All scoped DONE evidence is satisfied: portable rules and proportional fixtures are integrated, repository CI passed on PR and stable-branch push, independent review is recorded, and the Human authorized integration and formal closure. No live-agent compliance or technical branch protection is claimed. The pre-publication UNKNOWN statements below are historical and superseded for runner/action execution by these real runs.
 
 ## Verified pre-publication candidate evidence — 2026-10-17
 
@@ -49,14 +57,14 @@ Prepare a minimal, verified candidate for portable engineering governance across
 
 ## Gates, limits, and recovery
 
-The Human owns adoption, changes to security configuration, risk acceptance, and any integration authorization. Codex owns technical verification and bounded implementation decisions within this approved stage. Neither a green check nor a review grants permission to integrate. Remote branch protection remains outside this stage; the preceding A0 inspection found plan-restricted protection endpoints, so this candidate must not claim protection is active.
+The Human owns adoption, changes to security configuration, risk acceptance, and integration authorization. Codex owns technical verification and this explicitly authorized formal closure. Neither a green check nor a review grants permission to integrate. The GitHub branch API still reports `main` as `protected: false`; enforcement remains procedural. Protection was outside this stage and is not a new mission or deferred phase of this plan.
 
-Package source content changes, but manifest version 0.6.0 is retained for this unpublished candidate. No Plugin publication or behavioral/model evaluation is performed. Action provenance is verified against the official repositories; managed-runner compatibility and remote enforcement remain subject to real CI execution in a separately authorized shipping step.
+Manifest version 0.6.0 is unchanged. This mission did not publish or deploy a new Plugin. Structural checks do not prove real agent behavior; exact model metadata and comparable consumption were not established. Managed-runner/action execution is now verified by real CI, but required-check enforcement is not active. ZIP reproducibility was checked within the same local environment, not as equal Windows/Linux checkout hashes.
 
-The publication gate does not resolve final adoption or integration. At final review, reconcile this branch's project control with the then-current stable baseline and inspect the PR's latest head and check results. Only after explicit acceptance and any separately authorized integration required by DONE may the Orchestrator record completion and set `active_plan: none`, through the adopted change path. Do not pre-record completion, write closure directly to `main`, or add a post-DONE phase. If remote CI fails, report the failed step and required correction; never present local PASS as remote PASS or bypass the check.
+This closure reconciles the integrated branch-local publication state with the verified merge and post-merge CI, following the Human's explicit finalization instruction. The mission is completed; publication of its closure record still requires a separate authorization and the adopted change path. No closure write was made directly to `main`.
 
-On an unexpected dirty tree, authority conflict, out-of-scope change, unverified action SHA, or critical failed verification, stop the affected action and report evidence. Controlled negative tests use in-memory substitutions and do not mutate maintained sources. Recovery before acceptance consists of scoped local corrections or reverting only this candidate after authorization; do not weaken controls to obtain a passing result. Do not turn later deployment or infrastructure decisions into a backlog under this plan.
+Historical negative checks used in-memory substitutions without changing maintained sources. No material verification failure remains open. This closure preserves the recorded Orca ownership exception and known limits; it adds no protection work, infrastructure decision, or backlog.
 
 ## Next task
 
-Complete the authorized publication and remote-check verification, then present the PR and evidence to the Human and ChatGPT Planner for final acceptance. No merge or closure is authorized by this publication gate.
+None — mission completed. The two-file closure record is prepared locally for review; its staging, commit, publication, and integration await Human authorization.
