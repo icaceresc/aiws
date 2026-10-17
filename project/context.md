@@ -1,6 +1,6 @@
 ---
 artifact_id: context_ai_work_system
-artifact_version: 26
+artifact_version: 28
 artifact_type: context
 owner: orchestrator_prime
 status: active
@@ -65,8 +65,12 @@ The repository/source-distribution boundary is private by default; this does not
 
 [Give AIWS a Human-approved canonical visual identity, roll it out to the repository and the OpenAI Plugin, and preserve its visual evolution as non-authoritative history](plans/aiws-visual-identity.md) is **completed**. The adopted identity: `assets/banner.png` (canonical banner, displayed in the root `README.md`), `assets/logo.png` (canonical AIWS medallion, also the Plugin composer icon on light and dark themes) and `assets/social-preview.png` (GitHub social preview derived from the banner; upload deferred while the private repository's settings do not offer it). Plugin 0.5.1 carries the medallion with `brandColor` `#0338E0` and `brandColorDark` `#0B80F8`. Human-approved semantics: A.I.W.S. = whole system, ORCHESTRATOR = central giant, WORKERS = small agents; the visual language is owned by visual identity/assets, not by Orchestrator Skill behavior. `legacy/visual-history/` preserves the visual evolution, including the former Orchestrator Prime logo, as non-authoritative Legacy. Independent verification passed after a cross-platform ZIP reproducibility fix (both builders sort members by POSIX path; the portable builder sets `create_system = 3`), and Windows and WSL builds reproduce identical hashes. Plugin 0.5.1 was deployed live and the Human live visual validation passed. The mission was integrated into `main` by fast-forward. No AIWS architecture changed.
 
+## 12. Engineering governance stage 1 candidate
+
+[Engineering governance — stage 1](plans/engineering-governance-stage1.md) is **locally verified, authorized for recording/publication, and awaiting final Human/ChatGPT Planner acceptance on the candidate branch**, based on `main` at `a0bf644`. The Human authorized the eight-file candidate's commit, branch push, PR to `main`, and real CI verification. The candidate is not yet adopted or integrated. The plan owns scope, local evidence, independent review, limits, and closure conditions; the PR for `feature/engineering-governance-stage1` owns publication identifiers and remote-run evidence. Worker Core, the Orca deployment, other Skills, package metadata, and remote security configuration retain their current owners and behavior. Merge, deployment, tags, protection changes, and external-project changes remain unauthorized; the mission and its `active_plan` remain open.
+
 ## Reconstruction
 
 Read this context, then its `active_plan` if one is set, then only the named owners needed for the next task; never reconstruct state from chat history.
 
-active_plan: none
+active_plan: plans/engineering-governance-stage1.md
