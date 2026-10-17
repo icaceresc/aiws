@@ -86,6 +86,8 @@ native agent instructions and capabilities
 = effective Worker behavior
 ```
 
+The optional [Orca integration pilot](deployment/orca/README.md) documents supervised coordination without adding a dependency to portable AIWS or the ChatGPT Plugin.
+
 ## Persistent projects
 
 Each managed repository owns its own project state:

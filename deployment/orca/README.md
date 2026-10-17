@@ -1,0 +1,55 @@
+# Orca integration pilot
+
+Orca is an optional coordination runtime for AIWS. This deployment note describes a supervised pilot, not definitive adoption or a change to portable AIWS behavior. AIWS works without Orca, and the ChatGPT Plugin does not require or include this deployment.
+
+The [Orchestrator Skill](../../skills/ai-work-system-orchestrator/SKILL.md), its [Worker routing contract](../../skills/ai-work-system-orchestrator/references/worker-routing.md), and [Worker Core](../../worker/worker_core.md) remain canonical. Make the canonical Worker Core available to each Worker through its native instruction mechanism or an explicit Job Packet reference; do not maintain another copy here. Environment-specific configuration stays with its approved local owner, following the optional [Environment Adapter pattern](../../worker/environment_adapter.example.md).
+
+## Responsibilities and gates
+
+These are deployment assignments of the existing AIWS responsibilities:
+
+| Participant | Pilot responsibility |
+|---|---|
+| Human | Authorizes the mission and material decisions; retains final acceptance and approval of definitive adoption. |
+| Planner (ChatGPT) | Prepares the mission, intent, boundaries, acceptance criteria, and Human gates; reviews the returned evidence with the Human. |
+| Technical Orchestrator/Executor (Codex) | Turns the authorized mission into bounded Job Packets, recommends execution setup and selects within Human-authorized constraints, coordinates Workers, owns operational A2 gates, independently verifies Worker results, and returns integrated evidence to the Planner and Human. |
+| Worker (Claude Code or Antigravity) | Executes only its packet, checks locally, reports evidence and blockers, and never accepts its own work globally. Antigravity's micro-worker preference is a routing choice, not a new portable role. |
+
+Each mission explicitly records the pilot assignments below for its A2 approver and global acceptor. In this pilot, Codex owns global technical verification of delegated work; the Human accepts the overall pilot and any adoption. If Codex implements a unit itself, obtain independent technical review proportionate to risk before presenting it for acceptance. A Planner handoff does not authorize Codex to change mission scope, methodology, or permanent ownership.
+
+| Autonomy | Authorization and acceptance in this deployment |
+|---|---|
+| A0 | Inspection inside an authorized mission/packet needs no additional gate. Codex verifies the returned evidence. |
+| A1 | The mission/packet authorizes bounded local reversible work; Codex verifies it afterwards, with independent review proportionate to risk for its own implementation. |
+| A2 | Codex approves material logic, structure, or behavior changes before execution, within the Human-authorized mission. |
+| A3 | The Human decides architecture, ownership, scope, business, consequential methodology, and definitive adoption before execution. |
+
+The canonical stop conditions still apply. Native tool approval is a separate permission boundary: neither a runtime prompt nor an Orca completion status grants an AIWS gate or global acceptance.
+
+## Execution selection
+
+Resolve directly when preparing and supervising a packet would cost more than the work. Prefer Claude Code for substantial Worker analysis or execution and Antigravity for small, objectively verifiable inspections when coordination is efficient. Gemini is a model choice within Antigravity, not another Worker role; use it only when its availability is verified. These preferences do not establish a cheapest or minimum sufficient model.
+
+Before delegation, recommend to the Human the least sufficient agent, model, effort, session, and permission mode using the canonical routing contract, and work within Human-configured permissions. Check current provider availability and runtime support rather than storing a model registry here. Reuse a reliable session for direct continuation; use a new one when independence or protection from stale context matters.
+
+Use the installed Orca Orchestration skill to resolve the executable and load its version-matched guide (`<resolved-cli> skills get orchestration`). That guide and the current CLI help own Orca commands, lifecycle rules, and recovery. The evaluated CLI exposed agent/model/effort launch controls and terminal reuse, but no permission selector in `worker-start`; verify support before relying on a control. Record requested and observed effective settings separately. An inherited or null model value is not proof of the model used; an existing terminal is not proof of a particular provider session.
+
+Use read-only permissions for A0 and only the access needed for authorized edits. Verify inherited native permissions before dispatch. If the required restriction cannot be enforced, disclose that limit and obtain Human direction before using broader access; an A0 packet alone does not create a sandbox. Do not persist allow rules, bypass approvals, or change native configuration merely to make coordination unattended.
+
+## Delegation and evidence
+
+1. Verify the baseline, branch, working tree, and execution capabilities. Isolate edits from the protected baseline. Name expected candidate changes in review packets so authorized edits are distinguishable from unexpected dirt. Read-only reviewers may inspect the same candidate checkout; parallel writers need explicit file ownership and appropriate isolation. A branch does not isolate external effects or constrain filesystem access.
+2. Send a self-contained Job Packet under the canonical contract, including exact source owners, allowed reads/writes, autonomy, observable acceptance, checks, stop conditions, and reporting channel. Do not authorize private configuration or credential inspection implicitly. Use real Orca coordination when Orca provenance is required.
+3. Track the runtime's Run, Task, Dispatch, and agent handle. Preserve evidence of actual execution settings, elapsed time and its measurement boundary, approval requests, failed checks, corrections, and consumption only when observable and comparable. Use the runtime's question channel for blockers. Detailed evidence can travel in a status message; completion follows the live preamble's summary format. A separate report file is unnecessary unless the mission requires one.
+4. Codex independently checks objective, scope, citations, results, side effects, consistency, information preservation, and discrepancies. A Worker-reported success is evidence, not acceptance. Preserve unknown or contradictory metadata instead of resolving it through self-report alone.
+5. After settlement, account for each resource through the version-matched Orca lifecycle: reuse for immediate authorized work, retain only when requested, or release and verify archival/cleanup. Do not treat silence, a timeout, or lost connectivity as proof of termination. Return integrated results, unresolved issues, and the Human gate without merging, pushing, or deploying unless separately authorized.
+
+## Observed limits and fallback
+
+The evaluations exposed incomplete launch metadata, disagreement between model self-report and the terminal UI, interactive approvals, broad native permissions during A0 work, and a Worker reading outside its packet. They also showed startup blocked by a CLI update prompt and extra coordination needed to deliver detailed findings. Check the runtime and evidence at use time; these observations are not guarantees about every provider or version.
+
+Token and monetary consumption were not comparable across agents. A direct shell check's duration excludes model reasoning and cannot be compared with a complete delegated turn as total cost. Include packet preparation, startup, context reconstruction, approvals, execution, independent verification, rework, and cleanup when judging whether delegation pays off.
+
+If Orca is unavailable before dispatch, use direct execution or a manually delivered canonical Job Packet within the same authority and permissions. Report that Orca provenance and lifecycle accounting are unavailable. If a dispatched attempt becomes unreachable, preserve its unresolved ownership and establish its state before replacement work; do not duplicate active work. For quota or startup failures, follow verified recovery, then choose an available sufficient model/agent or return the blocker, without broadening scope or permissions.
+
+Removing or ignoring this note leaves the portable Skills, Worker Core, builders, and ChatGPT Plugin unchanged. The package builders select their inputs explicitly and exclude deployment files; this pilot adds no runtime dependency, hook, adapter implementation, or automatic launcher.
