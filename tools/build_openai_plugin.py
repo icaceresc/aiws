@@ -32,16 +32,16 @@ MAX_DIMENSION = 4096
 LOGO_DESTINATION = Path("assets/logo.png")
 
 # The canonical medallion serves as both composerIcon and logo on light and dark themes.
-# Both brand colors are the medallion ring's blues: brandColor needs >= 2:1 contrast against white,
-# brandColorDark >= 2:1 against #212121.
+# Brand colors are exact banner pixels: #CF02C0 at (1044, 2), #F500FB at (835, 6).
+# Their sRGB contrast is 4.75:1 against white and 4.81:1 against #212121, respectively.
 OPENAI_INTERFACE = {
     "displayName": "AI Work System",
     "shortDescription": "Bounded, evidence-backed technical work workflows.",
     "developerName": "AI Work System",
     "composerIcon": "./assets/logo.png",
     "logo": "./assets/logo.png",
-    "brandColor": "#0338E0",
-    "brandColorDark": "#0B80F8",
+    "brandColor": "#CF02C0",
+    "brandColorDark": "#F500FB",
 }
 FORBIDDEN_PATH_MARKERS = (
     "/project/",

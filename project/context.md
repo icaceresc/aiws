@@ -1,6 +1,6 @@
 ---
 artifact_id: context_ai_work_system
-artifact_version: 30
+artifact_version: 31
 artifact_type: context
 owner: orchestrator_prime
 status: active
@@ -69,8 +69,14 @@ The repository/source-distribution boundary is private by default; this does not
 
 [Engineering governance — stage 1](plans/engineering-governance-stage1.md) is **completed**. The Human authorized and performed the merge of [PR #2](https://github.com/icaceresc/ai-work-system/pull/2) into `main` at `0813aaf1dd07cd5ac9c1a096ff8c1ab9a99d0dd4`; Codex verified the merge and [post-merge run 39030859852](https://github.com/icaceresc/ai-work-system/actions/runs/39030859852), event `push` to `main`, with `aiws-checks` SUCCESS. Portable development/continuity rules, proportional Orchestrator evals, and this repository's CI are integrated; independent review passed. Under the Human's explicit finalization instruction, the Orchestrator verified DONE and closed the finite mission. `main` remains without technical protection, structural checks do not demonstrate real agent behavior, and this mission made no new Plugin publication or deployment. Worker Core, the Orca deployment, other Skills, and package metadata retain their owners and behavior. The formal closure record was prepared on the isolated branch `chore/engineering-governance-stage1-closure` and presented through [PR #3](https://github.com/icaceresc/ai-work-system/pull/3), separately from implementation PR #2. Review and integration authorization for the closure PR belong to the Human and ChatGPT Planner.
 
+## 13. Official fuchsia identity mission
+
+[Official fuchsia identity](plans/official-fuchsia-identity.md) is **active, Human visually approved; integration and final closure pending**. The Human adopted the fuchsia medallion at `assets/logo.png` (SHA-256 `7714bb39373cd3aec4a3b695ce0b1f17b7d47eca09dc713491d218ec28df451a`), accepted limited legibility at 32 px, retained the existing banner including cyan accents, and approved `#CF02C0` / `#F500FB` for light/dark OpenAI branding. This supersedes the blue identity for the approved source change, not the unchanged live Plugin installation. The branch `feat/official-fuchsia-identity` carries the change; commit, push and PR are authorized, but merge, deployment, package version changes, tags and security changes are not. Source manifest remains `0.6.0`. Independent Claude Code review found no blockers; Antigravity ended with authentication `401` before reporting and is recorded as a failed attempt. History stays in Git without a duplicate canonical asset. The active plan owns acceptance evidence, known limits and remaining integration/closure gates.
+
+The Human reserved a **separate, not yet executable** version/distribution mission for after integration and closure of this identity mission: incorporate adopted canonical changes; decide the version; rebuild and verify portable/OpenAI packages; update the ChatGPT Plugin; synchronize the Codex Orchestrator Skill; inspect Worker Core installations in Codex, Claude Code and Antigravity without unnecessary modifications; validate Orca and a functional multiagent test. Instruction updates are distinct from provider executable updates. This reservation authorizes no installations or deployments; their gates remain applicable. No second mission plan is active or created.
+
 ## Reconstruction
 
 Read this context, then its `active_plan` if one is set, then only the named owners needed for the next task; never reconstruct state from chat history.
 
-active_plan: none
+active_plan: plans/official-fuchsia-identity.md
