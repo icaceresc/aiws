@@ -1,6 +1,6 @@
 ---
 artifact_id: plan_selective_distribution_synchronization
-artifact_version: 3
+artifact_version: 4
 artifact_type: plan
 owner: technical_orchestrator
 status: active
@@ -72,13 +72,13 @@ replacement that loses this metadata.
    GitHub API, remote `main`, synchronized local `main` and successful
    [post-merge CI](https://github.com/icaceresc/ai-work-system/actions/runs/39122710988)
    confirm that exact source. Green checks were evidence, not authorization.
-4. **Selective distribution updates — authorized, partially complete.** The local
-   `aiws-local` channel is updated and verified as described below. The Human will
-   attach the exact validated account-update ZIP; ChatGPT performs the private
-   publication update via its own mechanism. Preserve account identity/audience
-   and local marketplace registration. No manual cache edits, provider executable
-   updates or unrelated permission/configuration changes are authorized.
-5. **Validation and closure — partial, mission remains active.** Compare published/loaded
+4. **Selective distribution updates — complete.** The local `aiws-local` channel
+   is updated and verified as described below. ChatGPT published 0.6.1 via its own
+   mechanism; direct account source/archive inspection confirms the exact new
+   private release and contents. No publication or installation was repeated in
+   final verification. Account identity/audience and marketplace registration are
+   preserved. No manual cache edits or unrelated configuration changes are authorized.
+5. **Validation and closure — prepared, pending ChatGPT fresh-load evidence.** Compare published/loaded
    manifests, source bytes and branding against the same integrated baseline;
    distinguish uploaded release from effective installation/session load. Verify
    preserved Worker Core and record limits. Close only after applicable acceptance
@@ -164,12 +164,60 @@ No deployment or runtime/session reload was performed during preparation.
   performed. The target enablement and marketplace registration remain correct.
   Both later probes recorded no changes to top-level configuration sections.
   Do not claim all unrelated global configuration was independently preserved.
-- Current account metadata still reports 0.6.0 and the same private release ID.
+- Before ChatGPT's publication, account metadata reported 0.6.0 and the old release ID.
   The five-file ZIP was revalidated against the integrated source, including
   manifest/legacy-overlay consistency and preservation of additional metadata:
   `C:/Dev/ai-work-system/scratch/selective-distribution-sync/candidate/account-update/ai-work-system-update.zip`.
   Its SHA-256 remains `f491b041bfd5a161cdc36d469d4651d5e25337e4efee02715591c0e669a17f21`.
   Recheck the current release immediately before ChatGPT's guarded update.
+
+## Final publication verification and closure readiness
+
+- The Human reported successful publication of 0.6.1. Independent account reads
+  confirm ID `Plugin_570485c0828c8191b70f013acaed562a`, current release
+  `pluginrel_6ad4b8f33b788191b6ee9727350766c1`, USER scope and PRIVATE audience.
+- The source inventory has exactly 20 files. All 19 textual files were read from
+  that same current release without missing or size-limited contents. The complete
+  published archive was downloaded for binary verification and inspected without
+  extracting or executing its contents.
+- All 17 published Skill Markdown files and `assets/logo.png` match canonical
+  sources byte for byte; no line-ending normalization was needed. Logo SHA-256:
+  `7714bb39373cd3aec4a3b695ce0b1f17b7d47eca09dc713491d218ec28df451a`.
+- Root `plugin.json` passes the existing OpenAI manifest validator against the
+  integrated portable manifest. `.codex-plugin/plugin.json` is semantically
+  identical to the validated account-update overlay, preserving additional
+  metadata while synchronizing 0.6.1 and fuchsia colors `#CF02C0` / `#F500FB`.
+- The published inventory is exactly the canonical 19-file OpenAI distribution
+  plus the preserved platform overlay. Its archive SHA-256 is
+  `694e4a99cc84749645dfbb2330a754ddcd5a746691b093fbbbfdfb2d38d0b53c`;
+  this is the platform archive, not the original partial update ZIP.
+- Reinspection confirms the 19 installed local Codex files still match the
+  canonical/generated package; Worker Core and marketplace registration retain
+  their preservation hashes. No already-synchronized component was reinstalled.
+- Canonical implementation `main` remains `a76b40c0`; PR #7 is still open and
+  its progress/closure-preparation documentation remains branch-local. Only the
+  existing plan and context are changed. No merge is authorized or performed.
+- **ChatGPT fresh-conversation load: NOT VERIFIED.** Account file inspection and
+  a successful upload are not a substitute for observing the plugin's Skill and
+  reference loading in a new ChatGPT conversation. Evidence was requested from
+  the Human; no tool in this execution created or observed such a conversation.
+  This is the remaining required load check, not a new mission or lab phase.
+- Known limits remain explicit: the global configuration fingerprint changed
+  during the earlier installation window without established cause, and Codex's
+  successful read-only load probe used the plugin as cwd. No restoration, bypass,
+  unsupported causal attribution or broad preservation claim is introduced here.
+
+The existing PR #7 prepares documentary finalization without marking DONE.
+After fresh ChatGPT load evidence is inspected, record its source, observed
+paths/reference reads and result, resolve applicable final acceptance and known
+limits, then update this same owner to completed and context to `active_plan: none`
+only if DONE is actually satisfied. Integration of any additional documentation
+requires Human authorization. Do not prewrite an unconditional completed status.
+
+Structured final-verification evidence is in
+`scratch/selective-distribution-sync/final-publication-verification.json`;
+the account source snapshot and downloaded archive are temporary diagnostics.
+No signed download URL is persisted in project control.
 
 Diagnostic logs and a structured result are under
 `scratch/selective-distribution-sync/` (`local-publication-result.json`, install
@@ -200,9 +248,9 @@ The current preparation stage ends at the candidate PR and Human gate, not DONE.
 
 ## Next task
 
-The Human attaches the validated account-update ZIP and ChatGPT updates the
-existing private plugin through its own mechanism under the authorization already
-given. Then inspect the resulting release/version, branding, overlay and Skill
-content, and verify effective loading before evaluating DONE. Keep the global
-configuration-preservation limitation explicit. No redundant publication approval
-or automatic new phase is required.
+Obtain and inspect effective-load evidence from a new ChatGPT conversation using
+the published AIWS 0.6.1 Plugin. Verify actual Skill/reference reads rather than
+accepting a version claim or self-reported success alone. Update the existing
+PR #7 with the result and evaluate DONE; retain active status while that evidence
+is absent. Keep the configuration-preservation limitation explicit and do not
+integrate further documentation without Human authorization.
