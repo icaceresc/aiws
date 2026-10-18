@@ -1,6 +1,6 @@
 ---
 artifact_id: context_ai_work_system
-artifact_version: 32
+artifact_version: 33
 artifact_type: context
 owner: orchestrator_prime
 status: active
@@ -24,7 +24,7 @@ The AI Work System repository and its source are private by default. This is a r
 
 ## 3. OpenAI migration status
 
-Orchestrator Prime Custom GPT is the historical behavioral reference implementation. Automatic GPT-to-Plugin migration was exploratory and is not a system owner. The AI Work System Plugin is built from Git and packages the four canonical Skills (Orchestrator, Model Development, Semantic Data Dictionary, Presentation Design), source/package manifest version 0.6.0, integrating the independently verified Model Development (historical supervision validity, repeated observations, horizon vs. resolution rule, decision value, learner-facing clarity) and Presentation Design (design-asset evidence, requested styles, redesign inventory, delivery checks) improvements (`fc2a044`, `b74aa54`, `b913da1`). The live ChatGPT Plugin remains 0.5.1 (visual identity patch over 0.5.0) until 0.6.0 is deployed. Behavioral model-response evals and real rendered-slide testing for these changes were not performed; the Human accepted that limitation and they will be exercised in real use. OpenAI-specific packaging belongs to that deployment, never to the portable CORE.
+Orchestrator Prime Custom GPT is the historical behavioral reference implementation. Automatic GPT-to-Plugin migration was exploratory and is not a system owner. The AI Work System Plugin is built from Git and packages the four canonical Skills (Orchestrator, Model Development, Semantic Data Dictionary, Presentation Design), including the independently verified Model Development and Presentation Design improvements (`fc2a044`, `b74aa54`, `b913da1`). Selective distribution synchronization prepares manifest version **0.6.1 as a candidate**, pending Human acceptance; the accepted implementation baseline for that mission is `main` at `72b4e5ce28709959118cbfe5e66fef6a82cc2d35`, with manifest 0.6.0. Direct account inspection confirms the live private ChatGPT Plugin is **0.6.0**, ID `Plugin_570485c0828c8191b70f013acaed562a`, release `pluginrel_6ad0317295188191b029642e328b7ea8`; it still contains blue branding and pre-governance references. This supersedes the prior live-version record of 0.5.1. The local Codex channel and a remote cache also expose stale 0.6.0 content; their owners and observed differences are recorded in the active plan. Behavioral model-response evals and real rendered-slide testing for the earlier specialist changes were not performed; the Human accepted that limitation. OpenAI-specific packaging belongs to that deployment, never to the portable CORE.
 
 ## 4. Empirical deployment findings
 
@@ -73,10 +73,12 @@ The repository/source-distribution boundary is private by default; this does not
 
 [Official fuchsia identity](plans/official-fuchsia-identity.md) is **completed**. The Human adopted the fuchsia medallion at `assets/logo.png` (SHA-256 `7714bb39373cd3aec4a3b695ce0b1f17b7d47eca09dc713491d218ec28df451a`), accepted limited legibility at 32 px, retained the existing banner including cyan accents, and approved `#CF02C0` / `#F500FB` for light/dark OpenAI branding. The Human merged [PR #4](https://github.com/icaceresc/ai-work-system/pull/4) into `main` at `a5edc8e094dc352fbf9ee4009e00fbb28bbe62d0`; finalization verified that exact integrated tree and [post-merge run 39076918061](https://github.com/icaceresc/ai-work-system/actions/runs/39076918061), event `push` to `main`, with `aiws-checks` SUCCESS. Under the Human's explicit finalization instruction, the Orchestrator verified DONE and recorded closure. This supersedes the blue source identity, not the unchanged live Plugin installation; source manifest remains `0.6.0`, with no deployment or version change. Independent Claude Code review found no blockers; Antigravity ended with authentication `401` before reporting and remains a failed attempt. History stays in Git without a duplicate canonical asset; the completed plan preserves acceptance evidence and real limits. The documentation-only closure record was prepared on isolated branch `chore/official-fuchsia-identity-closure`; its review and integration follow the repository's PR process with explicit Human authorization, separately from implementation PR #4.
 
-The Human reserved a **separate, not yet executable** version/distribution mission for after integration and closure of this identity mission: incorporate adopted canonical changes; decide the version; rebuild and verify portable/OpenAI packages; update the ChatGPT Plugin; synchronize the Codex Orchestrator Skill; inspect Worker Core installations in Codex, Claude Code and Antigravity without unnecessary modifications; validate Orca and a functional multiagent test. Instruction updates are distinct from provider executable updates. This reservation authorizes no installations or deployments; their gates remain applicable. No second mission plan is active or created.
+## 14. Selective distribution synchronization
+
+[Selective distribution synchronization](plans/selective-distribution-synchronization.md) is **active, preparation authorized**. The Human authorized an isolated candidate, finite project control, existing checks, branch publication and a preparation PR. Version 0.6.1 is proposed, not definitively accepted. Integration, distribution updates/publications and permanent configuration changes remain gated. Local preparation must not overwrite `dist/openai`, because the enabled Codex marketplace reads that path; use isolated candidate outputs instead. Worker Core, Skills, routing, permissions, protections, provider executables and Orca remain unchanged. This bounded mission supersedes the earlier unexecuted distribution reservation; it does not authorize the reserved functional multiagent test or reopen the efficiency laboratory.
 
 ## Reconstruction
 
 Read this context, then its `active_plan` if one is set, then only the named owners needed for the next task; never reconstruct state from chat history.
 
-active_plan: none
+active_plan: plans/selective-distribution-synchronization.md
