@@ -1,6 +1,6 @@
 ---
 artifact_id: plan_selective_distribution_synchronization
-artifact_version: 1
+artifact_version: 2
 artifact_type: plan
 owner: technical_orchestrator
 status: active
@@ -54,7 +54,7 @@ replacement that loses this metadata.
 1. **Inspection and bounded candidate — complete.** Verified owners and targets;
    set candidate version and reconstructive project state only. Allowed tracked
    changes: this plan, `project/context.md` and the existing portable manifest.
-2. **Local verification — complete; preparation PR publication authorized.** Run all four existing
+2. **Local verification and preparation PR — complete.** Ran all four existing
    validators, both existing builders with process-local output redirection into
    `scratch/selective-distribution-sync/candidate/`, exact package/source checks,
    manifest/branding/logo checks, repeat-build hashes and semantic scope review.
@@ -113,7 +113,12 @@ existing builders from the reviewed source; recreate the account delta from a
 fresh account snapshot before any guarded publication if the release changes.
 Do not run builders against the live local marketplace during preparation.
 
-Hosted PR CI is pending publication at this checkpoint. Existing validators prove
+The authorized candidate branch was published and presented as draft
+[PR #6](https://github.com/icaceresc/ai-work-system/pull/6), without integration.
+Commit `88a1b29` contains the verified packaged-input candidate; the subsequent
+project-control update does not change any packaged input. Hosted CI on the final
+PR head must be checked before integration; local PASS is not its substitute.
+Existing validators prove
 structural/fixture properties, not live agent behavior. Reproducibility is verified
 only within this local environment, not as equal Windows/Linux checkout hashes.
 No deployment or runtime/session reload is claimed during preparation.
@@ -140,6 +145,7 @@ The current preparation stage ends at the candidate PR and Human gate, not DONE.
 
 ## Next task
 
-Publish the reviewed three-file candidate branch and preparation PR, report its CI
-status, then wait at the Human version/integration/publication gate. The mission
-remains active; no distribution update is authorized by this preparation stage.
+Human review of PR #6: accept or revise the proposed version, authorize integration
+when the final candidate checks pass, and separately authorize distribution updates.
+The preparation stage is complete. The mission remains active; no distribution
+update is authorized by this preparation stage.
