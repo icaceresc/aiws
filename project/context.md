@@ -1,6 +1,6 @@
 ---
 artifact_id: context_ai_work_system
-artifact_version: 33
+artifact_version: 36
 artifact_type: context
 owner: orchestrator_prime
 status: active
@@ -24,7 +24,7 @@ The AI Work System repository and its source are private by default. This is a r
 
 ## 3. OpenAI migration status
 
-Orchestrator Prime Custom GPT is the historical behavioral reference implementation. Automatic GPT-to-Plugin migration was exploratory and is not a system owner. The AI Work System Plugin is built from Git and packages the four canonical Skills (Orchestrator, Model Development, Semantic Data Dictionary, Presentation Design), including the independently verified Model Development and Presentation Design improvements (`fc2a044`, `b74aa54`, `b913da1`). Selective distribution synchronization prepares manifest version **0.6.1 as a candidate**, pending Human acceptance; the accepted implementation baseline for that mission is `main` at `72b4e5ce28709959118cbfe5e66fef6a82cc2d35`, with manifest 0.6.0. Direct account inspection confirms the live private ChatGPT Plugin is **0.6.0**, ID `Plugin_570485c0828c8191b70f013acaed562a`, release `pluginrel_6ad0317295188191b029642e328b7ea8`; it still contains blue branding and pre-governance references. This supersedes the prior live-version record of 0.5.1. The local Codex channel and a remote cache also expose stale 0.6.0 content; their owners and observed differences are recorded in the active plan. Behavioral model-response evals and real rendered-slide testing for the earlier specialist changes were not performed; the Human accepted that limitation. OpenAI-specific packaging belongs to that deployment, never to the portable CORE.
+Orchestrator Prime Custom GPT is the historical behavioral reference implementation. Automatic GPT-to-Plugin migration was exploratory and is not a system owner. The AI Work System Plugin is built from Git and packages the four canonical Skills (Orchestrator, Model Development, Semantic Data Dictionary, Presentation Design), including the independently verified Model Development and Presentation Design improvements (`fc2a044`, `b74aa54`, `b913da1`). Version **0.6.1 is Human-accepted and integrated** through PR #6 in `main` at `a76b40c0bfa5c3618c8fd78ae64d5e8b27349680`, with successful post-merge CI. The enabled local Codex channel `aiws-local` is updated through `codex plugin add`; its 19 installed files match canonical/generated sources and a fresh read-only session loaded the installed Skill and references. Direct account inspection confirms the private ChatGPT Plugin is **0.6.1**, ID `Plugin_570485c0828c8191b70f013acaed562a`, release `pluginrel_6ad4b8f33b788191b6ee9727350766c1`. Its 20-file published archive has 17 Skill Markdown files and the logo byte-identical to canonical sources, a valid canonical root manifest, and the preserved legacy overlay with synchronized version/branding. **Fresh-conversation ChatGPT loading passed on evidence supplied by the Human:** `skills__read` loaded the principal Skill and both governance/continuity references, with the relevant integration, independent-verification and finite-closure rules confirmed. Codex did not directly observe that conversation; independent package verification and the Human-attested functional read together satisfy this mission's bounded load criterion. The exposed remote cache is not manually edited or treated as a separate reinstall target. Behavioral model-response evals and real rendered-slide testing for the earlier specialist changes were not performed; the Human accepted that limitation. OpenAI-specific packaging belongs to that deployment, never to the portable CORE.
 
 ## 4. Empirical deployment findings
 
@@ -75,10 +75,10 @@ The repository/source-distribution boundary is private by default; this does not
 
 ## 14. Selective distribution synchronization
 
-[Selective distribution synchronization](plans/selective-distribution-synchronization.md) is **active, preparation authorized**. The Human authorized an isolated candidate, finite project control, existing checks, branch publication and a preparation PR. Version 0.6.1 is proposed, not definitively accepted. Integration, distribution updates/publications and permanent configuration changes remain gated. Local preparation must not overwrite `dist/openai`, because the enabled Codex marketplace reads that path; use isolated candidate outputs instead. Worker Core, Skills, routing, permissions, protections, provider executables and Orca remain unchanged. This bounded mission supersedes the earlier unexecuted distribution reservation; it does not authorize the reserved functional multiagent test or reopen the efficiency laboratory.
+[Selective distribution synchronization](plans/selective-distribution-synchronization.md) is **completed** after Technical Orchestrator evaluation of DONE. Both 0.6.1 distributions match the accepted canonical source; independent Codex installation/load and ChatGPT archive verification are complemented by the Human-supplied fresh-conversation `skills__read` PASS. Worker Core files and marketplace registration retain their verified hashes; no synchronized component was reinstalled during closure. The unexplained prior global-configuration fingerprint change and Codex's repository-root read-only sandbox limitation remain documented, without broader preservation or behavior claims. Closure is recorded on the existing isolated branch/PR #7; integration of that documentation remains subject to Human authorization and has not been performed. No efficiency-lab continuation, Claude Orchestrator distribution or new mission is introduced.
 
 ## Reconstruction
 
 Read this context, then its `active_plan` if one is set, then only the named owners needed for the next task; never reconstruct state from chat history.
 
-active_plan: plans/selective-distribution-synchronization.md
+active_plan: none
