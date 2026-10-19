@@ -1,6 +1,6 @@
 ---
 artifact_id: plan_windows_workstation_bootstrap
-artifact_version: 1
+artifact_version: 2
 artifact_type: plan
 owner: technical_orchestrator
 status: awaiting_review
@@ -62,7 +62,9 @@ credentials, permissions changes, Claude-as-Orchestrator work or token optimizat
    A first sandbox test launch was blocked by its execution-policy view; the identical
    command passed outside it under existing CurrentUser RemoteSigned, without a policy
    change. Native Windows PowerShell 5.1 is tested; PowerShell 7 is not locally installed.
-4. Review: pending. Human independent review is required for this material change;
+4. Review: [draft PR #8](https://github.com/icaceresc/ai-work-system/pull/8) is prepared
+   against `main`. Its live checks own the CI verdict for the latest candidate commit.
+   Human independent review is required for this material change;
    no independent reviewer or new Worker has been launched under this request.
    CI results are evidence, not Human acceptance or merge authorization.
 
@@ -78,6 +80,6 @@ checks, and a PR carrying evidence and known limits. Human review/acceptance rem
 separate; merge and distribution rollout require their own authorization. A real
 onboarding with User B may happen only after candidate approval and his consent.
 
-Next authorized task: publish the candidate branch/PR with these checks and limits,
-then await independent Human review. No merge or software deployment is authorized.
+Next gate: independent Human review of PR #8 and its current CI checks. The candidate
+deliverable is prepared; no merge or software deployment is authorized.
 Do not close this mission by self-acceptance.

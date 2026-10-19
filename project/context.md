@@ -1,6 +1,6 @@
 ---
 artifact_id: context_ai_work_system
-artifact_version: 37
+artifact_version: 38
 artifact_type: context
 owner: orchestrator_prime
 status: active
@@ -79,7 +79,7 @@ The repository/source-distribution boundary is private by default; this does not
 
 ## 15. Windows workstation bootstrap candidate
 
-[Workstation Bootstrap v1](plans/windows-workstation-bootstrap.md) is an active, Human-authorized candidate mission on `feature/windows-bootstrap-v1`, based on clean `main` at `9ac2c8507a9387b98bd100043ac7e4a4e23e43d6`. `deployment/windows/` owns a single PowerShell entry point, selected-agent installation through official mechanisms, conservative Worker Core creation and optional local Codex plugin integration through the existing builder and supported CLI. Canonical Skills, Worker Core and package versions are unchanged. Native authentication, effective instruction loading and real onboarding remain manual; User B's onboarding requires candidate approval and his consent. Local verification and a reviewable PR precede Human independent review and any separately authorized merge or rollout. This is deployment-specific work and does not change Orca's pilot status or portable architecture.
+[Workstation Bootstrap v1](plans/windows-workstation-bootstrap.md) is a Human-authorized candidate on `feature/windows-bootstrap-v1`, presented in [draft PR #8](https://github.com/icaceresc/ai-work-system/pull/8), based on clean `main` at `9ac2c8507a9387b98bd100043ac7e4a4e23e43d6`. `deployment/windows/` owns a single PowerShell entry point, selected-agent installation through official mechanisms, conservative Worker Core creation and optional local Codex plugin integration through the existing builder and supported CLI. Local scenario tests, canonical validators, isolated package checks and real structural diagnostics pass; live PR checks own the latest CI verdict. Canonical Skills, Worker Core and package versions are unchanged. Independent Human review is pending. Native authentication, effective instruction loading and real onboarding remain manual; User B's onboarding requires candidate approval and his consent. No merge or rollout is authorized. This is deployment-specific work and does not change Orca's pilot status or portable architecture.
 
 ## Reconstruction
 
