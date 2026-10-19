@@ -1,9 +1,9 @@
 ---
 artifact_id: plan_selective_distribution_synchronization
-artifact_version: 4
+artifact_version: 5
 artifact_type: plan
 owner: technical_orchestrator
-status: active
+status: completed
 ---
 
 # Selective distribution synchronization
@@ -78,12 +78,12 @@ replacement that loses this metadata.
    private release and contents. No publication or installation was repeated in
    final verification. Account identity/audience and marketplace registration are
    preserved. No manual cache edits or unrelated configuration changes are authorized.
-5. **Validation and closure — prepared, pending ChatGPT fresh-load evidence.** Compare published/loaded
-   manifests, source bytes and branding against the same integrated baseline;
-   distinguish uploaded release from effective installation/session load. Verify
-   preserved Worker Core and record limits. Close only after applicable acceptance
-   and verified publication outcomes, using the adopted isolated PR path for
-   tracked closure records; then return context to `active_plan: none`.
+5. **Validation and closure — complete.** Independent distribution/source checks,
+   the recorded Codex fresh-session load and the Human-provided ChatGPT
+   fresh-conversation `skills__read` evidence satisfy bounded DONE. Preserved
+   component checks and known limits remain explicit. The Technical Orchestrator
+   records completed status and `active_plan: none` in the existing PR #7;
+   integration of the closure documentation remains reserved to the Human.
 
 ## Evidence and limits
 
@@ -171,7 +171,7 @@ No deployment or runtime/session reload was performed during preparation.
   Its SHA-256 remains `f491b041bfd5a161cdc36d469d4651d5e25337e4efee02715591c0e669a17f21`.
   Recheck the current release immediately before ChatGPT's guarded update.
 
-## Final publication verification and closure readiness
+## Final publication verification and closure
 
 - The Human reported successful publication of 0.6.1. Independent account reads
   confirm ID `Plugin_570485c0828c8191b70f013acaed562a`, current release
@@ -195,24 +195,35 @@ No deployment or runtime/session reload was performed during preparation.
   canonical/generated package; Worker Core and marketplace registration retain
   their preservation hashes. No already-synchronized component was reinstalled.
 - Canonical implementation `main` remains `a76b40c0`; PR #7 is still open and
-  its progress/closure-preparation documentation remains branch-local. Only the
+  its closure documentation remains branch-local. Only the
   existing plan and context are changed. No merge is authorized or performed.
-- **ChatGPT fresh-conversation load: NOT VERIFIED.** Account file inspection and
-  a successful upload are not a substitute for observing the plugin's Skill and
-  reference loading in a new ChatGPT conversation. Evidence was requested from
-  the Human; no tool in this execution created or observed such a conversation.
-  This is the remaining required load check, not a new mission or lab phase.
+- **ChatGPT fresh-conversation load: PASS on Human-provided evidence.** The Human
+  reports that a new ChatGPT conversation loaded the principal Skill and
+  `development-and-model-work.md` and `planning-and-continuity.md` through
+  `skills__read`. The response specifically confirmed `Repository governance and
+  integration` and `Branch-local state and closure`, including integration
+  authorization, independent verification and finite mission closure. The Human
+  also reports a favorable preliminary Strategic Planner assessment. This is
+  evidence supplied by the Human about functional tool reads, not a Codex claim
+  to have directly observed the conversation or a Worker approving its own work.
+  No raw conversation transcript, resource URI or conversation ID was supplied;
+  none is invented. Combined with independent release and source-byte checks,
+  this satisfies the bounded effective-load criterion without a new experiment.
 - Known limits remain explicit: the global configuration fingerprint changed
   during the earlier installation window without established cause, and Codex's
   successful read-only load probe used the plugin as cwd. No restoration, bypass,
   unsupported causal attribution or broad preservation claim is introduced here.
 
-The existing PR #7 prepares documentary finalization without marking DONE.
-After fresh ChatGPT load evidence is inspected, record its source, observed
-paths/reference reads and result, resolve applicable final acceptance and known
-limits, then update this same owner to completed and context to `active_plan: none`
-only if DONE is actually satisfied. Integration of any additional documentation
-requires Human authorization. Do not prewrite an unconditional completed status.
+On 2026-10-19, the Technical Orchestrator reconstructed the clean existing PR #7
+branch at `b01e439` after the interrupted session, evaluated the supplied load
+evidence against the preceding independent checks, and determined DONE satisfied.
+The Human explicitly instructed documentary closure if the evidence was sufficient.
+The existing plan is therefore marked completed and context returns to
+`active_plan: none`. No additional publication, installation, experiment or scope
+is needed. The known limits constrain the claims of this synchronization; closure
+does not resolve the unexplained configuration fingerprint or claim unrestricted
+sandbox access or general agent compliance. This closure record remains subject
+to Human review and explicit authorization to integrate PR #7; no merge is done.
 
 Structured final-verification evidence is in
 `scratch/selective-distribution-sync/final-publication-verification.json`;
@@ -244,13 +255,18 @@ remain intact; the Orchestrator verifies overall completion and applicable Human
 acceptance; tracked closure follows the repository's change path and
 `project/context.md` returns to `active_plan: none`.
 
-The current preparation stage ends at the candidate PR and Human gate, not DONE.
+The Technical Orchestrator verified the scoped completion criteria:
+
+| Criterion | Evidence and result |
+|---|---|
+| One accepted canonical source | Human-accepted 0.6.1 integrated at `a76b40c0`; post-merge CI PASS |
+| Selected distributions aligned | Codex's 19 installed files and ChatGPT's 20 published files verified as documented above |
+| Effective loading | Codex fresh-session tool-output verification; Human-provided ChatGPT fresh-conversation `skills__read` PASS |
+| Preservation and honest limits | Worker Core/marketplace hashes preserved; global configuration uncertainty and sandbox limitation retained |
+| Finite closure and adopted change path | Existing plan completed, context `active_plan: none`, documentation-only update in the same PR #7; Human merge authorization pending |
 
 ## Next task
 
-Obtain and inspect effective-load evidence from a new ChatGPT conversation using
-the published AIWS 0.6.1 Plugin. Verify actual Skill/reference reads rather than
-accepting a version claim or self-reported success alone. Update the existing
-PR #7 with the result and evaluate DONE; retain active status while that evidence
-is absent. Keep the configuration-preservation limitation explicit and do not
-integrate further documentation without Human authorization.
+None — synchronization mission completed. PR #7 presents its documentary closure
+for Human review and integration authorization; that authorization is separate
+from mission execution and is not a new phase. No merge without the Human.
