@@ -1,0 +1,348 @@
+#requires -Version 5.1
+<#
+.SYNOPSIS
+Checks a Windows workstation; installs only explicitly selected agents with -Mode Install.
+.EXAMPLE
+.\bootstrap.ps1 -Agents Codex,Claude -Mode Check
+.EXAMPLE
+.\bootstrap.ps1 -Agents Codex -CodexPlugin -Mode Install -WhatIf
+#>
+[CmdletBinding(SupportsShouldProcess)]
+param(
+    [ValidateSet('Check', 'Install', 'Verify')][string]$Mode = 'Check',
+    [ValidateSet('Codex', 'Claude', 'Antigravity')][string[]]$Agents = @(),
+    [switch]$CodexPlugin,
+    [switch]$Json
+)
+
+$script:RepoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
+
+function Get-UserPaths {
+    if (-not $env:USERPROFILE -or -not $env:LOCALAPPDATA) { throw 'Windows user profile is unavailable.' }
+    $codexDir = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $env:USERPROFILE '.codex' }
+    $claudeDir = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $env:USERPROFILE '.claude' }
+    foreach ($directory in @($codexDir, $claudeDir)) {
+        if (-not [IO.Path]::IsPathRooted($directory)) { throw 'Instruction home overrides must be absolute paths.' }
+    }
+    @{
+        Profile = $env:USERPROFILE
+        Local = $env:LOCALAPPDATA
+        Codex = $codexDir
+        Claude = $claudeDir
+        Antigravity = Join-Path $env:USERPROFILE '.gemini/config'
+    }
+}
+
+function Find-Tool([string]$Name) {
+    $paths = Get-UserPaths
+    $specs = @{
+        Git = @{ Command = 'git'; Hint = "$env:ProgramFiles/Git/cmd/git.exe" }
+        Orca = @{ Command = 'orca'; Hint = "$($paths.Local)/Programs/orca/resources/bin/orca.exe" }
+        Codex = @{ Command = 'codex'; Hint = "$($paths.Local)/Programs/OpenAI/Codex/bin/codex.exe" }
+        Claude = @{ Command = 'claude'; Hint = "$($paths.Profile)/.local/bin/claude.exe" }
+        Antigravity = @{ Command = 'agy'; Hint = "$($paths.Local)/agy/bin/agy.exe" }
+        Python = @{ Command = 'python'; Hint = '' }
+    }
+    if ($Name -eq 'Orca' -and $env:ORCA_CLI_COMMAND) { return $env:ORCA_CLI_COMMAND }
+    if ($Name -eq 'Orca' -and $env:ORCA_DEV_REPO_ROOT) {
+        $command = Get-Command orca-dev -CommandType Application,ExternalScript -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($command) { return $command.Source }
+        return $null
+    }
+    $spec = $specs[$Name]
+    $command = Get-Command $spec.Command -CommandType Application,ExternalScript -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($command) { return $command.Source }
+    if ($spec.Hint -and (Test-Path -LiteralPath $spec.Hint -PathType Leaf)) { return [IO.Path]::GetFullPath($spec.Hint) }
+    return $null
+}
+
+function Invoke-Tool([string]$Executable, [string[]]$Arguments) {
+    # Do not print arbitrary CLI output: account metadata and configuration can be sensitive.
+    $savedPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        $output = & $Executable @Arguments 2>&1 | Out-String
+        $code = $LASTEXITCODE
+        [pscustomobject]@{ Code = $code; Text = $output.Trim() }
+    } finally { $ErrorActionPreference = $savedPreference }
+}
+
+function Get-NormalizedText([string]$Path) {
+    ([IO.File]::ReadAllText($Path).TrimStart([char]0xfeff) -replace "`r`n", "`n" -replace "`r", "`n").TrimEnd([char]10)
+}
+
+function Get-CoreState([string]$Source, [string]$Destination) {
+    if (-not (Test-Path -LiteralPath $Destination)) { return 'MISSING' }
+    if (-not (Test-Path -LiteralPath $Destination -PathType Leaf)) { return 'CONFLICT' }
+    if ((Get-NormalizedText $Source) -ceq (Get-NormalizedText $Destination)) { return 'PASS' }
+    return 'CONFLICT'
+}
+
+function Assert-PlainPath([string]$Path) {
+    $cursor = [IO.Path]::GetFullPath($Path)
+    while ($cursor) {
+        if (Test-Path -LiteralPath $cursor) {
+            if ((Get-Item -LiteralPath $cursor -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                throw 'Destination contains a reparse point; resolve manually.'
+            }
+        }
+        $next = Split-Path -Parent $cursor
+        if ($next -eq $cursor) { break }
+        $cursor = $next
+    }
+}
+
+function Install-Core([string]$Source, [string]$Destination) {
+    # Never follow a link into another owner, or replace a file created since diagnosis.
+    $parent = Split-Path -Parent $Destination
+    Assert-PlainPath $parent
+    [IO.Directory]::CreateDirectory($parent) | Out-Null
+    $stream = [IO.File]::Open($Destination, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write)
+    try {
+        $bytes = [IO.File]::ReadAllBytes($Source)
+        $stream.Write($bytes, 0, $bytes.Length)
+    } finally { $stream.Dispose() }
+}
+
+function Install-Agent([string]$Name) {
+    $urls = @{
+        Codex = 'https://chatgpt.com/codex/install.ps1'
+        Claude = 'https://claude.ai/install.ps1'
+        Antigravity = 'https://antigravity.google/cli/install.ps1'
+    }
+    $temporary = Join-Path ([IO.Path]::GetTempPath()) ('aiws-install-' + [guid]::NewGuid().ToString('N') + '.ps1')
+    try {
+        Invoke-WebRequest -UseBasicParsing -Uri $urls[$Name] -OutFile $temporary -TimeoutSec 60 -ErrorAction Stop
+        $arguments = @('-NoProfile', '-File', $temporary)
+        if ($Name -eq 'Antigravity') { $arguments += @('--skip-aliases', '--skip-path') }
+        # Separate process contains vendor exit statements and environment changes. No policy bypass.
+        $shell = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
+        $result = Invoke-Tool $shell $arguments
+        if ($result.Code -ne 0) { throw 'Official installer failed; use the vendor troubleshooting guide.' }
+    } finally {
+        if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary -Force }
+    }
+}
+
+function Test-PluginFiles([string]$Directory) {
+    $manifestPath = Join-Path $Directory 'plugin.json'
+    if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { return $false }
+    $canonical = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'distribution/agent-plugin/plugin.json') -Raw | ConvertFrom-Json
+    $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+    if ($manifest.name -ne $canonical.name -or $manifest.version -ne $canonical.version) { return $false }
+    # Only the portable manifest and the builder's presentation-only OpenAI extension are allowed.
+    foreach ($property in $canonical.PSObject.Properties) {
+        if (($manifest.($property.Name) | ConvertTo-Json -Depth 5 -Compress) -cne ($property.Value | ConvertTo-Json -Depth 5 -Compress)) { return $false }
+    }
+    $allowedKeys = @($canonical.PSObject.Properties.Name) + 'extensions'
+    if (@($manifest.PSObject.Properties.Name | Where-Object { $_ -notin $allowedKeys }).Count) { return $false }
+    if ($manifest.PSObject.Properties['extensions']) {
+        if (@($manifest.extensions.PSObject.Properties.Name | Where-Object { $_ -ne 'com.openai' }).Count) { return $false }
+        $openai = $manifest.extensions.'com.openai'
+        if (@($openai.PSObject.Properties.Name | Where-Object { $_ -ne 'interface' }).Count) { return $false }
+        $uiFields = @('displayName', 'shortDescription', 'developerName', 'composerIcon', 'logo', 'brandColor', 'brandColorDark')
+        if (@($openai.interface.PSObject.Properties.Name | Where-Object { $_ -notin $uiFields }).Count) { return $false }
+    }
+    $sources = @(Get-ChildItem -LiteralPath (Join-Path $script:RepoRoot 'skills') -File -Recurse)
+    $sources += Get-Item -LiteralPath (Join-Path $script:RepoRoot 'assets/logo.png')
+    $expectedPaths = @('plugin.json')
+    foreach ($source in $sources) {
+        $relative = $source.FullName.Substring($script:RepoRoot.Length + 1)
+        $expectedPaths += $relative.Replace('\', '/')
+        $target = Join-Path $Directory $relative
+        if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { return $false }
+        if ((Get-FileHash -LiteralPath $source.FullName).Hash -ne (Get-FileHash -LiteralPath $target).Hash) { return $false }
+    }
+    $actualPaths = @(Get-ChildItem -LiteralPath $Directory -File -Recurse -Force | ForEach-Object { $_.FullName.Substring(([IO.Path]::GetFullPath($Directory).TrimEnd('\')).Length + 1).Replace('\', '/') })
+    if (@(Compare-Object $expectedPaths $actualPaths).Count) { return $false }
+    return $true
+}
+
+function Get-PluginState([string]$Codex) {
+    $reply = Invoke-Tool $Codex @('plugin', 'list', '--json')
+    if ($reply.Code -ne 0) { throw [InvalidOperationException]::new('Codex plugin inventory failed or is unsupported.') }
+    $inventory = $reply.Text | ConvertFrom-Json
+    if ($null -eq $inventory.PSObject.Properties['installed']) { throw [InvalidOperationException]::new('Unrecognized Codex plugin inventory.') }
+    $entries = @($inventory.installed | Where-Object { $_.pluginId -eq 'ai-work-system@aiws-local' -and $_.installed })
+    if ($entries.Count -eq 0) {
+        if (@($inventory.installed | Where-Object { $_.name -eq 'ai-work-system' -and $_.installed }).Count) { return 'CONFLICT' }
+        return 'MISSING'
+    }
+    if ($entries.Count -ne 1 -or -not $entries[0].enabled) { return 'CONFLICT' }
+    $canonical = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'distribution/agent-plugin/plugin.json') -Raw | ConvertFrom-Json
+    if ($entries[0].version -ne $canonical.version) { return 'CONFLICT' }
+    $paths = Get-UserPaths
+    $cache = Join-Path $paths.Codex 'plugins/cache/aiws-local/ai-work-system'
+    foreach ($version in @($entries[0].version, 'local') | Select-Object -Unique) {
+        if ($version -and (Test-PluginFiles (Join-Path $cache $version))) { return 'PASS' }
+    }
+    return 'CONFLICT'
+}
+
+function Install-Plugin([string]$Codex) {
+    $root = Join-Path $script:RepoRoot 'dist/openai'
+    Assert-PlainPath $root
+    $reply = Invoke-Tool $Codex @('plugin', 'marketplace', 'list', '--json')
+    if ($reply.Code -ne 0) { throw [InvalidOperationException]::new('Codex marketplace inventory failed or is unsupported.') }
+    $inventory = $reply.Text | ConvertFrom-Json
+    if ($null -eq $inventory.PSObject.Properties['marketplaces']) { throw [InvalidOperationException]::new('Unrecognized Codex marketplace inventory.') }
+    $existing = @($inventory.marketplaces | Where-Object { $_.name -eq 'aiws-local' })
+    if ($existing.Count -gt 0) {
+        if ($existing.Count -ne 1 -or [IO.Path]::GetFullPath($existing[0].root).TrimEnd('\') -ine [IO.Path]::GetFullPath($root).TrimEnd('\')) {
+            throw [InvalidOperationException]::new('aiws-local already points elsewhere; preserve it and reconcile manually.')
+        }
+    }
+    $package = Join-Path $root 'ai-work-system'
+    if (Test-Path -LiteralPath $package) {
+        if (-not (Test-PluginFiles $package)) { throw [InvalidOperationException]::new('Existing generated package differs; review before rebuilding.') }
+    } else {
+        if (Test-Path -LiteralPath (Join-Path $root 'ai-work-system.zip')) { throw [InvalidOperationException]::new('Existing generated archive requires owner review before rebuilding.') }
+        if (Test-Path -LiteralPath (Join-Path $root '.ai-work-system.tmp')) { throw [InvalidOperationException]::new('Existing build staging directory requires owner review.') }
+        # The existing builder owns package content; do not reimplement it here.
+        $python = Find-Tool 'Python'
+        if (-not $python) { throw [InvalidOperationException]::new('Python 3.13 is needed only to build the optional Codex plugin. Install it manually.') }
+        $check = Invoke-Tool $python @('-B', '-c', 'import sys; assert sys.version_info[:2] == (3, 13)')
+        if ($check.Code -ne 0) { throw [InvalidOperationException]::new('Python 3.13 is required by the repository toolchain.') }
+        $build = Invoke-Tool $python @('-B', (Join-Path $script:RepoRoot 'tools/build_openai_plugin.py'))
+        if ($build.Code -ne 0 -or -not (Test-PluginFiles $package)) { throw [InvalidOperationException]::new('Canonical plugin build failed verification.') }
+    }
+    $catalogPath = Join-Path $root '.agents/plugins/marketplace.json'
+    if (Test-Path -LiteralPath $catalogPath) {
+        $catalog = Get-Content -LiteralPath $catalogPath -Raw | ConvertFrom-Json
+        $plugins = @($catalog.plugins)
+        if ($catalog.name -ne 'aiws-local' -or $plugins.Count -ne 1 -or $plugins[0].name -ne 'ai-work-system' -or
+            $plugins[0].source.source -ne 'local' -or $plugins[0].source.path -ne './ai-work-system') {
+            throw [InvalidOperationException]::new('Existing marketplace catalog differs; preserve it and reconcile manually.')
+        }
+    } else {
+        $catalog = @{
+            name = 'aiws-local'; interface = @{ displayName = 'AIWS local' }
+            plugins = @(@{ name = 'ai-work-system'; source = @{ source = 'local'; path = './ai-work-system' }
+                policy = @{ installation = 'AVAILABLE'; authentication = 'ON_INSTALL' }; category = 'Productivity' })
+        }
+        [IO.Directory]::CreateDirectory((Split-Path -Parent $catalogPath)) | Out-Null
+        $stream = [IO.File]::Open($catalogPath, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write)
+        try {
+            $bytes = [Text.Encoding]::UTF8.GetBytes(($catalog | ConvertTo-Json -Depth 6))
+            $stream.Write($bytes, 0, $bytes.Length)
+        } finally { $stream.Dispose() }
+    }
+    if ($existing.Count -eq 0) {
+        $added = Invoke-Tool $Codex @('plugin', 'marketplace', 'add', $root, '--json')
+        if ($added.Code -ne 0) { throw [InvalidOperationException]::new('Supported marketplace registration failed.') }
+    }
+    $installed = Invoke-Tool $Codex @('plugin', 'add', 'ai-work-system@aiws-local', '--json')
+    if ($installed.Code -ne 0) { throw [InvalidOperationException]::new('Supported plugin installation failed; complete any account step manually.') }
+}
+
+function Invoke-Bootstrap {
+    [CmdletBinding(SupportsShouldProcess)]
+    param([string]$Mode = 'Check', [string[]]$Agents = @(), [switch]$CodexPlugin)
+    $ErrorActionPreference = 'Stop'
+    if ($CodexPlugin -and 'Codex' -notin $Agents) { throw '-CodexPlugin requires -Agents Codex.' }
+    if ($Mode -eq 'Install' -and $Agents.Count -eq 0) { throw 'Select at least one agent explicitly with -Agents.' }
+    $paths = Get-UserPaths
+    $source = Join-Path $script:RepoRoot 'worker/worker_core.md'
+    if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw 'Run from a complete, reviewed AIWS checkout.' }
+    $rows = [Collections.Generic.List[object]]::new()
+    if ($Agents.Count -eq 0) {
+        $rows.Add([pscustomobject]@{ Component = 'Agent selection'; Status = 'MANUAL'; Evidence = 'No provider selected'; Action = 'Rerun with -Agents Codex, Claude and/or Antigravity.' })
+    }
+    foreach ($name in @('Git', 'Orca') + @($Agents | Select-Object -Unique)) {
+        $tool = Find-Tool $name
+        $status = 'MISSING'
+        $evidence = 'Executable not found'
+        $action = switch ($name) {
+            Git { 'Install Git for Windows: https://git-scm.com/install/windows' }
+            Orca { 'Install Orca Desktop manually: https://onorca.dev/download' }
+            default { 'Use -Mode Install to install the selected agent via its official installer.' }
+        }
+        if (-not $tool -and $Mode -eq 'Install' -and $name -in $Agents) {
+            if ($PSCmdlet.ShouldProcess($name, 'Run official per-user installer (vendor may configure PATH and auto-updates)')) {
+                try { Install-Agent $name; $tool = Find-Tool $name }
+                catch { $status = 'MANUAL'; $evidence = 'Installer unavailable or failed'; $action = 'Use the official installation guide in README.md; no automatic retry.' }
+            }
+        }
+        if ($tool) {
+            try {
+                $reply = Invoke-Tool $tool @('--version')
+                $version = [regex]::Match($reply.Text, '(?m)(?:^|\s)(\d+\.\d+\.\d+(?:[-+][\w.]+)?)').Groups[1].Value
+                if ($reply.Code -ne 0 -or -not $version) { throw 'Version probe failed' }
+                $status = 'PASS'; $evidence = "$version | $tool"; $action = ''
+            } catch { $status = 'UNKNOWN'; $evidence = 'Executable found; version probe failed'; $action = 'Inspect the existing installation; do not reinstall automatically.' }
+        }
+        $rows.Add([pscustomobject]@{ Component = $name; Status = $status; Evidence = $evidence; Action = $action })
+    }
+    foreach ($agent in @($Agents | Select-Object -Unique)) {
+        $filename = if ($agent -eq 'Claude') { 'CLAUDE.md' } else { 'AGENTS.md' }
+        $target = Join-Path $paths[$agent] $filename
+        try {
+            $state = Get-CoreState $source $target
+            if ($state -eq 'MISSING' -and $Mode -eq 'Install' -and $PSCmdlet.ShouldProcess($target, 'Create canonical Worker Core; never replace existing instructions')) {
+                Install-Core $source $target
+                $state = Get-CoreState $source $target
+            }
+            $action = ''
+            $evidence = $target
+            if ($state -eq 'CONFLICT') {
+                $evidence += ' | canonical SHA256=' + (Get-FileHash -LiteralPath $source).Hash
+                if (Test-Path -LiteralPath $target -PathType Leaf) { $evidence += ' | existing SHA256=' + (Get-FileHash -LiteralPath $target).Hash }
+                $action = 'Compare locally with worker/worker_core.md; obtain owner consent for a manual merge. No content printed or overwritten.'
+            } elseif ($state -eq 'MISSING') { $action = 'Use -Mode Install to create the missing instruction file.' }
+            $rows.Add([pscustomobject]@{ Component = "Worker Core/$agent"; Status = $state; Evidence = $evidence; Action = $action })
+        } catch {
+            $rows.Add([pscustomobject]@{ Component = "Worker Core/$agent"; Status = 'UNKNOWN'; Evidence = $target; Action = 'Access or link conflict; inspect manually. Existing files were not replaced.' })
+        }
+    }
+    $orca = Find-Tool 'Orca'
+    if ($orca) {
+        foreach ($guide in @('orchestration', 'orca-cli')) {
+            $reply = Invoke-Tool $orca @('skills', 'get', $guide)
+            $ok = $reply.Code -eq 0 -and $reply.Text -match ('name:\s*' + [regex]::Escape($guide) + '\s')
+            $rows.Add([pscustomobject]@{ Component = "Orca guide/$guide"; Status = $(if ($ok) { 'PASS' } else { 'UNKNOWN' }); Evidence = 'Version-matched bundled guide probe'; Action = $(if ($ok) { '' } else { 'Consult Orca help; this version may not expose the guide.' }) })
+        }
+        if ($Mode -eq 'Verify') {
+            try {
+                $reply = Invoke-Tool $orca @('status', '--json')
+                if ($reply.Code -ne 0) { throw 'Runtime probe failed' }
+                $runtime = $reply.Text | ConvertFrom-Json
+                $ready = $runtime.ok -and $runtime.result.runtime.reachable -and $runtime.result.runtime.state -eq 'ready'
+                $rows.Add([pscustomobject]@{ Component = 'Orca runtime'; Status = $(if ($ready) { 'PASS' } else { 'UNKNOWN' }); Evidence = 'Runtime readiness probe'; Action = $(if ($ready) { '' } else { 'Open Orca manually or check sandbox access; bootstrap never starts it.' }) })
+            } catch { $rows.Add([pscustomobject]@{ Component = 'Orca runtime'; Status = 'UNKNOWN'; Evidence = 'Status unavailable'; Action = 'Check Orca and sandbox access manually.' }) }
+        }
+    }
+    if ($CodexPlugin) {
+        try {
+            $codex = Find-Tool 'Codex'
+            if (-not $codex) { throw 'Codex is unavailable.' }
+            $state = Get-PluginState $codex
+            if ($state -eq 'MISSING' -and $Mode -eq 'Install' -and $PSCmdlet.ShouldProcess('ai-work-system@aiws-local', 'Build locally if absent, register marketplace and install with Codex CLI')) {
+                Install-Plugin $codex
+                $state = Get-PluginState $codex
+            }
+            $rows.Add([pscustomobject]@{ Component = 'AIWS Codex plugin'; Status = $state; Evidence = 'CLI enabled state and canonical Skill/logo bytes in installed cache'; Action = $(if ($state -eq 'PASS') { '' } else { 'Review disabled/stale plugin or marketplace; use supported Codex UI/CLI with owner consent.' }) })
+        } catch {
+            $detail = if ($_.Exception -is [InvalidOperationException]) { $_.Exception.Message } else { 'Plugin check/install could not complete' }
+            $rows.Add([pscustomobject]@{ Component = 'AIWS Codex plugin'; Status = 'UNKNOWN'; Evidence = $detail; Action = 'Check CLI compatibility, Python 3.13 and marketplace ownership using README.md. No automatic retry.' })
+        }
+    }
+    return $rows.ToArray()
+}
+
+# Dot-sourcing exposes the same production functions to dependency-free isolated tests.
+if ($MyInvocation.InvocationName -ne '.') {
+    try {
+        if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) { throw 'This bootstrap supports native Windows only.' }
+        $results = @(Invoke-Bootstrap -Mode $Mode -Agents $Agents -CodexPlugin:$CodexPlugin)
+        if ($Json) { ConvertTo-Json -InputObject $results -Depth 5 }
+        else {
+            $results | Format-Table Component, Status, Evidence, Action -Wrap -AutoSize
+            Write-Host 'Structural checks only. Login, effective instruction loading and inference/quota require manual verification.'
+        }
+        if (@($results | Where-Object { $_.Status -ne 'PASS' }).Count) { exit 2 }
+        exit 0
+    } catch {
+        Write-Error 'Bootstrap stopped. Check arguments, Windows user paths and the reviewed checkout; no automatic retry.' -ErrorAction Continue
+        exit 1
+    }
+}

@@ -10,6 +10,22 @@ permissions:
   contents: read
 
 jobs:
+  windows-bootstrap:
+    name: windows-bootstrap
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - name: Check out candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test isolated Windows bootstrap scenarios
+        shell: powershell
+        run: .\deployment\windows\test-bootstrap.ps1
+      - name: Test PowerShell 7 compatibility
+        shell: pwsh
+        run: .\deployment\windows\test-bootstrap.ps1
+
   aiws-checks:
     name: aiws-checks
     runs-on: ubuntu-24.04

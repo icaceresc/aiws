@@ -1,6 +1,6 @@
 ---
 artifact_id: context_ai_work_system
-artifact_version: 36
+artifact_version: 37
 artifact_type: context
 owner: orchestrator_prime
 status: active
@@ -77,8 +77,12 @@ The repository/source-distribution boundary is private by default; this does not
 
 [Selective distribution synchronization](plans/selective-distribution-synchronization.md) is **completed** after Technical Orchestrator evaluation of DONE. Both 0.6.1 distributions match the accepted canonical source; independent Codex installation/load and ChatGPT archive verification are complemented by the Human-supplied fresh-conversation `skills__read` PASS. Worker Core files and marketplace registration retain their verified hashes; no synchronized component was reinstalled during closure. The unexplained prior global-configuration fingerprint change and Codex's repository-root read-only sandbox limitation remain documented, without broader preservation or behavior claims. Closure is recorded on the existing isolated branch/PR #7; integration of that documentation remains subject to Human authorization and has not been performed. No efficiency-lab continuation, Claude Orchestrator distribution or new mission is introduced.
 
+## 15. Windows workstation bootstrap candidate
+
+[Workstation Bootstrap v1](plans/windows-workstation-bootstrap.md) is an active, Human-authorized candidate mission on `feature/windows-bootstrap-v1`, based on clean `main` at `9ac2c8507a9387b98bd100043ac7e4a4e23e43d6`. `deployment/windows/` owns a single PowerShell entry point, selected-agent installation through official mechanisms, conservative Worker Core creation and optional local Codex plugin integration through the existing builder and supported CLI. Canonical Skills, Worker Core and package versions are unchanged. Native authentication, effective instruction loading and real onboarding remain manual; User B's onboarding requires candidate approval and his consent. Local verification and a reviewable PR precede Human independent review and any separately authorized merge or rollout. This is deployment-specific work and does not change Orca's pilot status or portable architecture.
+
 ## Reconstruction
 
 Read this context, then its `active_plan` if one is set, then only the named owners needed for the next task; never reconstruct state from chat history.
 
-active_plan: none
+active_plan: plans/windows-workstation-bootstrap.md
