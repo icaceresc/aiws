@@ -88,6 +88,8 @@ native agent instructions and capabilities
 
 The optional [Orca integration pilot](deployment/orca/README.md) documents supervised coordination without adding a dependency to portable AIWS or the ChatGPT Plugin.
 
+The [Windows workstation bootstrap](deployment/windows/README.md) provides opt-in agent installation, safe Worker Core setup, optional local Codex plugin installation, and structural checks. Initial desktop setup and account sign-in remain manual.
+
 ## Persistent projects
 
 Each managed repository owns its own project state:
