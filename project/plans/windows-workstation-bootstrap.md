@@ -93,11 +93,11 @@ optional installation on every teammate's workstation, nor does it certify an
 independent audit of those machines. Their current operational feedback is retained
 above with its provenance and limits; no new development mission or backlog is opened.
 
-This closure record remains branch-local pending Planner/Human review. The current
-authorization permits a documentary branch and PR publication, without automatic
-merge. Integration requires that review and the applicable Human gate. No merge,
-branch/resource deletion, software installation or distribution publication is
-authorized by this closure preparation.
+This closure record was prepared and submitted through
+[PR #9](https://github.com/icaceresc/ai-work-system/pull/9) to the Planner/Human
+review gate. During preparation, authorization permitted a documentary branch and
+PR publication, without automatic merge. Branch/resource deletion, software
+installation and distribution publication were outside that preparation scope.
 
 The reconciliation audit found both candidate commits already included in
 `origin/main`, a clean tracked/untracked Git tree, one worktree and no stashes.
