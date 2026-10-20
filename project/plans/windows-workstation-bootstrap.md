@@ -1,9 +1,9 @@
 ---
 artifact_id: plan_windows_workstation_bootstrap
-artifact_version: 2
+artifact_version: 3
 artifact_type: plan
 owner: technical_orchestrator
-status: awaiting_review
+status: completed
 ---
 
 # Workstation Bootstrap v1
@@ -62,24 +62,45 @@ credentials, permissions changes, Claude-as-Orchestrator work or token optimizat
    A first sandbox test launch was blocked by its execution-policy view; the identical
    command passed outside it under existing CurrentUser RemoteSigned, without a policy
    change. Native Windows PowerShell 5.1 is tested; PowerShell 7 is not locally installed.
-4. Review: [draft PR #8](https://github.com/icaceresc/ai-work-system/pull/8) is prepared
-   against `main`. Its live checks own the CI verdict for the latest candidate commit.
-   Human independent review is required for this material change;
-   no independent reviewer or new Worker has been launched under this request.
-   CI results are evidence, not Human acceptance or merge authorization.
+4. Integration and delivery closure: the Human merged [PR #8](https://github.com/icaceresc/ai-work-system/pull/8)
+   at `1ec9ac8b69819611697573840bbca865b1b684ff` on 2026-10-20 UTC.
+   [Post-merge CI 39345301837](https://github.com/icaceresc/ai-work-system/actions/runs/39345301837)
+   succeeded on that exact SHA. Both canonical checks and Windows tests passed;
+   the Windows job exercised Windows PowerShell 5.1 and PowerShell 7.
+   GitHub records no separate submitted review; do not invent independent-review
+   evidence. Human integration and the current explicit closure instruction are
+   distinct from those technical checks. The requested installer-delivery result
+   is present, integrated and bounded DONE is satisfied.
+5. Real installations: the Human reports that User A and User B are operating well
+   and use a Codex Worker on their own machines to install anything still missing.
+   This is Human-attested real-use success. This executor has not independently
+   verified their software versions, effective instruction loading, permissions,
+   installation logs or completion of all additional installations. No new test
+   sessions, third-party installs or access to their credentials were performed.
+   No pending hotfix was found among open PRs/issues or local divergent commits.
 
 Tests must cover empty, partial and configured workstations, instruction conflict,
 manual dependency, repeated execution, selected user paths, configuration preservation,
 dry run, unsupported inventory, and plugin/marketplace safety. New-machine vendor
 installation and authentication are not established by simulation.
 
-## Gates, DONE and next task
+## Closure boundary
 
-DONE for this candidate requires a single documented mechanism, passing proportional
-checks, and a PR carrying evidence and known limits. Human review/acceptance remains
-separate; merge and distribution rollout require their own authorization. A real
-onboarding with User B may happen only after candidate approval and his consent.
+The original DONE covers delivery of a single documented, verified installer and
+its reviewable PR. That delivery is integrated and is now formally closed under
+the Human's explicit closure instruction. It does not require completing every
+optional installation on every teammate's workstation, nor does it certify an
+independent audit of those machines. Their current operational feedback is retained
+above with its provenance and limits; no new development mission or backlog is opened.
 
-Next gate: independent Human review of PR #8 and its current CI checks. The candidate
-deliverable is prepared; no merge or software deployment is authorized.
-Do not close this mission by self-acceptance.
+This closure record was prepared and submitted through
+[PR #9](https://github.com/icaceresc/ai-work-system/pull/9) to the Planner/Human
+review gate. During preparation, authorization permitted a documentary branch and
+PR publication, without automatic merge. Branch/resource deletion, software
+installation and distribution publication were outside that preparation scope.
+
+The reconciliation audit found both candidate commits already included in
+`origin/main`, a clean tracked/untracked Git tree, one worktree and no stashes.
+Installed/local-generated AIWS 0.6.1 and normalized native Worker Core copies match
+the unchanged canonical sources, so no reinstall is needed. Ignored scratch work
+and historical retained Orca resources are preserved; unknown liveness is not exit.
