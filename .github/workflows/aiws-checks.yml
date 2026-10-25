@@ -59,35 +59,11 @@ jobs:
 
       - name: Build both packages
         run: |
-          python -B tools/build_agent_plugin.py
+          python -B tools/build_claude_plugin.py
           python -B tools/build_openai_plugin.py
 
       - name: Verify package membership and source bytes
-        run: |
-          python -B - <<'PY'
-          import importlib.util
-          from pathlib import Path
-          import zipfile
-
-          excluded = {'.github', '.git', 'project', 'scratch', 'worker', 'evals', 'deployment', 'legacy'}
-          for filename in ('build_agent_plugin.py', 'build_openai_plugin.py'):
-              spec = importlib.util.spec_from_file_location(filename, Path('tools') / filename)
-              builder = importlib.util.module_from_spec(spec)
-              spec.loader.exec_module(builder)
-              planned = builder.source_files()
-              expected = {'ai-work-system/' + path.as_posix() for path in builder.expected_paths(planned)}
-              with zipfile.ZipFile(builder.ARCHIVE) as archive:
-                  names = archive.namelist()
-                  assert len(names) == len(set(names)), 'Duplicate ZIP members'
-                  assert set(names) == expected, 'ZIP membership differs from allowlist'
-                  assert archive.testzip() is None, 'ZIP integrity failure'
-                  assert all(not excluded.intersection(Path(name).parts) for name in names), 'Excluded content in ZIP'
-                  for source, destination in planned:
-                      assert archive.read('ai-work-system/' + destination.as_posix()) == source.read_bytes(), source
-                  if filename == 'build_openai_plugin.py':
-                      builder.validate_openai_manifest(archive.read('ai-work-system/plugin.json'), builder.load_portable_manifest())
-              print(f'PASS: {builder.ARCHIVE} matches {len(expected)} allowlisted files and sources')
-          PY
+        run: python -B tools/verify_plugin_packages.py
 
       - name: Verify checkout remains clean
         run: |

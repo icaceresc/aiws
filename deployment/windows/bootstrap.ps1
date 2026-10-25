@@ -127,7 +127,7 @@ function Install-Agent([string]$Name) {
 function Test-PluginFiles([string]$Directory) {
     $manifestPath = Join-Path $Directory 'plugin.json'
     if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { return $false }
-    $canonical = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'distribution/agent-plugin/plugin.json') -Raw | ConvertFrom-Json
+    $canonical = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'distribution/plugin.json') -Raw | ConvertFrom-Json
     $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
     if ($manifest.name -ne $canonical.name -or $manifest.version -ne $canonical.version) { return $false }
     # Only the portable manifest and the builder's presentation-only OpenAI extension are allowed.
@@ -169,7 +169,7 @@ function Get-PluginState([string]$Codex) {
         return 'MISSING'
     }
     if ($entries.Count -ne 1 -or -not $entries[0].enabled) { return 'CONFLICT' }
-    $canonical = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'distribution/agent-plugin/plugin.json') -Raw | ConvertFrom-Json
+    $canonical = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'distribution/plugin.json') -Raw | ConvertFrom-Json
     if ($entries[0].version -ne $canonical.version) { return 'CONFLICT' }
     $paths = Get-UserPaths
     $cache = Join-Path $paths.Codex 'plugins/cache/aiws-local/ai-work-system'

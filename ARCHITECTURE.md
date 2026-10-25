@@ -63,4 +63,4 @@ El CORE define reglas y contratos portables. Cada deployment conecta las capabil
 
 **North Star / evolving primitives:** additional specialized Skills, logical capabilities/resources, automated evals, and MCP bindings.
 
-The AI Work System Plugin is an OpenAI deployment and invocation surface: it contains the four canonical Skills (Orchestrator, Model Development, Semantic Data Dictionary, and Presentation Design), routes specialist work through the Orchestrator, and is not CORE. This North Star does not claim that a formal capability registry, MCP server, generic eval framework, or automatic deployment bootstrap already exists.
+The A.I.W.S. Plugin has OpenAI (ChatGPT/Codex) and native Claude Code distributions: both contain the four canonical Skills (Orchestrator, Model Development, Semantic Data Dictionary, and Presentation Design), route specialist work through the Orchestrator, and are not CORE. Their packaging does not create a second methodology owner. This North Star does not claim that a formal capability registry, MCP server, generic eval framework, or automatic deployment bootstrap already exists.

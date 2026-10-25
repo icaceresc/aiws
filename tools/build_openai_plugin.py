@@ -13,7 +13,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PORTABLE_MANIFEST = ROOT / "distribution" / "agent-plugin" / "plugin.json"
+PORTABLE_MANIFEST = ROOT / "distribution" / "plugin.json"
 LOGO_SOURCE = ROOT / "assets" / "logo.png"
 SKILL_NAMES = (
     "ai-work-system-orchestrator",
@@ -35,9 +35,9 @@ LOGO_DESTINATION = Path("assets/logo.png")
 # Brand colors are exact banner pixels: #CF02C0 at (1044, 2), #F500FB at (835, 6).
 # Their sRGB contrast is 4.75:1 against white and 4.81:1 against #212121, respectively.
 OPENAI_INTERFACE = {
-    "displayName": "AI Work System",
-    "shortDescription": "Bounded, evidence-backed technical work workflows.",
-    "developerName": "AI Work System",
+    "displayName": "A.I.W.S.",
+    "shortDescription": "Verifiable technical workflows",
+    "developerName": "A.I.W.S.",
     "composerIcon": "./assets/logo.png",
     "logo": "./assets/logo.png",
     "brandColor": "#CF02C0",

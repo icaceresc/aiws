@@ -4,7 +4,7 @@
        width="100%">
 </p>
 
-# AI Work System
+# A.I.W.S.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-informational.svg)](LICENSE)
 
@@ -49,7 +49,7 @@ Specialized Skills
 └── Presentation Design               canonical
 
 OpenAI Deployment
-└── AI Work System Plugin
+└── A.I.W.S. Plugin
     ├── Orchestrator
     ├── Model Development
     ├── Semantic Data Dictionary
@@ -58,12 +58,12 @@ OpenAI Deployment
 
 ## OpenAI deployment
 
-In Chat, the Human invokes the **AI Work System Plugin**:
+In Chat, the Human selects **A.I.W.S.** from the `@` plugin picker:
 
 ```text
 OpenAI Chat
   ↓
-AI Work System Plugin
+A.I.W.S. Plugin
   ↓
 Orchestrator Skill
   ├── general orchestration
@@ -72,7 +72,7 @@ Orchestrator Skill
   └── when relevant → Presentation Design Skill
 ```
 
-Individual Skills are not the user-facing invocation surface. The Plugin is an OpenAI deployment, not portable CORE; `tools/build_openai_plugin.py` derives it from the portable manifest in `distribution/agent-plugin/` and owns its OpenAI-specific branding. Generated `dist/` outputs are not sources of truth.
+Individual Skills are not the user-facing invocation surface. The Plugin is an OpenAI deployment, not portable CORE; `tools/build_openai_plugin.py` derives it from the shared metadata in `distribution/plugin.json` and owns its OpenAI-specific branding. The native Claude Code distribution is built by `tools/build_claude_plugin.py` from the same identity and canonical Skills. These are the only two supported distribution targets; the generic package is retired. See [distribution and installation](distribution/README.md). Generated `dist/` outputs are not sources of truth. The display name is **A.I.W.S.**; the stable technical identifier is `ai-work-system`, and each client's mention/command UI controls invocation syntax.
 
 ## Worker deployment
 
