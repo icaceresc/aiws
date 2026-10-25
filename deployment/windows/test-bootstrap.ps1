@@ -53,7 +53,7 @@ function Invoke-Tool([string]$Executable, [string[]]$Arguments) {
         if ($script:InventoryMalformed) { return [pscustomobject]@{ Code = 0; Text = '{}' } }
         $entries = @()
         if ($script:PluginInstalled) {
-            $version = (Get-Content (Join-Path $script:RepoRoot 'distribution/agent-plugin/plugin.json') -Raw | ConvertFrom-Json).version
+            $version = (Get-Content (Join-Path $script:RepoRoot 'distribution/plugin.json') -Raw | ConvertFrom-Json).version
             $entries = @(@{ pluginId = 'ai-work-system@aiws-local'; installed = $true; enabled = $script:PluginEnabled; version = $version })
         }
         $text = @{ installed = $entries; available = @() } | ConvertTo-Json -Depth 5
@@ -143,13 +143,13 @@ try {
     # Real package/cache verification using an isolated package built from canonical inputs.
     Reset-Scenario
     $Tools.Codex = 'fake-Codex'; $Tools.Orca = 'fake-Orca'; $Tools.Git = 'fake-Git'
-    $version = (Get-Content (Join-Path $script:RepoRoot 'distribution/agent-plugin/plugin.json') -Raw | ConvertFrom-Json).version
+    $version = (Get-Content (Join-Path $script:RepoRoot 'distribution/plugin.json') -Raw | ConvertFrom-Json).version
     $cache = Join-Path $FixturePaths.Codex "plugins/cache/aiws-local/ai-work-system/$version"
     [IO.Directory]::CreateDirectory($cache) | Out-Null
     Copy-Item (Join-Path $script:RepoRoot 'skills') -Destination $cache -Recurse
     [IO.Directory]::CreateDirectory((Join-Path $cache 'assets')) | Out-Null
     Copy-Item (Join-Path $script:RepoRoot 'assets/logo.png') -Destination (Join-Path $cache 'assets/logo.png')
-    Copy-Item (Join-Path $script:RepoRoot 'distribution/agent-plugin/plugin.json') -Destination (Join-Path $cache 'plugin.json')
+    Copy-Item (Join-Path $script:RepoRoot 'distribution/plugin.json') -Destination (Join-Path $cache 'plugin.json')
     $PluginInstalled = $true
     $rows = @(Invoke-Bootstrap -Mode Install -Agents Codex -CodexPlugin)
     Assert ((Row $rows 'AIWS Codex plugin').Status -eq 'PASS') 'Installed enabled canonical plugin is recognized'
@@ -180,7 +180,7 @@ try {
     Copy-Item (Join-Path $script:RepoRoot 'skills') -Destination $package -Recurse
     [IO.Directory]::CreateDirectory((Join-Path $package 'assets')) | Out-Null
     Copy-Item (Join-Path $script:RepoRoot 'assets/logo.png') -Destination (Join-Path $package 'assets/logo.png')
-    Copy-Item (Join-Path $script:RepoRoot 'distribution/agent-plugin/plugin.json') -Destination (Join-Path $package 'plugin.json')
+    Copy-Item (Join-Path $script:RepoRoot 'distribution/plugin.json') -Destination (Join-Path $package 'plugin.json')
     Assert (Test-PluginFiles $package) 'Minimal canonical plugin file set is accepted'
     [IO.File]::WriteAllText((Join-Path $package 'unexpected.txt'), 'unexpected fixture')
     Assert (-not (Test-PluginFiles $package)) 'Unexpected package files are rejected'

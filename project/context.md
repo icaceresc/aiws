@@ -1,6 +1,6 @@
 ---
 artifact_id: context_ai_work_system
-artifact_version: 39
+artifact_version: 40
 artifact_type: context
 owner: orchestrator_prime
 status: active
@@ -81,8 +81,12 @@ The repository/source-distribution boundary is private by default; this does not
 
 [Workstation Bootstrap v1](plans/windows-workstation-bootstrap.md) delivered the documented Windows entry point and was integrated by the Human through [PR #8](https://github.com/icaceresc/ai-work-system/pull/8) at `1ec9ac8b69819611697573840bbca865b1b684ff`. [Post-merge CI 39345301837](https://github.com/icaceresc/ai-work-system/actions/runs/39345301837), event `push` to that exact `main` commit, succeeded. The Human now explicitly requested formal closure and synchronization; this record closes the installer-delivery mission without creating a development continuation. Canonical Skills, Worker Core, builders and AIWS version `0.6.1` are unchanged. **Real-use evidence supplied by the Human:** User A and User B are operating successfully and use a Codex Worker on their respective machines to install missing components. Codex did not independently inspect those machines, versions, credentials, installation logs or remaining optional installs; their reported success is not a comprehensive technical installation audit. No open hotfix PR/issue or unintegrated local commit was found in the closure audit. Historical Orca resources with unknown liveness remain preserved; Git integration does not establish their termination. This documentary closure was prepared and submitted through [PR #9](https://github.com/icaceresc/ai-work-system/pull/9) to the Planner/Human review gate. During preparation, authorization covered documentation and PR publication only, without automatic merge, new rollout or definitive Orca adoption.
 
+## 16. Native Claude distribution and display branding candidate
+
+[Native Claude distribution and A.I.W.S. branding](plans/claude-distribution-and-branding.md) is a candidate on `feat/claude-plugin-aiws-branding`, based on `d0dab9114e5f0a33f291ef870bc03971a7e7cf24`. The 0.6.2 candidate retires the generic source/builder and active local generated package, keeps shared metadata at `distribution/plugin.json`, and builds only OpenAI (ChatGPT/Codex) and native Claude Code packages with display name A.I.W.S. The technical ID remains `ai-work-system`; all canonical Skills, assets and Worker Core are unchanged. Human-authorized personal Claude installation and local Codex refresh succeeded; enabled 0.6.2 installed/effective copies match their canonical packages byte-for-byte (19 OpenAI / 20 Claude files), and unrelated personal configuration was preserved. Strict native Claude validation and four-Skill discovery passed without inference. The source removal and packaging changes require PR review/integration; accepted remote `main` remains 0.6.1 meanwhile. Exact ChatGPT mention rendering and account installation require host evidence and are not established by package validation. No public release or automatic merge is authorized.
+
 ## Reconstruction
 
 Read this context, then its `active_plan` if one is set, then only the named owners needed for the next task; never reconstruct state from chat history.
 
-active_plan: none
+active_plan: plans/claude-distribution-and-branding.md
