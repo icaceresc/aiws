@@ -59,8 +59,8 @@ El CORE define reglas y contratos portables. Cada deployment conecta las capabil
 
 ## Estado actual y North Star
 
-**Implemented today:** roles Human/Orchestrator/Worker, the canonical portable Orchestrator Skill for general behavior, the canonical CRISP-DM Model Development Skill, the canonical Semantic Data Dictionary Skill, the canonical Presentation Design Skill, Worker Core, per-repository project control, deployment adapter pattern, and evidence-based work.
+**Implemented today:** roles Human/Orchestrator/Worker, the canonical portable Orchestrator Skill for general behavior, the canonical CRISP-DM Model Development Skill, the canonical Semantic Data Dictionary Skill, the canonical Presentation Design Skill, the canonical Data Analysis Skill, Worker Core, per-repository project control, deployment adapter pattern, and evidence-based work.
 
 **North Star / evolving primitives:** additional specialized Skills, logical capabilities/resources, automated evals, and MCP bindings.
 
-The A.I.W.S. Plugin has OpenAI (ChatGPT/Codex) and native Claude Code distributions: both contain the four canonical Skills (Orchestrator, Model Development, Semantic Data Dictionary, and Presentation Design) plus the Data Analysis candidate Skill, route specialist work through the Orchestrator, and are not CORE. Their packaging does not create a second methodology owner. This North Star does not claim that a formal capability registry, MCP server, generic eval framework, or automatic deployment bootstrap already exists.
+The A.I.W.S. Plugin has OpenAI (ChatGPT/Codex) and native Claude Code distributions: both contain the five canonical Skills (Orchestrator, Model Development, Semantic Data Dictionary, Presentation Design, and Data Analysis), route specialist work through the Orchestrator, and are not CORE. Their packaging does not create a second methodology owner. This North Star does not claim that a formal capability registry, MCP server, generic eval framework, or automatic deployment bootstrap already exists.

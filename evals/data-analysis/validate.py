@@ -1,4 +1,4 @@
-"""Deterministic structural checks for the data-analysis candidate Skill.
+"""Deterministic structural checks for the data-analysis Skill.
 
 These checks validate shape, links, portability, fixture integrity, and one toy
 denominator case. They do not run an agent and do not prove analytical behavior.
@@ -114,7 +114,7 @@ def check_skill() -> None:
         path.relative_to(SKILL).as_posix() for path in SKILL.rglob("*") if path.is_file()
     } - {"SKILL.md", CONTRACT_REFERENCE}
     if extra:
-        fail(f"unexpected files in candidate Skill: {', '.join(sorted(extra))}")
+        fail(f"unexpected files in Skill: {', '.join(sorted(extra))}")
 
     all_text = (text + reference_text).lower()
     for topic in REQUIRED_TOPICS:

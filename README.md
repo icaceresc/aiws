@@ -31,7 +31,7 @@ evidence → verification → DONE
 | `skills/model-development/` | Model Development | Canonical portable CRISP-DM specialist methodology |
 | `skills/semantic-data-dictionary/` | Semantic Data Dictionary | Canonical portable specialist methodology |
 | `skills/presentation-design/` | Presentation Design | Canonical portable specialist methodology for presentations and slide decks |
-| `skills/data-analysis/` | Data Analysis | Candidate portable specialist methodology for descriptive analytics and BI; not yet adopted |
+| `skills/data-analysis/` | Data Analysis | Canonical portable specialist methodology for descriptive analytics, BI, metric contracts, and analytical source models |
 | `legacy/orchestrator-prime/` | Legacy | Non-authoritative historical Orchestrator Prime / Custom GPT sources, including the former Semantic Data Dictionary protocol |
 | `legacy/model-development/` | Legacy | Non-authoritative historical Model Development protocol |
 | `legacy/master-mold/` | Legacy | Non-authoritative historical lineage of the Master Mold experiment that preceded AIWS |
@@ -48,7 +48,7 @@ Specialized Skills
 ├── Model Development / CRISP-DM      canonical
 ├── Semantic Data Dictionary          canonical
 ├── Presentation Design               canonical
-└── Data Analysis                     candidate
+└── Data Analysis                     canonical
 
 OpenAI Deployment
 └── A.I.W.S. Plugin
@@ -56,7 +56,7 @@ OpenAI Deployment
     ├── Model Development
     ├── Semantic Data Dictionary
     ├── Presentation Design
-    └── Data Analysis (candidate)
+    └── Data Analysis
 ```
 
 ## OpenAI deployment
@@ -73,7 +73,7 @@ Orchestrator Skill
   ├── when relevant → Model Development Skill
   ├── when relevant → Semantic Data Dictionary Skill
   ├── when relevant → Presentation Design Skill
-  └── when relevant → Data Analysis Skill (candidate)
+  └── when relevant → Data Analysis Skill
 ```
 
 Individual Skills are not the user-facing invocation surface. The Plugin is an OpenAI deployment, not portable CORE; `tools/build_openai_plugin.py` derives it from the shared metadata in `distribution/plugin.json` and owns its OpenAI-specific branding. The native Claude Code distribution is built by `tools/build_claude_plugin.py` from the same identity and canonical Skills. These are the only two supported distribution targets; the generic package is retired. See [distribution and installation](distribution/README.md). Generated `dist/` outputs are not sources of truth. The display name is **A.I.W.S.**; the stable technical identifier is `ai-work-system`, and each client's mention/command UI controls invocation syntax.

@@ -129,6 +129,8 @@ REQUIRED_TRACEABILITY_TERMS = (
     "canonical specialized Semantic Data Dictionary owner",
     "skills/presentation-design/",
     "canonical specialized Presentation Design owner",
+    "skills/data-analysis/",
+    "canonical specialized Data Analysis owner",
     "Repository governance and integration",
     "Branch-local state and closure",
     "do not prove live agent behavior",

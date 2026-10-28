@@ -2,8 +2,8 @@
 
 `plugin.json` owns shared identity/version metadata, not an installable generic
 distribution. The only supported targets are OpenAI (ChatGPT and Codex) and Claude
-Code. Both copy the same four canonical Skills, the Data Analysis candidate Skill,
-and their references without rewriting their behavior. Worker Core remains a separate native-instruction installation.
+Code. Both copy the same five canonical Skills and their references without
+rewriting their behavior. Worker Core remains a separate native-instruction installation.
 
 ```powershell
 python -B tools/build_openai_plugin.py

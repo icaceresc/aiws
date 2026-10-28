@@ -1,6 +1,6 @@
 # Historical Source-to-Canonical Traceability
 
-`skills/ai-work-system-orchestrator/` is the canonical portable owner for general Orchestrator behavior. This matrix retains historical protocol mappings as migration provenance; it does not make legacy sources authoritative. `skills/model-development/` is the canonical specialized Model Development owner. `skills/semantic-data-dictionary/` is the canonical specialized Semantic Data Dictionary owner. `skills/presentation-design/` is the canonical specialized Presentation Design owner.
+`skills/ai-work-system-orchestrator/` is the canonical portable owner for general Orchestrator behavior. This matrix retains historical protocol mappings as migration provenance; it does not make legacy sources authoritative. `skills/model-development/` is the canonical specialized Model Development owner. `skills/semantic-data-dictionary/` is the canonical specialized Semantic Data Dictionary owner. `skills/presentation-design/` is the canonical specialized Presentation Design owner. `skills/data-analysis/` is the canonical specialized Data Analysis owner.
 
 ## Canonical general Orchestrator ownership
 
@@ -47,7 +47,7 @@
 | `model_development_protocol.md` including the former model overlay in the Orchestrator reference | `skills/model-development/` using CRISP-DM | Canonically adopted after independent verification; historical source preserved under `legacy/model-development/`; general development routes to the specialist without duplicating it |
 | `semantic_data_dictionary_protocol.md` | `skills/semantic-data-dictionary/` | Canonically adopted after independent verification; historical source preserved under `legacy/orchestrator-prime/knowledge/`; general development routes to the specialist without duplicating it |
 | None (new specialist; no historical protocol) | `skills/presentation-design/` | Canonically adopted after Human-approved real-use evaluation; the Orchestrator routes presentation and slide-deck work to it without duplicating its methodology |
-| None (new specialist; no historical protocol) | `skills/data-analysis/` | Candidate on an isolated branch; not adopted until the Human adoption gate; the Orchestrator routes descriptive analytics and BI work to it without duplicating Model Development or Semantic Data Dictionary |
+| None (new specialist; no historical protocol) | `skills/data-analysis/` | Canonically adopted by Human decision (DA-001) after structural checks, behavioral fixture runs, a read-only real-data pilot and independent review, with known limitations accepted; the Orchestrator routes descriptive analytics and BI work to it without duplicating Model Development or Semantic Data Dictionary |
 
 ## Deferred and non-transfer material
 
@@ -60,4 +60,4 @@
 
 ## Authority status
 
-This traceability matrix records the completed general Orchestrator, Model Development, Semantic Data Dictionary, and Presentation Design adoptions: the Orchestrator Skill owns Planning, Worker Delegation, Development, and reusable orchestration principles; the Model Development Skill owns the CRISP-DM specialist methodology; the Semantic Data Dictionary Skill owns the specialist semantic-dictionary methodology; the Presentation Design Skill owns the specialist presentation methodology. Historical sources are non-authoritative under `legacy/orchestrator-prime/` and `legacy/model-development/`; `worker/worker_core.md` remains canonical for Worker-side behavior.
+This traceability matrix records the completed general Orchestrator, Model Development, Semantic Data Dictionary, and Presentation Design adoptions: the Orchestrator Skill owns Planning, Worker Delegation, Development, and reusable orchestration principles; the Model Development Skill owns the CRISP-DM specialist methodology; the Semantic Data Dictionary Skill owns the specialist semantic-dictionary methodology; the Presentation Design Skill owns the specialist presentation methodology; the Data Analysis Skill owns the specialist descriptive-analytics and BI methodology. Historical sources are non-authoritative under `legacy/orchestrator-prime/` and `legacy/model-development/`; `worker/worker_core.md` remains canonical for Worker-side behavior.

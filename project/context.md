@@ -1,6 +1,6 @@
 ---
 artifact_id: context_ai_work_system
-artifact_version: 40
+artifact_version: 41
 artifact_type: context
 owner: orchestrator_prime
 status: active
@@ -83,10 +83,14 @@ The repository/source-distribution boundary is private by default; this does not
 
 ## 16. Native Claude distribution and display branding candidate
 
-[Native Claude distribution and A.I.W.S. branding](plans/claude-distribution-and-branding.md) is a candidate on `feat/claude-plugin-aiws-branding`, based on `d0dab9114e5f0a33f291ef870bc03971a7e7cf24`. The 0.6.2 candidate retires the generic source/builder and active local generated package, keeps shared metadata at `distribution/plugin.json`, and builds only OpenAI (ChatGPT/Codex) and native Claude Code packages with display name A.I.W.S. The technical ID remains `ai-work-system`; all canonical Skills, assets and Worker Core are unchanged. Human-authorized personal Claude installation and local Codex refresh succeeded; enabled 0.6.2 installed/effective copies match their canonical packages byte-for-byte (19 OpenAI / 20 Claude files), and unrelated personal configuration was preserved. Strict native Claude validation and four-Skill discovery passed without inference. The source removal and packaging changes require PR review/integration; accepted remote `main` remains 0.6.1 meanwhile. Exact ChatGPT mention rendering and account installation require host evidence and are not established by package validation. No public release or automatic merge is authorized.
+[Native Claude distribution and A.I.W.S. branding](plans/claude-distribution-and-branding.md) is a candidate on `feat/claude-plugin-aiws-branding`, based on `d0dab9114e5f0a33f291ef870bc03971a7e7cf24`. The 0.6.2 candidate retires the generic source/builder and active local generated package, keeps shared metadata at `distribution/plugin.json`, and builds only OpenAI (ChatGPT/Codex) and native Claude Code packages with display name A.I.W.S. The technical ID remains `ai-work-system`; all canonical Skills, assets and Worker Core are unchanged. Human-authorized personal Claude installation and local Codex refresh succeeded; enabled 0.6.2 installed/effective copies match their canonical packages byte-for-byte (19 OpenAI / 20 Claude files), and unrelated personal configuration was preserved. Strict native Claude validation and four-Skill discovery passed without inference. The source removal and packaging changes require PR review/integration; accepted remote `main` remains 0.6.1 meanwhile. Exact ChatGPT mention rendering and account installation require host evidence and are not established by package validation. No public release or automatic merge is authorized. Git records its later integration into `main` through PR #10 at `336f20a65261f19c83e1a807ab2e3e1a5571f8ff`; this context does not record a separate closure of that mission.
+
+## 17. Data Analysis Skill (DA-001)
+
+[DA-001 — Data Analysis Skill v0](plans/data-analysis-skill.md): the Human adopted `skills/data-analysis/` as the canonical specialist owner of descriptive analytics, BI, metric contracts, filter semantics and analytical source models, accepting its documented limitations. Plugin version `0.7.0` packages five canonical Skills. Integration into local `main` is by fast-forward without push. Client updates and the ChatGPT step are recorded in the plan; packaging alone is not installation.
 
 ## Reconstruction
 
 Read this context, then its `active_plan` if one is set, then only the named owners needed for the next task; never reconstruct state from chat history.
 
-active_plan: plans/claude-distribution-and-branding.md
+active_plan: plans/data-analysis-skill.md
