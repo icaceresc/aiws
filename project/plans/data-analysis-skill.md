@@ -61,6 +61,33 @@ did not render or interact with the dashboard, measure performance, or reconcile
 aggregate row. Model Development's "analytical notebooks" trigger can still overlap with
 descriptive EDA. Further improvement must come from evidence in real projects.
 
+## Integration and client update evidence (2026-10-28)
+
+- `main` was fast-forwarded locally to the adoption commit; it is not pushed. `worker/` is unchanged.
+  Packages were rebuilt from LF checkout bytes equal to the Git blobs. Package hashes: OpenAI
+  `cc6638380837a009dbfedd7e639dd06d6dd6241b86bc0e1f3ad0fbb0db93ac54` (21 files; identical to the pre-commit
+  build), Claude `3a07841f6a6d4e540b07fe17b9796a347be78ced271e7f6cfef227d7fe83705b` (22 files). Strict
+  Claude plugin and marketplace validation passed, and the Windows bootstrap suite passed 50 assertions.
+- Claude Code: `claude plugin marketplace update aiws-local`, then `claude plugin update`, took the
+  install from 0.6.2 to 0.7.0 (user scope, enabled). The installed cache matches the package
+  byte for byte (22/22), and `plugin details` lists five Skills. A new headless session in plan mode
+  listed the five `ai-work-system:` Skills, loaded `data-analysis` and quoted it verbatim.
+- Codex: this profile had no AIWS plugin. Codex saw four AIWS Skills through manual junctions
+  in the user skills directory. By Human decision, the documented bootstrap
+  (`-Mode Install -Agents Codex -CodexPlugin`) installed `ai-work-system@aiws-local` 0.7.0, enabled.
+  The installed cache matches the package byte for byte (21/21), and only the `aiws-local`
+  marketplace and plugin blocks were added to the Codex configuration. A new `codex exec` read-only
+  session loaded the five plugin Skills from the 0.7.0 cache and quoted `data-analysis`.
+  It also listed the four junction copies, a duplication that is pending a Human decision.
+- Worker Core, both environment adapters, Claude settings and Codex `AGENTS.md` kept their hashes.
+  The bootstrap's pre-existing Worker Core/Codex `CONFLICT` was reported only, never overwritten.
+- Orca 1.4.240 runtime is ready. Claude, Codex and Antigravity report status ok, and Orca lists
+  `data-analysis` from the Claude plugin.
+- ChatGPT: not installed by this mission. A local Codex cache of the account-created plugin
+  shows 0.6.2 (dated 2026-10-26) with a platform overlay. This is inference about the account,
+  not a direct account read. The verified 0.7.0 OpenAI ZIP is ready for the Human's account
+  update. Account installation and a fresh-conversation load must be observed separately.
+
 ## DONE
 
 `main` is integrated locally with the canonical Skill at version `0.7.0`. Both distributions
