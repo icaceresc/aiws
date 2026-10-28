@@ -3,7 +3,7 @@ artifact_id: plan_data_analysis_skill
 artifact_version: 1
 artifact_type: plan
 owner: technical_orchestrator
-status: awaiting_closure
+status: completed
 ---
 
 # DA-001 — Data Analysis Skill v0
@@ -83,10 +83,37 @@ descriptive EDA. Further improvement must come from evidence in real projects.
   The bootstrap's pre-existing Worker Core/Codex `CONFLICT` was reported only, never overwritten.
 - Orca 1.4.240 runtime is ready. Claude, Codex and Antigravity report status ok, and Orca lists
   `data-analysis` from the Claude plugin.
-- ChatGPT: not installed by this mission. A local Codex cache of the account-created plugin
-  shows 0.6.2 (dated 2026-10-26) with a platform overlay. This is inference about the account,
-  not a direct account read. The verified 0.7.0 OpenAI ZIP is ready for the Human's account
-  update. Account installation and a fresh-conversation load must be observed separately.
+- ChatGPT: the Human uploaded the verified 0.7.0 OpenAI ZIP to the account. Codex's local cache of
+  the account-created plugin then synced from 0.6.2 to 0.7.0, with five Skills. Its 19 Skill files
+  match the verified package after line-ending normalization, and its logo is byte-identical.
+  This is observed through Codex's sync, not a direct account read: Codex's plugin-management
+  search could not access the private release. A ChatGPT fresh-conversation load was not observed.
+
+## Workstation cleanup and closure (2026-10-28)
+
+Roles were clarified by the Human. ChatGPT orchestrates through the plugin. Codex and Claude
+Code orchestrate through the plugin or work through Worker Core. Antigravity is a Worker only,
+with Worker Core and its adapter and no AIWS plugin or Skills.
+
+- Antigravity: a fresh `agy` plan-mode session loaded Worker Core and the adapter. It discovered
+  no AIWS Skill and nothing from the user skills directory. The Gemini CLI, Copilot CLI and
+  opencode are not installed. No other link pointed at the AIWS junctions.
+- With redundancy and the absence of other consumers demonstrated, the Human authorized removing
+  the eight manual AIWS junctions, four under `~/.agents/skills` and four under `~/.claude/skills`.
+  Each was re-verified as a junction to its repository Skill and removed with `cmd /c rmdir`.
+  All 19 repository Skill files kept their hashes. The rollback manifest is kept in the ignored
+  `scratch/da-001/`. Non-AIWS skills and links were untouched.
+- Fresh Claude Code and Codex sessions each discovered exactly the five plugin Skills once and
+  read the `data-analysis` reference. Orca is ready, Claude, Codex and Antigravity report ok, and
+  the AIWS Skills come only from the plugins.
+- Worker Core and adapters are unchanged. The bootstrap's Worker Core/Codex `CONFLICT` is Worker
+  Core verbatim plus two lines that bind the adapter explicitly. That is a deliberate adaptation,
+  not a functional incompatibility, and it was not modified.
+- Left in place, inactive and outside scope: the retired generic `dist/ai-work-system/`, Claude's
+  previous 0.6.2 plugin cache, and an earlier `scratch/` remediation copy. None is loaded, and
+  removing any of them would require recursive deletion, which this cleanup did not authorize.
+
+The Human authorized the normal push of `main`. With the state verified, the Orchestrator closes DA-001.
 
 ## DONE
 

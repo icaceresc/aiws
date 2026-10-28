@@ -87,10 +87,10 @@ The repository/source-distribution boundary is private by default; this does not
 
 ## 17. Data Analysis Skill (DA-001)
 
-[DA-001 — Data Analysis Skill v0](plans/data-analysis-skill.md): the Human adopted `skills/data-analysis/` as the canonical specialist owner of descriptive analytics, BI, metric contracts, filter semantics and analytical source models, accepting its documented limitations. Plugin version `0.7.0` packages five canonical Skills. Integration into local `main` is by fast-forward without push. Client updates and the ChatGPT step are recorded in the plan; packaging alone is not installation.
+[DA-001 — Data Analysis Skill v0](plans/data-analysis-skill.md): the Human adopted `skills/data-analysis/` as the canonical specialist owner of descriptive analytics, BI, metric contracts, filter semantics and analytical source models, accepting its documented limitations. Plugin version `0.7.0` packages five canonical Skills. Integration into `main` was by fast-forward, followed by a Human-authorized normal push. Claude Code and Codex run the official 0.7.0 plugin, verified from fresh sessions with five Skills and no duplicates. The eight manual AIWS junctions were removed after verification. The ChatGPT account release was observed at 0.7.0 through Codex's synced cache, but no ChatGPT conversation load was observed. Antigravity remains a Worker with Worker Core only. DA-001 is **completed** and closed by the Orchestrator after verification.
 
 ## Reconstruction
 
 Read this context, then its `active_plan` if one is set, then only the named owners needed for the next task; never reconstruct state from chat history.
 
-active_plan: plans/data-analysis-skill.md
+active_plan: none
