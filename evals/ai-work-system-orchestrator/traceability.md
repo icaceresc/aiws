@@ -47,6 +47,7 @@
 | `model_development_protocol.md` including the former model overlay in the Orchestrator reference | `skills/model-development/` using CRISP-DM | Canonically adopted after independent verification; historical source preserved under `legacy/model-development/`; general development routes to the specialist without duplicating it |
 | `semantic_data_dictionary_protocol.md` | `skills/semantic-data-dictionary/` | Canonically adopted after independent verification; historical source preserved under `legacy/orchestrator-prime/knowledge/`; general development routes to the specialist without duplicating it |
 | None (new specialist; no historical protocol) | `skills/presentation-design/` | Canonically adopted after Human-approved real-use evaluation; the Orchestrator routes presentation and slide-deck work to it without duplicating its methodology |
+| None (new specialist; no historical protocol) | `skills/data-analysis/` | Candidate on an isolated branch; not adopted until the Human adoption gate; the Orchestrator routes descriptive analytics and BI work to it without duplicating Model Development or Semantic Data Dictionary |
 
 ## Deferred and non-transfer material
 

@@ -1,8 +1,8 @@
 # A.I.W.S.
 
 A.I.W.S. provides the canonical AI Work System orchestration workflow and the
-Model Development, Semantic Data Dictionary, and Presentation Design specialist
-Skills. The Human retains material decisions; the Orchestrator coordinates bounded
+Model Development, Semantic Data Dictionary, Presentation Design, and Data Analysis
+specialist Skills. The Human retains material decisions; the Orchestrator coordinates bounded
 technical work and verifies evidence. Invoke the orchestration Skill for a finite
 task and consult specialist Skills when appropriate. Install Worker Core separately
 through each agent's native instruction mechanism. This package needs no credentials,

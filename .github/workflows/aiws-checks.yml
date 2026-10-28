@@ -56,6 +56,7 @@ jobs:
           python -B evals/model-development/validate.py
           python -B evals/semantic-data-dictionary/validate.py
           python -B evals/presentation-design/validate.py
+          python -B evals/data-analysis/validate.py
 
       - name: Build both packages
         run: |
