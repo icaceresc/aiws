@@ -39,7 +39,7 @@ Resolve a direct factual answer, simple calculation, or trivial transformation d
 - Consult [development work](references/development-and-model-work.md) for repository or code changes.
 - For models, predictive experiments, data experiments, and analytical notebooks, retain finite mission planning, Human gates, Worker delegation, and global verification here, and route specialist methodology to the canonical Model Development Skill. The specialist Skill does not replace this top-level Orchestrator.
 - For presentations and slide decks, retain finite mission planning, Human gates, Worker delegation, and global verification here, and route specialist methodology to the canonical Presentation Design Skill.
-- For descriptive analytics, BI dashboards, metric definitions, and analytical source models that are not predictive-model development, retain finite mission planning, Human gates, Worker delegation, and global verification here, and route specialist methodology to the Data Analysis Skill.
+- For descriptive analytics, BI dashboards, metric definitions, and analytical source models that are not predictive-model development (analysis that serves a model's development stays with Model Development), retain finite mission planning, Human gates, Worker delegation, and global verification here, and route specialist methodology to the Data Analysis Skill.
 - Consult [operating principles](references/operating-principles.md) when evidence quality, critical reasoning, adoption rules, Human interface, or other transversal principles need detail.
 - Use a separate domain Skill when the request matches that domain. This Skill coordinates cross-cutting execution; it does not absorb specialized domain methods.
 
