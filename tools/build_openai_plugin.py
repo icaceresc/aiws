@@ -52,6 +52,7 @@ FORBIDDEN_PATH_MARKERS = (
     "/worker/",
     "/secrets/",
     "/deployment/",
+    "/legacy/",
 )
 
 

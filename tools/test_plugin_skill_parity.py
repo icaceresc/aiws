@@ -6,10 +6,60 @@ from pathlib import Path
 from unittest.mock import patch
 
 import build_openai_plugin
+import build_claude_plugin
 from verify_plugin_packages import verify_skill_parity
 
 
 class SkillParityTest(unittest.TestCase):
+    def test_both_builders_reject_forbidden_reference_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            skill = root / "skills" / "example"
+            (skill / "references" / "SeCrEtS").mkdir(parents=True)
+            (skill / "SKILL.md").write_text("skill", encoding="utf-8")
+            (skill / "references" / "SeCrEtS" / "note.md").write_text("test", encoding="utf-8")
+            (root / "assets").mkdir()
+            logo = root / "assets" / "logo.png"
+            logo.write_bytes(b"logo")
+            (root / "distribution" / "claude").mkdir(parents=True)
+            (root / "distribution" / "claude" / "README.md").write_text("readme", encoding="utf-8")
+            with patch.object(build_openai_plugin, "ROOT", root), \
+                    patch.object(build_openai_plugin, "LOGO_SOURCE", logo), \
+                    patch.object(build_openai_plugin, "SKILL_NAMES", ("example",)):
+                with self.assertRaises(SystemExit):
+                    build_openai_plugin.source_files()
+            with patch.object(build_claude_plugin, "ROOT", root), \
+                    patch.object(build_claude_plugin, "SKILLS", ("example",)):
+                with self.assertRaisesRegex(ValueError, "Out-of-scope package input"):
+                    build_claude_plugin.source_files()
+
+    def test_claude_builder_requires_references_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            skill = root / "skills" / "example"
+            skill.mkdir(parents=True)
+            (skill / "SKILL.md").write_text("skill", encoding="utf-8")
+            with patch.object(build_claude_plugin, "ROOT", root), \
+                    patch.object(build_claude_plugin, "SKILLS", ("example",)):
+                with self.assertRaisesRegex(ValueError, "references directory must be a real directory"):
+                    build_claude_plugin.source_files()
+
+    def test_claude_builder_rejects_unallowlisted_skill_support_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            skill = root / "skills" / "example"
+            (skill / "references").mkdir(parents=True)
+            (skill / "SKILL.md").write_text("skill", encoding="utf-8")
+            (skill / "extra.txt").write_text("support", encoding="utf-8")
+            (root / "assets").mkdir()
+            (root / "assets" / "logo.png").write_bytes(b"logo")
+            (root / "distribution" / "claude").mkdir(parents=True)
+            (root / "distribution" / "claude" / "README.md").write_text("readme", encoding="utf-8")
+            with patch.object(build_claude_plugin, "ROOT", root), \
+                    patch.object(build_claude_plugin, "SKILLS", ("example",)):
+                with self.assertRaisesRegex(ValueError, "unsupported Skill input outside references"):
+                    build_claude_plugin.source_files()
+
     def test_openai_builder_rejects_unallowlisted_skill_support_files(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

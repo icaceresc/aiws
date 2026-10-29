@@ -31,7 +31,7 @@ def verify_skill_parity(root: Path, packages: tuple[Path, ...], skills: tuple[st
 
 def main() -> None:
     version = json.loads((ROOT / "distribution" / "plugin.json").read_text(encoding="utf-8"))["version"]
-    excluded = {".github", ".git", "project", "scratch", "worker", "evals", "deployment", "legacy"}
+    excluded = {".github", ".git", "project", "scratch", "worker", "evals", "deployment", "legacy", "orchestrator", "secrets"}
     verify_skill_parity(ROOT, (ROOT / "dist/openai/ai-work-system", ROOT / "dist/claude/ai-work-system"), CANONICAL_SKILLS)
     for filename in ("build_openai_plugin.py", "build_claude_plugin.py"):
         spec = importlib.util.spec_from_file_location(filename, ROOT / "tools" / filename)
@@ -48,7 +48,8 @@ def main() -> None:
             assert len(names) == len(set(names)), "Duplicate ZIP members"
             assert set(names) == expected, "ZIP differs from allowlist"
             assert archive.testzip() is None, "ZIP integrity failure"
-            assert all(not excluded.intersection(Path(name).parts) for name in names), "Out-of-scope content"
+            assert all(not excluded.intersection(
+                part.lower() for part in Path(name).parts) for name in names), "Out-of-scope content"
             for source, destination in planned:
                 data = source.read_bytes()
                 assert archive.read("ai-work-system/" + destination.as_posix()) == data, source
