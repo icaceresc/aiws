@@ -11,17 +11,17 @@ These are deployment assignments of the existing AIWS responsibilities:
 | Participant | Pilot responsibility |
 |---|---|
 | Human | Authorizes the mission and material decisions; retains final acceptance and approval of definitive adoption. |
-| Planner (ChatGPT) | Prepares the mission, intent, boundaries, acceptance criteria, and Human gates; reviews the returned evidence with the Human. |
-| Technical Orchestrator/Executor (Codex) | Turns the authorized mission into bounded Job Packets, recommends execution setup and selects within Human-authorized constraints, coordinates Workers, owns operational A2 gates, independently verifies Worker results, and returns integrated evidence to the Planner and Human. |
-| Worker (Claude Code or Antigravity) | Executes only its packet, checks locally, reports evidence and blockers, and never accepts its own work globally. Antigravity's micro-worker preference is a routing choice, not a new portable role. |
+| Strategic Orchestrator (for example, ChatGPT) | Prepares the mission, intent, boundaries, acceptance criteria, and Human gates; reviews the returned evidence with the Human. |
+| Executor Orchestrator (for example, Codex or Claude Code) | Turns the authorized mission into bounded Job Packets, recommends execution setup, coordinates Workers or executes a bounded unit, owns operational A2 gates within the mission, verifies Worker results, and returns evidence to the Strategic Orchestrator and Human. |
+| Worker (for example, Codex, Claude Code or Antigravity) | Executes only its packet, checks locally, reports evidence and blockers, and never accepts its own work globally. |
 
-Each mission explicitly records the pilot assignments below for its A2 approver and global acceptor. In this pilot, Codex owns global technical verification of delegated work; the Human accepts the overall pilot and any adoption. If Codex implements a unit itself, obtain independent technical review proportionate to risk before presenting it for acceptance. A Planner handoff does not authorize Codex to change mission scope, methodology, or permanent ownership.
+Each mission explicitly records its A2 approver and global acceptor. The assigned executor verifies delegated technical work; the Human retains material decisions and acceptance. If the executor implements a material change, obtain independent technical review before presenting it for acceptance. Strategic handoff does not authorize the executor to change mission scope, methodology, permanent ownership or integration by initiative. These assignments are not mandatory layers or new owners.
 
 | Autonomy | Authorization and acceptance in this deployment |
 |---|---|
-| A0 | Inspection inside an authorized mission/packet needs no additional gate. Codex verifies the returned evidence. |
-| A1 | The mission/packet authorizes bounded local reversible work; Codex verifies it afterwards, with independent review proportionate to risk for its own implementation. |
-| A2 | Codex approves material logic, structure, or behavior changes before execution, within the Human-authorized mission. |
+| A0 | Inspection inside an authorized mission/packet needs no additional gate. The executor verifies the returned evidence. |
+| A1 | The mission/packet authorizes bounded local reversible work; the executor verifies it afterwards, with independent review proportionate to risk for its own implementation. |
+| A2 | The assigned executor approves material logic, structure, or behavior changes before execution, within the Human-authorized mission. |
 | A3 | The Human decides architecture, ownership, scope, business, consequential methodology, and definitive adoption before execution. |
 
 The canonical stop conditions still apply. Native tool approval is a separate permission boundary: neither a runtime prompt nor an Orca completion status grants an AIWS gate or global acceptance.
@@ -29,6 +29,8 @@ The canonical stop conditions still apply. Native tool approval is a separate pe
 ## Execution selection
 
 Resolve directly when preparing and supervising a packet would cost more than the work. Prefer Claude Code for substantial Worker analysis or execution and Antigravity for small, objectively verifiable inspections when coordination is efficient. Gemini is a model choice within Antigravity, not another Worker role; use it only when its availability is verified. These preferences do not establish a cheapest or minimum sufficient model.
+
+Antigravity's micro-worker preference is a routing choice, not a new portable role.
 
 Before delegation, recommend to the Human the least sufficient agent, model, effort, session, and permission mode using the canonical routing contract, and work within Human-configured permissions. Check current provider availability and runtime support rather than storing a model registry here. Reuse a reliable session for direct continuation; use a new one when independence or protection from stale context matters.
 
@@ -41,7 +43,7 @@ Use read-only permissions for A0 and only the access needed for authorized edits
 1. Verify the baseline, branch, working tree, and execution capabilities. Isolate edits from the protected baseline. Name expected candidate changes in review packets so authorized edits are distinguishable from unexpected dirt. Read-only reviewers may inspect the same candidate checkout; parallel writers need explicit file ownership and appropriate isolation. A branch does not isolate external effects or constrain filesystem access.
 2. Send a self-contained Job Packet under the canonical contract, including exact source owners, allowed reads/writes, autonomy, observable acceptance, checks, stop conditions, and reporting channel. Do not authorize private configuration or credential inspection implicitly. Use real Orca coordination when Orca provenance is required.
 3. Track the runtime's Run, Task, Dispatch, and agent handle. Preserve evidence of actual execution settings, elapsed time and its measurement boundary, approval requests, failed checks, corrections, and consumption only when observable and comparable. Use the runtime's question channel for blockers. Detailed evidence can travel in a status message; completion follows the live preamble's summary format. A separate report file is unnecessary unless the mission requires one.
-4. Codex independently checks objective, scope, citations, results, side effects, consistency, information preservation, and discrepancies. A Worker-reported success is evidence, not acceptance. Preserve unknown or contradictory metadata instead of resolving it through self-report alone.
+4. The executor independently checks objective, scope, citations, results, side effects, consistency, information preservation, and discrepancies. A Worker-reported success is evidence, not acceptance. Preserve unknown or contradictory metadata instead of resolving it through self-report alone.
 5. After settlement, account for each resource through the version-matched Orca lifecycle: reuse for immediate authorized work, retain only when requested, or release and verify archival/cleanup. Do not treat silence, a timeout, or lost connectivity as proof of termination. Return integrated results, unresolved issues, and the Human gate without merging, pushing, or deploying unless separately authorized.
 
 ## Observed limits and fallback

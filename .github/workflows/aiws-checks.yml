@@ -64,7 +64,9 @@ jobs:
           python -B tools/build_openai_plugin.py
 
       - name: Verify package membership and source bytes
-        run: python -B tools/verify_plugin_packages.py
+        run: |
+          python -B tools/test_plugin_skill_parity.py
+          python -B tools/verify_plugin_packages.py
 
       - name: Verify checkout remains clean
         run: |

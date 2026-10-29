@@ -27,6 +27,8 @@ REQUIRED_REFERENCES = (
 FORBIDDEN_DEPENDENCY_TERMS = ("chatgpt", "codex", "claude", "mcp", "exampleco")
 REQUIRED_WORKFLOW_TERMS = ("trigger", "workflow", "gates", "evidence", "done")
 REQUIRED_POSITIVE_BEHAVIORS = {
+    "strategic-technical-coordination",
+    "executor-authored-review",
     "intent-maturation",
     "bounded-worker-delegation",
     "independent-verification",
@@ -42,6 +44,7 @@ REQUIRED_POSITIVE_BEHAVIORS = {
     "divergent-project-control-and-closure",
 }
 REQUIRED_NEGATIVE_BEHAVIORS = {
+    "direct-worker-task",
     "direct-factual-answer",
     "direct-text-transformation",
     "direct-small-calculation",
@@ -71,6 +74,9 @@ REQUIRED_REFERENCE_CONCEPTS = {
         "only when the mission's DONE includes it",
     ),
     "references/worker-routing.md": (
+        "Strategic Orchestrator",
+        "Executor Orchestrator",
+        "Material work it authors requires independent technical review",
         "self-contained Job Packet",
         "precedes the Job Packet",
         "consciously enables",

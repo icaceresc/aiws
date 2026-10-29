@@ -181,11 +181,16 @@ def source_files() -> list[tuple[Path, Path]]:
             fail(f"{skill_name} Skill references directory must be a real directory")
 
         planned.append((skill_source / "SKILL.md", skill_destination / "SKILL.md"))
-        for source in sorted(references.rglob("*")):
+        for source in sorted(skill_source.rglob("*")):
             if source.is_symlink():
-                fail(f"symlinked Skill reference is not allowed: {source.relative_to(ROOT)}")
+                fail(f"symlinked Skill input is not allowed: {source.relative_to(ROOT)}")
             if source.is_file():
-                planned.append((source, skill_destination / source.relative_to(skill_source)))
+                relative = source.relative_to(skill_source)
+                if relative == Path("SKILL.md"):
+                    continue
+                if not relative.parts or relative.parts[0] != "references":
+                    fail(f"unsupported Skill input outside references: {source.relative_to(ROOT)}")
+                planned.append((source, skill_destination / relative))
 
     for source, destination in planned:
         require_regular_file(source, "allowlisted source")
