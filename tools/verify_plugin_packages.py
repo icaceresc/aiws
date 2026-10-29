@@ -9,11 +9,30 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+CANONICAL_SKILLS = (
+    "ai-work-system-orchestrator", "model-development", "semantic-data-dictionary",
+    "presentation-design", "data-analysis",
+)
+
+
+def verify_skill_parity(root: Path, packages: tuple[Path, ...], skills: tuple[str, ...]) -> None:
+    source_root = root / "skills"
+    expected = {
+        path.relative_to(source_root): path.read_bytes()
+        for name in skills for path in (source_root / name).rglob("*") if path.is_file()
+    }
+    assert all((source_root / name / "SKILL.md").is_file() for name in skills), "Missing canonical Skill"
+    for package in packages:
+        package_root = package / "skills"
+        actual = {path.relative_to(package_root): path.read_bytes()
+                  for path in package_root.rglob("*") if path.is_file()}
+        assert actual == expected, f"Skill membership or bytes differ from canonical sources: {package}"
 
 
 def main() -> None:
     version = json.loads((ROOT / "distribution" / "plugin.json").read_text(encoding="utf-8"))["version"]
-    excluded = {".github", ".git", "project", "scratch", "worker", "evals", "deployment", "legacy"}
+    excluded = {".github", ".git", "project", "scratch", "worker", "evals", "deployment", "legacy", "orchestrator", "secrets"}
+    verify_skill_parity(ROOT, (ROOT / "dist/openai/ai-work-system", ROOT / "dist/claude/ai-work-system"), CANONICAL_SKILLS)
     for filename in ("build_openai_plugin.py", "build_claude_plugin.py"):
         spec = importlib.util.spec_from_file_location(filename, ROOT / "tools" / filename)
         builder = importlib.util.module_from_spec(spec)
@@ -29,7 +48,8 @@ def main() -> None:
             assert len(names) == len(set(names)), "Duplicate ZIP members"
             assert set(names) == expected, "ZIP differs from allowlist"
             assert archive.testzip() is None, "ZIP integrity failure"
-            assert all(not excluded.intersection(Path(name).parts) for name in names), "Out-of-scope content"
+            assert all(not excluded.intersection(
+                part.lower() for part in Path(name).parts) for name in names), "Out-of-scope content"
             for source, destination in planned:
                 data = source.read_bytes()
                 assert archive.read("ai-work-system/" + destination.as_posix()) == data, source

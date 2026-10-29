@@ -10,17 +10,23 @@
 
 AI Work System is a portable method for turning Human intent into bounded, verifiable technical work. The Human retains material decisions; the Orchestrator matures intent and verifies globally; the Worker executes bounded work and returns technical evidence.
 
+For a larger mission, a deployment may assign strategic coordination and technical execution to different Orchestrators. The Strategic Orchestrator matures the mission and protects Human gates; the Executor Orchestrator coordinates authorized technical work, can execute a bounded unit, and consolidates evidence. These are responsibilities, not mandatory layers or product names. A material change authored by the executor receives independent technical review; integration still requires authorization. A small task can be handled directly without unnecessary delegation.
+
 ```text
 Human
   ↓
 Orchestrator
+  ├─ direct work, when appropriate
+  └─ bounded work → Worker(s)
   ↓
-portable Skill behavior
-  ↓
-Worker(s)
-  ↓
-evidence → verification → DONE
+evidence → Orchestrator verification → required reviews and gates → DONE
 ```
+
+## How to use AIWS
+
+Describe the desired outcome and constraints to an Orchestrator using the A.I.W.S. plugin or a compatible deployment. For a non-trivial mission, agree on scope, evidence and decision gates; the Orchestrator resolves the work directly or delegates a bounded Job Packet to a Worker. Review the evidence and make material decisions before adoption or integration. Specialist Skills are consulted when the task needs their methodology.
+
+Workers use [Worker Core](worker/worker_core.md) through their native instructions. Codex, Claude Code and Antigravity can be Workers; their role depends on the task. ChatGPT can perform strategic coordination, while Codex or Claude Code can coordinate technical execution where the deployment supports it. Orca is optional, as are GitHub, GitLab, Jira and other deployment tools.
 
 ## Current owners
 

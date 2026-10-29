@@ -53,15 +53,21 @@ def source_files() -> list[tuple[Path, Path]]:
         source_root = ROOT / "skills" / name
         if not (source_root / "SKILL.md").is_file():
             raise ValueError(f"Missing canonical Skill: {name}")
+        references = source_root / "references"
+        if not references.is_dir() or references.is_symlink():
+            raise ValueError(f"{name} Skill references directory must be a real directory")
         for source in sorted(source_root.rglob("*")):
             if source.is_symlink():
                 raise ValueError(f"Symlinked input: {source}")
             if source.is_file():
-                planned.append((source, Path("skills") / name / source.relative_to(source_root)))
+                relative = source.relative_to(source_root)
+                if relative != Path("SKILL.md") and relative.parts[0] != "references":
+                    raise ValueError(f"unsupported Skill input outside references: {source}")
+                planned.append((source, Path("skills") / name / relative))
     for source, destination in planned:
         if source.is_symlink() or not source.is_file():
             raise ValueError(f"Input must be a regular file: {source}")
-        if any(part in {"worker", "project", "deployment", "legacy", ".git"} for part in destination.parts):
+        if any(part.lower() in {"worker", "project", "deployment", "legacy", ".git", "evals", "orchestrator", "secrets"} for part in destination.parts):
             raise ValueError(f"Out-of-scope package input: {destination}")
     return planned
 

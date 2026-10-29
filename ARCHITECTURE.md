@@ -53,9 +53,11 @@ Los harnesses y runtimes son intercambiables: Codex / Claude / ChatGPT / LangGra
 - **Auto Evals.** La dirección es automatizar verificaciones y evaluaciones donde sea razonable, escalando al humano solo las decisiones que requieren criterio.
 - **Harness neutrality.** AI Work System no depende de Codex, Claude, ChatGPT, LangGraph ni de otro runtime particular.
 
+Un deployment puede asignar responsabilidades estratégicas y de ejecución a distintos Orchestrators: el estratégico madura la misión y protege los gates humanos; el ejecutor coordina trabajo técnico autorizado, puede ejecutar una unidad acotada y consolida evidencia. Son responsabilidades existentes, no capas obligatorias ni nuevos owners. El ejecutor no amplía el alcance ni autoriza por iniciativa propia arquitectura, ownership o integración; sus cambios materiales requieren revisión técnica independiente. El contrato operativo permanece en [Worker routing](skills/ai-work-system-orchestrator/references/worker-routing.md) y [Development work](skills/ai-work-system-orchestrator/references/development-and-model-work.md).
+
 ## CORE y deployments
 
-El CORE define reglas y contratos portables. Cada deployment conecta las capabilities y resources propias de su entorno; sus detalles concretos —incluidos sistemas, secretos, permisos y bindings— no pertenecen al CORE. Por ello, una implementación de deployment puede variar sin modificar la metodología central. La analogía de un hub USB describe solo esta separación: el CORE mantiene el contrato y cada deployment conecta lo que le corresponde.
+El CORE define reglas y contratos portables. Cada deployment conecta las capabilities y resources propias de su entorno; sus detalles concretos —incluidos sistemas, secretos, permisos y bindings— no pertenecen al CORE. Orca, GitHub, GitLab y Jira son opciones de deployment, no dependencias obligatorias. Por ello, una implementación de deployment puede variar sin modificar la metodología central. La analogía de un hub USB describe solo esta separación: el CORE mantiene el contrato y cada deployment conecta lo que le corresponde.
 
 ## Estado actual y North Star
 

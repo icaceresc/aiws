@@ -4,6 +4,8 @@
 
 The Worker is a technical execution role, not a product. Any compatible runtime may inspect an environment, implement bounded work, run local checks, and return reproducible evidence. It does not own the Human objective, material scope, enduring architecture, methodology, or global acceptance. `worker/worker_core.md` remains the Worker-side behavioral owner; this reference owns the Orchestrator’s delegation behavior.
 
+When a deployment divides coordination, a Strategic Orchestrator matures the mission, protects Human decisions, and reviews consolidated evidence. An Executor Orchestrator coordinates authorized technical work, may execute a bounded unit directly, and returns independently checked evidence. These are assignments of existing Orchestrator responsibilities, not mandatory layers or new methodology owners; a single Orchestrator may perform both. The executor cannot expand scope or authorize architecture, ownership, or integration by initiative. Material work it authors requires independent technical review before acceptance, as specified in the [development reference](development-and-model-work.md).
+
 Delegate when real-environment execution or reproducible technical evidence is needed and a Worker is efficient. Do not delegate unresolved intent, a judgment-only decision, work the Orchestrator can answer from available evidence, a task whose packet costs more than direct resolution, or a task missing material information only the Human can provide.
 
 ## Prepare a bounded Job Packet

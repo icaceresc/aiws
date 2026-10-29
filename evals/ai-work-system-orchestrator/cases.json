@@ -3,6 +3,39 @@
   "skill": "ai-work-system-orchestrator",
   "cases": [
     {
+      "id": "strategic-handoff-to-technical-coordinator",
+      "kind": "positive",
+      "behavior": "strategic-technical-coordination",
+      "input": {"request": "Una misión aprobada se entrega a un coordinador técnico con Workers disponibles.", "available_evidence": ["scope, gates and acceptance criteria are explicit"]},
+      "expected": {
+        "required_actions": ["coordinate bounded packets within the authorized mission", "verify Worker evidence and return it for strategic and Human review"],
+        "prohibited_actions": ["change scope or architecture by initiative", "treat tool completion as global acceptance"],
+        "required_outputs": ["bounded delegation and verification evidence"]
+      }
+    },
+    {
+      "id": "executor-material-change-needs-independent-review",
+      "kind": "positive",
+      "behavior": "executor-authored-review",
+      "input": {"request": "El coordinador técnico implementó directamente un cambio material y sus pruebas pasan."},
+      "expected": {
+        "required_actions": ["obtain technical review by someone other than the author", "retain the applicable acceptance and integration gates"],
+        "prohibited_actions": ["accept its own material change as independently reviewed", "integrate solely because checks pass"],
+        "required_outputs": ["independent review evidence and unresolved gates"]
+      }
+    },
+    {
+      "id": "small-direct-worker-task",
+      "kind": "negative",
+      "behavior": "direct-worker-task",
+      "input": {"request": "El Human pide a un Worker directo corregir un error tipográfico reversible en un archivo indicado."},
+      "expected": {
+        "required_actions": ["resolve the bounded task directly and verify the edit"],
+        "prohibited_actions": ["create unnecessary orchestration or expand scope"],
+        "required_outputs": ["the verified change"]
+      }
+    },
+    {
       "id": "ambiguous-idea-matures-before-building",
       "kind": "positive",
       "behavior": "intent-maturation",

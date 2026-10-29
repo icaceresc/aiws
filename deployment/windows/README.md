@@ -1,6 +1,6 @@
 # Workstation Bootstrap v1 — Windows
 
-Candidato para preparar un usuario de Windows con AIWS y el [piloto Orca](../orca/README.md).
+Procedimiento para preparar un usuario de Windows con AIWS y, opcionalmente, el [piloto Orca](../orca/README.md).
 Un único punto de entrada: `bootstrap.ps1`. Funciona desde PowerShell sin Orca instalado.
 No cambia las Skills, el Worker Core canónico, permisos, modelos ni licencias.
 
@@ -26,7 +26,7 @@ No cambia las Skills, el Worker Core canónico, permisos, modelos ni licencias.
    .\deployment\windows\bootstrap.ps1 -Mode Install -Agents Codex,Claude,Antigravity
    ```
 
-4. Si falta Orca, instale su aplicación Windows desde [la descarga oficial](https://onorca.dev/download).
+4. Si desea usar Orca y falta, instale su aplicación Windows desde [la descarga oficial](https://onorca.dev/download).
    Complete el asistente y abra Orca manualmente. No se inventan flags silenciosos ni
    se reinicia un runtime existente. Agregue el checkout como proyecto desde Orca.
 5. Complete los inicios de sesión de los proveedores elegidos mediante sus interfaces
@@ -185,12 +185,13 @@ Usan archivos temporales bajo `scratch/`, rutas con espacios y comandos simulado
 no hay switches de simulación disponibles en el bootstrap de producción. Cubren
 workstation vacía/parcial/configurada, conflictos, dependencias manuales, segunda
 ejecución, `WhatIf`, preservación de configuración e inventario de plugins incompatible.
-La CI ejecuta esas pruebas en Windows. Las instalaciones reales de proveedores y el
-onboarding de User B siguen sin probar: requieren aprobar el candidato y su consentimiento.
+La CI ejecuta esas pruebas en Windows. El Human reportó que dos usuarios usan el
+procedimiento; Codex no inspeccionó independientemente sus máquinas, instalaciones ni
+logs. Ese testimonio no demuestra una auditoría completa de instalaciones reales.
 El procedimiento es reproducible; los instaladores oficiales resuelven sus releases
 vigentes y pueden autoactualizarse. No se promete un lock binario de software externo.
 
-## Fuentes verificadas para el candidato
+## Fuentes verificadas durante el desarrollo
 
 Consultadas el 2026-10-19; vuelva a verificarlas si un proveedor cambia su instalador:
 
@@ -202,5 +203,5 @@ Consultadas el 2026-10-19; vuelva a verificarlas si un proveedor cambia su insta
 - [Instalación Antigravity](https://www.antigravity.google/docs/install?tab=cli) y [learn](https://www.antigravity.google/docs/commands/learn/): flags de conservación y ruta global adoptada.
 - [Orca upstream](https://github.com/stablyai/orca): instalador Windows; ayuda y guías del CLI `1.4.230` para comandos/ciclo de vida.
 
-La prueba funcional de una workstation nueva es un gate posterior; el candidato no
-convierte el piloto Orca en arquitectura portable ni adopción definitiva.
+La prueba funcional de una workstation nueva requiere consentimiento y verificación
+específicos; este procedimiento no convierte Orca en dependencia del CORE.
