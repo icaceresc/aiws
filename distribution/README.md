@@ -1,14 +1,16 @@
 # A.I.W.S. plugin distributions
 
 `plugin.json` owns shared identity/version metadata, not an installable generic
-distribution. The only supported targets are OpenAI (ChatGPT and Codex) and Claude
-Code. Both copy the same five canonical Skills and their references without
+distribution. Existing targets are OpenAI (ChatGPT and Codex) and Claude
+Code; OpenCode is a project-local candidate accepted after independent review. All copy the same five canonical Skills and their references without
 rewriting their behavior. Worker Core remains a separate native-instruction installation.
 
 ```powershell
 python -B tools/build_openai_plugin.py
 python -B tools/build_claude_plugin.py
 python -B tools/verify_plugin_packages.py
+python -B tools/build_opencode_distribution.py
+python -B tools/test_opencode_distribution.py
 ```
 
 OpenAI output: `dist/openai/ai-work-system.zip`. Upload that archive in ChatGPT;
@@ -16,6 +18,32 @@ the local Codex marketplace continues to use `dist/openai/ai-work-system`.
 Claude output: `dist/claude/ai-work-system.zip`, with a native manifest at
 `.claude-plugin/plugin.json`, plus a local marketplace under `dist/claude/`.
 Catalogs stay outside the one-plugin ZIPs.
+
+## OpenCode project-local candidate
+
+The OpenCode archive `dist/opencode/ai-work-system.zip` contains only the five
+canonical Skill directories and references under `.opencode/skills/`. It has no
+plugin manifest, executable plugin, Worker Core or credentials. The builder refuses
+to replace an existing archive; review and remove the prior generated archive before
+rebuilding. The OpenCode builder and test have run successfully with Python 3.9.13
+and 3.13.9; the repository CI uses Python 3.13.11. Other Python versions have not
+been verified.
+
+To install in a project, inspect the archive and existing `.opencode/skills/`
+first. If any of the five IDs already exists there or in another discovered source,
+resolve ownership and precedence before installing; do not overwrite unknown content.
+Extract the archive at the project root and start a fresh OpenCode session. To update,
+compare each existing AIWS Skill with the previous verified package, preserve local
+changes, then replace only the five owned directories with the new package. To
+uninstall, remove only those five directories after checking for local changes; keep
+other Skills and configuration. No global configuration is changed by this package.
+
+V1 and V2 both document project-local `.opencode/skills/` discovery. V1 requires
+frontmatter names to match directories; V2 derives IDs from paths and resolves
+duplicates by precedence. Structural checks do not prove model invocation or skill
+loading. OpenCode 2.2.5 discovered all five project-local IDs after initialization;
+one supervised A0 run loaded the Orchestrator with `skill` and read a reference.
+This does not verify every Skill or runtime. Consult [V1 Skills](https://opencode.ai/docs/skills) and [V2 Skills](https://opencode.ai/v2/docs/skills) for the runtime in use.
 
 The display name is **A.I.W.S.** in both target manifests. The technical identifier
 remains `ai-work-system` to preserve existing installations and command namespaces.
