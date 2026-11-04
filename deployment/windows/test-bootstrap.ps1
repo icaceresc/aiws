@@ -12,7 +12,8 @@ function Assert([bool]$Condition, [string]$Message) {
 }
 function Row($Rows, [string]$Name) { $Rows | Where-Object { $_.Component -eq $Name } | Select-Object -First 1 }
 
-$testRoot = Join-Path $script:RepoRoot ('scratch/windows-bootstrap-tests-' + [guid]::NewGuid().ToString('N'))
+# Keep fixture paths short for Windows PowerShell 5.1 in nested worktrees.
+$testRoot = Join-Path $script:RepoRoot ('scratch/t-' + [guid]::NewGuid().ToString('N').Substring(0, 12))
 $script:Assertions = 0
 $script:Case = 0
 function Reset-Scenario {

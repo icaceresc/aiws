@@ -25,6 +25,13 @@ Ship a simpler, standards-driven, comprehensible AI Work System 0.8.0 while reta
 
 ## Current evidence and baseline
 
+- JP-080-001 completed the foundational audit at `c3043ea` with Claude and Codex; its consolidated report is in Orca run `run_9d9a79a18596` (temporary audit artifact `jp-080-001/JP-080-001-audit.md`). It records 106 inventoried files, no broken links in its 48-link check, and recovery of 24 proposed removals from `b2655aa`. Claude's reported line citations included errors; check the source before implementing each finding. The audit proposes removing six redirects but identifies external consumers as unresolved; no removal is authorized by JP-080-005.
+- OpenCode 2 remains pending as a supervised Worker. The request reports quota and Orca routing limitations; their current effective state requires verification. Do not retry `worker-start --model` with `opencode2`; at most one small A0 probe may use the configured default without model or effort flags, after checking launch arguments and effective restrictions.
+- JP-080-003 observed OpenCode 2.2.5 list `opencode-go/kimi-k2.7-code`, but Orca rejected launch-time model selection for `opencode2`; no Worker started. The guide and observed runtime conflicted. Catalog presence does not prove execution or billing, and effort selection was unsupported by the guide. The prior OpenCode audit attempt hit a free usage limit before tool execution.
+- The audit identified Worker Core updates currently returning CONFLICT for any difference, duplicated Codex marketplace ownership, historical traceability references, documentation inconsistencies, and a Windows PowerShell 5.1 test fixture MAX_PATH failure. Each correction still needs a bounded change and verification. On JP-080-005 the fixture failure was reproduced in the isolated worktree and the test root shortened; 50 assertions passed locally.
+- Execution Contract: deliberately select agent, provider, model, effort, session, permissions and autonomy for each launch; distinguish supported, inherited and unsupported parameters and requested versus observed effective configuration. Verify runtime capabilities rather than maintaining invented or rigid model lists.
+- Preserve the five Orchestrator and four Worker destinations, the five canonical Skills and one Worker Core. Simplify and consolidate without losing unique decisions; preserve removed history in Git. Check consumers before removing redirects. Address the audit's bootstrap, Worker Core, test and documentation corrections after recovering their specific evidence; include safe Worker Core updates, Windows long paths, packaging, compatibility and regression validation.
+
 - `main` HEAD at mission creation: `b2655aa95ed0f41f8b150e3069d6ce095a97815e`, AIWS version 0.7.1.
 - The repository already implements five canonical Orchestrator Skills, one portable `worker/worker_core.md`, OpenAI and Claude distribution builders, Windows bootstrap for Codex/Claude/Antigravity, specialist evals and CI.
 - `distribution/README.md` currently supports exactly two distribution targets (OpenAI and Claude); Antigravity and OpenCode distributions are not yet implemented.
@@ -45,14 +52,14 @@ Ship a simpler, standards-driven, comprehensible AI Work System 0.8.0 while reta
 
 ## Phases and one next task
 
-1. **Inventory & source ownership (ACTIVE):** Inspect all tracked files, entrypoints, consumers, build/CI dependencies and current platform contracts. Produce a concise keep/change/remove matrix and a creator-facing explanation. Confirm link/reference breakage before any removal. Outcome: defensible scope and dependency map.
-2. **Minimal product architecture (BLOCKED by phase 1):** Refine public vocabulary and conceptual structure around Orchestrator distributions and Worker Core deployments. Choose the smallest directory changes that reduce real ambiguity. Human A3 gate on material ownership/path restructuring before implementation.
-3. **Platform distribution adapters (BLOCKED):** Keep existing OpenAI/Claude builds working. Develop/verify Antigravity and OpenCode distribution mechanisms and their canonical Skill parity, only where supported by verified current CLI/schema.
-4. **Worker Core adapters & workstation support (BLOCKED):** Extend installation and verification to OpenCode; verify installed Codex, Claude, Antigravity remain unchanged. Keep one canonical Worker Core.
+1. **Inventory & source ownership (AUDIT COMPLETE):** JP-080-001 produced the matrix and dependency map; verify affected consumers and unique decisions again at each removal, including external consumers that the audit could not establish.
+2. **Minimal product architecture (IN PROGRESS):** Use the approved public family vocabulary and preserve canonical ownership. Human A3 gate remains on material ownership/path restructuring and unresolved adapter naming and release-tree decisions.
+3. **Platform distribution adapters (PENDING):** Keep existing OpenAI/Claude builds working. Develop/verify Antigravity and OpenCode distribution mechanisms and their canonical Skill parity, only where supported by verified current CLI/schema.
+4. **Worker Core adapters & workstation support (IN PROGRESS):** Shorten Windows test fixture paths; independently review the candidate. Extend installation and verification to OpenCode and resolve safe updates in separate bounded changes. Keep one canonical Worker Core.
 5. **Removal and consolidation (BLOCKED):** Remove `legacy/` from the current release tree after demonstrating it stays retrievable by baseline Git commit. Evaluate `orchestrator/` redirects and completed-plan or documentation redundancy individually. Update only current references; preserve historical records as historical records.
 6. **Real-use evaluation and release gate (BLOCKED):** Build and validate all packages; run CI, fresh-session native-load canaries, at least one supervised A0 and one bounded A1 Orca Job Packet for each new Worker, verify no regression and independently review the diff. Human approves integration, deployment, version bump and release publication separately.
 
-**Next authorized task:** Perform read-only inventory and produce evidence-backed ownership/removal proposals for the existing 0.7.1 tree; no broad cleanup before this audit.
+**Next task:** Independently review the Windows test-path change and its limits, then investigate a safe Worker Core update as a separate bounded increment. No broad cleanup before dependency and information-preservation checks.
 
 ## Verification / DONE
 
