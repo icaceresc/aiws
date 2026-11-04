@@ -31,4 +31,6 @@ fragment: the A0 session's recorded instruction entry identified its source path
 and matched its normalized contents. A0 read a fixture; a separate A1 session
 created and read one allowed fixture, which was then removed. Both used
 `opencode-go/kimi-k2.7-code` and project-local restrictive permissions. This does
-not establish Orca-managed loading or validate other models and installations.
+not establish Orca-managed Core loading or validate other models and installations.
+A separately managed OpenCode A0 succeeded in Orca; its effective permission mode
+was not verified. See the [Orca workflow](../orca/README.md).

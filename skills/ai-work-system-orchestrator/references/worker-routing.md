@@ -8,6 +8,8 @@ When a deployment divides coordination, a Strategic Orchestrator matures the mis
 
 Delegate when real-environment execution or reproducible technical evidence is needed and a Worker is efficient. Do not delegate unresolved intent, a judgment-only decision, work the Orchestrator can answer from available evidence, a task whose packet costs more than direct resolution, or a task missing material information only the Human can provide.
 
+When a deployment has adopted a coordination runtime, prefer it for delegation; if execution is direct instead, say so. A direct CLI run is not evidence of a managed Worker.
+
 ## Prepare a bounded Job Packet
 
 Before delegation, mature the objective; distinguish it from the requested solution; inspect the material evidence, constraints, environment, and available Worker; determine what information is missing; bound the concrete task; choose autonomy; and define how the result will be independently verified. Ask rather than invent when a material fact remains unresolved.
