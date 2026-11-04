@@ -26,7 +26,16 @@ evidence → Orchestrator verification → required reviews and gates → DONE
 
 Describe the desired outcome and constraints to an Orchestrator using the A.I.W.S. plugin or a compatible deployment. For a non-trivial mission, agree on scope, evidence and decision gates; the Orchestrator resolves the work directly or delegates a bounded Job Packet to a Worker. Review the evidence and make material decisions before adoption or integration. Specialist Skills are consulted when the task needs their methodology.
 
-Workers use [Worker Core](worker/worker_core.md) through their native instructions. Codex, Claude Code and Antigravity can be Workers; their role depends on the task. ChatGPT can perform strategic coordination, while Codex or Claude Code can coordinate technical execution where the deployment supports it. Orca is optional, as are GitHub, GitLab, Jira and other deployment tools.
+Workers use [Worker Core](worker/worker_core.md) through their native instructions. Codex, Claude Code, Antigravity and OpenCode are intended Worker targets; their role depends on the task. ChatGPT can perform strategic coordination, while Codex or Claude Code can coordinate technical execution where the deployment supports it. Orca is optional, as are GitHub, GitLab, Jira and other deployment tools.
+
+The 0.8.0 release candidate has two product families:
+
+| Family | Destinations | Source and deployment |
+|---|---|---|
+| Orchestrator Distributions | ChatGPT, Codex, Claude Code, Antigravity, OpenCode | Five canonical Skills in `skills/`; build and install guidance in [distribution](distribution/README.md) |
+| Worker Core Deployments | Codex, Claude Code, Antigravity, OpenCode | One canonical [Worker Core](worker/worker_core.md); [Windows bootstrap](deployment/windows/README.md), [Antigravity](deployment/antigravity/README.md), and [OpenCode](deployment/opencode/README.md) guidance |
+
+Deployment status varies by surface. The candidate's recorded native checks do not establish all five Skills on every platform, and Orca is not required for native Worker use.
 
 ## Current owners
 
@@ -38,12 +47,8 @@ Workers use [Worker Core](worker/worker_core.md) through their native instructio
 | `skills/semantic-data-dictionary/` | Semantic Data Dictionary | Canonical portable specialist methodology |
 | `skills/presentation-design/` | Presentation Design | Canonical portable specialist methodology for presentations and slide decks |
 | `skills/data-analysis/` | Data Analysis | Canonical portable specialist methodology for descriptive analytics, BI, metric contracts, and analytical source models |
-| `legacy/orchestrator-prime/` | Legacy | Non-authoritative historical Orchestrator Prime / Custom GPT sources, including the former Semantic Data Dictionary protocol |
-| `legacy/model-development/` | Legacy | Non-authoritative historical Model Development protocol |
-| `legacy/master-mold/` | Legacy | Non-authoritative historical lineage of the Master Mold experiment that preceded AIWS |
-| `legacy/visual-history/` | Legacy | Non-authoritative visual history of the AIWS identity, from the Orchestrator Prime logo to the current banner |
 
-The old `orchestrator/` general-source paths are compatibility redirects only. They do not define current AIWS behavior.
+The old `orchestrator/` general-source paths are compatibility redirects only. They do not define current AIWS behavior. Historical Legacy files remain in Git at `b2655aa`; retrieve a file with `git show b2655aa:<path>`.
 
 ```text
 CORE

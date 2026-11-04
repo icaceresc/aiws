@@ -1,6 +1,6 @@
 # Historical Protocol-to-Canonical Skill Traceability
 
-`skills/model-development/` is the canonical portable Model Development owner. The pre-adoption source is preserved at `legacy/model-development/model_development_protocol.md` as non-authoritative provenance. This matrix accounts for every material historical section; it does not make Legacy authoritative.
+`skills/model-development/` is the canonical portable Model Development owner. The pre-adoption source is preserved at `b2655aa:legacy/model-development/model_development_protocol.md` as non-authoritative provenance. This matrix accounts for every material historical section; it does not make Legacy authoritative.
 
 | Historical section or concept | Canonical location | Treatment |
 |---|---|---|

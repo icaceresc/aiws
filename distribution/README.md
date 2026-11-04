@@ -2,7 +2,7 @@
 
 `plugin.json` owns shared identity/version metadata, not an installable generic
 distribution. Existing targets are OpenAI (ChatGPT and Codex) and Claude
-Code; OpenCode is a project-local candidate accepted after independent review. All copy the same five canonical Skills and their references without
+Code; OpenCode and Antigravity are project-local candidates. All copy the same five canonical Skills and their references without
 rewriting their behavior. Worker Core remains a separate native-instruction installation.
 
 ```powershell
@@ -11,6 +11,8 @@ python -B tools/build_claude_plugin.py
 python -B tools/verify_plugin_packages.py
 python -B tools/build_opencode_distribution.py
 python -B tools/test_opencode_distribution.py
+python -B tools/build_antigravity_distribution.py
+python -B tools/test_antigravity_distribution.py
 ```
 
 OpenAI output: `dist/openai/ai-work-system.zip`. Upload that archive in ChatGPT;
@@ -18,6 +20,9 @@ the local Codex marketplace continues to use `dist/openai/ai-work-system`.
 Claude output: `dist/claude/ai-work-system.zip`, with a native manifest at
 `.claude-plugin/plugin.json`, plus a local marketplace under `dist/claude/`.
 Catalogs stay outside the one-plugin ZIPs.
+
+The [Antigravity candidate](../deployment/antigravity/README.md) uses the native
+`.agents/skills/` layout and the same canonical sources. OpenCode uses `.opencode/skills/`.
 
 ## OpenCode project-local candidate
 

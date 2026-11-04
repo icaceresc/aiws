@@ -1,6 +1,6 @@
 # Protocol-to-Candidate Traceability
 
-`skills/semantic-data-dictionary/` is the canonical portable owner. The historical source, `semantic_data_dictionary_protocol.md`, is preserved as non-authoritative Legacy at `legacy/orchestrator-prime/knowledge/semantic_data_dictionary_protocol.md`. This matrix records how its material was carried into the canonical Skill.
+`skills/semantic-data-dictionary/` is the canonical portable owner. The historical source, `semantic_data_dictionary_protocol.md`, is preserved as non-authoritative Legacy at `b2655aa:legacy/orchestrator-prime/knowledge/semantic_data_dictionary_protocol.md`. This matrix records how its material was carried into the canonical Skill.
 
 | Source concept | Candidate location | Treatment |
 |---|---|---|
@@ -27,5 +27,5 @@
 | Validation matrix and Definition of Done | `SKILL.md` gates; `references/automation-and-validation.md` | Preserved — compressed |
 | Orchestrator delegation, planning, generic autonomy and routing | Existing planning, development, and worker owners | Excluded — owner: existing planning, development, and worker owners |
 | Consulting deliverable and reusable value | `SKILL.md` introduction and outputs | Preserved — compressed |
-| Original routing recommendation | Source protocol remains authoritative | Excluded intentionally |
+| Original routing recommendation | Historical source is non-authoritative; current routing belongs to the canonical Orchestrator | Excluded intentionally |
 | Non-negotiable principles | Distributed across all three references and `SKILL.md` | Preserved — compressed |
