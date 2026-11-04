@@ -18,6 +18,8 @@ The AI Work System repository and its source are private by default. This is a r
 
 `ARCHITECTURE.md` is the adopted North Star: portable Skills, logical capabilities/resources, automated evals, and optional MCP bindings remain evolving primitives. Today, the implemented system is the Human/Orchestrator/Worker model, protocols, project control, Worker Core, and the Deployment Adapter pattern.
 
+On the Renaissance change branch, `0.8.0-rc.1` is a candidate, not an integrated or published release. It builds five Orchestrator destinations from the canonical Skills and supports four Worker destinations through the single Worker Core. Native evidence, independent reviews, remaining limits and the release gate belong to [the active plan](plans/aiws-080-product-foundation.md); prior sections below describe historical deployments, not proof that the candidate is installed.
+
 ## 2. Adopted portable Skills
 
 The five canonical Skills named above have harness-neutral fixtures and deterministic structural validators under `evals/`. Semantic Data Dictionary's remediation (downstream functional-contract handling, DEV/PUBLIC specialist ownership, behavioral eval coverage, relationship evidence vocabulary, regression safeguards, ownership boundaries, traceability, and executable validators) is complete and passed independent re-verification; the Human canonical-adoption gate approved it. Historical Orchestrator Prime and Model Development sources, including the former `semantic_data_dictionary_protocol.md`, are preserved in Git at `b2655aa:legacy/` and are non-authoritative; compatibility redirects at former general Orchestrator paths, including `orchestrator/knowledge/semantic_data_dictionary_protocol.md`, contain no methodology.
@@ -39,7 +41,7 @@ These observations provide no current evidence of a packaging or progressive-dis
 
 ## 5. Not sources of truth
 
-`dist/**`, diagnostic canaries, ChatGPT UI state, the auto-migrated legacy Plugin, conversation history, and generated ZIPs are not sources of truth. `dist/` is disposable output of the two current builders and is not a release archive; AIWS release history is reconstructed from Git commits, the package manifest version and, once adopted, Git tags/releases.
+`dist/**`, diagnostic canaries, ChatGPT UI state, the auto-migrated legacy Plugin, conversation history, and generated ZIPs are not sources of truth. `dist/` is disposable builder output and is not a release archive; AIWS release history is reconstructed from Git commits, the package manifest version and, once adopted, Git tags/releases.
 
 ## 6. Mission status
 

@@ -87,7 +87,7 @@ Orchestrator Skill
   └── when relevant → Data Analysis Skill
 ```
 
-Individual Skills are not the user-facing invocation surface. The Plugin is an OpenAI deployment, not portable CORE; `tools/build_openai_plugin.py` derives it from the shared metadata in `distribution/plugin.json` and owns its OpenAI-specific branding. The native Claude Code distribution is built by `tools/build_claude_plugin.py` from the same identity and canonical Skills. These are the only two supported distribution targets; the generic package is retired. See [distribution and installation](distribution/README.md). Generated `dist/` outputs are not sources of truth. The display name is **A.I.W.S.**; the stable technical identifier is `ai-work-system`, and each client's mention/command UI controls invocation syntax.
+In the OpenAI Plugin, individual Skills are not the user-facing invocation surface. The Plugin is an OpenAI deployment, not portable CORE; `tools/build_openai_plugin.py` derives it from the shared metadata in `distribution/plugin.json` and owns its OpenAI-specific branding. Claude Code uses `tools/build_claude_plugin.py`; Antigravity and OpenCode have project-local native Skill distributions from the same canonical sources. The generic package is retired. See [distribution and installation](distribution/README.md) for platform-specific status and invocation. Generated `dist/` outputs are not sources of truth. The OpenAI/Claude display name is **A.I.W.S.**, and their stable technical identifier is `ai-work-system`.
 
 ## Worker deployment
 
