@@ -120,8 +120,9 @@ def run_json(cmd: list[str], env: Env):
 
 
 def first_line(text: str) -> str:
+    """Last non-empty line: CLIs print their conclusion or error there."""
     lines = [line.strip() for line in text.splitlines() if line.strip()]
-    return lines[-1][:240] if lines else ""
+    return lines[-1][:400] if lines else ""
 
 
 def tool_version(tool: str, env: Env) -> str:
@@ -181,7 +182,7 @@ class Packages:
         for part in ("skills", "assets", "distribution", "tools"):
             shutil.copytree(REPO / part, source / part, ignore=shutil.ignore_patterns("__pycache__"))
         for builder in ("build_claude_plugin.py", "build_openai_plugin.py"):
-            done = subprocess.run([sys.executable, "-B", str(source / "tools" / builder)], cwd=source,
+            done = subprocess.run([sys.executable, "-B", str(source / "tools" / builder)], cwd=source, timeout=CLI_TIMEOUT,
                                   capture_output=True, text=True, encoding="utf-8", errors="replace")
             if done.returncode != 0:
                 raise SetupError(f"{builder} failed: {first_line(done.stdout + done.stderr)}")
@@ -322,7 +323,7 @@ def detect_opencode_skills(env: Env, tools: dict, pkgs: Packages, state: dict) -
         if current == pkgs.skill_tree(name):
             continue
         differing.append(name)
-        if current is not None and owned.get(str(root / name)) != fingerprint(root / name):
+        if (root / name).exists() and owned.get(str(root / name)) != fingerprint(root / name):
             foreign.append(name)
     if foreign:
         return component(cid, CONFLICT, f"existing non-AIWS-managed Skills preserved: {foreign}", path=str(root))
@@ -346,14 +347,22 @@ def detect_orca(env: Env, tools: dict) -> dict:
 
 def detect_chatgpt(env: Env, pkgs: Packages) -> dict:
     zip_path = env.aiws / "releases" / canonical_version() / f"{PLUGIN}-{canonical_version()}-openai.zip"
-    steps = (f"In ChatGPT, update the private A.I.W.S. plugin with {zip_path} using ChatGPT's own "
+    if not zip_path.is_file():
+        zip_path = REPO / "dist" / "openai" / f"{PLUGIN}.zip"
+        zip_note = f" (absent until `apply` stages it, or build it with `python -B tools/build_openai_plugin.py`)"
+    else:
+        zip_note = ""
+    steps = (f"In ChatGPT, update the private A.I.W.S. plugin with {zip_path}{zip_note} using ChatGPT's own "
              "plugin upload flow, then start a new conversation and ask it to read the A.I.W.S. Skill.")
     remote = env.codex / "plugins" / "cache" / "created-by-me-remote" / PLUGIN
     versions = sorted(p.name for p in remote.iterdir()) if remote.is_dir() else []
     if canonical_version() in versions:
         synced = remote / canonical_version()
-        same = all(normalize((synced / "skills" / rel).read_bytes()) == normalize((pkgs.openai / PLUGIN / "skills" / rel).read_bytes())
-                   for rel in (tree(pkgs.openai / PLUGIN / "skills") or {}) if (synced / "skills" / rel).is_file())
+        expected = tree(pkgs.openai / PLUGIN / "skills") or {}
+        same = bool(expected) and all(
+            (synced / "skills" / rel).is_file()
+            and normalize((synced / "skills" / rel).read_bytes()) == normalize((pkgs.openai / PLUGIN / "skills" / rel).read_bytes())
+            for rel in expected)
         if same:
             return component("chatgpt", PASS, f"account plugin {canonical_version()} observed in Codex's synced cache "
                              "(indirect evidence; conversation load not observed)")
@@ -421,9 +430,11 @@ class Backup:
         self.entries.append(entry)
         self.write()
 
-    def finish(self):
+    def mark(self, *paths: Path):
+        """Record the post-change fingerprint right after a step, so later edits stay protected."""
         for entry in self.entries:
-            entry["after"] = fingerprint(Path(entry["path"]))
+            if not paths or any(same_path(entry["path"], p) for p in paths):
+                entry["after"] = fingerprint(Path(entry["path"]))
         self.write()
 
     def write(self):
@@ -431,20 +442,27 @@ class Backup:
                                                  encoding="utf-8")
 
 
+def require_owned(path: Path, files: dict):
+    """AIWS replaces a directory under its home only if it created it and nobody changed it since."""
+    if path.exists() and files.get(str(path)) != fingerprint(path):
+        raise SetupError(f"{path} exists but is not unchanged AIWS output; review it before installing")
+
+
 def replace_dir(source: Path, target: Path):
-    """Replace target with a copy of source via a sibling staging directory."""
-    staging = target.with_name(target.name + ".staging")
-    shutil.rmtree(staging, ignore_errors=True)
-    shutil.copytree(source, staging)
-    if target.exists():
-        retired = target.with_name(target.name + ".retired")
-        shutil.rmtree(retired, ignore_errors=True)
-        target.rename(retired)
-        staging.rename(target)
-        shutil.rmtree(retired, ignore_errors=True)
-    else:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        staging.rename(target)
+    """Replace target with a copy of source using unique sibling directories; nothing else is deleted."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=f".{target.name}.new-", dir=target.parent))
+    try:
+        shutil.copytree(source, staging / "x")
+        if target.exists():
+            retired = Path(tempfile.mkdtemp(prefix=f".{target.name}.old-", dir=target.parent))
+            target.rename(retired / "x")
+            (staging / "x").rename(target)
+            shutil.rmtree(retired)
+        else:
+            (staging / "x").rename(target)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
 
 
 # ---------------------------------------------------------------- apply
@@ -470,33 +488,58 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
     todo = [c for c in todo if c not in blocked]
     if not todo:
         return {"backup": None, "applied": [], "blocked": [c["id"] for c in blocked]}
+    state = load_state(env)
+    if state.get("pending_backup"):
+        raise SetupError(f"a previous apply did not finish (backup {state['pending_backup']}); review it and run "
+                         f"`rollback --backup {state['pending_backup']}` before applying again")
+    # After a full rollback only backups/ and reports/ remain; those are still AIWS's own.
+    own = {"state.json", "backups", "reports", "releases", "channels"}
+    if env.aiws.exists() and not (env.aiws / "state.json").is_file() \
+            and any(p.name not in own for p in env.aiws.iterdir()):
+        raise SetupError(f"{env.aiws} exists and is not managed by AIWS; move it aside or set AIWS_HOME")
     tools = {agent: find_tool(tool) for agent, tool in AGENT_TOOLS.items()}
     backup = Backup(env)
-    backup.save(env.aiws / "state.json")
-    state = load_state(env)
+    state_path = env.aiws / "state.json"
+    backup.save(state_path)
     files = state.setdefault("files", {})
     version = canonical_version()
     applied = []
+
+    def save_state(**changes):
+        state.update(changes, updated_at=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"))
+        state_path.write_text(json.dumps(state, indent=2), encoding="utf-8")
+
+    # A failed apply stays recorded until it is rolled back, so recovery never splits across attempts.
+    save_state(pending_backup=backup.id)
     try:
         if any("stage_channels" in c["actions"] for c in todo):
             release = env.aiws / "releases" / version
-            if fingerprint(release / "claude") != fingerprint(pkgs.claude) or fingerprint(release / "openai") != fingerprint(pkgs.openai):
-                backup.save(release)
-                replace_dir(pkgs.claude, release / "claude")
-                replace_dir(pkgs.openai, release / "openai")
+            staged = [(pkgs.claude, release / "claude"), (pkgs.openai, release / "openai")]
             for name in ("claude", "openai"):
-                shutil.copy2(pkgs.openai.parent / name / f"{PLUGIN}.zip", release / f"{PLUGIN}-{version}-{name}.zip")
-                channel = env.aiws / "channels" / name
-                if fingerprint(channel) != fingerprint(release / name):
-                    backup.save(channel)
-                    replace_dir(release / name, channel)
+                staged.append((release / name, env.aiws / "channels" / name))
+            for source, target in staged:
+                if fingerprint(target) != fingerprint(source):
+                    require_owned(target, files)
+                    backup.save(target)
+                    replace_dir(source, target)
+                    files[str(target)] = fingerprint(target)
+                    backup.mark(target)
+            for name in ("claude", "openai"):
+                archive = release / f"{PLUGIN}-{version}-{name}.zip"
+                if fingerprint(archive) != pkgs.zips[name]:
+                    require_owned(archive, files)
+                    backup.save(archive)
+                    shutil.copyfile(pkgs.openai.parent / name / f"{PLUGIN}.zip", archive)
+                    files[str(archive)] = fingerprint(archive)
+                    backup.mark(archive)
         for comp in todo:
-            for path in config_files(comp["id"], env):
+            touched = config_files(comp["id"], env)
+            for path in touched:
                 backup.save(path)
-            agent = comp["id"].split(":", 1)[1]
             for action in comp["actions"]:
                 if action == "write_core":
                     path = Path(comp["path"])
+                    touched.append(path)
                     backup.save(path)
                     path.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(CANONICAL_CORE, path)
@@ -525,16 +568,19 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
                     for name in SKILLS:
                         target = Path(comp["path"]) / name
                         if tree(target) != pkgs.skill_tree(name):
+                            touched.append(target)
                             backup.save(target)
                             replace_dir(pkgs.openai / PLUGIN / "skills" / name, target)
                             files[str(target)] = fingerprint(target)
+            backup.mark(*touched)
             applied.append(comp["id"])
+            save_state()
+        save_state(pending_backup=None, version=version, source_head=report["facts"]["source_head"],
+                   last_backup=backup.id)
     finally:
-        state.update(version=version, source_head=report["facts"]["source_head"], last_backup=backup.id,
-                     updated_at=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"))
-        env.aiws.mkdir(parents=True, exist_ok=True)
-        (env.aiws / "state.json").write_text(json.dumps(state, indent=2), encoding="utf-8")
-        backup.finish()
+        # On failure state.json keeps pending_backup; on success it is cleared above.
+        save_state()
+        backup.mark(state_path)
     return {"backup": backup.id, "applied": applied, "blocked": [c["id"] for c in blocked]}
 
 
@@ -560,15 +606,19 @@ def live_probe(agent: str, env: Env) -> dict:
     if agent == "antigravity" and code == 0 and core and not skills:
         result = "PARTIAL"
     return {"agent": agent, "result": result, "exit": code, "core_quoted": core, "skills_seen": skills,
-            "excerpt": first_line(out)[:200] if code == 0 else first_line(err or out)}
+            # Answers quote instructions, so only booleans are reported; errors are CLI diagnostics.
+            "error": None if code == 0 else first_line(err or out)}
 
 
 def rollback(env: Env, backup_id: str | None) -> list[dict]:
     backups = env.aiws / "backups"
     if not backup_id:
-        candidates = sorted(p.name for p in backups.iterdir() if (p / "manifest.json").is_file()) if backups.is_dir() else []
+        # Default: the most recent apply not yet rolled back, so repeated rollbacks unwind in order.
+        manifests = sorted(backups.glob("*/manifest.json")) if backups.is_dir() else []
+        candidates = [m.parent.name for m in manifests
+                      if not json.loads(m.read_text(encoding="utf-8")).get("rolled_back")]
         if not candidates:
-            raise SetupError("no backup to roll back")
+            raise SetupError("no backup left to roll back")
         backup_id = candidates[-1]
     manifest = json.loads((backups / backup_id / "manifest.json").read_text(encoding="utf-8"))
     results = []
@@ -588,6 +638,9 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
             source = Path(entry["copy"])
             shutil.copytree(source, path) if source.is_dir() else shutil.copy2(source, path)
         results.append({"path": str(path), "result": "RESTORED"})
+    if not any(r["result"] == "SKIPPED" for r in results):
+        manifest["rolled_back"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+        (backups / backup_id / "manifest.json").write_bytes(json.dumps(manifest, indent=2).encode())
     return results
 
 

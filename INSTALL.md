@@ -50,6 +50,11 @@ python -B deployment/setup/aiws_setup.py apply --yes [--allow-repoint] [--agents
 Pass `--allow-repoint` only with the user's consent. The command prints the backup id and the
 exact rollback command. Running it again is safe: an installed, current component is skipped.
 
+The engine must be able to write the user's agent homes. If your own harness runs commands in a
+restricted sandbox, request the user's approval to run `apply` outside it; agent CLIs may otherwise
+refuse (for example, Claude Code rejects a marketplace folder it "couldn't check"). If `apply`
+fails, it stops and records the attempt: report the error, then `rollback` before trying again.
+
 ## 4. Verify for real
 
 ```text

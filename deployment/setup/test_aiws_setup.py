@@ -69,6 +69,8 @@ class ApplyRollbackTest(unittest.TestCase):
                 self.assertEqual(results["AGENTS.md"], "RESTORED")
                 self.assertFalse(env.core_path("codex").exists())
                 self.assertEqual(custom.read_bytes(), b"my own rules\n")
+                # Reinstall after a full rollback: only backups/ remain under the AIWS home.
+                self.assertEqual(setup.apply(env, report(), allow_repoint=False)["applied"], ["core:codex"])
             finally:
                 pkgs.close()
 
@@ -86,6 +88,66 @@ class ApplyRollbackTest(unittest.TestCase):
                 self.assertTrue(env.core_path("codex").read_bytes().endswith(b"edited later\n"))
             finally:
                 pkgs.close()
+
+
+class ReviewRegressionTest(unittest.TestCase):
+    """Findings from JP-081-REVIEW."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.env = setup.Env(Path(self.temp.name))
+        self.pkgs = setup.Packages()
+
+    def tearDown(self):
+        self.pkgs.close()
+        self.temp.cleanup()
+
+    def report(self, *agents):
+        return {"facts": {"source_head": "test"}, "_pkgs": self.pkgs,
+                "components": [setup.detect_core(a, self.env, TOOLS, setup.load_state(self.env)) for a in agents]}
+
+    def test_replace_dir_keeps_unrelated_siblings(self):
+        target = self.env.aiws / "channels" / "x"
+        for sibling in ("x.staging", "x.retired"):
+            (target.parent / sibling).mkdir(parents=True)
+            (target.parent / sibling / "keep.txt").write_text("user", encoding="utf-8")
+        setup.replace_dir(self.pkgs.claude, target)
+        setup.replace_dir(self.pkgs.openai, target)
+        self.assertEqual(setup.tree(target), setup.tree(self.pkgs.openai))
+        names = sorted(p.name for p in target.parent.iterdir())
+        self.assertEqual(names, ["x", "x.retired", "x.staging"])
+
+    def test_foreign_aiws_home_and_channels_are_refused(self):
+        self.env.aiws.mkdir(parents=True)
+        (self.env.aiws / "notes.txt").write_text("mine", encoding="utf-8")
+        with self.assertRaisesRegex(setup.SetupError, "not managed by AIWS"):
+            setup.apply(self.env, self.report("codex"), allow_repoint=False)
+        self.assertFalse(self.env.core_path("codex").exists())
+        with self.assertRaisesRegex(setup.SetupError, "not unchanged AIWS output"):
+            channel = self.env.aiws / "channels" / "claude"
+            channel.mkdir(parents=True)
+            setup.require_owned(channel, {})
+
+    def test_failed_apply_blocks_retry_until_rollback(self):
+        done = setup.apply(self.env, self.report("codex"), allow_repoint=False)
+        state = setup.load_state(self.env)
+        self.assertIsNone(state["pending_backup"])
+        state["pending_backup"] = done["backup"]  # simulate an interrupted run
+        (self.env.aiws / "state.json").write_text(json.dumps(state), encoding="utf-8")
+        with self.assertRaisesRegex(setup.SetupError, "did not finish"):
+            setup.apply(self.env, self.report("claude"), allow_repoint=False)
+
+    def test_empty_synced_chatgpt_cache_is_not_pass(self):
+        (self.env.codex / "plugins" / "cache" / "created-by-me-remote" / "ai-work-system" / setup.canonical_version()).mkdir(parents=True)
+        self.assertEqual(setup.detect_chatgpt(self.env, self.pkgs)["state"], setup.MANUAL)
+
+    def test_file_at_opencode_skill_path_is_conflict(self):
+        root = self.env.opencode / "skills"
+        root.mkdir(parents=True)
+        (root / "data-analysis").write_text("user file", encoding="utf-8")
+        tools = dict(TOOLS, opencode="opencode")
+        result = setup.detect_opencode_skills(self.env, tools, self.pkgs, {})
+        self.assertEqual(result["state"], setup.CONFLICT)
 
 
 class PackagesTest(unittest.TestCase):
