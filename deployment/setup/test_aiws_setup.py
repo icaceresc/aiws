@@ -206,6 +206,94 @@ class ReReviewRegressionTest(TempEnvCase):
         self.assertEqual(set(Path(tempfile.gettempdir()).glob("aiws-setup-*")), before)
 
 
+class SecondReReviewRegressionTest(TempEnvCase):
+    """Findings from the JP-081 second re-review; agent CLIs are simulated."""
+
+    def codex_component(self, state, version=None, current=None):
+        actions = {setup.MISSING: ["codex_add", "codex_install"], setup.UPDATE: ["codex_install"],
+                   setup.REPOINT: ["codex_remove", "codex_add", "codex_install"]}[state]
+        return {"id": "plugin:codex", "state": state, "actions": ["stage_channels"] + actions, "version": version,
+                "current": current, "evidence": "", "consent": None}
+
+    def apply_with(self, comp, run_result=(0, "{}", "")):
+        report = {"facts": {"source_head": "test"}, "_pkgs": self.pkgs, "components": [comp]}
+        with mock.patch.object(setup, "find_tool", return_value="codex"), \
+                mock.patch.object(setup, "run", return_value=run_result), \
+                mock.patch.object(setup, "cli_snapshot", return_value={"plugin": "x"}):
+            return setup.apply(self.env, report, allow_repoint=True)
+
+    def rollback_with(self, snapshot, run=None):
+        with mock.patch.object(setup, "find_tool", return_value="codex"), \
+                mock.patch.object(setup, "cli_snapshot", return_value=snapshot), \
+                mock.patch.object(setup, "run", side_effect=run or (lambda cmd, env, **kw: (0, "", ""))):
+            return setup.rollback(self.env, None)
+
+    def manifest(self, backup_id):
+        return json.loads((self.env.aiws / "backups" / backup_id / "manifest.json").read_text(encoding="utf-8"))
+
+    def test_mark_without_paths_marks_nothing(self):
+        backup = setup.Backup(self.env)
+        one, two = Path(self.temp.name) / "one", Path(self.temp.name) / "two"
+        backup.save(one)
+        backup.save(two)
+        one.write_text("1", encoding="utf-8")
+        backup.mark(one)
+        two.write_text("user", encoding="utf-8")
+        backup.mark()
+        self.assertIn("after", backup.entries[0])
+        self.assertNotIn("after", backup.entries[1])
+
+    def test_undo_is_registered_only_for_completed_actions(self):
+        with self.assertRaises(setup.SetupError):
+            self.apply_with(self.codex_component(setup.REPOINT, "0.8.0", "C:/old"), run_result=(1, "", "boom"))
+        backup_id = setup.load_state(self.env)["pending_backup"]
+        self.assertEqual(self.manifest(backup_id)["undo"], [])
+
+    def test_update_of_absent_plugin_undoes_by_removing_it(self):
+        done = self.apply_with(self.codex_component(setup.UPDATE, version=None))
+        undo = self.manifest(done["backup"])["undo"]
+        self.assertEqual([(u["phase"], u["cmd"][1:]) for u in undo],
+                         [("before_files", ["plugin", "remove", setup.PLUGIN_ID])])
+
+    def test_failed_undo_stops_keeps_blocked_and_resumes(self):
+        done = self.apply_with(self.codex_component(setup.MISSING))
+        channel = self.env.aiws / "channels" / "openai"
+        calls = []
+        results = self.rollback_with({"plugin": "x"}, run=lambda cmd, env, **kw: calls.append(cmd) or (1, "", "locked"))
+        self.assertEqual(len(calls), 1)  # stops at the first failure
+        self.assertEqual([r["result"] for r in results if r["result"] != "REFERENCE"], ["FAILED"])
+        self.assertTrue(channel.exists())  # AIWS files untouched after a failed undo
+        self.assertEqual(setup.load_state(self.env)["pending_backup"], done["backup"])
+        results = self.rollback_with({"plugin": "changed by the user"})
+        self.assertEqual(results[0]["result"], "SKIPPED")  # never undo over later agent changes
+        results = self.rollback_with({"plugin": "x"})
+        self.assertEqual([r["result"] for r in results].count("UNDONE"), 2)
+        self.assertFalse(channel.exists())
+        self.assertFalse(setup.load_state(self.env).get("pending_backup"))
+        with self.assertRaisesRegex(setup.SetupError, "already rolled back"):
+            setup.rollback(self.env, done["backup"])
+
+    def test_changed_state_file_is_not_marked_rolled_back(self):
+        done = setup.apply(self.env, self.report("codex"), allow_repoint=False)
+        state = setup.load_state(self.env)
+        state["note"] = "edited"
+        (self.env.aiws / "state.json").write_text(json.dumps(state), encoding="utf-8")
+        results = {Path(r["path"]).name: r["result"] for r in setup.rollback(self.env, done["backup"])}
+        self.assertEqual(results["state.json"], "SKIPPED")
+        self.assertNotIn("rolled_back", self.manifest(done["backup"]))
+        self.assertEqual(setup.load_state(self.env)["pending_backup"], done["backup"])
+
+    def test_interrupted_entry_is_never_restored_blindly(self):
+        done = setup.apply(self.env, self.report("codex"), allow_repoint=False)
+        manifest = self.manifest(done["backup"])
+        for entry in manifest["entries"]:
+            entry.pop("after", None)
+        (self.env.aiws / "backups" / done["backup"] / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        results = setup.rollback(self.env, done["backup"])
+        self.assertEqual(results[0]["result"], "SKIPPED")
+        self.assertTrue(self.env.core_path("codex").exists())
+
+
 class PackagesTest(unittest.TestCase):
     def test_packages_are_built_outside_the_checkout(self):
         pkgs = setup.Packages()

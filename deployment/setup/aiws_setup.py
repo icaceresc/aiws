@@ -265,7 +265,7 @@ def detect_claude(env: Env, tools: dict, pkgs: Packages) -> dict:
     if current:
         return component(cid, PASS, f"{PLUGIN_ID} {plugin['version']} from the AIWS channel" + note)
     return component(cid, UPDATE, f"installed {(plugin or {}).get('version')}, channel differs or plugin missing" + note,
-                     ["stage_channels", "claude_refresh", "claude_install"])
+                     ["stage_channels", "claude_refresh", "claude_install"], version=(plugin or {}).get("version"))
 
 
 def detect_codex(env: Env, tools: dict, pkgs: Packages) -> dict:
@@ -301,7 +301,7 @@ def detect_codex(env: Env, tools: dict, pkgs: Packages) -> dict:
             and tree(channel / PLUGIN) == pkgs.plugin_tree:
         return component(cid, PASS, f"{PLUGIN_ID} {plugin['version']}; installed cache equals package")
     return component(cid, UPDATE, f"installed {(plugin or {}).get('version')}; cache or channel differs",
-                     ["stage_channels", "codex_install"])
+                     ["stage_channels", "codex_install"], version=(plugin or {}).get("version"))
 
 
 def detect_antigravity(env: Env, tools: dict, pkgs: Packages) -> dict:
@@ -319,7 +319,8 @@ def detect_antigravity(env: Env, tools: dict, pkgs: Packages) -> dict:
         return component(cid, CONFLICT, "AIWS plugin is disabled by the user; not re-enabled")
     if plugin.get("version") == canonical_version() and tree(Path(plugin.get("path", ""))) == pkgs.plugin_tree:
         return component(cid, PASS, f"{PLUGIN} {plugin['version']}; installed files equal package")
-    return component(cid, UPDATE, f"installed {plugin.get('version')}; files differ", ["stage_channels", "agy_install"])
+    return component(cid, UPDATE, f"installed {plugin.get('version')}; files differ", ["stage_channels", "agy_install"],
+                     version=plugin.get("version"))
 
 
 def detect_opencode_skills(env: Env, tools: dict, pkgs: Packages, state: dict) -> dict:
@@ -424,15 +425,16 @@ def load_state(env: Env) -> dict:
 
 class Backup:
     """Copies of AIWS-owned paths (auto-restored), reference copies of agent settings (manual
-    recovery only) and the CLI commands that undo each component."""
+    recovery only), and the inverse CLI command of every completed agent CLI action."""
 
     def __init__(self, env: Env):
         stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-        self.id, self.root, self.env = stamp, env.aiws / "backups" / stamp, env
+        self.id, self.root = stamp, env.aiws / "backups" / stamp
         (self.root / "files").mkdir(parents=True)
         self.entries: list[dict] = []
         self.references: list[dict] = []
         self.undo: list[dict] = []
+        self.post: dict[str, dict] = {}
 
     def _copy(self, path: Path, folder: str, index: int) -> str | None:
         if not path.exists():
@@ -459,20 +461,22 @@ class Backup:
         self.write()
         return copy
 
-    def add_undo(self, component: str, phase: str, commands: list[list[str]]):
-        if commands:
-            self.undo.append({"component": component, "phase": phase, "commands": commands})
-            self.write()
+    def push_undo(self, component: str, phase: str, *commands: list[str]):
+        """Register inverses of an action that has completed; rollback runs them last-in first-out."""
+        for cmd in commands:
+            self.undo.append({"component": component, "phase": phase, "cmd": cmd, "done": False})
+        self.write()
 
     def mark(self, *paths: Path):
-        """Record the post-change fingerprint right after a step, so later edits stay protected."""
+        """Record the post-change fingerprint of exactly these paths, right after they change."""
         for entry in self.entries:
-            if not paths or any(same_path(entry["path"], p) for p in paths):
+            if any(same_path(entry["path"], p) for p in paths):
                 entry["after"] = fingerprint(Path(entry["path"]))
         self.write()
 
     def write(self):
-        data = {"id": self.id, "entries": self.entries, "references": self.references, "undo": self.undo}
+        data = {"id": self.id, "entries": self.entries, "references": self.references,
+                "undo": self.undo, "post": self.post}
         (self.root / "manifest.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
 
 
@@ -515,36 +519,34 @@ def settings_files(cid: str, env: Env) -> list[Path]:
     }.get(cid, [])
 
 
-def undo_commands(comp: dict, env: Env, tools: dict, previous_plugin: str | None) -> tuple[list, list]:
-    """CLI commands that reverse a component: (before restoring AIWS files, after restoring them)."""
-    state, cid = comp["state"], comp["id"]
-    old, had_plugin = comp.get("current"), bool(comp.get("version"))
-    if cid == "plugin:claude":
-        c = tools["claude"]
-        if state == UPDATE:
-            return [], [[c, "plugin", "marketplace", "update", MARKETPLACE], [c, "plugin", "update", PLUGIN_ID, "--scope", "user"]]
-        before = [[c, "plugin", "uninstall", PLUGIN_ID, "--scope", "user"], [c, "plugin", "marketplace", "remove", MARKETPLACE]]
-        if state == REPOINT and old:
-            before.append([c, "plugin", "marketplace", "add", old, "--scope", "user"])
-            if had_plugin:
-                before.append([c, "plugin", "install", PLUGIN_ID, "--scope", "user"])
-        return before, []
-    if cid == "plugin:codex":
-        c = tools["codex"]
-        if state == UPDATE:
-            return [], [[c, "plugin", "add", PLUGIN_ID, "--json"]]
-        before = [[c, "plugin", "remove", PLUGIN_ID], [c, "plugin", "marketplace", "remove", MARKETPLACE]]
-        if state == REPOINT and old:
-            before.append([c, "plugin", "marketplace", "add", old])
-            if had_plugin:
-                before.append([c, "plugin", "add", PLUGIN_ID])
-        return before, []
-    if cid == "plugin:antigravity":
-        c = tools["antigravity"]
-        if state == UPDATE and previous_plugin:
-            return [], [[c, "plugin", "install", previous_plugin]]
-        return [[c, "plugin", "uninstall", PLUGIN]], []
-    return [], []
+def norm_path(value) -> str | None:
+    return os.path.normcase(os.path.abspath(str(value).replace("\\\\?\\", ""))) if value else None
+
+
+def cli_snapshot(cid: str, env: Env, tools: dict) -> dict:
+    """The AIWS-relevant agent CLI state, compared before undo to detect later user changes."""
+    try:
+        if cid == "plugin:claude":
+            market = next((m for m in run_json([tools["claude"], "plugin", "marketplace", "list", "--json"], env)
+                           if m.get("name") == MARKETPLACE), {})
+            plugin = next((p for p in run_json([tools["claude"], "plugin", "list", "--json"], env)
+                           if p.get("id") == PLUGIN_ID and p.get("scope") == "user"), {})
+            return {"market": norm_path(market.get("path") or market.get("installLocation")),
+                    "plugin": plugin.get("version"), "enabled": plugin.get("enabled")}
+        if cid == "plugin:codex":
+            market = next((m for m in run_json([tools["codex"], "plugin", "marketplace", "list", "--json"], env)
+                           .get("marketplaces", []) if m.get("name") == MARKETPLACE), {})
+            plugin = next((p for p in run_json([tools["codex"], "plugin", "list", "--json"], env).get("installed", [])
+                           if p.get("pluginId") == PLUGIN_ID and p.get("installed")), {})
+            return {"market": norm_path(market.get("root")), "plugin": plugin.get("version"), "enabled": plugin.get("enabled")}
+        if cid == "plugin:antigravity":
+            plugin = next((p for p in run_json([tools["antigravity"], "plugin", "list", "--json"], env)
+                           if p.get("name") == PLUGIN), {})
+            return {"plugin": plugin.get("version"), "enabled": plugin.get("enabled"),
+                    "files": fingerprint(Path(plugin["path"])) if plugin.get("path") else None}
+    except (SetupError, ValueError, KeyError) as error:
+        return {"error": str(error)}
+    return {}
 
 
 def must(result: tuple[int, str, str], what: str):
@@ -575,6 +577,8 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
     files = state.setdefault("files", {})
     version = canonical_version()
     applied = []
+    claude_channel = str(env.aiws / "channels" / "claude")
+    openai_channel = env.aiws / "channels" / "openai"
 
     def save_state(**changes):
         state.update(changes, updated_at=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"))
@@ -589,12 +593,6 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
             files[str(target)] = fingerprint(target)
         finally:
             backup.mark(target)
-
-    def cli(cmd: list[str], what: str, touched: list[Path]):
-        try:
-            must(run(cmd, env), what)
-        finally:
-            backup.mark(*touched)
 
     # A failed apply stays recorded until it is rolled back, so recovery never splits across attempts.
     save_state(pending_backup=backup.id)
@@ -617,48 +615,75 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
             if fingerprint(channel) != fingerprint(release / name):
                 write_tree(release / name, channel)
     for comp in todo:
-        for path in settings_files(comp["id"], env):
+        cid = comp["id"]
+        had_plugin = bool(comp.get("version"))
+        old = comp.get("current")
+        for path in settings_files(cid, env):
             backup.reference(path)
-        previous = backup.reference(env.gemini / "plugins" / PLUGIN) if comp["id"] == "plugin:antigravity" else None
-        before, after = undo_commands(comp, env, tools, previous)
-        backup.add_undo(comp["id"], "before_files", before)
-        backup.add_undo(comp["id"], "after_files", after)
-        for action in comp["actions"]:
-            if action == "write_core":
-                path = Path(comp["path"])
-                backup.save(path)
-                try:
-                    path.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copyfile(CANONICAL_CORE, path)
-                    files[str(path)] = sha(path.read_bytes())
-                finally:
-                    backup.mark(path)
-            elif action == "claude_remove":
-                cli([tools["claude"], "plugin", "marketplace", "remove", MARKETPLACE], "claude marketplace remove", [])
-            elif action == "claude_add":
-                cli([tools["claude"], "plugin", "marketplace", "add", str(env.aiws / "channels" / "claude"),
-                     "--scope", "user", "--json"], "claude marketplace add", [])
-            elif action == "claude_refresh":
-                cli([tools["claude"], "plugin", "marketplace", "update", MARKETPLACE], "claude marketplace update", [])
-            elif action == "claude_install":
-                cli([tools["claude"], "plugin", "install", PLUGIN_ID, "--scope", "user", "--json"], "claude plugin install", [])
-                run([tools["claude"], "plugin", "update", PLUGIN_ID, "--scope", "user"], env)
-            elif action == "codex_remove":
-                cli([tools["codex"], "plugin", "marketplace", "remove", MARKETPLACE, "--json"], "codex marketplace remove", [])
-            elif action == "codex_add":
-                cli([tools["codex"], "plugin", "marketplace", "add", str(env.aiws / "channels" / "openai"), "--json"],
-                    "codex marketplace add", [])
-            elif action == "codex_install":
-                cli([tools["codex"], "plugin", "add", PLUGIN_ID, "--json"], "codex plugin add", [])
-            elif action == "agy_install":
-                cli([tools["antigravity"], "plugin", "install", str(env.aiws / "channels" / "openai" / PLUGIN)],
-                    "agy plugin install", [])
-            elif action == "opencode_skills":
-                for name in SKILLS:
-                    target = Path(comp["path"]) / name
-                    if tree(target) != pkgs.skill_tree(name):
-                        write_tree(pkgs.openai / PLUGIN / "skills" / name, target)
-        applied.append(comp["id"])
+        previous_copy = backup.reference(env.gemini / "plugins" / PLUGIN) if cid == "plugin:antigravity" else None
+        claude, codex, agy = tools["claude"], tools["codex"], tools["antigravity"]
+        try:
+            for action in comp["actions"]:
+                if action == "write_core":
+                    path = Path(comp["path"])
+                    backup.save(path)
+                    try:
+                        path.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copyfile(CANONICAL_CORE, path)
+                        files[str(path)] = sha(path.read_bytes())
+                    finally:
+                        backup.mark(path)
+                elif action == "claude_remove":
+                    must(run([claude, "plugin", "marketplace", "remove", MARKETPLACE], env), "claude marketplace remove")
+                    inverse = [[claude, "plugin", "marketplace", "add", old, "--scope", "user"]] if old else []
+                    if old and had_plugin:
+                        inverse.append([claude, "plugin", "install", PLUGIN_ID, "--scope", "user"])
+                    backup.push_undo(cid, "before_files", *reversed(inverse))
+                elif action == "claude_add":
+                    must(run([claude, "plugin", "marketplace", "add", claude_channel, "--scope", "user", "--json"], env),
+                         "claude marketplace add")
+                    backup.push_undo(cid, "before_files", [claude, "plugin", "marketplace", "remove", MARKETPLACE])
+                elif action == "claude_refresh":
+                    must(run([claude, "plugin", "marketplace", "update", MARKETPLACE], env), "claude marketplace update")
+                    backup.push_undo(cid, "after_files", [claude, "plugin", "marketplace", "update", MARKETPLACE])
+                elif action == "claude_install":
+                    must(run([claude, "plugin", "install", PLUGIN_ID, "--scope", "user", "--json"], env), "claude plugin install")
+                    run([claude, "plugin", "update", PLUGIN_ID, "--scope", "user"], env)
+                    if comp["state"] == UPDATE and had_plugin:
+                        backup.push_undo(cid, "after_files", [claude, "plugin", "update", PLUGIN_ID, "--scope", "user"])
+                    else:
+                        backup.push_undo(cid, "before_files", [claude, "plugin", "uninstall", PLUGIN_ID, "--scope", "user"])
+                elif action == "codex_remove":
+                    must(run([codex, "plugin", "marketplace", "remove", MARKETPLACE, "--json"], env), "codex marketplace remove")
+                    inverse = [[codex, "plugin", "marketplace", "add", old]] if old else []
+                    if old and had_plugin:
+                        inverse.append([codex, "plugin", "add", PLUGIN_ID])
+                    backup.push_undo(cid, "before_files", *reversed(inverse))
+                elif action == "codex_add":
+                    must(run([codex, "plugin", "marketplace", "add", str(openai_channel), "--json"], env), "codex marketplace add")
+                    backup.push_undo(cid, "before_files", [codex, "plugin", "marketplace", "remove", MARKETPLACE])
+                elif action == "codex_install":
+                    must(run([codex, "plugin", "add", PLUGIN_ID, "--json"], env), "codex plugin add")
+                    if comp["state"] == UPDATE and had_plugin:
+                        backup.push_undo(cid, "after_files", [codex, "plugin", "add", PLUGIN_ID, "--json"])
+                    else:
+                        backup.push_undo(cid, "before_files", [codex, "plugin", "remove", PLUGIN_ID])
+                elif action == "agy_install":
+                    must(run([agy, "plugin", "install", str(openai_channel / PLUGIN)], env), "agy plugin install")
+                    if had_plugin and previous_copy:
+                        backup.push_undo(cid, "after_files", [agy, "plugin", "install", previous_copy])
+                    else:
+                        backup.push_undo(cid, "before_files", [agy, "plugin", "uninstall", PLUGIN])
+                elif action == "opencode_skills":
+                    for name in SKILLS:
+                        target = Path(comp["path"]) / name
+                        if tree(target) != pkgs.skill_tree(name):
+                            write_tree(pkgs.openai / PLUGIN / "skills" / name, target)
+        finally:
+            if cid.startswith("plugin:"):
+                backup.post[cid] = cli_snapshot(cid, env, tools)
+                backup.write()
+        applied.append(cid)
         save_state()
     save_state(pending_backup=None, version=version, source_head=report["facts"]["source_head"], last_backup=backup.id)
     return {"backup": backup.id, "applied": applied, "blocked": [c["id"] for c in blocked]}
@@ -691,40 +716,57 @@ def live_probe(agent: str, env: Env) -> dict:
 
 
 def rollback(env: Env, backup_id: str | None) -> list[dict]:
+    """Undo one apply: inverse CLI commands, then AIWS-owned files, then post-restore CLI refreshes.
+
+    Stops at the first step it cannot take safely; progress is saved, new applies stay blocked and
+    running rollback again resumes where it stopped."""
     backups = env.aiws / "backups"
+    manifests = sorted(backups.glob("*/manifest.json")) if backups.is_dir() else []
     if not backup_id:
         # Default: the most recent apply not yet rolled back, so repeated rollbacks unwind in order.
-        manifests = sorted(backups.glob("*/manifest.json")) if backups.is_dir() else []
-        candidates = [m.parent.name for m in manifests
-                      if not json.loads(m.read_text(encoding="utf-8")).get("rolled_back")]
+        candidates = [m.parent.name for m in manifests if not json.loads(m.read_text(encoding="utf-8")).get("rolled_back")]
         if not candidates:
             raise SetupError("no backup left to roll back")
         backup_id = candidates[-1]
     manifest_path = backups / backup_id / "manifest.json"
+    if not manifest_path.is_file():
+        raise SetupError(f"unknown backup {backup_id}")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("rolled_back"):
+        raise SetupError(f"backup {backup_id} was already rolled back on {manifest['rolled_back']}")
+    tools = {agent: find_tool(tool) for agent, tool in AGENT_TOOLS.items()}
     state_path = env.aiws / "state.json"
-    results = []
+    results: list[dict] = []
 
-    def run_undo(phase: str):
-        for item in reversed([u for u in manifest.get("undo", []) if u["phase"] == phase]):
-            for cmd in item["commands"]:
-                code, out, err = run(cmd, env)
-                # Removing something an interrupted apply never added is not a failure.
-                gone = re.search(r"not (installed|found)|no such|does not exist|unknown (plugin|marketplace)",
-                                 (out + err).lower())
-                ok = code == 0 or (("remove" in cmd or "uninstall" in cmd) and bool(gone))
-                results.append({"path": f"{item['component']}: {' '.join(cmd[1:])}", "result": "UNDONE" if ok else "FAILED",
-                                **({} if ok else {"reason": first_line(err or out)})})
+    def save():
+        manifest_path.write_bytes(json.dumps(manifest, indent=2).encode())
 
-    def restore(entry: dict):
+    def stop(path: str, reason: str, result: str = "SKIPPED") -> bool:
+        results.append({"path": path, "result": result, "reason": reason})
+        return False
+
+    def run_undo(phase: str) -> bool:
+        for item in reversed(manifest.get("undo", [])):
+            if item["phase"] != phase or item["done"]:
+                continue
+            cid = item["component"]
+            code, out, err = run(item["cmd"], env)
+            if code != 0:
+                return stop(f"{cid}: {' '.join(item['cmd'][1:])}", first_line(err or out), "FAILED")
+            item["done"] = True
+            save()
+            results.append({"path": f"{cid}: {' '.join(item['cmd'][1:])}", "result": "UNDONE"})
+        return True
+
+    def restore(entry: dict) -> bool:
         path, now = Path(entry["path"]), fingerprint(Path(entry["path"]))
         if now == entry.get("before"):
-            return results.append({"path": str(path), "result": "ALREADY"})
-        interrupted = "after" not in entry
-        aiws_owned = str(path.resolve()).lower().startswith(str(env.aiws.resolve()).lower())
-        if (interrupted and not aiws_owned) or (not interrupted and now != entry["after"]):
-            return results.append({"path": str(path), "result": "SKIPPED",
-                                   "reason": "changed after apply or apply interrupted; restore manually from the backup copy"})
+            results.append({"path": str(path), "result": "ALREADY"})
+            return True
+        if "after" not in entry:
+            return stop(str(path), f"apply was interrupted here; compare with the backup copy {entry['copy']}")
+        if now != entry["after"]:
+            return stop(str(path), "changed after apply; restore manually from the backup copy")
         if path.is_dir():
             shutil.rmtree(path)
         elif path.exists():
@@ -733,24 +775,36 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
             source = Path(entry["copy"])
             shutil.copytree(source, path) if source.is_dir() else shutil.copy2(source, path)
         results.append({"path": str(path), "result": "RESTORED"})
+        return True
 
-    run_undo("before_files")
+    def unchanged_agents() -> bool:
+        """Before touching anything: never undo over agent changes the user made after this apply."""
+        undo = manifest.get("undo", [])
+        for cid in sorted({u["component"] for u in undo if not u["done"]}):
+            if any(u["done"] for u in undo if u["component"] == cid):
+                continue  # resuming an interrupted rollback of this component
+            if cli_snapshot(cid, env, tools) != manifest.get("post", {}).get(cid):
+                return stop(cid, "agent state changed after apply; undo it manually with the agent's CLI")
+        return True
+
     state_entry = next((e for e in manifest["entries"] if same_path(e["path"], state_path)), None)
-    for entry in reversed(manifest["entries"]):
-        if entry is not state_entry:
-            restore(entry)
-    run_undo("after_files")
-    clean = not any(r["result"] in ("SKIPPED", "FAILED") for r in results)
+    clean = unchanged_agents() \
+        and run_undo("before_files") \
+        and all(restore(e) for e in reversed(manifest["entries"]) if e is not state_entry) \
+        and run_undo("after_files") \
+        and (state_entry is None or restore(state_entry))
     if clean:
-        if state_entry:
-            restore(state_entry)
         manifest["rolled_back"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
-        manifest_path.write_bytes(json.dumps(manifest, indent=2).encode())
+        save()
     elif state_path.is_file():
         # Keep new applies blocked until the user resolves what could not be undone.
+        unchanged = state_entry is not None and fingerprint(state_path) == state_entry.get("after")
         state = json.loads(state_path.read_text(encoding="utf-8"))
         state["pending_backup"] = backup_id
         state_path.write_bytes(json.dumps(state, indent=2).encode())
+        if unchanged:
+            state_entry["after"] = fingerprint(state_path)  # our own write, not a user change
+            save()
     for ref in manifest.get("references", []):
         if ref["copy"]:
             results.append({"path": ref["path"], "result": "REFERENCE", "reason": f"pre-apply copy kept at {ref['copy']}"})
