@@ -451,6 +451,17 @@ class ConvergenceTest(TempEnvCase):
         self.assertEqual((moved / "manifest.json").read_bytes(), manifest)
         self.assertTrue(self.env.core_path("codex").exists())
 
+    def test_unreadable_directories_fail_closed(self):
+        (self.env.aiws / "reports").mkdir(parents=True)
+        def denied(top, topdown=True, onerror=None, followlinks=False):
+            onerror(PermissionError(13, "Access is denied", str(top)))
+            return iter(())
+        with mock.patch.object(setup.os, "walk", side_effect=denied):
+            with self.assertRaisesRegex(setup.SetupError, "cannot inspect"):
+                setup.require_unlinked_aiws(self.env)
+            with self.assertRaisesRegex(setup.SetupError, "cannot inspect"):
+                setup.tree(self.env.aiws)
+
     def test_mark_without_paths_marks_nothing(self):
         backup = setup.Backup(self.env)
         one, two = self.env.home / "one", self.env.home / "two"

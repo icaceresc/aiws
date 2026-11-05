@@ -149,13 +149,21 @@ def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def walk(path: Path):
+    """os.walk that never follows links and fails closed: an unreadable directory is an error,
+    not a silently skipped subtree."""
+    def fail(error):
+        raise SetupError(f"cannot inspect {getattr(error, 'filename', path)}: {error}")
+    return os.walk(path, followlinks=False, onerror=fail)
+
+
 def tree(path: Path) -> dict[str, str] | None:
     """Every entry below path: file hashes, plus directories and links, so an added empty folder
     or link counts as a change. Links are recorded, never followed."""
     if not path.is_dir() or path.is_symlink():
         return None
     entries = {}
-    for folder, dirs, names in os.walk(path, followlinks=False):
+    for folder, dirs, names in walk(path):
         base = Path(folder)
         for name in dirs + names:
             item = base / name
@@ -492,7 +500,8 @@ class Backup:
         if any(same_path(path, e["path"]) for e in self.entries):
             return
         link = linked_ancestor(path, self.home)
-        if link or any(is_link(Path(folder) / name) for folder, dirs, names in os.walk(path) for name in dirs + names):
+        if link or (path.is_dir() and any(is_link(Path(folder) / name)
+                                      for folder, dirs, names in walk(path) for name in dirs + names)):
             raise SetupError(f"{link or path} is a link or {path} contains one; AIWS never writes through "
                              "or replaces linked content, review it manually")
         self.entries.append({"path": str(path), "existed": path.exists(), "before": fingerprint(path),
@@ -662,9 +671,13 @@ AIWS_ENTRIES = ("state.json", "backups", "reports", "releases", "channels", "PEN
 def require_unlinked_aiws(env: Env):
     """The engine writes its own metadata anywhere under the AIWS home (backups, manifests, reports,
     state); none of it may pass through a link, at any depth."""
-    link = linked_ancestor(env.aiws, env.home)
-    if not link and env.aiws.is_dir():
-        link = next((Path(folder) / name for folder, dirs, names in os.walk(env.aiws)
+    # Direct checks of the known entries first, then every depth; a scan error is a refusal.
+    link = next((p for p in (env.aiws, *(env.aiws / name for name in AIWS_ENTRIES))
+                 if linked_ancestor(p, env.home)), None)
+    if link:
+        link = linked_ancestor(link, env.home)
+    elif env.aiws.is_dir():
+        link = next((Path(folder) / name for folder, dirs, names in walk(env.aiws)
                      for name in dirs + names if is_link(Path(folder) / name)), None)
     if link:
         raise SetupError(f"{link} is a link; AIWS never writes through links. Move it aside or set AIWS_HOME")
