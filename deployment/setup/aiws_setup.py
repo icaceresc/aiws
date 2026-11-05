@@ -656,6 +656,17 @@ def pending_path(env: Env) -> Path:
     return env.aiws / "PENDING"
 
 
+AIWS_ENTRIES = ("state.json", "backups", "reports", "releases", "channels", "PENDING")
+
+
+def require_unlinked_aiws(env: Env):
+    """The engine writes its own metadata under the AIWS home; none of it may pass through a link."""
+    for path in (env.aiws, *(env.aiws / name for name in AIWS_ENTRIES)):
+        link = linked_ancestor(path, env.home)
+        if link:
+            raise SetupError(f"{link} is a link; AIWS never writes through links. Move it aside or set AIWS_HOME")
+
+
 def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
     pkgs: Packages = report["_pkgs"]
     todo = [c for c in report["components"] if c["state"] in ACTIONABLE]
@@ -663,12 +674,13 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
     todo = [c for c in todo if c not in blocked]
     if not todo:
         return {"backup": None, "applied": [], "blocked": [c["id"] for c in blocked]}
+    require_unlinked_aiws(env)
     if pending_path(env).is_file():
         pending = pending_path(env).read_text(encoding="utf-8").strip()
         raise SetupError(f"a previous apply or rollback did not finish (backup {pending}); "
                          f"run `rollback --backup {pending}` and resolve what it reports first")
     # After a full rollback only backups/ and reports/ remain; those are still AIWS's own.
-    own = {"state.json", "backups", "reports", "releases", "channels", "PENDING"}
+    own = set(AIWS_ENTRIES)
     if env.aiws.exists() and not (env.aiws / "state.json").is_file() \
             and any(p.name not in own for p in env.aiws.iterdir()):
         raise SetupError(f"{env.aiws} exists and is not managed by AIWS; move it aside or set AIWS_HOME")
@@ -819,6 +831,7 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
        refresh plugins that existed before. Each step re-reads the real state, so a rerun after a
        failure or interruption resumes safely.
     3. Verify every agent equals its pre-apply snapshot before declaring success."""
+    require_unlinked_aiws(env)
     backups = env.aiws / "backups"
     pending = pending_path(env)
     unfinished = pending.read_text(encoding="utf-8").strip() if pending.is_file() else None
@@ -1009,6 +1022,7 @@ def main(argv=None) -> int:
                              for c in report["components"] if c["state"] in ACTIONABLE]
         text = markdown(report, extra)
         if args.command in ("apply", "verify"):
+            require_unlinked_aiws(env)
             reports = env.aiws / "reports"
             reports.mkdir(parents=True, exist_ok=True)
             stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")

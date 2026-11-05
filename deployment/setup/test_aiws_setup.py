@@ -416,6 +416,30 @@ class ConvergenceTest(TempEnvCase):
         with self.assertRaisesRegex(setup.SetupError, "link"):  # writes never pass through a linked ancestor
             setup.Backup(self.env).save(link / "child")
 
+    def test_linked_aiws_home_or_metadata_is_refused_before_any_write(self):
+        def junction(link, target):
+            target.mkdir(parents=True, exist_ok=True)
+            try:
+                link.symlink_to(target, target_is_directory=True)
+            except OSError:
+                if os.name != "nt" or subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)],
+                                                     capture_output=True).returncode != 0:
+                    self.skipTest("cannot create directory links here")
+        elsewhere = Path(self.temp.name) / "elsewhere"
+        junction(self.env.aiws, elsewhere)
+        with self.assertRaisesRegex(setup.SetupError, "link"):
+            setup.apply(self.env, self.report("codex"), allow_repoint=False)
+        self.assertEqual(list(elsewhere.iterdir()), [])
+        self.assertFalse(self.env.core_path("codex").exists())
+        os.rmdir(self.env.aiws) if not self.env.aiws.is_symlink() else self.env.aiws.unlink()
+        self.env.aiws.mkdir()
+        junction(self.env.aiws / "backups", elsewhere)
+        with self.assertRaisesRegex(setup.SetupError, "link"):
+            setup.apply(self.env, self.report("codex"), allow_repoint=False)
+        with self.assertRaisesRegex(setup.SetupError, "link"):
+            setup.rollback(self.env, None)
+        self.assertEqual(list(elsewhere.iterdir()), [])
+
     def test_mark_without_paths_marks_nothing(self):
         backup = setup.Backup(self.env)
         one, two = self.env.home / "one", self.env.home / "two"
