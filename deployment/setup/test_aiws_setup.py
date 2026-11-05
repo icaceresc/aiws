@@ -356,6 +356,28 @@ class ConvergenceTest(TempEnvCase):
         self.assertFalse(self.env.core_path("codex").exists())
         self.assertIsNone(self.pending())
 
+    def test_added_empty_directory_is_a_change(self):
+        fake = FakeCodex()
+        self.apply(fake, self.codex(setup.MISSING))
+        added = self.env.aiws / "channels" / "openai" / "user-empty"
+        added.mkdir()
+        self.assertEqual(self.results(self.rollback(fake)), ["SKIPPED"])
+        self.assertTrue(added.is_dir())
+
+    def test_explicit_rollback_cannot_bypass_an_unfinished_one(self):
+        first = setup.apply(self.env, self.report("codex"), allow_repoint=False)
+        setup.pending_path(self.env).write_text("20990101T000000000000Z", encoding="utf-8")
+        with self.assertRaisesRegex(setup.SetupError, "unfinished"):
+            setup.rollback(self.env, first["backup"])
+        self.assertTrue(self.env.core_path("codex").exists())
+
+    def test_unreported_plugin_location_is_an_inventory_error(self):
+        listing = {("plugin", "marketplace", "list", "--json"): [{"name": setup.MARKETPLACE, "path": "C:/x"}],
+                   ("plugin", "list", "--json"): [{"id": setup.PLUGIN_ID, "scope": "user", "version": "1", "enabled": True}]}
+        with mock.patch.object(setup, "run_json", side_effect=lambda cmd, env: listing[tuple(cmd[1:])]):
+            snapshot = setup.cli_snapshot("plugin:claude", self.env, {"claude": "claude"})
+        self.assertIn("error", snapshot)
+
     def test_mark_without_paths_marks_nothing(self):
         backup = setup.Backup(self.env)
         one, two = Path(self.temp.name) / "one", Path(self.temp.name) / "two"

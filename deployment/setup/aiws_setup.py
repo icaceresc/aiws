@@ -149,10 +149,25 @@ def sha(data: bytes) -> str:
 
 
 def tree(path: Path) -> dict[str, str] | None:
-    if not path.is_dir():
+    """Every entry below path: file hashes, plus directories and links, so an added empty folder
+    or link counts as a change. Links are recorded, never followed."""
+    if not path.is_dir() or path.is_symlink():
         return None
-    return {p.relative_to(path).as_posix(): sha(p.read_bytes())
-            for p in sorted(path.rglob("*")) if p.is_file()}
+    entries = {}
+    for folder, dirs, names in os.walk(path, followlinks=False):
+        base = Path(folder)
+        for name in dirs + names:
+            item = base / name
+            rel = item.relative_to(path).as_posix()
+            if item.is_symlink() or (hasattr(item, "is_junction") and item.is_junction()):
+                entries[rel] = "link:" + os.readlink(item)
+            elif item.is_dir():
+                entries[rel] = "dir"
+            elif item.is_file():
+                entries[rel] = sha(item.read_bytes())
+            else:
+                entries[rel] = "other"
+    return dict(sorted(entries.items()))
 
 
 def fingerprint(path: Path) -> str | None:
@@ -524,6 +539,8 @@ def cli_snapshot(cid: str, env: Env, tools: dict) -> dict:
             plugin = next((p for p in run_json([tools["claude"], "plugin", "list", "--json"], env)
                            if p.get("id") == PLUGIN_ID and p.get("scope") == "user"), {})
             source = plugin.get("readFromFolder") or plugin.get("installPath")
+            if plugin and not (source and Path(source).is_dir()):
+                return {"error": "Claude did not report a readable plugin location"}
             return {"market": norm_path(market.get("path") or market.get("installLocation")),
                     "plugin": plugin.get("version"), "enabled": plugin.get("enabled"),
                     "files": fingerprint(Path(source)) if source else None}
@@ -533,13 +550,17 @@ def cli_snapshot(cid: str, env: Env, tools: dict) -> dict:
             plugin = next((p for p in run_json([tools["codex"], "plugin", "list", "--json"], env).get("installed", [])
                            if p.get("pluginId") == PLUGIN_ID and p.get("installed")), {})
             cache = env.codex / "plugins" / "cache" / MARKETPLACE / PLUGIN / str(plugin.get("version"))
+            if plugin and not cache.is_dir():
+                return {"error": f"Codex plugin cache not found at {cache}"}
             return {"market": norm_path(market.get("root")), "plugin": plugin.get("version"), "enabled": plugin.get("enabled"),
                     "files": fingerprint(cache) if plugin else None}
         if cid == "plugin:antigravity":
             plugin = next((p for p in run_json([tools["antigravity"], "plugin", "list", "--json"], env)
                            if p.get("name") == PLUGIN), {})
+            if plugin and not Path(plugin.get("path") or "").is_dir():
+                return {"error": "Antigravity did not report a readable plugin location"}
             return {"plugin": plugin.get("version"), "enabled": plugin.get("enabled"),
-                    "files": fingerprint(Path(plugin["path"])) if plugin.get("path") else None}
+                    "files": fingerprint(Path(plugin["path"])) if plugin else None}
     except (SetupError, ValueError, KeyError, AttributeError) as error:
         return {"error": str(error)}
     return {}
@@ -765,8 +786,11 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
        failure or interruption resumes safely.
     3. Verify every agent equals its pre-apply snapshot before declaring success."""
     backups = env.aiws / "backups"
+    pending = pending_path(env)
+    unfinished = pending.read_text(encoding="utf-8").strip() if pending.is_file() else None
+    if backup_id and unfinished and backup_id != unfinished:
+        raise SetupError(f"backup {unfinished} has an unfinished apply or rollback; roll it back first")
     if not backup_id:
-        pending = pending_path(env)
         if pending.is_file():
             backup_id = pending.read_text(encoding="utf-8").strip()
         else:
