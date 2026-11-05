@@ -822,6 +822,7 @@ def live_probe(agent: str, env: Env) -> dict:
         "claude": [tool, "-p", LIVE_PROMPT],
         "codex": [tool, "exec", "--skip-git-repo-check", "--sandbox", "read-only", LIVE_PROMPT],
         "antigravity": [tool, "-p", LIVE_PROMPT, "--mode", "plan", "--sandbox"],
+        "opencode": [tool, "run", LIVE_PROMPT],
     }
     if agent not in commands:
         return {"agent": agent, "result": UNKNOWN, "evidence": "no verified headless probe for this agent"}

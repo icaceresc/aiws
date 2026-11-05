@@ -23,7 +23,7 @@ Orca, the existing AIWS installation and one state per component:
 | `MISSING` / `UPDATE` | Absent, or a known previous AIWS version | Install in step 3 |
 | `REPOINT` | An AIWS marketplace points elsewhere (for example a development checkout) | Ask the user (step 2) |
 | `CONFLICT` | User or unknown content, or a plugin the user disabled | Never change it; explain and leave it to the user |
-| `UNAVAILABLE` | The agent is not installed | Report it; do not install agent products |
+| `UNAVAILABLE` | The agent is not installed | Report it; install it only if the user asks (see below) |
 | `MANUAL` | ChatGPT: no local API | Give the user the steps from the report |
 | `UNKNOWN` | A CLI failed or answered unexpectedly | Report the evidence; do not retry blindly |
 
@@ -40,6 +40,12 @@ Summarize the plan in plain language, then ask in **one** message, only the ques
 3. May you run live checks? They open one fresh headless session per agent and use a little quota.
 
 Do not ask about anything the plan already resolves. Never ask for passwords, tokens or keys.
+
+If the user explicitly asks you to add a missing agent, use only that product's official installer
+(for OpenCode 2 on Windows: `npm install -g @opencode/cli`, verified with `opencode --version`),
+back up its existing configuration folder first, then run `plan` again. Sign-in is always the
+user's step in their own terminal (for OpenCode Go: `opencode auth login`, then `opencode auth list`);
+never run commands that print credentials, such as `opencode auth export`.
 
 ## 3. Apply
 
@@ -94,7 +100,7 @@ by hand.
 ## Never
 
 - Overwrite, merge or delete user content, other plugins, Skills or settings.
-- Install, update or log in to agent products or Orca, or change their permission modes.
+- Install agent products or Orca unless the user asked; log in for the user; change permission modes.
 - Read credential stores, or print instruction files' contents into chat.
 - Pretend to automate ChatGPT: the user uploads the package in ChatGPT's own interface.
 
