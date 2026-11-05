@@ -1,9 +1,9 @@
 ---
 artifact_id: plan_aiws_080_product_foundation
-artifact_version: 2
+artifact_version: 3
 artifact_type: plan
 owner: aiws_orchestrator
-status: release
+status: closed
 baseline: b2655aa95ed0f41f8b150e3069d6ce095a97815e
 ---
 
@@ -75,7 +75,7 @@ Ship a simpler, standards-driven, comprehensible AI Work System 0.8.0 while reta
 5. **Removal and consolidation (CANDIDATE):** `legacy/` is removed and recoverable at `b2655aa`. Six redirects remain for unresolved external consumers. Marketplace schemas have separate platform owners; no consolidation without a demonstrated duplicate owner.
 6. **Real-use evaluation and release gate (IN PROGRESS):** Run builders, CI and independent review. Orca is recommended for coordination but not a portable dependency; managed OpenCode A0 succeeded with effective permissions unverified. Human approves integration, deployment and release publication separately.
 
-**Next task:** After CI and independent review pass on the final `0.8.0` commit, integrate PR #12 with a merge commit, tag `v0.8.0`, publish the private GitHub release with the four archives and their SHA-256, then record publication and workstation evidence in the 0.8.1 plan.
+**Closed:** published as `v0.8.0` (`f4a6fb8`); publication and workstation evidence are in the [0.8.1 plan](aiws-081-autonomous-bootstrap.md). Former next task: after CI and independent review pass on the final `0.8.0` commit, integrate PR #12 with a merge commit, tag `v0.8.0`, publish the private GitHub release with the four archives and their SHA-256, then record publication and workstation evidence in the 0.8.1 plan.
 
 ## Verification / DONE
 
