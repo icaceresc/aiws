@@ -14,6 +14,7 @@ import os
 import platform
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -159,7 +160,7 @@ def tree(path: Path) -> dict[str, str] | None:
         for name in dirs + names:
             item = base / name
             rel = item.relative_to(path).as_posix()
-            if item.is_symlink() or (hasattr(item, "is_junction") and item.is_junction()):
+            if is_link(item):
                 entries[rel] = "link:" + os.readlink(item)
             elif item.is_dir():
                 entries[rel] = "dir"
@@ -171,7 +172,22 @@ def tree(path: Path) -> dict[str, str] | None:
 
 
 def is_link(path: Path) -> bool:
-    return path.is_symlink() or bool(getattr(path, "is_junction", lambda: False)())
+    """Symlink, or on Windows any reparse point such as a junction (Path.is_junction needs 3.12)."""
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return False
+    return stat.S_ISLNK(info.st_mode) or bool(getattr(info, "st_file_attributes", 0) & 0x400)
+
+
+def linked_ancestor(path: Path, root: Path) -> Path | None:
+    """First link at path or between it and root (inclusive); writes must never pass through one."""
+    for item in (path, *path.parents):
+        if is_link(item):
+            return item
+        if same_path(item, root):
+            return None
+    return None
 
 
 def real_dir(value) -> Path | None:
@@ -458,7 +474,7 @@ class Backup:
 
     def __init__(self, env: Env):
         stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-        self.id, self.root = stamp, env.aiws / "backups" / stamp
+        self.id, self.root, self.home = stamp, env.aiws / "backups" / stamp, env.home
         (self.root / "files").mkdir(parents=True)
         self.entries: list[dict] = []
         self.references: list[dict] = []
@@ -475,8 +491,10 @@ class Backup:
     def save(self, path: Path):
         if any(same_path(path, e["path"]) for e in self.entries):
             return
-        if is_link(path) or any(is_link(Path(folder) / name) for folder, dirs, names in os.walk(path) for name in dirs + names):
-            raise SetupError(f"{path} is or contains a link; AIWS does not replace linked content, review it manually")
+        link = linked_ancestor(path, self.home)
+        if link or any(is_link(Path(folder) / name) for folder, dirs, names in os.walk(path) for name in dirs + names):
+            raise SetupError(f"{link or path} is a link or {path} contains one; AIWS never writes through "
+                             "or replaces linked content, review it manually")
         self.entries.append({"path": str(path), "existed": path.exists(), "before": fingerprint(path),
                              "copy": self._copy(path, "files", len(self.entries))})
         self.write()
@@ -885,6 +903,8 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
                 if not restore:
                     results.append({"path": str(path), "result": "ALREADY"})
                     continue
+                if linked_ancestor(path, env.home):
+                    raise SetupError(f"{path} is now reached through a link; restore it manually from {entry['copy']}")
                 if fingerprint(path) != entry["after"]:  # changed since preflight
                     raise SetupError(f"{path} changed during rollback; restore it manually from {entry['copy']}")
                 if path.is_dir():

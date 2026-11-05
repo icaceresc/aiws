@@ -386,10 +386,10 @@ class ConvergenceTest(TempEnvCase):
                 self.assertIn("error", setup.cli_snapshot("plugin:antigravity", self.env, {"antigravity": "agy"}))
 
     def test_links_are_fingerprinted_by_target_and_never_backed_up(self):
-        target_a, target_b = Path(self.temp.name) / "a", Path(self.temp.name) / "b"
-        target_a.mkdir()
+        target_a, target_b = self.env.home / "a", self.env.home / "b"
+        (target_a / "child").mkdir(parents=True)
         target_b.mkdir()
-        link = Path(self.temp.name) / "link"
+        link = self.env.home / "link"
 
         def make(target):
             try:
@@ -410,10 +410,15 @@ class ConvergenceTest(TempEnvCase):
         self.assertIsNone(setup.real_dir(link))
         with self.assertRaisesRegex(setup.SetupError, "link"):
             setup.Backup(self.env).save(link)
+        remove()
+        make(target_a)
+        self.assertTrue(setup.is_link(link))
+        with self.assertRaisesRegex(setup.SetupError, "link"):  # writes never pass through a linked ancestor
+            setup.Backup(self.env).save(link / "child")
 
     def test_mark_without_paths_marks_nothing(self):
         backup = setup.Backup(self.env)
-        one, two = Path(self.temp.name) / "one", Path(self.temp.name) / "two"
+        one, two = self.env.home / "one", self.env.home / "two"
         backup.save(one)
         backup.save(two)
         one.write_text("1", encoding="utf-8")
