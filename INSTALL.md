@@ -79,8 +79,17 @@ verified, what is unavailable or needs their action (ChatGPT upload, conflicts),
 python -B deployment/setup/aiws_setup.py rollback [--backup <id>]
 ```
 
-Rollback restores only files that have not changed since the install; anything changed later is
-listed as `SKIPPED` for the user to review. Ask the user to start new agent sessions afterwards.
+Rollback first checks everything and changes nothing if an agent or AIWS file differs from what
+the install left (reported as `SKIPPED`). Otherwise it returns each agent to its recorded pre-install
+state through the agent's own CLI, restores AIWS files and verifies the result. Agent settings files
+are never written back wholesale, so unrelated user changes survive; pre-install copies are listed
+as `REFERENCE` for manual recovery. Ask the user to start new agent sessions afterwards.
+
+Recovery boundary: do not use the agents or edit their settings while `apply` or `rollback` runs.
+If either fails or is interrupted, `~/.aiws/PENDING` blocks new installs; running `rollback` again
+resumes from the real current state. If a crash happened between an agent CLI change and its
+record, rollback refuses rather than guess, and the report names the pre-install state to restore
+by hand.
 
 ## Never
 

@@ -327,6 +327,35 @@ class ConvergenceTest(TempEnvCase):
         self.assertEqual(self.results(setup.rollback(self.env, done["backup"])), ["SKIPPED"])
         self.assertTrue(self.env.core_path("codex").exists())
 
+    def test_agent_never_reached_does_not_block_recovery(self):
+        fake = FakeCodex()
+        fake.fail["marketplace add"] = "before"
+        untouched = {"market": None, "plugin": None, "enabled": None}
+        claude = {"id": "plugin:claude", "state": setup.MISSING, "actions": ["stage_channels", "claude_add", "claude_install"],
+                  "version": None, "current": None, "evidence": "", "consent": None}
+        report = {"facts": {"source_head": "test"}, "_pkgs": self.pkgs, "components": [self.codex(setup.MISSING), claude]}
+        snapshot = lambda cid, env, tools: untouched if cid == "plugin:claude" else fake.snapshot(cid, env, tools)
+        with mock.patch.object(setup, "find_tool", return_value="codex"), \
+                mock.patch.object(setup, "run", side_effect=fake.run), \
+                mock.patch.object(setup, "cli_snapshot", side_effect=snapshot):
+            with self.assertRaises(setup.SetupError):
+                setup.apply(self.env, report, allow_repoint=True)
+            results = setup.rollback(self.env, None)
+        self.assertNotIn("SKIPPED", self.results(results))
+        self.assertIsNone(self.pending())
+        self.assertFalse((self.env.aiws / "channels").exists() and any((self.env.aiws / "channels").iterdir()))
+
+    def test_filesystem_error_during_rollback_keeps_applies_blocked(self):
+        done = setup.apply(self.env, self.report("codex"), allow_repoint=False)
+        with mock.patch.object(Path, "unlink", side_effect=OSError("in use")):
+            results = setup.rollback(self.env, done["backup"])
+        self.assertIn("FAILED", self.results(results))
+        self.assertEqual(self.pending(), done["backup"])
+        results = setup.rollback(self.env, None)  # resumes once the file is free
+        self.assertNotIn("FAILED", self.results(results))
+        self.assertFalse(self.env.core_path("codex").exists())
+        self.assertIsNone(self.pending())
+
     def test_mark_without_paths_marks_nothing(self):
         backup = setup.Backup(self.env)
         one, two = Path(self.temp.name) / "one", Path(self.temp.name) / "two"

@@ -523,14 +523,18 @@ def cli_snapshot(cid: str, env: Env, tools: dict) -> dict:
                            if m.get("name") == MARKETPLACE), {})
             plugin = next((p for p in run_json([tools["claude"], "plugin", "list", "--json"], env)
                            if p.get("id") == PLUGIN_ID and p.get("scope") == "user"), {})
+            source = plugin.get("readFromFolder") or plugin.get("installPath")
             return {"market": norm_path(market.get("path") or market.get("installLocation")),
-                    "plugin": plugin.get("version"), "enabled": plugin.get("enabled")}
+                    "plugin": plugin.get("version"), "enabled": plugin.get("enabled"),
+                    "files": fingerprint(Path(source)) if source else None}
         if cid == "plugin:codex":
             market = next((m for m in run_json([tools["codex"], "plugin", "marketplace", "list", "--json"], env)
                            .get("marketplaces", []) if m.get("name") == MARKETPLACE), {})
             plugin = next((p for p in run_json([tools["codex"], "plugin", "list", "--json"], env).get("installed", [])
                            if p.get("pluginId") == PLUGIN_ID and p.get("installed")), {})
-            return {"market": norm_path(market.get("root")), "plugin": plugin.get("version"), "enabled": plugin.get("enabled")}
+            cache = env.codex / "plugins" / "cache" / MARKETPLACE / PLUGIN / str(plugin.get("version"))
+            return {"market": norm_path(market.get("root")), "plugin": plugin.get("version"), "enabled": plugin.get("enabled"),
+                    "files": fingerprint(cache) if plugin else None}
         if cid == "plugin:antigravity":
             plugin = next((p for p in run_json([tools["antigravity"], "plugin", "list", "--json"], env)
                            if p.get("name") == PLUGIN), {})
@@ -579,7 +583,7 @@ def converge(cid: str, target: dict, env: Env, tools: dict, previous_copy: str |
         return []
     if target.get("plugin") and not now.get("plugin"):
         return [install]
-    if target.get("plugin") and now.get("plugin") != target.get("plugin"):
+    if target.get("plugin") and (now.get("plugin"), now.get("files")) != (target.get("plugin"), target.get("files")):
         if claude:
             return [[tool, "plugin", "marketplace", "update", MARKETPLACE], [tool, "plugin", "update", PLUGIN_ID, *scope]]
         return [install]
@@ -709,7 +713,10 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
         finally:
             # Recorded even when an action failed part-way, so rollback converges from what really happened.
             if cid in backup.agents:
-                backup.agents[cid]["post"] = cli_snapshot(cid, env, tools)
+                post = cli_snapshot(cid, env, tools)
+                if "error" in post:  # one retry: a transient inventory failure must not strand recovery
+                    post = cli_snapshot(cid, env, tools)
+                backup.agents[cid]["post"] = post
                 backup.write()
         if "error" in backup.agents.get(cid, {}).get("post", {}):
             raise SetupError(f"{cid}: inventory failed after changes: {backup.agents[cid]['post']['error']}")
@@ -793,10 +800,12 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
         expected = seen.get(cid, record.get("post"))
         if "error" in now:
             return refuse(cid, f"cannot read current agent state: {now['error']}")
+        if now == record["pre"]:
+            continue  # never reached by the apply, or already restored
         if expected is None or "error" in expected:
             return refuse(cid, "the apply did not record this agent's resulting state; restore it manually "
                                f"to {record['pre']} with the agent's CLI")
-        if now != expected and now != record["pre"]:
+        if now != expected:
             return refuse(cid, "agent state changed after apply; undo it manually with the agent's CLI")
     plan = []
     for entry in manifest["entries"]:
@@ -824,7 +833,9 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
                 results.append({"path": f"{cid}: {' '.join(cmd[1:])}", "result": "UNDONE"})
         return True
 
-    # 2. Converge registration, restore AIWS files (state.json last), refresh.
+    # 2. Converge registration, restore AIWS files (state.json last), refresh. The guard goes first so an
+    # interrupted or failed rollback always blocks new applies until it is resumed.
+    pending_path(env).write_text(backup_id, encoding="utf-8")
     try:
         ok = run_phase("registration")
         if ok:
@@ -834,6 +845,8 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
                 if not restore:
                     results.append({"path": str(path), "result": "ALREADY"})
                     continue
+                if fingerprint(path) != entry["after"]:  # changed since preflight
+                    raise SetupError(f"{path} changed during rollback; restore it manually from {entry['copy']}")
                 if path.is_dir():
                     shutil.rmtree(path)
                 elif path.exists():
@@ -843,7 +856,7 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
                     shutil.copytree(source, path) if source.is_dir() else shutil.copy2(source, path)
                 results.append({"path": str(path), "result": "RESTORED"})
             ok = run_phase("refresh")
-    except SetupError as error:
+    except (SetupError, OSError) as error:
         results.append({"path": "rollback", "result": "FAILED", "reason": str(error)})
         ok = False
     # 3. Verify.
@@ -859,9 +872,6 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
         save()
         if pending_path(env).is_file() and pending_path(env).read_text(encoding="utf-8").strip() == backup_id:
             pending_path(env).unlink()
-    elif any(r["result"] in ("UNDONE", "RESTORED", "FAILED") for r in results):
-        # Partly rolled back: block new applies until this rollback is resumed and completes.
-        pending_path(env).write_text(backup_id, encoding="utf-8")
     for ref in manifest.get("references", []):
         if ref["copy"]:
             results.append({"path": ref["path"], "result": "REFERENCE", "reason": f"pre-apply copy kept at {ref['copy']}"})
