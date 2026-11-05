@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import aiws_setup as setup
 
@@ -90,9 +91,7 @@ class ApplyRollbackTest(unittest.TestCase):
                 pkgs.close()
 
 
-class ReviewRegressionTest(unittest.TestCase):
-    """Findings from JP-081-REVIEW."""
-
+class TempEnvCase(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.env = setup.Env(Path(self.temp.name))
@@ -105,6 +104,11 @@ class ReviewRegressionTest(unittest.TestCase):
     def report(self, *agents):
         return {"facts": {"source_head": "test"}, "_pkgs": self.pkgs,
                 "components": [setup.detect_core(a, self.env, TOOLS, setup.load_state(self.env)) for a in agents]}
+
+
+
+class ReviewRegressionTest(TempEnvCase):
+    """Findings from JP-081-REVIEW."""
 
     def test_replace_dir_keeps_unrelated_siblings(self):
         target = self.env.aiws / "channels" / "x"
@@ -148,6 +152,58 @@ class ReviewRegressionTest(unittest.TestCase):
         tools = dict(TOOLS, opencode="opencode")
         result = setup.detect_opencode_skills(self.env, tools, self.pkgs, {})
         self.assertEqual(result["state"], setup.CONFLICT)
+
+
+class ReReviewRegressionTest(TempEnvCase):
+    """Findings from the JP-081 re-review."""
+
+    def test_partial_write_is_rolled_back_and_clears_pending(self):
+        real_copy = setup.shutil.copyfile
+
+        def partial(source, target):
+            Path(target).write_bytes(b"partial")
+            raise OSError("disk full")
+        with mock.patch.object(setup.shutil, "copyfile", partial):
+            with self.assertRaises(OSError):
+                setup.apply(self.env, self.report("codex"), allow_repoint=False)
+        self.assertTrue(setup.load_state(self.env)["pending_backup"])
+        results = {Path(r["path"]).name: r["result"] for r in setup.rollback(self.env, None)}
+        self.assertEqual(results["AGENTS.md"], "RESTORED")
+        self.assertFalse(self.env.core_path("codex").exists())
+        self.assertFalse(setup.load_state(self.env).get("pending_backup"))
+        self.assertIs(setup.shutil.copyfile, real_copy)
+
+    def test_skipped_rollback_keeps_new_applies_blocked(self):
+        done = setup.apply(self.env, self.report("codex"), allow_repoint=False)
+        self.env.core_path("codex").write_bytes(b"edited by the user afterwards\n")
+        results = {Path(r["path"]).name: r["result"] for r in setup.rollback(self.env, done["backup"])}
+        self.assertEqual(results["AGENTS.md"], "SKIPPED")
+        self.assertEqual(setup.load_state(self.env)["pending_backup"], done["backup"])
+        with self.assertRaisesRegex(setup.SetupError, "did not finish"):
+            setup.apply(self.env, self.report("claude"), allow_repoint=False)
+
+    def test_failed_swap_puts_the_original_back(self):
+        target = self.env.aiws / "channels" / "claude"
+        setup.replace_dir(self.pkgs.claude, target)
+        original = setup.tree(target)
+        real_rename, calls = Path.rename, []
+
+        def flaky(path, destination):
+            calls.append(path)
+            if len(calls) == 2:
+                raise OSError("locked")
+            return real_rename(path, destination)
+        with mock.patch.object(Path, "rename", flaky):
+            with self.assertRaises(OSError):
+                setup.replace_dir(self.pkgs.openai, target)
+        self.assertEqual(setup.tree(target), original)
+
+    def test_builder_timeout_is_a_setup_error_without_leaks(self):
+        before = set(Path(tempfile.gettempdir()).glob("aiws-setup-*"))
+        with mock.patch.object(setup.subprocess, "run", side_effect=setup.subprocess.TimeoutExpired("build", 1)):
+            with self.assertRaisesRegex(setup.SetupError, "timed out"):
+                setup.Packages()
+        self.assertEqual(set(Path(tempfile.gettempdir()).glob("aiws-setup-*")), before)
 
 
 class PackagesTest(unittest.TestCase):
