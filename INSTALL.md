@@ -1,0 +1,88 @@
+# Install A.I.W.S. — runbook for agents
+
+Use this when a user asks you to install, update, repair or verify A.I.W.S. ("Install A.I.W.S.",
+"Instalame A.I.W.S."). You are acting for the user on their own machine. Work from this checkout;
+do not copy its files by hand. One engine does the work:
+
+```text
+python -B deployment/setup/aiws_setup.py <detect|plan|apply|verify|rollback> [--json]
+```
+
+It needs Python 3.9+ and only the standard library. It builds the packages from this checkout in a
+temporary directory, installs them through each agent's official CLI, writes only AIWS-owned files,
+backs up everything it changes under `~/.aiws/backups/`, and never overwrites unknown content.
+
+## 1. Detect and plan (no changes)
+
+Run `plan --json`. It reports the OS, the agents found (Codex, Claude Code, Antigravity, OpenCode),
+Orca, the existing AIWS installation and one state per component:
+
+| State | Meaning | What you do |
+|---|---|---|
+| `PASS` | Installed and equal to this release | Nothing |
+| `MISSING` / `UPDATE` | Absent, or a known previous AIWS version | Install in step 3 |
+| `REPOINT` | An AIWS marketplace points elsewhere (for example a development checkout) | Ask the user (step 2) |
+| `CONFLICT` | User or unknown content, or a plugin the user disabled | Never change it; explain and leave it to the user |
+| `UNAVAILABLE` | The agent is not installed | Report it; do not install agent products |
+| `MANUAL` | ChatGPT: no local API | Give the user the steps from the report |
+| `UNKNOWN` | A CLI failed or answered unexpectedly | Report the evidence; do not retry blindly |
+
+If Python is missing, tell the user and point to the official installer; on Windows the Worker
+Core can alternatively be installed with `deployment/windows/README.md`.
+
+## 2. Ask only what you cannot decide
+
+Summarize the plan in plain language, then ask in **one** message, only the questions that apply:
+
+1. Which detected agents to configure (default: all detected).
+2. For each `REPOINT`: may AIWS move its own marketplace to the stable channel `~/.aiws/channels`?
+   The previous folder is left untouched.
+3. May you run live checks? They open one fresh headless session per agent and use a little quota.
+
+Do not ask about anything the plan already resolves. Never ask for passwords, tokens or keys.
+
+## 3. Apply
+
+```text
+python -B deployment/setup/aiws_setup.py apply --yes [--allow-repoint] [--agents codex,claude,antigravity,opencode] --json
+```
+
+Pass `--allow-repoint` only with the user's consent. The command prints the backup id and the
+exact rollback command. Running it again is safe: an installed, current component is skipped.
+
+## 4. Verify for real
+
+```text
+python -B deployment/setup/aiws_setup.py verify --json            # structural: installed bytes
+python -B deployment/setup/aiws_setup.py verify --live --json     # fresh sessions, with consent
+```
+
+A live `PASS` means a fresh session of that agent quoted the Worker Core's A2 gate and listed the
+five A.I.W.S. Skills without reading files. Report `FAIL`, `PARTIAL` or `UNKNOWN` honestly with
+the excerpt; do not claim loading from file presence alone.
+
+If Orca is present and you are running inside it, you may additionally start one small,
+reversible managed Worker per agent (see `deployment/orca/README.md`) to show that it works as a
+managed Worker. Orca's own Skills and permission settings are left as they are.
+
+## 5. Report to the user
+
+Give the user the Markdown report (also saved under `~/.aiws/reports/`): what is installed and
+verified, what is unavailable or needs their action (ChatGPT upload, conflicts), and how to undo:
+
+```text
+python -B deployment/setup/aiws_setup.py rollback [--backup <id>]
+```
+
+Rollback restores only files that have not changed since the install; anything changed later is
+listed as `SKIPPED` for the user to review. Ask the user to start new agent sessions afterwards.
+
+## Never
+
+- Overwrite, merge or delete user content, other plugins, Skills or settings.
+- Install, update or log in to agent products or Orca, or change their permission modes.
+- Read credential stores, or print instruction files' contents into chat.
+- Pretend to automate ChatGPT: the user uploads the package in ChatGPT's own interface.
+
+To rehearse safely, add `--root <empty-dir>` to every command: all homes are redirected there and
+the user's real configuration is not read or changed.

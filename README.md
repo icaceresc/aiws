@@ -37,6 +37,12 @@ Current release: **0.8.0**. Build packages from the release tag (Windows and Lin
 checkouts produce byte-identical archives) or use the release assets, review them
 before installing, and preserve existing instructions and local changes.
 
+**Let your agent do it.** Give a compatible agent (Codex, Claude Code, Antigravity or
+OpenCode) access to this repository and say "Install A.I.W.S.". It follows
+[INSTALL.md](INSTALL.md): detect, plan, ask only material questions, install through
+official CLIs, verify with fresh sessions and report how to roll back. The guides below
+remain the manual path.
+
 | Family | Destination | Installation and update |
 |---|---|---|
 | Orchestrator distribution | ChatGPT and Codex | [OpenAI package and local Codex setup](distribution/README.md) |

@@ -1,0 +1,678 @@
+"""A.I.W.S. setup engine: detect, plan, apply, verify, report and roll back an installation.
+
+Python 3.9+ standard library only. Changes go through official agent CLIs or AIWS-owned
+files, are backed up before they happen and are recorded for rollback. Unknown user content
+is reported, never overwritten. `--root DIR` redirects every home into DIR for clean-room runs.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+CANONICAL_CORE = REPO / "worker" / "worker_core.md"
+FINGERPRINTS = REPO / "worker" / "core_fingerprints.json"
+SKILLS = ("ai-work-system-orchestrator", "model-development", "semantic-data-dictionary",
+          "presentation-design", "data-analysis")
+MARKETPLACE = "aiws-local"
+PLUGIN = "ai-work-system"
+PLUGIN_ID = f"{PLUGIN}@{MARKETPLACE}"
+AGENT_TOOLS = {"codex": "codex", "claude": "claude", "antigravity": "agy", "opencode": "opencode"}
+CLI_TIMEOUT = 180
+LIVE_TIMEOUT = 420
+LIVE_PROMPT = (
+    "A.I.W.S. installation check. Do not use any tool and do not read any file. "
+    "Answer from the instructions and skill list already loaded in this session only. "
+    "Line 1: quote exactly the Gate column of the A2 row of your Worker autonomy table, or NONE. "
+    "Line 2: list, comma-separated, every available skill whose name contains one of: "
+    + ", ".join(SKILLS) + ". Write NONE if there are none."
+)
+# Codex catalog content; identical semantics to deployment/windows/bootstrap.ps1.
+CODEX_CATALOG = {
+    "name": MARKETPLACE, "interface": {"displayName": "AIWS local"},
+    "plugins": [{"name": PLUGIN, "source": {"source": "local", "path": f"./{PLUGIN}"},
+                 "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+                 "category": "Productivity"}],
+}
+
+PASS, MISSING, UPDATE, REPOINT = "PASS", "MISSING", "UPDATE", "REPOINT"
+CONFLICT, UNKNOWN, UNAVAILABLE, MANUAL = "CONFLICT", "UNKNOWN", "UNAVAILABLE", "MANUAL"
+ACTIONABLE = {MISSING, UPDATE, REPOINT}
+
+
+class SetupError(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- environment
+
+class Env:
+    """Resolved homes. Agent binaries always come from the real environment."""
+
+    def __init__(self, root: Path | None):
+        self.root = root.resolve() if root else None
+        self.vars = dict(os.environ)
+        if self.root:
+            home = self.root / "home"
+            home.mkdir(parents=True, exist_ok=True)
+            self.vars.update(HOME=str(home), USERPROFILE=str(home), AIWS_HOME=str(home / ".aiws"),
+                             CODEX_HOME=str(home / ".codex"), CLAUDE_CONFIG_DIR=str(home / ".claude"))
+        home_var = self.vars.get("USERPROFILE") if os.name == "nt" else self.vars.get("HOME")
+        self.home = Path(home_var) if home_var else Path.home()
+        self.aiws = Path(self.vars.get("AIWS_HOME") or self.home / ".aiws")
+        self.codex = Path(self.vars.get("CODEX_HOME") or self.home / ".codex")
+        self.claude = Path(self.vars.get("CLAUDE_CONFIG_DIR") or self.home / ".claude")
+        self.gemini = self.home / ".gemini" / "config"
+        # OpenCode documents ~/.config/opencode for global Skills and AGENTS.md.
+        self.opencode = self.home / ".config" / "opencode"
+        if self.root:
+            # Codex refuses a CODEX_HOME that does not exist; a fresh clean room starts empty.
+            for path in (self.codex, self.claude):
+                path.mkdir(parents=True, exist_ok=True)
+
+    def core_path(self, agent: str) -> Path:
+        return {"codex": self.codex / "AGENTS.md", "claude": self.claude / "CLAUDE.md",
+                "antigravity": self.gemini / "AGENTS.md", "opencode": self.opencode / "AGENTS.md"}[agent]
+
+
+def find_tool(name: str) -> str | None:
+    if name == "orca" and os.environ.get("ORCA_CLI_COMMAND"):
+        return os.environ["ORCA_CLI_COMMAND"]
+    found = shutil.which(name)
+    if found:
+        return found
+    local = os.environ.get("LOCALAPPDATA")
+    candidates = []
+    if local:
+        candidates += {"agy": [Path(local) / "agy" / "bin" / "agy.exe"],
+                       "orca": [Path(local) / "Programs" / "orca" / "resources" / "bin" / "orca.exe"]}.get(name, [])
+    candidates.append(Path.home() / ".local" / "bin" / (name + (".exe" if os.name == "nt" else "")))
+    return next((str(c) for c in candidates if c.is_file()), None)
+
+
+def run(cmd: list[str], env: Env, timeout: int = CLI_TIMEOUT, cwd: Path | None = None) -> tuple[int, str, str]:
+    try:
+        done = subprocess.run(cmd, env=env.vars, cwd=cwd, capture_output=True, timeout=timeout,
+                              stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return 127, "", f"{type(error).__name__}: {error}"
+    decode = lambda b: b.decode("utf-8", errors="replace")
+    return done.returncode, decode(done.stdout), decode(done.stderr)
+
+
+def run_json(cmd: list[str], env: Env):
+    code, out, err = run(cmd, env)
+    if code != 0:
+        raise SetupError(first_line(err or out) or f"exit {code}")
+    start = min([i for i in (out.find("["), out.find("{")) if i >= 0], default=-1)
+    if start < 0:
+        raise SetupError("no JSON in CLI output")
+    return json.loads(out[start:])
+
+
+def first_line(text: str) -> str:
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    return lines[-1][:240] if lines else ""
+
+
+def tool_version(tool: str, env: Env) -> str:
+    code, out, err = run([tool, "--version"], env, timeout=60)
+    return first_line(out or err) if code == 0 else "unknown"
+
+
+def same_path(a, b) -> bool:
+    norm = lambda p: os.path.normcase(os.path.abspath(str(p).replace("\\\\?\\", "")))
+    return norm(a) == norm(b)
+
+
+# ---------------------------------------------------------------- content
+
+def normalize(data: bytes) -> bytes:
+    if data.startswith(b"\xef\xbb\xbf"):
+        data = data[3:]
+    return data.replace(b"\r\n", b"\n")
+
+
+def sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def tree(path: Path) -> dict[str, str] | None:
+    if not path.is_dir():
+        return None
+    return {p.relative_to(path).as_posix(): sha(p.read_bytes())
+            for p in sorted(path.rglob("*")) if p.is_file()}
+
+
+def fingerprint(path: Path) -> str | None:
+    """Content hash of a file or directory; None when absent."""
+    if path.is_dir():
+        return sha(json.dumps(tree(path), sort_keys=True).encode())
+    if path.is_file():
+        return sha(path.read_bytes())
+    return None
+
+
+def canonical_version() -> str:
+    return json.loads((REPO / "distribution" / "plugin.json").read_text(encoding="utf-8"))["version"]
+
+
+def previous_core_hashes() -> set[str]:
+    return {entry["sha256"] for entry in json.loads(FINGERPRINTS.read_text(encoding="utf-8"))["previous"]}
+
+
+# ---------------------------------------------------------------- packages
+
+class Packages:
+    """Builds both packages from this checkout in a temporary copy; never touches dist/."""
+
+    def __init__(self):
+        self.temp = Path(tempfile.mkdtemp(prefix="aiws-setup-"))
+        source = self.temp / "src"
+        for part in ("skills", "assets", "distribution", "tools"):
+            shutil.copytree(REPO / part, source / part, ignore=shutil.ignore_patterns("__pycache__"))
+        for builder in ("build_claude_plugin.py", "build_openai_plugin.py"):
+            done = subprocess.run([sys.executable, "-B", str(source / "tools" / builder)], cwd=source,
+                                  capture_output=True, text=True, encoding="utf-8", errors="replace")
+            if done.returncode != 0:
+                raise SetupError(f"{builder} failed: {first_line(done.stdout + done.stderr)}")
+        self.claude = source / "dist" / "claude"
+        self.openai = source / "dist" / "openai"
+        catalog = self.openai / ".agents" / "plugins" / "marketplace.json"
+        catalog.parent.mkdir(parents=True, exist_ok=True)
+        catalog.write_text(json.dumps(CODEX_CATALOG, indent=2) + "\n", encoding="utf-8")
+        self.plugin_tree = tree(self.openai / PLUGIN)
+        self.claude_tree = tree(self.claude / PLUGIN)
+        self.zips = {name: sha((source / "dist" / name / f"{PLUGIN}.zip").read_bytes()) for name in ("claude", "openai")}
+
+    def skill_tree(self, name: str) -> dict[str, str]:
+        return tree(self.openai / PLUGIN / "skills" / name)
+
+    def close(self):
+        shutil.rmtree(self.temp, ignore_errors=True)
+
+
+# ---------------------------------------------------------------- components
+
+def component(cid, state, evidence, actions=(), consent=None, **extra):
+    return {"id": cid, "state": state, "evidence": evidence, "actions": list(actions),
+            "consent": consent, **extra}
+
+
+def detect_core(agent: str, env: Env, tools: dict, state: dict) -> dict:
+    cid, path = f"core:{agent}", env.core_path(agent)
+    if not tools.get(agent):
+        return component(cid, UNAVAILABLE, f"{AGENT_TOOLS[agent]} not found", path=str(path))
+    if any(p.is_symlink() for p in (path, *path.parents) if p.exists()):
+        return component(cid, CONFLICT, "linked path; review manually", path=str(path))
+    if not path.exists():
+        return component(cid, MISSING, "no global instructions file", ["write_core"], path=str(path))
+    content = sha(normalize(path.read_bytes()))
+    if content == sha(normalize(CANONICAL_CORE.read_bytes())):
+        return component(cid, PASS, "canonical Worker Core (LF/CRLF/BOM equivalent)", path=str(path))
+    owned = state.get("files", {}).get(str(path)) == sha(path.read_bytes())
+    if content in previous_core_hashes() or owned:
+        return component(cid, UPDATE, "previous AIWS Worker Core", ["write_core"], path=str(path))
+    return component(cid, CONFLICT, "custom or unknown content preserved; compare and merge manually",
+                     path=str(path))
+
+
+def detect_claude(env: Env, tools: dict, pkgs: Packages) -> dict:
+    cid, tool, channel = "plugin:claude", tools.get("claude"), env.aiws / "channels" / "claude"
+    if not tool:
+        return component(cid, UNAVAILABLE, "claude not found")
+    try:
+        markets = run_json([tool, "plugin", "marketplace", "list", "--json"], env)
+        plugins = run_json([tool, "plugin", "list", "--json"], env)
+    except (SetupError, ValueError) as error:
+        return component(cid, UNKNOWN, f"Claude plugin inventory failed: {error}")
+    market = next((m for m in markets if m.get("name") == MARKETPLACE), None)
+    plugin = next((p for p in plugins if p.get("id") == PLUGIN_ID and p.get("scope") == "user"), None)
+    others = [p["id"] for p in plugins if str(p.get("id", "")).startswith(PLUGIN + "@") and p.get("id") != PLUGIN_ID]
+    note = f"; other AIWS entries left untouched: {others}" if others else ""
+    if plugin and not plugin.get("enabled", True):
+        return component(cid, CONFLICT, "AIWS plugin is disabled by the user; not re-enabled" + note)
+    if market is None:
+        return component(cid, MISSING, "no aiws-local marketplace" + note,
+                         ["stage_channels", "claude_add", "claude_install"])
+    where = market.get("path") or market.get("installLocation") or ""
+    if not same_path(where, channel):
+        return component(cid, REPOINT, f"aiws-local points to {where}" + note,
+                         ["stage_channels", "claude_remove", "claude_add", "claude_install"],
+                         consent="Move the Claude Code AIWS marketplace from the current folder to the stable AIWS channel?",
+                         current=where, version=(plugin or {}).get("version"))
+    current = plugin and plugin.get("version") == canonical_version() and tree(channel / PLUGIN) == pkgs.claude_tree
+    if current:
+        return component(cid, PASS, f"{PLUGIN_ID} {plugin['version']} from the AIWS channel" + note)
+    return component(cid, UPDATE, f"installed {(plugin or {}).get('version')}, channel differs or plugin missing" + note,
+                     ["stage_channels", "claude_refresh", "claude_install"])
+
+
+def detect_codex(env: Env, tools: dict, pkgs: Packages) -> dict:
+    cid, tool, channel = "plugin:codex", tools.get("codex"), env.aiws / "channels" / "openai"
+    if not tool:
+        return component(cid, UNAVAILABLE, "codex not found")
+    try:
+        markets = run_json([tool, "plugin", "marketplace", "list", "--json"], env).get("marketplaces", [])
+    except (SetupError, ValueError) as error:
+        if MARKETPLACE in str(error):
+            # A registered aiws-local whose folder lost its catalog blocks every Codex plugin command.
+            return component(cid, REPOINT, f"aiws-local is registered but unreadable: {error}",
+                             ["stage_channels", "codex_remove", "codex_add", "codex_install"],
+                             consent="Re-register the broken Codex AIWS marketplace at the stable AIWS channel?")
+        return component(cid, UNKNOWN, f"Codex marketplace inventory failed: {error}")
+    try:
+        installed = run_json([tool, "plugin", "list", "--json"], env).get("installed", [])
+    except (SetupError, ValueError) as error:
+        return component(cid, UNKNOWN, f"Codex plugin inventory failed: {error}")
+    market = next((m for m in markets if m.get("name") == MARKETPLACE), None)
+    plugin = next((p for p in installed if p.get("pluginId") == PLUGIN_ID and p.get("installed")), None)
+    if plugin and not plugin.get("enabled", True):
+        return component(cid, CONFLICT, "AIWS plugin is disabled by the user; not re-enabled")
+    if market is None:
+        return component(cid, MISSING, "no aiws-local marketplace", ["stage_channels", "codex_add", "codex_install"])
+    if not same_path(market.get("root", ""), channel):
+        return component(cid, REPOINT, f"aiws-local points to {market.get('root')}",
+                         ["stage_channels", "codex_remove", "codex_add", "codex_install"],
+                         consent="Move the Codex AIWS marketplace from the current folder to the stable AIWS channel?",
+                         current=market.get("root"), version=(plugin or {}).get("version"))
+    cache = env.codex / "plugins" / "cache" / MARKETPLACE / PLUGIN / canonical_version()
+    if plugin and plugin.get("version") == canonical_version() and tree(cache) == pkgs.plugin_tree \
+            and tree(channel / PLUGIN) == pkgs.plugin_tree:
+        return component(cid, PASS, f"{PLUGIN_ID} {plugin['version']}; installed cache equals package")
+    return component(cid, UPDATE, f"installed {(plugin or {}).get('version')}; cache or channel differs",
+                     ["stage_channels", "codex_install"])
+
+
+def detect_antigravity(env: Env, tools: dict, pkgs: Packages) -> dict:
+    cid, tool = "plugin:antigravity", tools.get("antigravity")
+    if not tool:
+        return component(cid, UNAVAILABLE, "agy not found")
+    try:
+        plugins = run_json([tool, "plugin", "list", "--json"], env)
+    except (SetupError, ValueError) as error:
+        return component(cid, UNKNOWN, f"Antigravity plugin inventory failed: {error}")
+    plugin = next((p for p in plugins if p.get("name") == PLUGIN), None)
+    if plugin is None:
+        return component(cid, MISSING, "AIWS plugin not installed", ["stage_channels", "agy_install"])
+    if not plugin.get("enabled", True):
+        return component(cid, CONFLICT, "AIWS plugin is disabled by the user; not re-enabled")
+    if plugin.get("version") == canonical_version() and tree(Path(plugin.get("path", ""))) == pkgs.plugin_tree:
+        return component(cid, PASS, f"{PLUGIN} {plugin['version']}; installed files equal package")
+    return component(cid, UPDATE, f"installed {plugin.get('version')}; files differ", ["stage_channels", "agy_install"])
+
+
+def detect_opencode_skills(env: Env, tools: dict, pkgs: Packages, state: dict) -> dict:
+    cid, root = "skills:opencode", env.opencode / "skills"
+    if not tools.get("opencode"):
+        return component(cid, UNAVAILABLE, "opencode not found", path=str(root))
+    owned = state.get("files", {})
+    differing, foreign = [], []
+    for name in SKILLS:
+        current = tree(root / name)
+        if current == pkgs.skill_tree(name):
+            continue
+        differing.append(name)
+        if current is not None and owned.get(str(root / name)) != fingerprint(root / name):
+            foreign.append(name)
+    if foreign:
+        return component(cid, CONFLICT, f"existing non-AIWS-managed Skills preserved: {foreign}", path=str(root))
+    if not differing:
+        return component(cid, PASS, "five global Skills equal the package", path=str(root))
+    return component(cid, MISSING if len(differing) == len(SKILLS) else UPDATE, f"to write: {differing}",
+                     ["opencode_skills"], path=str(root))
+
+
+def detect_orca(env: Env, tools: dict) -> dict:
+    tool = tools.get("orca")
+    if not tool:
+        return component("orca", UNAVAILABLE, "Orca not found (optional coordination runtime)")
+    status = run([tool, "status"], env, timeout=60)
+    guide = run([tool, "skills", "get", "orchestration"], env, timeout=60)
+    reachable = status[0] == 0 and "runtimeReachable: true" in status[1]
+    evidence = f"{tool_version(tool, env)}; runtime {'reachable' if reachable else 'not reachable'}; " \
+               f"orchestration guide {'available' if guide[0] == 0 else 'unavailable'}"
+    return component("orca", PASS if guide[0] == 0 else UNKNOWN, evidence)
+
+
+def detect_chatgpt(env: Env, pkgs: Packages) -> dict:
+    zip_path = env.aiws / "releases" / canonical_version() / f"{PLUGIN}-{canonical_version()}-openai.zip"
+    steps = (f"In ChatGPT, update the private A.I.W.S. plugin with {zip_path} using ChatGPT's own "
+             "plugin upload flow, then start a new conversation and ask it to read the A.I.W.S. Skill.")
+    remote = env.codex / "plugins" / "cache" / "created-by-me-remote" / PLUGIN
+    versions = sorted(p.name for p in remote.iterdir()) if remote.is_dir() else []
+    if canonical_version() in versions:
+        synced = remote / canonical_version()
+        same = all(normalize((synced / "skills" / rel).read_bytes()) == normalize((pkgs.openai / PLUGIN / "skills" / rel).read_bytes())
+                   for rel in (tree(pkgs.openai / PLUGIN / "skills") or {}) if (synced / "skills" / rel).is_file())
+        if same:
+            return component("chatgpt", PASS, f"account plugin {canonical_version()} observed in Codex's synced cache "
+                             "(indirect evidence; conversation load not observed)")
+    seen = f"account versions seen via Codex sync: {versions}" if versions else "account state not observable here"
+    return component("chatgpt", MANUAL, f"{seen}. {steps}", zip=str(zip_path))
+
+
+def detect(env: Env, agents: list[str]) -> dict:
+    tools = {agent: find_tool(AGENT_TOOLS[agent]) for agent in agents}
+    tools["orca"] = find_tool("orca")
+    state = load_state(env)
+    pkgs = Packages()
+    try:
+        components = [detect_core(agent, env, tools, state) for agent in agents]
+        if "claude" in agents:
+            components.append(detect_claude(env, tools, pkgs))
+        if "codex" in agents:
+            components.append(detect_codex(env, tools, pkgs))
+        if "antigravity" in agents:
+            components.append(detect_antigravity(env, tools, pkgs))
+        if "opencode" in agents:
+            components.append(detect_opencode_skills(env, tools, pkgs, state))
+        components.append(detect_orca(env, tools))
+        components.append(detect_chatgpt(env, pkgs))
+        facts = {
+            "os": f"{platform.system()} {platform.release()} {platform.machine()}",
+            "python": platform.python_version(),
+            "aiws_version": canonical_version(),
+            "source": str(REPO),
+            "source_head": first_line(run(["git", "-C", str(REPO), "rev-parse", "HEAD"], env)[1]) or "unknown",
+            "aiws_home": str(env.aiws),
+            "isolated_root": str(env.root) if env.root else None,
+            "package_sha256": pkgs.zips,
+            "agents": {name: {"path": tools[name], "version": tool_version(tools[name], env) if tools[name] else None}
+                       for name in agents},
+        }
+        return {"facts": facts, "components": components, "_pkgs": pkgs}
+    except Exception:
+        pkgs.close()
+        raise
+
+
+# ---------------------------------------------------------------- state and backup
+
+def load_state(env: Env) -> dict:
+    path = env.aiws / "state.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+
+class Backup:
+    def __init__(self, env: Env):
+        stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        self.id, self.root = stamp, env.aiws / "backups" / stamp
+        (self.root / "files").mkdir(parents=True)
+        self.entries: list[dict] = []
+
+    def save(self, path: Path):
+        if any(same_path(path, e["path"]) for e in self.entries):
+            return
+        entry = {"path": str(path), "existed": path.exists(), "before": fingerprint(path), "copy": None}
+        if path.exists():
+            copy = self.root / "files" / str(len(self.entries))
+            shutil.copytree(path, copy) if path.is_dir() else shutil.copy2(path, copy)
+            entry["copy"] = str(copy)
+        self.entries.append(entry)
+        self.write()
+
+    def finish(self):
+        for entry in self.entries:
+            entry["after"] = fingerprint(Path(entry["path"]))
+        self.write()
+
+    def write(self):
+        (self.root / "manifest.json").write_text(json.dumps({"id": self.id, "entries": self.entries}, indent=2),
+                                                 encoding="utf-8")
+
+
+def replace_dir(source: Path, target: Path):
+    """Replace target with a copy of source via a sibling staging directory."""
+    staging = target.with_name(target.name + ".staging")
+    shutil.rmtree(staging, ignore_errors=True)
+    shutil.copytree(source, staging)
+    if target.exists():
+        retired = target.with_name(target.name + ".retired")
+        shutil.rmtree(retired, ignore_errors=True)
+        target.rename(retired)
+        staging.rename(target)
+        shutil.rmtree(retired, ignore_errors=True)
+    else:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        staging.rename(target)
+
+
+# ---------------------------------------------------------------- apply
+
+def config_files(cid: str, env: Env) -> list[Path]:
+    return {
+        "plugin:claude": [env.claude / "settings.json", env.claude / "plugins" / "known_marketplaces.json",
+                          env.claude / "plugins" / "installed_plugins.json"],
+        "plugin:codex": [env.codex / "config.toml"],
+        "plugin:antigravity": [env.gemini / "import_manifest.json", env.gemini / "plugins" / PLUGIN],
+    }.get(cid, [])
+
+
+def must(result: tuple[int, str, str], what: str):
+    if result[0] != 0:
+        raise SetupError(f"{what} failed: {first_line(result[2] or result[1])}")
+
+
+def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
+    pkgs: Packages = report["_pkgs"]
+    todo = [c for c in report["components"] if c["state"] in ACTIONABLE]
+    blocked = [c for c in todo if c["state"] == REPOINT and not allow_repoint]
+    todo = [c for c in todo if c not in blocked]
+    if not todo:
+        return {"backup": None, "applied": [], "blocked": [c["id"] for c in blocked]}
+    tools = {agent: find_tool(tool) for agent, tool in AGENT_TOOLS.items()}
+    backup = Backup(env)
+    backup.save(env.aiws / "state.json")
+    state = load_state(env)
+    files = state.setdefault("files", {})
+    version = canonical_version()
+    applied = []
+    try:
+        if any("stage_channels" in c["actions"] for c in todo):
+            release = env.aiws / "releases" / version
+            if fingerprint(release / "claude") != fingerprint(pkgs.claude) or fingerprint(release / "openai") != fingerprint(pkgs.openai):
+                backup.save(release)
+                replace_dir(pkgs.claude, release / "claude")
+                replace_dir(pkgs.openai, release / "openai")
+            for name in ("claude", "openai"):
+                shutil.copy2(pkgs.openai.parent / name / f"{PLUGIN}.zip", release / f"{PLUGIN}-{version}-{name}.zip")
+                channel = env.aiws / "channels" / name
+                if fingerprint(channel) != fingerprint(release / name):
+                    backup.save(channel)
+                    replace_dir(release / name, channel)
+        for comp in todo:
+            for path in config_files(comp["id"], env):
+                backup.save(path)
+            agent = comp["id"].split(":", 1)[1]
+            for action in comp["actions"]:
+                if action == "write_core":
+                    path = Path(comp["path"])
+                    backup.save(path)
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(CANONICAL_CORE, path)
+                    files[str(path)] = sha(path.read_bytes())
+                elif action == "claude_remove":
+                    must(run([tools["claude"], "plugin", "marketplace", "remove", MARKETPLACE], env), "claude marketplace remove")
+                elif action == "claude_add":
+                    must(run([tools["claude"], "plugin", "marketplace", "add", str(env.aiws / "channels" / "claude"),
+                              "--scope", "user", "--json"], env), "claude marketplace add")
+                elif action == "claude_refresh":
+                    must(run([tools["claude"], "plugin", "marketplace", "update", MARKETPLACE], env), "claude marketplace update")
+                elif action == "claude_install":
+                    must(run([tools["claude"], "plugin", "install", PLUGIN_ID, "--scope", "user", "--json"], env), "claude plugin install")
+                    run([tools["claude"], "plugin", "update", PLUGIN_ID, "--scope", "user"], env)
+                elif action == "codex_remove":
+                    must(run([tools["codex"], "plugin", "marketplace", "remove", MARKETPLACE, "--json"], env), "codex marketplace remove")
+                elif action == "codex_add":
+                    must(run([tools["codex"], "plugin", "marketplace", "add", str(env.aiws / "channels" / "openai"), "--json"], env),
+                         "codex marketplace add")
+                elif action == "codex_install":
+                    must(run([tools["codex"], "plugin", "add", PLUGIN_ID, "--json"], env), "codex plugin add")
+                elif action == "agy_install":
+                    must(run([tools["antigravity"], "plugin", "install", str(env.aiws / "channels" / "openai" / PLUGIN)], env),
+                         "agy plugin install")
+                elif action == "opencode_skills":
+                    for name in SKILLS:
+                        target = Path(comp["path"]) / name
+                        if tree(target) != pkgs.skill_tree(name):
+                            backup.save(target)
+                            replace_dir(pkgs.openai / PLUGIN / "skills" / name, target)
+                            files[str(target)] = fingerprint(target)
+            applied.append(comp["id"])
+    finally:
+        state.update(version=version, source_head=report["facts"]["source_head"], last_backup=backup.id,
+                     updated_at=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"))
+        env.aiws.mkdir(parents=True, exist_ok=True)
+        (env.aiws / "state.json").write_text(json.dumps(state, indent=2), encoding="utf-8")
+        backup.finish()
+    return {"backup": backup.id, "applied": applied, "blocked": [c["id"] for c in blocked]}
+
+
+# ---------------------------------------------------------------- verify, rollback, report
+
+def live_probe(agent: str, env: Env) -> dict:
+    tool = find_tool(AGENT_TOOLS[agent])
+    if not tool:
+        return {"agent": agent, "result": UNAVAILABLE, "evidence": "not installed"}
+    commands = {
+        "claude": [tool, "-p", LIVE_PROMPT],
+        "codex": [tool, "exec", "--skip-git-repo-check", "--sandbox", "read-only", LIVE_PROMPT],
+        "antigravity": [tool, "-p", LIVE_PROMPT, "--mode", "plan", "--sandbox"],
+    }
+    if agent not in commands:
+        return {"agent": agent, "result": UNKNOWN, "evidence": "no verified headless probe for this agent"}
+    with tempfile.TemporaryDirectory(prefix="aiws-live-") as cwd:
+        code, out, err = run(commands[agent], env, timeout=LIVE_TIMEOUT, cwd=Path(cwd))
+    text = (out + "\n" + err).lower()
+    core = "orchestrator approves first" in text
+    skills = [name for name in SKILLS if name in text]
+    result = PASS if code == 0 and core and len(skills) == len(SKILLS) else ("FAIL" if code == 0 else UNKNOWN)
+    if agent == "antigravity" and code == 0 and core and not skills:
+        result = "PARTIAL"
+    return {"agent": agent, "result": result, "exit": code, "core_quoted": core, "skills_seen": skills,
+            "excerpt": first_line(out)[:200] if code == 0 else first_line(err or out)}
+
+
+def rollback(env: Env, backup_id: str | None) -> list[dict]:
+    backups = env.aiws / "backups"
+    if not backup_id:
+        candidates = sorted(p.name for p in backups.iterdir() if (p / "manifest.json").is_file()) if backups.is_dir() else []
+        if not candidates:
+            raise SetupError("no backup to roll back")
+        backup_id = candidates[-1]
+    manifest = json.loads((backups / backup_id / "manifest.json").read_text(encoding="utf-8"))
+    results = []
+    for entry in reversed(manifest["entries"]):
+        path, now = Path(entry["path"]), fingerprint(Path(entry["path"]))
+        if now == entry.get("before"):
+            results.append({"path": str(path), "result": "ALREADY"})
+            continue
+        if now != entry.get("after"):
+            results.append({"path": str(path), "result": "SKIPPED", "reason": "changed after apply; restore manually"})
+            continue
+        if path.is_dir():
+            shutil.rmtree(path)
+        elif path.exists():
+            path.unlink()
+        if entry["existed"]:
+            source = Path(entry["copy"])
+            shutil.copytree(source, path) if source.is_dir() else shutil.copy2(source, path)
+        results.append({"path": str(path), "result": "RESTORED"})
+    return results
+
+
+def markdown(report: dict, extra: dict) -> str:
+    facts = report["facts"]
+    lines = [f"# A.I.W.S. {facts['aiws_version']} installation report", "",
+             f"- System: {facts['os']}; Python {facts['python']}",
+             f"- Source: `{facts['source']}` at `{facts['source_head'][:12]}`",
+             f"- AIWS home: `{facts['aiws_home']}`" + (f" (isolated root `{facts['isolated_root']}`)" if facts["isolated_root"] else ""),
+             "", "| Component | State | Evidence |", "|---|---|---|"]
+    lines += [f"| {c['id']} | {c['state']} | {c['evidence'].replace('|', '/')} |" for c in report["components"]]
+    if extra.get("apply"):
+        a = extra["apply"]
+        lines += ["", f"Applied: {', '.join(a['applied']) or 'nothing'}. Blocked awaiting consent: {', '.join(a['blocked']) or 'none'}."]
+        if a["backup"]:
+            lines += [f"Recovery: `python -B deployment/setup/aiws_setup.py rollback --backup {a['backup']}`"
+                      + (f" `--root {facts['isolated_root']}`" if facts["isolated_root"] else "")
+                      + ". Restart agent sessions after rollback."]
+    if extra.get("live"):
+        lines += ["", "| Live check | Result | Evidence |", "|---|---|---|"]
+        lines += [f"| {p['agent']} | {p['result']} | core quoted: {p.get('core_quoted')}; skills: {len(p.get('skills_seen', []))}/5 |"
+                  for p in extra["live"]]
+    attention = [c for c in report["components"] if c["state"] in {CONFLICT, UNKNOWN, MANUAL, REPOINT}]
+    if attention:
+        lines += ["", "Needs attention:"] + [f"- **{c['id']}** ({c['state']}): {c['evidence']}" for c in attention]
+    lines += ["", "Structural PASS means installed bytes match the package; only a live check shows that a fresh "
+              "session actually loaded them. Start new agent sessions after an install or update."]
+    return "\n".join(lines) + "\n"
+
+
+def public(report: dict) -> dict:
+    return {k: v for k, v in report.items() if not k.startswith("_")}
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("command", choices=("detect", "plan", "apply", "verify", "rollback"))
+    parser.add_argument("--root", type=Path, help="isolated clean-room root; every home is redirected inside it")
+    parser.add_argument("--agents", default=",".join(AGENT_TOOLS), help="comma-separated subset of " + ",".join(AGENT_TOOLS))
+    parser.add_argument("--yes", action="store_true", help="required by apply: the plan was reviewed")
+    parser.add_argument("--allow-repoint", action="store_true", help="consent to move AIWS marketplaces to the stable channel")
+    parser.add_argument("--live", action="store_true", help="verify: run fresh headless agent sessions (uses quota)")
+    parser.add_argument("--backup", help="rollback: backup id (default: latest)")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args(argv)
+    agents = [a for a in args.agents.split(",") if a]
+    if any(a not in AGENT_TOOLS for a in agents):
+        parser.error(f"unknown agent in --agents; choose from {', '.join(AGENT_TOOLS)}")
+    env = Env(args.root)
+    try:
+        if args.command == "rollback":
+            results = rollback(env, args.backup)
+            print(json.dumps(results, indent=2) if args.json else "\n".join(f"{r['result']}: {r['path']}" for r in results))
+            return 2 if any(r["result"] == "SKIPPED" for r in results) else 0
+        if args.command == "apply" and not args.yes:
+            parser.error("apply changes the installation: review `plan` first, then pass --yes")
+        report = detect(env, agents)
+        extra = {}
+        try:
+            if args.command == "apply":
+                extra["apply"] = apply(env, report, args.allow_repoint)
+                report["_pkgs"].close()
+                report = detect(env, agents)
+            if args.command == "verify" and args.live:
+                extra["live"] = [live_probe(a, env) for a in agents]
+        finally:
+            report["_pkgs"].close()
+        if args.command == "plan":
+            extra["plan"] = [{"id": c["id"], "state": c["state"], "actions": c["actions"], "consent": c["consent"]}
+                             for c in report["components"] if c["state"] in ACTIONABLE]
+        text = markdown(report, extra)
+        if args.command in ("apply", "verify"):
+            reports = env.aiws / "reports"
+            reports.mkdir(parents=True, exist_ok=True)
+            stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+            (reports / f"{stamp}-{args.command}.md").write_text(text, encoding="utf-8")
+        print(json.dumps({**public(report), **extra}, indent=2) if args.json else text)
+        states = {c["state"] for c in report["components"]}
+        live_ok = all(p["result"] in (PASS, UNAVAILABLE) for p in extra.get("live", []))
+        # MANUAL (ChatGPT) stays listed under "Needs attention" but is not an installation failure.
+        return 0 if states <= {PASS, UNAVAILABLE, MANUAL} and live_ok else 2
+    except SetupError as error:
+        print(f"ERROR: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
