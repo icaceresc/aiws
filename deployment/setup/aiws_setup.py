@@ -660,11 +660,14 @@ AIWS_ENTRIES = ("state.json", "backups", "reports", "releases", "channels", "PEN
 
 
 def require_unlinked_aiws(env: Env):
-    """The engine writes its own metadata under the AIWS home; none of it may pass through a link."""
-    for path in (env.aiws, *(env.aiws / name for name in AIWS_ENTRIES)):
-        link = linked_ancestor(path, env.home)
-        if link:
-            raise SetupError(f"{link} is a link; AIWS never writes through links. Move it aside or set AIWS_HOME")
+    """The engine writes its own metadata anywhere under the AIWS home (backups, manifests, reports,
+    state); none of it may pass through a link, at any depth."""
+    link = linked_ancestor(env.aiws, env.home)
+    if not link and env.aiws.is_dir():
+        link = next((Path(folder) / name for folder, dirs, names in os.walk(env.aiws)
+                     for name in dirs + names if is_link(Path(folder) / name)), None)
+    if link:
+        raise SetupError(f"{link} is a link; AIWS never writes through links. Move it aside or set AIWS_HOME")
 
 
 def apply(env: Env, report: dict, allow_repoint: bool) -> dict:

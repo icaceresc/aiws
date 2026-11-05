@@ -439,6 +439,17 @@ class ConvergenceTest(TempEnvCase):
         with self.assertRaisesRegex(setup.SetupError, "link"):
             setup.rollback(self.env, None)
         self.assertEqual(list(elsewhere.iterdir()), [])
+        # A link deeper inside the AIWS home (one backup directory) is refused as well.
+        os.rmdir(self.env.aiws / "backups") if not (self.env.aiws / "backups").is_symlink() else (self.env.aiws / "backups").unlink()
+        done = setup.apply(self.env, self.report("codex"), allow_repoint=False)
+        moved = Path(self.temp.name) / "moved-backup"
+        (self.env.aiws / "backups" / done["backup"]).rename(moved)
+        junction(self.env.aiws / "backups" / done["backup"], moved)
+        manifest = (moved / "manifest.json").read_bytes()
+        with self.assertRaisesRegex(setup.SetupError, "link"):
+            setup.rollback(self.env, done["backup"])
+        self.assertEqual((moved / "manifest.json").read_bytes(), manifest)
+        self.assertTrue(self.env.core_path("codex").exists())
 
     def test_mark_without_paths_marks_nothing(self):
         backup = setup.Backup(self.env)
