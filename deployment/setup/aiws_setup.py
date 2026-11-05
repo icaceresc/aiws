@@ -170,8 +170,22 @@ def tree(path: Path) -> dict[str, str] | None:
     return dict(sorted(entries.items()))
 
 
+def is_link(path: Path) -> bool:
+    return path.is_symlink() or bool(getattr(path, "is_junction", lambda: False)())
+
+
+def real_dir(value) -> Path | None:
+    """An absolute, existing directory that is not a link; anything else is not trusted as a location."""
+    if not value:
+        return None
+    path = Path(value)
+    return path if path.is_absolute() and not is_link(path) and path.is_dir() else None
+
+
 def fingerprint(path: Path) -> str | None:
-    """Content hash of a file or directory; None when absent."""
+    """Content hash of a file, directory or link (by its target, never followed); None when absent."""
+    if is_link(path):
+        return sha(("link:" + os.readlink(path)).encode())
     if path.is_dir():
         return sha(json.dumps(tree(path), sort_keys=True).encode())
     if path.is_file():
@@ -461,6 +475,8 @@ class Backup:
     def save(self, path: Path):
         if any(same_path(path, e["path"]) for e in self.entries):
             return
+        if is_link(path) or any(is_link(Path(folder) / name) for folder, dirs, names in os.walk(path) for name in dirs + names):
+            raise SetupError(f"{path} is or contains a link; AIWS does not replace linked content, review it manually")
         self.entries.append({"path": str(path), "existed": path.exists(), "before": fingerprint(path),
                              "copy": self._copy(path, "files", len(self.entries))})
         self.write()
@@ -539,7 +555,7 @@ def cli_snapshot(cid: str, env: Env, tools: dict) -> dict:
             plugin = next((p for p in run_json([tools["claude"], "plugin", "list", "--json"], env)
                            if p.get("id") == PLUGIN_ID and p.get("scope") == "user"), {})
             source = plugin.get("readFromFolder") or plugin.get("installPath")
-            if plugin and not (source and Path(source).is_dir()):
+            if plugin and not real_dir(source):
                 return {"error": "Claude did not report a readable plugin location"}
             return {"market": norm_path(market.get("path") or market.get("installLocation")),
                     "plugin": plugin.get("version"), "enabled": plugin.get("enabled"),
@@ -550,14 +566,14 @@ def cli_snapshot(cid: str, env: Env, tools: dict) -> dict:
             plugin = next((p for p in run_json([tools["codex"], "plugin", "list", "--json"], env).get("installed", [])
                            if p.get("pluginId") == PLUGIN_ID and p.get("installed")), {})
             cache = env.codex / "plugins" / "cache" / MARKETPLACE / PLUGIN / str(plugin.get("version"))
-            if plugin and not cache.is_dir():
+            if plugin and not real_dir(cache):
                 return {"error": f"Codex plugin cache not found at {cache}"}
             return {"market": norm_path(market.get("root")), "plugin": plugin.get("version"), "enabled": plugin.get("enabled"),
                     "files": fingerprint(cache) if plugin else None}
         if cid == "plugin:antigravity":
             plugin = next((p for p in run_json([tools["antigravity"], "plugin", "list", "--json"], env)
                            if p.get("name") == PLUGIN), {})
-            if plugin and not Path(plugin.get("path") or "").is_dir():
+            if plugin and not real_dir(plugin.get("path")):
                 return {"error": "Antigravity did not report a readable plugin location"}
             return {"plugin": plugin.get("version"), "enabled": plugin.get("enabled"),
                     "files": fingerprint(Path(plugin["path"])) if plugin else None}
@@ -878,6 +894,8 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
                 if entry["existed"]:
                     source = Path(entry["copy"])
                     shutil.copytree(source, path) if source.is_dir() else shutil.copy2(source, path)
+                if fingerprint(path) != entry["before"]:
+                    raise SetupError(f"{path} did not match its pre-install copy after restore; compare with {entry['copy']}")
                 results.append({"path": str(path), "result": "RESTORED"})
             ok = run_phase("refresh")
     except (SetupError, OSError) as error:

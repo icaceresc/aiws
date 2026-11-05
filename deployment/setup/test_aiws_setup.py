@@ -1,6 +1,7 @@
 """Agent-free checks for the A.I.W.S. setup engine (real CLIs are exercised in clean-room runs)."""
 import hashlib
 import json
+import os
 import subprocess
 import tempfile
 import unittest
@@ -377,6 +378,38 @@ class ConvergenceTest(TempEnvCase):
         with mock.patch.object(setup, "run_json", side_effect=lambda cmd, env: listing[tuple(cmd[1:])]):
             snapshot = setup.cli_snapshot("plugin:claude", self.env, {"claude": "claude"})
         self.assertIn("error", snapshot)
+
+    def test_empty_or_relative_plugin_paths_are_inventory_errors(self):
+        for path in ("", "relative/dir"):
+            listing = [{"name": setup.PLUGIN, "version": "1", "enabled": True, "path": path}]
+            with mock.patch.object(setup, "run_json", return_value=listing):
+                self.assertIn("error", setup.cli_snapshot("plugin:antigravity", self.env, {"antigravity": "agy"}))
+
+    def test_links_are_fingerprinted_by_target_and_never_backed_up(self):
+        target_a, target_b = Path(self.temp.name) / "a", Path(self.temp.name) / "b"
+        target_a.mkdir()
+        target_b.mkdir()
+        link = Path(self.temp.name) / "link"
+
+        def make(target):
+            try:
+                link.symlink_to(target, target_is_directory=True)
+            except OSError:
+                # Windows without the symlink privilege: a junction is the same risk and needs none.
+                if os.name != "nt" or subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)],
+                                                     capture_output=True).returncode != 0:
+                    self.skipTest("cannot create directory links here")
+
+        def remove():
+            os.rmdir(link) if os.name == "nt" and not link.is_symlink() else link.unlink()
+        make(target_a)
+        first = setup.fingerprint(link)
+        remove()
+        make(target_b)
+        self.assertNotEqual(first, setup.fingerprint(link))
+        self.assertIsNone(setup.real_dir(link))
+        with self.assertRaisesRegex(setup.SetupError, "link"):
+            setup.Backup(self.env).save(link)
 
     def test_mark_without_paths_marks_nothing(self):
         backup = setup.Backup(self.env)
