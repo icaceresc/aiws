@@ -146,10 +146,14 @@ allows installing an agent product only when the user explicitly asks.
   live-check consent in one message, re-verified live PASS for all four agents (including
   Antigravity, which had auto-updated from 1.4.8 to 1.5.1 in the meantime) and wrote its report to
   `~/.aiws/reports/`. Coordinator check: no new backup, no `PENDING`, repository clean.
-- **Open**: ChatGPT upload of 0.8.0 (Human). Codex managed workers cannot deliver `worker_done`
-  from their `workspace-write` sandbox (dispatches `ctx_765e8c88ac08` and `ctx_e8eea43ad0a8` remain
-  open). `distribution/plugin.json` still reads `0.8.0` because the packages are unchanged; the
-  Human decides whether 0.8.1 bumps it.
+- **Ship (JP-081-SHIP)**: `distribution/plugin.json` set to `0.8.1` per the Human decision; Linux CI
+  and Windows builds of `7303730` produce identical archives (openai `cc535041…`, claude `2705e0f7…`,
+  opencode `d9e833c9…`, antigravity `f93f29be…`). Real-CLI clean room: 0.8.0 → 0.8.1 updates only the
+  three plugins, re-apply is a no-op, rollback returns to 0.8.0. Final OpenCode 2 release review
+  (`ctx_6fac1e397fd1`): one documentation blocker (this paragraph, then stale), corrected.
+- **Open**: ChatGPT upload (Human). After merge: tag `v0.8.1` and publish the prepared assets. Codex
+  managed workers cannot deliver `worker_done` from their `workspace-write` sandbox (dispatches
+  `ctx_765e8c88ac08` and `ctx_e8eea43ad0a8` remain open).
 
 ## Stop conditions
 

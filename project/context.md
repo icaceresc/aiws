@@ -99,4 +99,4 @@ The following candidate-stage observations are historical. Integration is record
 
 Read this context, then its `active_plan` if one is set, then only the named owners needed for the next task; never reconstruct state from chat history.
 
-active_plan: plans/aiws-080-product-foundation.md
+active_plan: plans/aiws-081-autonomous-bootstrap.md
