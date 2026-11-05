@@ -825,8 +825,13 @@ def live_probe(agent: str, env: Env) -> dict:
     }
     if agent not in commands:
         return {"agent": agent, "result": UNKNOWN, "evidence": "no verified headless probe for this agent"}
-    with tempfile.TemporaryDirectory(prefix="aiws-live-") as cwd:
-        code, out, err = run(commands[agent], env, timeout=LIVE_TIMEOUT, cwd=Path(cwd))
+    # An empty working directory keeps project instructions out of the probe. Agents may leave a helper
+    # process inside it (seen with Codex on Windows), so a failed cleanup must not fail the check.
+    cwd = Path(tempfile.mkdtemp(prefix="aiws-live-"))
+    try:
+        code, out, err = run(commands[agent], env, timeout=LIVE_TIMEOUT, cwd=cwd)
+    finally:
+        shutil.rmtree(cwd, ignore_errors=True)
     text = (out + "\n" + err).lower()
     core = "orchestrator approves first" in text
     skills = [name for name in SKILLS if name in text]
