@@ -22,9 +22,11 @@ Claude output: `dist/claude/ai-work-system.zip`, with a native manifest at
 Catalogs stay outside the one-plugin ZIPs.
 
 Builds are reproducible across Windows and Linux: `.gitattributes` keeps text files
-LF in every checkout and the builders refuse text input containing CR bytes. A
-checkout created before 0.8.0 with `core.autocrlf=true` may still hold CRLF files;
-with a clean working tree, run `git checkout-index --force --all` once to rewrite them.
+LF in every checkout, and the builders refuse any copied package input other than
+PNG that contains CR bytes. A checkout created before 0.8.0 with `core.autocrlf=true`
+keeps CRLF in files that did not change. Prefer a fresh clone; otherwise commit or
+stash every local change first, because the following discards uncommitted work:
+`git rm -r -q --cached .` then `git reset --hard`.
 
 The [Antigravity distribution](../deployment/antigravity/README.md) uses the native
 `.agents/skills/` layout and the same canonical sources. OpenCode uses `.opencode/skills/`.
