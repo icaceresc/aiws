@@ -12,10 +12,14 @@ param(
     [ValidateSet('Check', 'Install', 'Verify')][string]$Mode = 'Check',
     [ValidateSet('Codex', 'Claude', 'Antigravity')][string[]]$Agents = @(),
     [switch]$CodexPlugin,
+    [switch]$UpdateCore,
     [switch]$Json
 )
 
 $script:RepoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
+# Normalized SHA-256 fingerprints of independently verified previous distributions.
+# None have been established yet; unknown installations must remain untouched.
+$script:PreviousCoreHashes = @()
 
 function Get-UserPaths {
     if (-not $env:USERPROFILE -or -not $env:LOCALAPPDATA) { throw 'Windows user profile is unavailable.' }
@@ -71,11 +75,52 @@ function Get-NormalizedText([string]$Path) {
     ([IO.File]::ReadAllText($Path).TrimStart([char]0xfeff) -replace "`r`n", "`n" -replace "`r", "`n").TrimEnd([char]10)
 }
 
+function Get-CoreHash([string]$Text) {
+    $normalized = ($Text.TrimStart([char]0xfeff) -replace "`r`n", "`n" -replace "`r", "`n").TrimEnd([char]10)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($normalized)))).Replace('-', '') }
+    finally { $sha.Dispose() }
+}
+
 function Get-CoreState([string]$Source, [string]$Destination) {
     if (-not (Test-Path -LiteralPath $Destination)) { return 'MISSING' }
     if (-not (Test-Path -LiteralPath $Destination -PathType Leaf)) { return 'CONFLICT' }
     if ((Get-NormalizedText $Source) -ceq (Get-NormalizedText $Destination)) { return 'PASS' }
+    if ((Get-CoreHash ([IO.File]::ReadAllText($Destination))) -in $script:PreviousCoreHashes) { return 'UPDATE_AVAILABLE' }
     return 'CONFLICT'
+}
+
+function Replace-CoreFile([string]$Stage, [string]$Destination) {
+    [IO.File]::Replace($Stage, $Destination, [NullString]::Value)
+}
+
+function Update-Core([string]$Source, [string]$Destination) {
+    Assert-PlainPath $Destination
+    $backup = $Destination + '.aiws-backup'
+    if (Test-Path -LiteralPath $backup) { throw 'Backup already exists; inspect it before updating.' }
+    $stage = $Destination + '.aiws-' + [guid]::NewGuid().ToString('N') + '.tmp'
+    $lock = $null
+    try {
+        $bytes = [IO.File]::ReadAllBytes($Source)
+        $stageStream = [IO.File]::Open($stage, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+        try { $stageStream.Write($bytes, 0, $bytes.Length); $stageStream.Flush($true) } finally { $stageStream.Dispose() }
+        # Deny concurrent readers and writers while allowing the atomic replacement.
+        $lock = [IO.File]::Open($Destination, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Delete)
+        $reader = [IO.StreamReader]::new($lock, [Text.Encoding]::UTF8, $true, 1024, $true)
+        try { $oldHash = Get-CoreHash ($reader.ReadToEnd()) } finally { $reader.Dispose() }
+        if ($oldHash -notin $script:PreviousCoreHashes) { throw 'Installed Core changed or is not a verified previous version.' }
+        $lock.Position = 0
+        $backupStream = [IO.File]::Open($backup, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+        try { $lock.CopyTo($backupStream); $backupStream.Flush($true) } finally { $backupStream.Dispose() }
+        Replace-CoreFile $stage $Destination
+        $lock.Dispose(); $lock = $null
+        if ((Get-CoreHash ([IO.File]::ReadAllText($Destination))) -ne (Get-CoreHash ([IO.File]::ReadAllText($Source)))) {
+            throw 'Replacement verification failed; backup retained for manual recovery.'
+        }
+    } finally {
+        if ($lock) { $lock.Dispose() }
+        if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Force }
+    }
 }
 
 function Assert-PlainPath([string]$Path) {
@@ -237,9 +282,10 @@ function Install-Plugin([string]$Codex) {
 
 function Invoke-Bootstrap {
     [CmdletBinding(SupportsShouldProcess)]
-    param([string]$Mode = 'Check', [string[]]$Agents = @(), [switch]$CodexPlugin)
+    param([string]$Mode = 'Check', [string[]]$Agents = @(), [switch]$CodexPlugin, [switch]$UpdateCore)
     $ErrorActionPreference = 'Stop'
     if ($CodexPlugin -and 'Codex' -notin $Agents) { throw '-CodexPlugin requires -Agents Codex.' }
+    if ($UpdateCore -and $Mode -ne 'Install') { throw '-UpdateCore requires -Mode Install.' }
     if ($Mode -eq 'Install' -and $Agents.Count -eq 0) { throw 'Select at least one agent explicitly with -Agents.' }
     $paths = Get-UserPaths
     $source = Join-Path $script:RepoRoot 'worker/worker_core.md'
@@ -282,6 +328,10 @@ function Invoke-Bootstrap {
                 Install-Core $source $target
                 $state = Get-CoreState $source $target
             }
+            if ($state -eq 'UPDATE_AVAILABLE' -and $UpdateCore -and $PSCmdlet.ShouldProcess($target, 'Update verified Worker Core with retained backup')) {
+                Update-Core $source $target
+                $state = Get-CoreState $source $target
+            }
             $action = ''
             $evidence = $target
             if ($state -eq 'CONFLICT') {
@@ -289,9 +339,10 @@ function Invoke-Bootstrap {
                 if (Test-Path -LiteralPath $target -PathType Leaf) { $evidence += ' | existing SHA256=' + (Get-FileHash -LiteralPath $target).Hash }
                 $action = 'Compare locally with worker/worker_core.md; obtain owner consent for a manual merge. No content printed or overwritten.'
             } elseif ($state -eq 'MISSING') { $action = 'Use -Mode Install to create the missing instruction file.' }
+            elseif ($state -eq 'UPDATE_AVAILABLE') { $action = 'Use -Mode Install -UpdateCore to update with a retained backup.' }
             $rows.Add([pscustomobject]@{ Component = "Worker Core/$agent"; Status = $state; Evidence = $evidence; Action = $action })
         } catch {
-            $rows.Add([pscustomobject]@{ Component = "Worker Core/$agent"; Status = 'UNKNOWN'; Evidence = $target; Action = 'Access or link conflict; inspect manually. Existing files were not replaced.' })
+            $rows.Add([pscustomobject]@{ Component = "Worker Core/$agent"; Status = 'UNKNOWN'; Evidence = $target; Action = 'Update or access failed; inspect the target and any .aiws-backup before retrying.' })
         }
     }
     $orca = Find-Tool 'Orca'
@@ -333,7 +384,7 @@ function Invoke-Bootstrap {
 if ($MyInvocation.InvocationName -ne '.') {
     try {
         if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) { throw 'This bootstrap supports native Windows only.' }
-        $results = @(Invoke-Bootstrap -Mode $Mode -Agents $Agents -CodexPlugin:$CodexPlugin)
+        $results = @(Invoke-Bootstrap -Mode $Mode -Agents $Agents -CodexPlugin:$CodexPlugin -UpdateCore:$UpdateCore)
         if ($Json) { ConvertTo-Json -InputObject $results -Depth 5 }
         else {
             $results | Format-Table Component, Status, Evidence, Action -Wrap -AutoSize

@@ -58,15 +58,21 @@ jobs:
           python -B evals/presentation-design/validate.py
           python -B evals/data-analysis/validate.py
 
-      - name: Build both packages
+      - name: Build distributions
         run: |
           python -B tools/build_claude_plugin.py
           python -B tools/build_openai_plugin.py
+          python -B tools/build_opencode_distribution.py
+          python -B tools/build_antigravity_distribution.py
+          sha256sum dist/*/ai-work-system.zip
 
       - name: Verify package membership and source bytes
         run: |
           python -B tools/test_plugin_skill_parity.py
           python -B tools/verify_plugin_packages.py
+          python -B tools/test_opencode_distribution.py
+          python -B tools/test_antigravity_distribution.py
+          python -B deployment/opencode/test_worker_config.py
 
       - name: Verify checkout remains clean
         run: |

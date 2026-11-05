@@ -5,6 +5,7 @@ $ErrorActionPreference = 'Stop'
 $productionPaths = ${function:Get-UserPaths}
 $productionInstaller = ${function:Install-Agent}
 $productionPluginInstall = ${function:Install-Plugin}
+$productionCoreReplace = ${function:Replace-CoreFile}
 
 function Assert([bool]$Condition, [string]$Message) {
     if (-not $Condition) { throw "FAIL: $Message" }
@@ -12,7 +13,8 @@ function Assert([bool]$Condition, [string]$Message) {
 }
 function Row($Rows, [string]$Name) { $Rows | Where-Object { $_.Component -eq $Name } | Select-Object -First 1 }
 
-$testRoot = Join-Path $script:RepoRoot ('scratch/windows-bootstrap-tests-' + [guid]::NewGuid().ToString('N'))
+# Keep fixture paths short for Windows PowerShell 5.1 in nested worktrees.
+$testRoot = Join-Path $script:RepoRoot ('scratch/t-' + [guid]::NewGuid().ToString('N').Substring(0, 12))
 $script:Assertions = 0
 $script:Case = 0
 function Reset-Scenario {
@@ -116,6 +118,60 @@ try {
     $denied = $false
     try { Install-Core (Join-Path $script:RepoRoot 'worker/worker_core.md') $corePath } catch { $denied = $true }
     Assert ($denied -and (Get-FileHash $corePath).Hash -eq $conflictHash) 'CreateNew also protects files created after diagnosis'
+
+    # A synthetic prior distribution exercises the update without trusting any real version.
+    Assert ($script:PreviousCoreHashes.Count -eq 0) 'No unverified real prior version is trusted'
+    $previous = 'synthetic prior official core fixture'
+    $script:PreviousCoreHashes = @(Get-CoreHash $previous)
+    [IO.File]::WriteAllText($corePath, $previous)
+    $adapter = Join-Path $FixturePaths.Claude 'environment_adapter.md'
+    [IO.File]::WriteAllText($adapter, 'personal adapter')
+    $rows = @(Invoke-Bootstrap -Mode Install -Agents Claude)
+    Assert ((Row $rows 'Worker Core/Claude').Status -eq 'UPDATE_AVAILABLE') 'Known prior version is not updated without explicit opt-in'
+    $rows = @(Invoke-Bootstrap -Mode Install -Agents Claude -UpdateCore)
+    Assert ((Row $rows 'Worker Core/Claude').Status -eq 'PASS') 'Explicit update installs current Core'
+    Assert ([IO.File]::ReadAllText($corePath + '.aiws-backup') -eq $previous) 'Backup preserves exact previous bytes'
+    Assert ([IO.File]::ReadAllText($adapter) -eq 'personal adapter') 'Environment adapter is untouched'
+    $updatedHash = (Get-FileHash $corePath).Hash
+    $rows = @(Invoke-Bootstrap -Mode Install -Agents Claude -UpdateCore)
+    Assert ((Row $rows 'Worker Core/Claude').Status -eq 'PASS' -and (Get-FileHash $corePath).Hash -eq $updatedHash) 'Repeated update is idempotent'
+
+    [IO.File]::WriteAllText($corePath, $previous)
+    $rows = @(Invoke-Bootstrap -Mode Install -Agents Claude -UpdateCore)
+    Assert ((Row $rows 'Worker Core/Claude').Status -eq 'UNKNOWN' -and [IO.File]::ReadAllText($corePath) -eq $previous) 'Existing backup blocks substitution and preserves target'
+    Remove-Item -LiteralPath ($corePath + '.aiws-backup')
+    $held = [IO.File]::Open($corePath, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+    try {
+        $denied = $false
+        try { Update-Core (Join-Path $script:RepoRoot 'worker/worker_core.md') $corePath } catch { $denied = $true }
+        Assert $denied 'Concurrent exclusive access blocks update'
+    } finally { $held.Dispose() }
+    Assert ([IO.File]::ReadAllText($corePath) -eq $previous -and -not (Test-Path ($corePath + '.aiws-backup'))) 'Failed substitution leaves original intact'
+    function Replace-CoreFile([string]$Stage, [string]$Destination) { throw 'simulated replacement failure' }
+    try {
+        $rows = @(Invoke-Bootstrap -Mode Install -Agents Claude -UpdateCore)
+        Assert ((Row $rows 'Worker Core/Claude').Status -eq 'UNKNOWN') 'Replacement failure is reported'
+        Assert ([IO.File]::ReadAllText($corePath) -eq $previous -and [IO.File]::ReadAllText($corePath + '.aiws-backup') -eq $previous) 'Replacement failure preserves original and backup for recovery'
+    } finally { ${function:Replace-CoreFile} = $productionCoreReplace }
+    Remove-Item -LiteralPath ($corePath + '.aiws-backup')
+    function Replace-CoreFile([string]$Stage, [string]$Destination) {
+        & $productionCoreReplace $Stage $Destination
+        throw 'simulated interruption after replacement'
+    }
+    try {
+        $rows = @(Invoke-Bootstrap -Mode Install -Agents Claude -UpdateCore)
+        Assert ((Row $rows 'Worker Core/Claude').Status -eq 'UNKNOWN' -and [IO.File]::ReadAllText($corePath + '.aiws-backup') -eq $previous) 'Interrupted update reports uncertainty and retains backup'
+        [IO.File]::Copy($corePath + '.aiws-backup', $corePath, $true)
+        Assert ([IO.File]::ReadAllText($corePath) -eq $previous) 'Backup supports manual recovery in the fixture'
+    } finally { ${function:Replace-CoreFile} = $productionCoreReplace }
+    Remove-Item -LiteralPath ($corePath + '.aiws-backup')
+    [IO.File]::WriteAllText($corePath, 'personal modification')
+    $denied = $false
+    try { Update-Core (Join-Path $script:RepoRoot 'worker/worker_core.md') $corePath } catch { $denied = $true }
+    Assert ($denied -and -not (Test-Path ($corePath + '.aiws-backup'))) 'Recheck rejects a target changed since diagnosis'
+    $rows = @(Invoke-Bootstrap -Mode Install -Agents Claude -UpdateCore)
+    Assert ((Row $rows 'Worker Core/Claude').Status -eq 'CONFLICT' -and [IO.File]::ReadAllText($corePath) -eq 'personal modification') 'Unknown instructions remain untouched even with opt-in'
+    $script:PreviousCoreHashes = @()
 
     Reset-Scenario
     $rows = @(Invoke-Bootstrap -Mode Install -Agents Codex -WhatIf)

@@ -196,6 +196,9 @@ def source_files() -> list[tuple[Path, Path]]:
     for source, destination in planned:
         require_regular_file(source, "allowlisted source")
         check_allowed_path(destination)
+        # Keep Windows and Linux package bytes identical; see .gitattributes.
+        if source.suffix != ".png" and b"\r" in source.read_bytes():
+            fail(f"CRLF text input; re-checkout with LF per .gitattributes: {source.relative_to(ROOT)}")
     return planned
 
 

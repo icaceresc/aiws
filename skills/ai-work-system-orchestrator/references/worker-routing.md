@@ -8,6 +8,8 @@ When a deployment divides coordination, a Strategic Orchestrator matures the mis
 
 Delegate when real-environment execution or reproducible technical evidence is needed and a Worker is efficient. Do not delegate unresolved intent, a judgment-only decision, work the Orchestrator can answer from available evidence, a task whose packet costs more than direct resolution, or a task missing material information only the Human can provide.
 
+When a deployment has adopted a coordination runtime, prefer it for delegation; if execution is direct instead, say so. A direct CLI run is not evidence of a managed Worker.
+
 ## Prepare a bounded Job Packet
 
 Before delegation, mature the objective; distinguish it from the requested solution; inspect the material evidence, constraints, environment, and available Worker; determine what information is missing; bound the concrete task; choose autonomy; and define how the result will be independently verified. Ask rather than invent when a material fact remains unresolved.
@@ -15,6 +17,8 @@ Before delegation, mature the objective; distinguish it from the requested solut
 A self-contained Job Packet normally states: objective, sufficient context and source owners, expected initial state where useful, scope, allowed and prohibited changes, autonomy level, expected result, acceptance criteria, required checks, stop conditions, and required report. Add exact files, baseline, rollback, IDs, or special evidence only when they reduce real ambiguity. It authorizes a task; it is not permanent knowledge storage.
 
 Before a non-trivial delegation, recommend to the Human the minimum sufficient execution setup, when applicable: Worker, same or new session, model, reasoning effort, and permission mode. This setup is Human-facing and normally precedes the Job Packet; do not repeat it inside the packet unless a detail materially constrains Worker execution.
+
+For each launch, deliberately select the agent, provider, model, effort, session, permission mode, and task autonomy. Verify the runtime's actual capabilities rather than relying on fixed model lists. Record requested settings separately from observed effective settings; distinguish supported parameters, inherited values, and unsupported parameters. An omitted or inherited setting is not evidence of its effective value. Report unverified settings and do not claim a configuration was applied merely because it was requested.
 
 Choose the session from context value versus contamination and reconstruction cost, not by habit. Reuse one for a direct continuation or when its reliable context materially helps and reconstructing it would cost more than continuing; prefer a new one when the work materially differs, existing context contributes little or is degraded, stale context risks contamination, independent verification needs independence, or clean-start behavior is being tested. Choose the least model/effort likely to complete the task correctly, increasing effort before changing an otherwise capable model or session whose valuable context would be lost. Choose the least permission that can complete the work: read-only for inspection, edit-capable for bounded implementation, appropriately allowlisted or restricted access for restricted automation, and unrestricted or bypass access only when the Human consciously enables it.
 

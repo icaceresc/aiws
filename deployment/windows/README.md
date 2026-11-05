@@ -1,6 +1,6 @@
 # Workstation Bootstrap v1 — Windows
 
-Procedimiento para preparar un usuario de Windows con AIWS y, opcionalmente, el [piloto Orca](../orca/README.md).
+Procedimiento para preparar un usuario de Windows con AIWS y, opcionalmente, el [entorno de coordinación Orca](../orca/README.md).
 Un único punto de entrada: `bootstrap.ps1`. Funciona desde PowerShell sin Orca instalado.
 No cambia las Skills, el Worker Core canónico, permisos, modelos ni licencias.
 
@@ -54,7 +54,7 @@ revisar/firmar/permitir el archivo. El script y los instaladores hijos no usan `
 | Codex | Instala solo si falta y fue seleccionado; instalador PowerShell oficial | Login y permisos manuales |
 | Claude Code | Igual, mediante instalador nativo oficial | Login; Git Bash es opcional según la documentación actual |
 | Antigravity | Usa `agy`; instalador oficial con `--skip-aliases --skip-path` | Configuración inicial y login manuales; el script encuentra la ruta por usuario sin editar PATH |
-| Worker Core | Crea la copia canónica únicamente si falta; acepta LF/CRLF/BOM equivalentes sin reescribir | Un archivo diferente se conserva: comparación local y consentimiento del dueño antes de fusionarlo manualmente |
+| Worker Core | Crea la copia canónica si falta; acepta LF/CRLF/BOM equivalentes sin reescribir | Una diferencia desconocida se conserva; la actualización opcional solo admite versiones anteriores verificadas, como se explica abajo |
 | Plugin AIWS para Codex | Opcional, con `-CodexPlugin`; builder existente y CLI oficial de Codex | Python 3.13 solo si necesita construir; conflictos de canal/marketplace/versión quedan para revisión |
 | Skills de Orca | Comprueba acceso a `orca skills get orchestration` y `orca skills get orca-cli` | Instalar descubrimiento de Skills es opcional; la guía incluida se puede consultar directamente |
 
@@ -79,10 +79,26 @@ Se usan las rutas del usuario efectivo, nunca un nombre fijo de workstation:
 - Antigravity: `%USERPROFILE%\.gemini\config\AGENTS.md`.
 
 Los overrides de homes deben ser absolutos. La creación del Worker Core rechaza
-directorios enlazados y no reemplaza archivos existentes. En un conflicto se informan
+directorios enlazados y no reemplaza archivos existentes durante la instalación normal. En un conflicto se informan
 ruta y hashes, nunca contenido de instrucciones. Compare los archivos en un editor
 local; no pegue configuraciones privadas en un agente. El bootstrap no ofrece `-Force`
-ni fusión automática: una sustitución requiere revisión y consentimiento separados.
+ni fusión automática.
+
+### Actualización opcional del Worker Core
+
+`-Mode Install -Agents <agente> -UpdateCore` habilita explícitamente la sustitución
+solo cuando el contenido existente coincide con una huella normalizada de una
+distribución anterior oficial verificada. **En esta candidata la lista de huellas
+está vacía:** ninguna versión anterior real se reconoce automáticamente y cualquier
+archivo diferente permanece en `CONFLICT`; compárelo localmente y obtenga el
+consentimiento del dueño para una fusión manual. La ruta de actualización fue
+probada con fixtures, no con una instalación real anterior.
+
+Si en el futuro se acredita una huella y se habilita esa ruta, el script conserva
+un respaldo `<archivo>.aiws-backup`, verifica el resultado y no sobrescribe un
+respaldo existente. Ante `UNKNOWN` o una interrupción, revise el destino y el
+respaldo antes de reintentar; la recuperación es manual. No elimina ni modifica
+Environment Adapters o configuraciones personales.
 
 Tras una instalación nueva, abra otra terminal y compruebe que Orca encuentra el
 proveedor. Encontrar el ejecutable por una ruta conocida en este script no demuestra
@@ -165,7 +181,8 @@ ni se copian guías que podrían quedar desincronizadas con el binario.
 ## Resultado y pruebas
 
 `-Json` devuelve filas estructuradas; no incluye salida cruda de CLI o instrucciones.
-Los estados son `PASS`, `MISSING`, `CONFLICT`, `MANUAL` y `UNKNOWN`.
+Los estados son `PASS`, `MISSING`, `CONFLICT`, `MANUAL`, `UNKNOWN` y
+`UPDATE_AVAILABLE` (este último requiere una huella anterior verificada, aún ausente).
 Código de salida `0`: todos los controles estructurales solicitados pasan;
 `2`: hay pendientes/conflictos/no verificables; `1`: argumentos o precondiciones inválidos.
 `-WhatIf` también puede emitir mensajes de PowerShell; no combine su salida con un
