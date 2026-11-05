@@ -1,0 +1,4 @@
+# Packages must be byte-identical on Windows and Linux: keep every text file LF
+# in the working tree regardless of core.autocrlf. Builders refuse CRLF input.
+* text=auto eol=lf
+*.png binary

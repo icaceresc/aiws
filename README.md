@@ -33,15 +33,16 @@ not global acceptance.
 
 ## Install and update
 
-The `0.8.0-rc.1` branch is a candidate, not a published release. Build and review a
-package before installing it, and preserve existing instructions and local changes.
+Current release: **0.8.0**. Build packages from the release tag (Windows and Linux
+checkouts produce byte-identical archives) or use the release assets, review them
+before installing, and preserve existing instructions and local changes.
 
 | Family | Destination | Installation and update |
 |---|---|---|
 | Orchestrator distribution | ChatGPT and Codex | [OpenAI package and local Codex setup](distribution/README.md) |
 | Orchestrator distribution | Claude Code | [Native Claude package](distribution/README.md#claude-code-personal-installation) |
 | Orchestrator distribution | Antigravity | [Project-local Skills](deployment/antigravity/README.md) |
-| Orchestrator distribution | OpenCode | [Project-local Skills](distribution/README.md#opencode-project-local-candidate) |
+| Orchestrator distribution | OpenCode | [Project-local Skills](distribution/README.md#opencode-project-local-distribution) |
 | Worker Core deployment | Codex, Claude Code, Antigravity | [Windows workstation bootstrap](deployment/windows/README.md) |
 | Worker Core deployment | OpenCode | [Native OpenCode instructions](deployment/opencode/README.md) |
 
@@ -84,11 +85,15 @@ ruled out. Historical Legacy files remain in Git at `b2655aa`; retrieve one with
 
 ## Evidence and limits
 
-The candidate's packages have structural and parity checks. OpenCode has observed
+The release packages have structural and parity checks. OpenCode has observed
 native Worker Core inspection (A0) and reversible execution (A1), and a separately managed Orca A0; Antigravity has observed
 project-local Skill reads and Core loading in disposable projects. Evidence varies by surface:
-the fresh ChatGPT `0.8.0-rc.1` load remains unverified, and an Orca Worker report does
+the fresh ChatGPT 0.8.0 load is not verified by the package checks, and an Orca Worker report does
 not by itself establish effective permissions. The [active mission plan](project/plans/aiws-080-product-foundation.md)
 records the exact evidence, independent reviews and remaining gates.
+
+Versions follow `distribution/plugin.json` (0.6.x → 0.7.1 → 0.8.0). The historical
+GitHub releases `v1.0.0` and `v1.0.1` predate that numbering and are kept unchanged;
+0.8.0 is newer than both.
 
 [MIT License](LICENSE)

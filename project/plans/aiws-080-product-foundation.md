@@ -1,9 +1,9 @@
 ---
 artifact_id: plan_aiws_080_product_foundation
-artifact_version: 1
+artifact_version: 2
 artifact_type: plan
 owner: aiws_orchestrator
-status: candidate
+status: release
 baseline: b2655aa95ed0f41f8b150e3069d6ce095a97815e
 ---
 
@@ -22,6 +22,8 @@ Ship a simpler, standards-driven, comprehensible AI Work System 0.8.0 while reta
 - Audit every current directory and file for a defensible owner and purpose. Retain, merge, relocate or remove only after dependency and historical-reference checks.
 - Keep Orca the preferred optional multi-agent coordination runtime, not a portable-core dependency.
 - Build understanding for the creator and future collaborators: explain the product, sources, generated packages, install paths and verification.
+
+- 2026-11-05: Human GO to finalize and publish 0.8.0 in the private repository, install it on the creator's personal workstation, and then start 0.8.1 (Autonomous Bootstrap) on a separate branch. Historical tags `v1.0.0`/`v1.0.1` stay unchanged.
 
 ## Current evidence and baseline
 
@@ -42,6 +44,7 @@ Ship a simpler, standards-driven, comprehensible AI Work System 0.8.0 while reta
 - JP-080-FINAL independent OpenCode 2 review of `5926ad7` returned a conditional NO-GO because `-UpdateCore` had no user documentation and its verified-prior list was empty. The empty list is the previously authorized fail-closed behavior, not evidence of an earlier distribution; the Windows guide now documents it and manual recovery. The reviewer did not independently inspect PR CI or reproduce native loads; CI and launch evidence are separately recorded. A follow-up A0 review of the documentation corrections passed. Fresh ChatGPT 0.8.0 loading and real previous-Core updates remain unverified.
 - JP-080-POLISH applies the Human-approved product direction and mission decision to prefer Orca for managed coordination while preserving a portable CORE. The portable routing reference owns the coordination-runtime preference and honest provenance rule. The README owns the product map and retains harness neutrality, Deployment Adapter boundaries, capabilities, optional bindings and proportional automation; the former diagram and analogy remain recoverable with the full root `ARCHITECTURE.md` at `3cdf0bf`. All six redirects remain because external consumers and their compatibility effects cannot be ruled out; no historical plan was removed. The [Orca deployment guide](../../deployment/orca/README.md) records the managed OpenCode A0 and its unverified effective permission mode.
 - Independent Orca reviews: OpenCode 2 checked technical coherence, links, canonical Skill parity and the managed-worker evidence; Claude Code reviewed product clarity and preservation against the historical architecture, then passed the corrected candidate. Both recommended retaining the six redirects because external consumers remain unknown. Generated OpenCode and Antigravity ZIPs were rebuilt and verified after the routing change.
+- JP-080-REPRO: at `f9e1d2d`, a Windows `core.autocrlf=true` checkout and an LF (Linux-equivalent) checkout produced different hashes for all four archives because the repository had no `.gitattributes`. The release adds `* text=auto eol=lf` (PNG binary) and a builder guard that refuses CR bytes in text inputs; after LF normalization, the Windows build reproduced the LF-checkout hashes exactly (OpenAI `f9131c17…`, Claude `f0b1aa63…`, OpenCode `d9e833c9…`, Antigravity `f93f29be…` before the version change). CI prints the Linux archive hashes for comparison.
 - Execution Contract: deliberately select agent, provider, model, effort, session, permissions and autonomy for each launch; distinguish supported, inherited and unsupported parameters and requested versus observed effective configuration. Verify runtime capabilities rather than maintaining invented or rigid model lists.
 - Preserve the five Orchestrator and four Worker destinations, the five canonical Skills and one Worker Core. Simplify and consolidate without losing unique decisions; preserve removed history in Git. Check consumers before removing redirects. Address the audit's bootstrap, Worker Core, test and documentation corrections after recovering their specific evidence; include safe Worker Core updates, Windows long paths, packaging, compatibility and regression validation.
 
@@ -72,7 +75,7 @@ Ship a simpler, standards-driven, comprehensible AI Work System 0.8.0 while reta
 5. **Removal and consolidation (CANDIDATE):** `legacy/` is removed and recoverable at `b2655aa`. Six redirects remain for unresolved external consumers. Marketplace schemas have separate platform owners; no consolidation without a demonstrated duplicate owner.
 6. **Real-use evaluation and release gate (IN PROGRESS):** Run builders, CI and independent review. Orca is recommended for coordination but not a portable dependency; managed OpenCode A0 succeeded with effective permissions unverified. Human approves integration, deployment and release publication separately.
 
-**Next task:** Present the synchronized candidate and its limits for the Human gate after confirming final PR CI. Do not integrate, deploy or publish without separate authorization.
+**Next task:** After CI and independent review pass on the final `0.8.0` commit, integrate PR #12 with a merge commit, tag `v0.8.0`, publish the private GitHub release with the four archives and their SHA-256, then record publication and workstation evidence in the 0.8.1 plan.
 
 ## Verification / DONE
 

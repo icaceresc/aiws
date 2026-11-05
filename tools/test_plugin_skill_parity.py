@@ -11,6 +11,30 @@ from verify_plugin_packages import verify_skill_parity
 
 
 class SkillParityTest(unittest.TestCase):
+    def test_both_builders_reject_crlf_text(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            skill = root / "skills" / "example"
+            (skill / "references").mkdir(parents=True)
+            (skill / "SKILL.md").write_bytes(b"skill\r\n")
+            (root / "assets").mkdir()
+            logo = root / "assets" / "logo.png"
+            logo.write_bytes(b"binary\r\n")
+            (root / "distribution" / "claude").mkdir(parents=True)
+            (root / "distribution" / "claude" / "README.md").write_bytes(b"readme\n")
+            with patch.object(build_openai_plugin, "ROOT", root), \
+                    patch.object(build_openai_plugin, "LOGO_SOURCE", logo), \
+                    patch.object(build_openai_plugin, "SKILL_NAMES", ("example",)):
+                with self.assertRaises(SystemExit):
+                    build_openai_plugin.source_files()
+            with patch.object(build_claude_plugin, "ROOT", root), \
+                    patch.object(build_claude_plugin, "SKILLS", ("example",)):
+                with self.assertRaisesRegex(ValueError, "CRLF"):
+                    build_claude_plugin.source_files()
+                # PNG bytes are binary and must stay accepted.
+                (skill / "SKILL.md").write_bytes(b"skill\n")
+                self.assertEqual(len(build_claude_plugin.source_files()), 3)
+
     def test_both_builders_reject_forbidden_reference_paths(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

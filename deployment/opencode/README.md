@@ -1,4 +1,4 @@
-# OpenCode V2 Worker Core — project-local candidate
+# OpenCode V2 Worker Core — project-local
 
 OpenCode V2 can load the canonical Worker Core through its native project
 `instructions` configuration, alongside project `AGENTS.md` and an optional
@@ -22,7 +22,7 @@ the target file and permissions first. Existing ambient and configured instructi
 combine; inspect conflicts and do not assume Worker Core grants harness permissions.
 
 V2 discovers `AGENTS.md`, while V1 also documents a `CLAUDE.md` fallback. This
-candidate targets V2, not V1. See [V2 instructions](https://opencode.ai/v2/docs/instructions/)
+deployment targets V2, not V1. See [V2 instructions](https://opencode.ai/v2/docs/instructions/)
 and [V2 agents](https://opencode.ai/v2/docs/agents/). Native instruction discovery
 alone does not establish that a particular launch received the content.
 

@@ -44,6 +44,12 @@ def validate_claude_manifest(data: bytes, metadata: dict) -> None:
         raise ValueError("Claude manifest differs from canonical metadata/branding")
 
 
+def require_lf_text(source: Path) -> None:
+    """Refuse CR bytes in text so Windows and Linux checkouts build identical packages."""
+    if source.suffix != ".png" and b"\r" in source.read_bytes():
+        raise ValueError(f"CRLF text input; re-checkout with LF per .gitattributes: {source}")
+
+
 def source_files() -> list[tuple[Path, Path]]:
     planned = [
         (ROOT / "assets" / "logo.png", Path("assets/logo.png")),
@@ -67,6 +73,7 @@ def source_files() -> list[tuple[Path, Path]]:
     for source, destination in planned:
         if source.is_symlink() or not source.is_file():
             raise ValueError(f"Input must be a regular file: {source}")
+        require_lf_text(source)
         if any(part.lower() in {"worker", "project", "deployment", "legacy", ".git", "evals", "orchestrator", "secrets"} for part in destination.parts):
             raise ValueError(f"Out-of-scope package input: {destination}")
     return planned

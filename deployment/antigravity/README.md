@@ -1,4 +1,4 @@
-# Antigravity native Skill distribution and Worker Core — project-local candidate
+# Antigravity native Skill distribution and Worker Core — project-local
 
 Antigravity discovers project-local Skills under `.agents/skills/<name>/SKILL.md` by
 walking from the current working directory up to the repository root (`.git`), with

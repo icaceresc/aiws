@@ -2,7 +2,7 @@
 
 `plugin.json` owns shared identity/version metadata, not an installable generic
 distribution. Existing targets are OpenAI (ChatGPT and Codex) and Claude
-Code; OpenCode and Antigravity are project-local candidates. All copy the same five canonical Skills and their references without
+Code; OpenCode and Antigravity are project-local distributions. All copy the same five canonical Skills and their references without
 rewriting their behavior. Worker Core remains a separate native-instruction installation.
 
 ```powershell
@@ -21,10 +21,15 @@ Claude output: `dist/claude/ai-work-system.zip`, with a native manifest at
 `.claude-plugin/plugin.json`, plus a local marketplace under `dist/claude/`.
 Catalogs stay outside the one-plugin ZIPs.
 
-The [Antigravity candidate](../deployment/antigravity/README.md) uses the native
+Builds are reproducible across Windows and Linux: `.gitattributes` keeps text files
+LF in every checkout and the builders refuse text input containing CR bytes. A
+checkout created before 0.8.0 with `core.autocrlf=true` may still hold CRLF files;
+with a clean working tree, run `git checkout-index --force --all` once to rewrite them.
+
+The [Antigravity distribution](../deployment/antigravity/README.md) uses the native
 `.agents/skills/` layout and the same canonical sources. OpenCode uses `.opencode/skills/`.
 
-## OpenCode project-local candidate
+## OpenCode project-local distribution
 
 The OpenCode archive `dist/opencode/ai-work-system.zip` contains only the five
 canonical Skill directories and references under `.opencode/skills/`. It has no
@@ -59,7 +64,7 @@ presentation, not lookup. Start a new conversation after an install/update.
 
 ## Claude Code personal installation
 
-After building and validating the candidate:
+After building and validating the package:
 
 ```powershell
 claude plugin validate --strict --json .\dist\claude\ai-work-system
@@ -80,7 +85,7 @@ Structural validation and component discovery do not prove actual model behavior
 The former generic builder, `distribution/agent-plugin/`, and the active generated
 `dist/ai-work-system` / `dist/ai-work-system.zip` outputs are retired. Their Git
 history remains available. Source changes follow PR review; a local install does
-not publish a release to ChatGPT or integrate the candidate into `main`.
+not publish a release to ChatGPT or integrate unreviewed changes into `main`.
 
 Sources: [OpenAI packaging](https://developers.openai.com/plugins/build/plugins),
 [Claude manifest](https://code.claude.com/docs/en/plugins-reference),
