@@ -33,29 +33,33 @@ not global acceptance.
 
 ## Install and update
 
-Current release: **0.8.0**. Build packages from the release tag (Windows and Linux
-checkouts produce byte-identical archives) or use the release assets, review them
-before installing, and preserve existing instructions and local changes.
+Current release: **0.8.1** (Autonomous Bootstrap). Windows and Linux checkouts build
+byte-identical archives; the release assets carry the same bytes and their SHA-256.
 
-**Let your agent do it.** Give a compatible agent (Codex, Claude Code, Antigravity or
-OpenCode) access to this repository and say "Install A.I.W.S.". It follows
-[INSTALL.md](INSTALL.md): detect, plan, ask only material questions, install through
-official CLIs, verify with fresh sessions and report how to roll back. The guides below
-remain the manual path.
+**Let your agent do it** (new machine or update):
+
+1. Clone the release: `git clone --branch v0.8.1 https://github.com/icaceresc/ai-work-system.git`
+   (Git, Python 3.9+ and access to this private repository are required).
+2. Sign in to your agents (Codex, Claude Code, Antigravity, OpenCode) as you normally do.
+3. Open one of them in the cloned folder and say "Install A.I.W.S.".
+
+The agent follows [INSTALL.md](INSTALL.md): it detects what is installed, asks only material
+questions, installs through official CLIs into a stable `~/.aiws` channel (so the clone can be
+moved or updated later), verifies with fresh sessions and reports how to roll back. ChatGPT
+remains a manual ZIP upload. The guides below are the manual path.
 
 | Family | Destination | Installation and update |
 |---|---|---|
 | Orchestrator distribution | ChatGPT and Codex | [OpenAI package and local Codex setup](distribution/README.md) |
 | Orchestrator distribution | Claude Code | [Native Claude package](distribution/README.md#claude-code-personal-installation) |
-| Orchestrator distribution | Antigravity | [Project-local Skills](deployment/antigravity/README.md) |
-| Orchestrator distribution | OpenCode | [Project-local Skills](distribution/README.md#opencode-project-local-distribution) |
-| Worker Core deployment | Codex, Claude Code, Antigravity | [Windows workstation bootstrap](deployment/windows/README.md) |
-| Worker Core deployment | OpenCode | [Native OpenCode instructions](deployment/opencode/README.md) |
+| Orchestrator distribution | Antigravity | Global plugin via [INSTALL.md](INSTALL.md), or [project-local Skills](deployment/antigravity/README.md) |
+| Orchestrator distribution | OpenCode | Global Skills via [INSTALL.md](INSTALL.md), or [project-local Skills](distribution/README.md#opencode-project-local-distribution) |
+| Worker Core deployment | Codex, Claude Code, Antigravity, OpenCode | [INSTALL.md](INSTALL.md) (any OS), or the [Windows bootstrap](deployment/windows/README.md) |
+| Worker Core deployment | OpenCode (project) | [Native OpenCode instructions](deployment/opencode/README.md) |
 
-The Windows bootstrap's `-UpdateCore` is fail-closed: no prior real installation is
-automatically recognized until its official fingerprint is verified. An unknown or
-customized instruction file remains a conflict for local review. Outside Windows,
-use the agent's native instruction mechanism to provide the canonical Worker Core.
+Unknown or customized instruction files are never overwritten; they are reported for
+local review. The setup engine recognizes earlier AIWS Worker Core versions from
+`worker/core_fingerprints.json`; the Windows bootstrap's `-UpdateCore` still recognizes none.
 
 ## Canonical sources
 
@@ -91,15 +95,16 @@ ruled out. Historical Legacy files remain in Git at `b2655aa`; retrieve one with
 
 ## Evidence and limits
 
-The release packages have structural and parity checks. OpenCode has observed
-native Worker Core inspection (A0) and reversible execution (A1), and a separately managed Orca A0; Antigravity has observed
-project-local Skill reads and Core loading in disposable projects. Evidence varies by surface:
-the fresh ChatGPT 0.8.0 load is not verified by the package checks, and an Orca Worker report does
-not by itself establish effective permissions. The [active mission plan](project/plans/aiws-080-product-foundation.md)
-records the exact evidence, independent reviews and remaining gates.
+The release packages have structural and parity checks. On the creator's Windows
+workstation, fresh headless sessions of Codex, Claude Code, Antigravity and OpenCode 2
+loaded the Worker Core and all five Skills after a bootstrap install, and each of the four
+agents ran a real task as an Orca-managed Worker. A fresh ChatGPT conversation load is not
+verified by these checks, and an Orca Worker report does not by itself establish effective
+permissions. The [0.8.1 mission plan](project/plans/aiws-081-autonomous-bootstrap.md) records
+the evidence, independent reviews, recovery boundary and remaining gates.
 
-Versions follow `distribution/plugin.json` (0.6.x → 0.7.1 → 0.8.0). The historical
+Versions follow `distribution/plugin.json` (0.6.x → 0.7.1 → 0.8.0 → 0.8.1). The historical
 GitHub releases `v1.0.0` and `v1.0.1` predate that numbering and are kept unchanged;
-0.8.0 is newer than both.
+0.8.x is newer than both.
 
 [MIT License](LICENSE)

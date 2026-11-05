@@ -18,7 +18,7 @@ The AI Work System repository and its source are private by default. This is a r
 
 The [README](../README.md) is the product map: portable Skills, logical capabilities/resources, automated evals, and optional MCP bindings remain the evolving direction. The former architectural North Star is preserved in Git at `3cdf0bf:ARCHITECTURE.md`. The implemented system is the Human/Orchestrator/Worker model, protocols, project control, Worker Core, and the Deployment Adapter pattern, including the Worker-side Environment Adapter.
 
-AIWS `0.8.0` (Renaissance) received the Human release GO on 2026-11-05; integration and publication evidence are recorded in the plan once they exist. It builds five Orchestrator destinations from the canonical Skills and supports four Worker destinations through the single Worker Core. Native evidence, independent reviews, remaining limits and the release gate belong to [the active plan](plans/aiws-080-product-foundation.md); prior sections below describe historical deployments, not proof that 0.8.0 is installed.
+AIWS `0.8.0` (Renaissance) is published as GitHub release `v0.8.0` (`f4a6fb8`). AIWS `0.8.1` (Autonomous Bootstrap) received the Human GO for integration on 2026-11-05 ([plan](plans/aiws-081-autonomous-bootstrap.md)); integration and publication remain the Human's action. It builds five Orchestrator destinations from the canonical Skills and supports four Worker destinations through the single Worker Core. Native evidence, independent reviews, remaining limits and the release gate belong to [the active plan](plans/aiws-080-product-foundation.md); prior sections below describe historical deployments, not proof that 0.8.0 is installed.
 
 ## 2. Adopted portable Skills
 

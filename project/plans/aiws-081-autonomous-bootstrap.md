@@ -1,9 +1,9 @@
 ---
 artifact_id: plan_aiws_081_autonomous_bootstrap
-artifact_version: 2
+artifact_version: 3
 artifact_type: plan
 owner: aiws_orchestrator
-status: candidate
+status: ready-for-integration
 baseline: f4a6fb894beee94d2a3eb7a7db5c3bb9578f4d0d
 ---
 
@@ -26,6 +26,11 @@ configuration.
   Human Gate.
 - No destructive changes, private-data exposure, security-policy changes or uncontrolled external
   effects. ChatGPT may need manual interaction; do not simulate automation without an API.
+
+- 2026-11-05, JP-081-SHIP: GO to finalize 0.8.1 today. Ship the Autonomous Bootstrap as 0.8.1 and
+  set `distribution/plugin.json` to `0.8.1`; accept the documented recovery boundary; keep ChatGPT
+  a manual ZIP upload; defer non-essential features. The Human merges PR #13 and authorizes the
+  release; the executor prepares the PR, assets, checksums, notes and the work-machine procedure.
 
 ## 0.8.0 publication and workstation evidence
 
