@@ -136,6 +136,11 @@ allows installing an agent product only when the user explicitly asks.
   stored). Orca-managed A1 probe `ctx_b1f922fde2bc` (model `opencode-go/hy4`) quoted the Core with
   its path, saw five Skills, wrote the exact nonce fixture (verified and removed) and delivered
   `worker_done`.
+- **Fire test 2** (fresh OpenCode 2 in Orca, `ctx_11dbff59677b`, prompt "Instalame A.I.W.S.", real
+  workstation already installed): recognized an empty plan, applied nothing, asked only scope and
+  live-check consent in one message, re-verified live PASS for all four agents (including
+  Antigravity, which had auto-updated from 1.4.8 to 1.5.1 in the meantime) and wrote its report to
+  `~/.aiws/reports/`. Coordinator check: no new backup, no `PENDING`, repository clean.
 - **Open**: ChatGPT upload of 0.8.0 (Human). Codex managed workers cannot deliver `worker_done`
   from their `workspace-write` sandbox (dispatches `ctx_765e8c88ac08` and `ctx_e8eea43ad0a8` remain
   open). `distribution/plugin.json` still reads `0.8.0` because the packages are unchanged; the
