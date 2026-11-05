@@ -425,7 +425,7 @@ def load_state(env: Env) -> dict:
 
 class Backup:
     """Copies of AIWS-owned paths (auto-restored), reference copies of agent settings (manual
-    recovery only), and the inverse CLI command of every completed agent CLI action."""
+    recovery only) and, per agent component, its CLI state before and after the apply."""
 
     def __init__(self, env: Env):
         stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
@@ -433,8 +433,7 @@ class Backup:
         (self.root / "files").mkdir(parents=True)
         self.entries: list[dict] = []
         self.references: list[dict] = []
-        self.undo: list[dict] = []
-        self.post: dict[str, dict] = {}
+        self.agents: dict[str, dict] = {}
 
     def _copy(self, path: Path, folder: str, index: int) -> str | None:
         if not path.exists():
@@ -461,12 +460,6 @@ class Backup:
         self.write()
         return copy
 
-    def push_undo(self, component: str, phase: str, *commands: list[str]):
-        """Register inverses of an action that has completed; rollback runs them last-in first-out."""
-        for cmd in commands:
-            self.undo.append({"component": component, "phase": phase, "cmd": cmd, "done": False})
-        self.write()
-
     def mark(self, *paths: Path):
         """Record the post-change fingerprint of exactly these paths, right after they change."""
         for entry in self.entries:
@@ -475,8 +468,7 @@ class Backup:
         self.write()
 
     def write(self):
-        data = {"id": self.id, "entries": self.entries, "references": self.references,
-                "undo": self.undo, "post": self.post}
+        data = {"id": self.id, "entries": self.entries, "references": self.references, "agents": self.agents}
         (self.root / "manifest.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
 
 
@@ -507,7 +499,7 @@ def replace_dir(source: Path, target: Path):
         shutil.rmtree(staging, ignore_errors=True)
 
 
-# ---------------------------------------------------------------- apply
+# ---------------------------------------------------------------- agent CLI state
 
 def settings_files(cid: str, env: Env) -> list[Path]:
     """Agent-owned files the agent CLIs may rewrite; kept only as reference copies."""
@@ -524,7 +516,7 @@ def norm_path(value) -> str | None:
 
 
 def cli_snapshot(cid: str, env: Env, tools: dict) -> dict:
-    """The AIWS-relevant agent CLI state, compared before undo to detect later user changes."""
+    """AIWS-relevant agent CLI state. A failed inventory is {"error": ...} and never proves anything."""
     try:
         if cid == "plugin:claude":
             market = next((m for m in run_json([tools["claude"], "plugin", "marketplace", "list", "--json"], env)
@@ -544,14 +536,65 @@ def cli_snapshot(cid: str, env: Env, tools: dict) -> dict:
                            if p.get("name") == PLUGIN), {})
             return {"plugin": plugin.get("version"), "enabled": plugin.get("enabled"),
                     "files": fingerprint(Path(plugin["path"])) if plugin.get("path") else None}
-    except (SetupError, ValueError, KeyError) as error:
+    except (SetupError, ValueError, KeyError, AttributeError) as error:
         return {"error": str(error)}
     return {}
+
+
+def converge(cid: str, target: dict, env: Env, tools: dict, previous_copy: str | None, phase: str,
+             market_path: str | None = None) -> list[list[str]]:
+    """Commands that move one agent from its current CLI state towards `target`.
+
+    Phase "registration" fixes marketplace and plugin presence before AIWS files are restored;
+    phase "refresh" reloads a plugin that existed before from the restored files."""
+    now = cli_snapshot(cid, env, tools)
+    if "error" in now:
+        raise SetupError(f"{cid}: inventory failed: {now['error']}")
+    if cid == "plugin:antigravity":
+        agy = tools["antigravity"]
+        if phase == "registration" and now.get("plugin") and not target.get("plugin"):
+            return [[agy, "plugin", "uninstall", PLUGIN]]
+        if phase == "refresh" and target.get("plugin") and now.get("files") != target.get("files") and previous_copy:
+            return [[agy, "plugin", "install", previous_copy]]
+        return []
+    tool = tools["claude" if cid == "plugin:claude" else "codex"]
+    claude = cid == "plugin:claude"
+    scope = ["--scope", "user"] if claude else []
+    uninstall = [tool, "plugin", "uninstall" if claude else "remove", PLUGIN_ID, *scope]
+    install = [tool, "plugin", "install", PLUGIN_ID, *scope] if claude else [tool, "plugin", "add", PLUGIN_ID]
+    if phase == "registration":
+        if now.get("market") != target.get("market"):
+            commands = [uninstall] if now.get("plugin") else []
+            if now.get("market"):
+                commands.append([tool, "plugin", "marketplace", "remove", MARKETPLACE])
+            if target.get("market"):
+                commands.append([tool, "plugin", "marketplace", "add", market_path or target["market"], *scope])
+                if target.get("plugin"):
+                    commands.append(install)
+            return commands
+        if now.get("plugin") and not target.get("plugin"):
+            return [uninstall]
+        if target.get("plugin") and not now.get("plugin"):
+            return [install]
+        return []
+    if target.get("plugin") and not now.get("plugin"):
+        return [install]
+    if target.get("plugin") and now.get("plugin") != target.get("plugin"):
+        if claude:
+            return [[tool, "plugin", "marketplace", "update", MARKETPLACE], [tool, "plugin", "update", PLUGIN_ID, *scope]]
+        return [install]
+    return []
 
 
 def must(result: tuple[int, str, str], what: str):
     if result[0] != 0:
         raise SetupError(f"{what} failed: {first_line(result[2] or result[1])}")
+
+
+# ---------------------------------------------------------------- apply
+
+def pending_path(env: Env) -> Path:
+    return env.aiws / "PENDING"
 
 
 def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
@@ -561,16 +604,17 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
     todo = [c for c in todo if c not in blocked]
     if not todo:
         return {"backup": None, "applied": [], "blocked": [c["id"] for c in blocked]}
-    state = load_state(env)
-    if state.get("pending_backup"):
-        raise SetupError(f"a previous apply did not finish (backup {state['pending_backup']}); review it and run "
-                         f"`rollback --backup {state['pending_backup']}` before applying again")
+    if pending_path(env).is_file():
+        pending = pending_path(env).read_text(encoding="utf-8").strip()
+        raise SetupError(f"a previous apply or rollback did not finish (backup {pending}); "
+                         f"run `rollback --backup {pending}` and resolve what it reports first")
     # After a full rollback only backups/ and reports/ remain; those are still AIWS's own.
-    own = {"state.json", "backups", "reports", "releases", "channels"}
+    own = {"state.json", "backups", "reports", "releases", "channels", "PENDING"}
     if env.aiws.exists() and not (env.aiws / "state.json").is_file() \
             and any(p.name not in own for p in env.aiws.iterdir()):
         raise SetupError(f"{env.aiws} exists and is not managed by AIWS; move it aside or set AIWS_HOME")
     tools = {agent: find_tool(tool) for agent, tool in AGENT_TOOLS.items()}
+    state = load_state(env)
     backup = Backup(env)
     state_path = env.aiws / "state.json"
     backup.save(state_path)
@@ -579,11 +623,8 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
     applied = []
     claude_channel = str(env.aiws / "channels" / "claude")
     openai_channel = env.aiws / "channels" / "openai"
-
-    def save_state(**changes):
-        state.update(changes, updated_at=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"))
-        state_path.write_text(json.dumps(state, indent=2), encoding="utf-8")
-        backup.mark(state_path)
+    # Recovery never splits across attempts: until this apply succeeds, or is rolled back, nothing else runs.
+    pending_path(env).write_text(backup.id, encoding="utf-8")
 
     def write_tree(source: Path, target: Path):
         require_owned(target, files)
@@ -594,8 +635,22 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
         finally:
             backup.mark(target)
 
-    # A failed apply stays recorded until it is rolled back, so recovery never splits across attempts.
-    save_state(pending_backup=backup.id)
+    # Snapshot every agent before anything changes (Claude reads a plugin in place from its channel).
+    for comp in todo:
+        cid = comp["id"]
+        if not cid.startswith("plugin:"):
+            continue
+        for path in settings_files(cid, env):
+            backup.reference(path)
+        pre = cli_snapshot(cid, env, tools)
+        if "error" in pre:
+            if comp["state"] != REPOINT:
+                raise SetupError(f"{cid}: inventory failed before changes: {pre['error']}")
+            pre = {"market": None, "plugin": None, "broken": pre["error"]}  # an unreadable registration is not restorable
+        backup.agents[cid] = {"pre": pre, "market_path": comp.get("current"),  # original spelling for re-adding
+                              "previous_copy": backup.reference(env.gemini / "plugins" / PLUGIN)
+                              if cid == "plugin:antigravity" else None}
+        backup.write()
     if any("stage_channels" in c["actions"] for c in todo):
         release = env.aiws / "releases" / version
         for source, target in ((pkgs.claude, release / "claude"), (pkgs.openai, release / "openai")):
@@ -616,11 +671,6 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
                 write_tree(release / name, channel)
     for comp in todo:
         cid = comp["id"]
-        had_plugin = bool(comp.get("version"))
-        old = comp.get("current")
-        for path in settings_files(cid, env):
-            backup.reference(path)
-        previous_copy = backup.reference(env.gemini / "plugins" / PLUGIN) if cid == "plugin:antigravity" else None
         claude, codex, agy = tools["claude"], tools["codex"], tools["antigravity"]
         try:
             for action in comp["actions"]:
@@ -635,57 +685,40 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
                         backup.mark(path)
                 elif action == "claude_remove":
                     must(run([claude, "plugin", "marketplace", "remove", MARKETPLACE], env), "claude marketplace remove")
-                    inverse = [[claude, "plugin", "marketplace", "add", old, "--scope", "user"]] if old else []
-                    if old and had_plugin:
-                        inverse.append([claude, "plugin", "install", PLUGIN_ID, "--scope", "user"])
-                    backup.push_undo(cid, "before_files", *reversed(inverse))
                 elif action == "claude_add":
                     must(run([claude, "plugin", "marketplace", "add", claude_channel, "--scope", "user", "--json"], env),
                          "claude marketplace add")
-                    backup.push_undo(cid, "before_files", [claude, "plugin", "marketplace", "remove", MARKETPLACE])
                 elif action == "claude_refresh":
                     must(run([claude, "plugin", "marketplace", "update", MARKETPLACE], env), "claude marketplace update")
-                    backup.push_undo(cid, "after_files", [claude, "plugin", "marketplace", "update", MARKETPLACE])
                 elif action == "claude_install":
                     must(run([claude, "plugin", "install", PLUGIN_ID, "--scope", "user", "--json"], env), "claude plugin install")
-                    run([claude, "plugin", "update", PLUGIN_ID, "--scope", "user"], env)
-                    if comp["state"] == UPDATE and had_plugin:
-                        backup.push_undo(cid, "after_files", [claude, "plugin", "update", PLUGIN_ID, "--scope", "user"])
-                    else:
-                        backup.push_undo(cid, "before_files", [claude, "plugin", "uninstall", PLUGIN_ID, "--scope", "user"])
+                    must(run([claude, "plugin", "update", PLUGIN_ID, "--scope", "user"], env), "claude plugin update")
                 elif action == "codex_remove":
                     must(run([codex, "plugin", "marketplace", "remove", MARKETPLACE, "--json"], env), "codex marketplace remove")
-                    inverse = [[codex, "plugin", "marketplace", "add", old]] if old else []
-                    if old and had_plugin:
-                        inverse.append([codex, "plugin", "add", PLUGIN_ID])
-                    backup.push_undo(cid, "before_files", *reversed(inverse))
                 elif action == "codex_add":
                     must(run([codex, "plugin", "marketplace", "add", str(openai_channel), "--json"], env), "codex marketplace add")
-                    backup.push_undo(cid, "before_files", [codex, "plugin", "marketplace", "remove", MARKETPLACE])
                 elif action == "codex_install":
                     must(run([codex, "plugin", "add", PLUGIN_ID, "--json"], env), "codex plugin add")
-                    if comp["state"] == UPDATE and had_plugin:
-                        backup.push_undo(cid, "after_files", [codex, "plugin", "add", PLUGIN_ID, "--json"])
-                    else:
-                        backup.push_undo(cid, "before_files", [codex, "plugin", "remove", PLUGIN_ID])
                 elif action == "agy_install":
                     must(run([agy, "plugin", "install", str(openai_channel / PLUGIN)], env), "agy plugin install")
-                    if had_plugin and previous_copy:
-                        backup.push_undo(cid, "after_files", [agy, "plugin", "install", previous_copy])
-                    else:
-                        backup.push_undo(cid, "before_files", [agy, "plugin", "uninstall", PLUGIN])
                 elif action == "opencode_skills":
                     for name in SKILLS:
                         target = Path(comp["path"]) / name
                         if tree(target) != pkgs.skill_tree(name):
                             write_tree(pkgs.openai / PLUGIN / "skills" / name, target)
         finally:
-            if cid.startswith("plugin:"):
-                backup.post[cid] = cli_snapshot(cid, env, tools)
+            # Recorded even when an action failed part-way, so rollback converges from what really happened.
+            if cid in backup.agents:
+                backup.agents[cid]["post"] = cli_snapshot(cid, env, tools)
                 backup.write()
+        if "error" in backup.agents.get(cid, {}).get("post", {}):
+            raise SetupError(f"{cid}: inventory failed after changes: {backup.agents[cid]['post']['error']}")
         applied.append(cid)
-        save_state()
-    save_state(pending_backup=None, version=version, source_head=report["facts"]["source_head"], last_backup=backup.id)
+    state.update(version=version, source_head=report["facts"]["source_head"], last_backup=backup.id,
+                 updated_at=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"))
+    state_path.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    backup.mark(state_path)
+    pending_path(env).unlink()
     return {"backup": backup.id, "applied": applied, "blocked": [c["id"] for c in blocked]}
 
 
@@ -716,18 +749,26 @@ def live_probe(agent: str, env: Env) -> dict:
 
 
 def rollback(env: Env, backup_id: str | None) -> list[dict]:
-    """Undo one apply: inverse CLI commands, then AIWS-owned files, then post-restore CLI refreshes.
+    """Return one apply to its pre-apply state.
 
-    Stops at the first step it cannot take safely; progress is saved, new applies stay blocked and
-    running rollback again resumes where it stopped."""
+    1. Preflight, changing nothing: every agent must be in the state this apply (or an earlier
+       attempt of this rollback) left it, and every AIWS file unchanged since; otherwise refuse.
+    2. Converge each agent's registration to its pre-apply snapshot, restore AIWS files, then
+       refresh plugins that existed before. Each step re-reads the real state, so a rerun after a
+       failure or interruption resumes safely.
+    3. Verify every agent equals its pre-apply snapshot before declaring success."""
     backups = env.aiws / "backups"
-    manifests = sorted(backups.glob("*/manifest.json")) if backups.is_dir() else []
     if not backup_id:
-        # Default: the most recent apply not yet rolled back, so repeated rollbacks unwind in order.
-        candidates = [m.parent.name for m in manifests if not json.loads(m.read_text(encoding="utf-8")).get("rolled_back")]
-        if not candidates:
-            raise SetupError("no backup left to roll back")
-        backup_id = candidates[-1]
+        pending = pending_path(env)
+        if pending.is_file():
+            backup_id = pending.read_text(encoding="utf-8").strip()
+        else:
+            # Default: the most recent apply not yet rolled back, so repeated rollbacks unwind in order.
+            manifests = sorted(backups.glob("*/manifest.json")) if backups.is_dir() else []
+            candidates = [m.parent.name for m in manifests if not json.loads(m.read_text(encoding="utf-8")).get("rolled_back")]
+            if not candidates:
+                raise SetupError("no backup left to roll back")
+            backup_id = candidates[-1]
     manifest_path = backups / backup_id / "manifest.json"
     if not manifest_path.is_file():
         raise SetupError(f"unknown backup {backup_id}")
@@ -735,76 +776,92 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
     if manifest.get("rolled_back"):
         raise SetupError(f"backup {backup_id} was already rolled back on {manifest['rolled_back']}")
     tools = {agent: find_tool(tool) for agent, tool in AGENT_TOOLS.items()}
-    state_path = env.aiws / "state.json"
+    agents = manifest.get("agents", {})
+    seen = manifest.setdefault("rollback_seen", {})
     results: list[dict] = []
 
     def save():
         manifest_path.write_bytes(json.dumps(manifest, indent=2).encode())
 
-    def stop(path: str, reason: str, result: str = "SKIPPED") -> bool:
-        results.append({"path": path, "result": result, "reason": reason})
-        return False
+    def refuse(path: str, reason: str) -> list[dict]:
+        """Preflight refusal: nothing has been changed."""
+        return results + [{"path": path, "result": "SKIPPED", "reason": reason}]
 
-    def run_undo(phase: str) -> bool:
-        for item in reversed(manifest.get("undo", [])):
-            if item["phase"] != phase or item["done"]:
-                continue
-            cid = item["component"]
-            code, out, err = run(item["cmd"], env)
-            if code != 0:
-                return stop(f"{cid}: {' '.join(item['cmd'][1:])}", first_line(err or out), "FAILED")
-            item["done"] = True
-            save()
-            results.append({"path": f"{cid}: {' '.join(item['cmd'][1:])}", "result": "UNDONE"})
-        return True
-
-    def restore(entry: dict) -> bool:
-        path, now = Path(entry["path"]), fingerprint(Path(entry["path"]))
+    # 1. Preflight.
+    for cid, record in agents.items():
+        now = cli_snapshot(cid, env, tools)
+        expected = seen.get(cid, record.get("post"))
+        if "error" in now:
+            return refuse(cid, f"cannot read current agent state: {now['error']}")
+        if expected is None or "error" in expected:
+            return refuse(cid, "the apply did not record this agent's resulting state; restore it manually "
+                               f"to {record['pre']} with the agent's CLI")
+        if now != expected and now != record["pre"]:
+            return refuse(cid, "agent state changed after apply; undo it manually with the agent's CLI")
+    plan = []
+    for entry in manifest["entries"]:
+        now = fingerprint(Path(entry["path"]))
         if now == entry.get("before"):
-            results.append({"path": str(path), "result": "ALREADY"})
-            return True
-        if "after" not in entry:
-            return stop(str(path), f"apply was interrupted here; compare with the backup copy {entry['copy']}")
-        if now != entry["after"]:
-            return stop(str(path), "changed after apply; restore manually from the backup copy")
-        if path.is_dir():
-            shutil.rmtree(path)
-        elif path.exists():
-            path.unlink()
-        if entry["existed"]:
-            source = Path(entry["copy"])
-            shutil.copytree(source, path) if source.is_dir() else shutil.copy2(source, path)
-        results.append({"path": str(path), "result": "RESTORED"})
+            plan.append((entry, False))
+        elif "after" in entry and now == entry["after"]:
+            plan.append((entry, True))
+        elif "after" not in entry:
+            return refuse(entry["path"], f"apply was interrupted here; compare with the backup copy {entry['copy']}")
+        else:
+            return refuse(entry["path"], "changed after apply; restore it manually from the backup copy "
+                                         f"{entry['copy'] or '(did not exist before)'}")
+
+    def run_phase(phase: str) -> bool:
+        for cid, record in agents.items():
+            for cmd in converge(cid, record["pre"], env, tools, record.get("previous_copy"), phase,
+                                record.get("market_path")):
+                code, out, err = run(cmd, env)
+                seen[cid] = cli_snapshot(cid, env, tools)
+                save()
+                if code != 0:
+                    results.append({"path": f"{cid}: {' '.join(cmd[1:])}", "result": "FAILED", "reason": first_line(err or out)})
+                    return False
+                results.append({"path": f"{cid}: {' '.join(cmd[1:])}", "result": "UNDONE"})
         return True
 
-    def unchanged_agents() -> bool:
-        """Before touching anything: never undo over agent changes the user made after this apply."""
-        undo = manifest.get("undo", [])
-        for cid in sorted({u["component"] for u in undo if not u["done"]}):
-            if any(u["done"] for u in undo if u["component"] == cid):
-                continue  # resuming an interrupted rollback of this component
-            if cli_snapshot(cid, env, tools) != manifest.get("post", {}).get(cid):
-                return stop(cid, "agent state changed after apply; undo it manually with the agent's CLI")
-        return True
-
-    state_entry = next((e for e in manifest["entries"] if same_path(e["path"], state_path)), None)
-    clean = unchanged_agents() \
-        and run_undo("before_files") \
-        and all(restore(e) for e in reversed(manifest["entries"]) if e is not state_entry) \
-        and run_undo("after_files") \
-        and (state_entry is None or restore(state_entry))
-    if clean:
+    # 2. Converge registration, restore AIWS files (state.json last), refresh.
+    try:
+        ok = run_phase("registration")
+        if ok:
+            state_path = env.aiws / "state.json"
+            for entry, restore in sorted(plan, key=lambda item: same_path(item[0]["path"], state_path)):
+                path = Path(entry["path"])
+                if not restore:
+                    results.append({"path": str(path), "result": "ALREADY"})
+                    continue
+                if path.is_dir():
+                    shutil.rmtree(path)
+                elif path.exists():
+                    path.unlink()
+                if entry["existed"]:
+                    source = Path(entry["copy"])
+                    shutil.copytree(source, path) if source.is_dir() else shutil.copy2(source, path)
+                results.append({"path": str(path), "result": "RESTORED"})
+            ok = run_phase("refresh")
+    except SetupError as error:
+        results.append({"path": "rollback", "result": "FAILED", "reason": str(error)})
+        ok = False
+    # 3. Verify.
+    if ok:
+        for cid, record in agents.items():
+            now = cli_snapshot(cid, env, tools)
+            target = {k: v for k, v in record["pre"].items() if k != "broken"}
+            if now != target:
+                results.append({"path": cid, "result": "FAILED", "reason": f"state after rollback {now} differs from {target}"})
+                ok = False
+    if ok:
         manifest["rolled_back"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
         save()
-    elif state_path.is_file():
-        # Keep new applies blocked until the user resolves what could not be undone.
-        unchanged = state_entry is not None and fingerprint(state_path) == state_entry.get("after")
-        state = json.loads(state_path.read_text(encoding="utf-8"))
-        state["pending_backup"] = backup_id
-        state_path.write_bytes(json.dumps(state, indent=2).encode())
-        if unchanged:
-            state_entry["after"] = fingerprint(state_path)  # our own write, not a user change
-            save()
+        if pending_path(env).is_file() and pending_path(env).read_text(encoding="utf-8").strip() == backup_id:
+            pending_path(env).unlink()
+    elif any(r["result"] in ("UNDONE", "RESTORED", "FAILED") for r in results):
+        # Partly rolled back: block new applies until this rollback is resumed and completes.
+        pending_path(env).write_text(backup_id, encoding="utf-8")
     for ref in manifest.get("references", []):
         if ref["copy"]:
             results.append({"path": ref["path"], "result": "REFERENCE", "reason": f"pre-apply copy kept at {ref['copy']}"})

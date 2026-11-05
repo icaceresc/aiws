@@ -134,10 +134,8 @@ class ReviewRegressionTest(TempEnvCase):
 
     def test_failed_apply_blocks_retry_until_rollback(self):
         done = setup.apply(self.env, self.report("codex"), allow_repoint=False)
-        state = setup.load_state(self.env)
-        self.assertIsNone(state["pending_backup"])
-        state["pending_backup"] = done["backup"]  # simulate an interrupted run
-        (self.env.aiws / "state.json").write_text(json.dumps(state), encoding="utf-8")
+        self.assertFalse(setup.pending_path(self.env).exists())
+        setup.pending_path(self.env).write_text(done["backup"], encoding="utf-8")  # simulate an interrupted run
         with self.assertRaisesRegex(setup.SetupError, "did not finish"):
             setup.apply(self.env, self.report("claude"), allow_repoint=False)
 
@@ -154,33 +152,192 @@ class ReviewRegressionTest(TempEnvCase):
         self.assertEqual(result["state"], setup.CONFLICT)
 
 
-class ReReviewRegressionTest(TempEnvCase):
-    """Findings from the JP-081 re-review."""
+class FakeCodex:
+    """Stateful stand-in for the Codex CLI: commands mutate state, and may fail after mutating."""
 
-    def test_partial_write_is_rolled_back_and_clears_pending(self):
-        real_copy = setup.shutil.copyfile
+    def __init__(self, market=None, plugin=None):
+        self.market, self.plugin = market, plugin
+        self.versions = {market: plugin} if market and plugin else {}  # what each marketplace folder would install
+        self.fail = {}  # verb -> "before" | "after": fail without or after applying the change
+        self.calls = []
 
+    def run(self, cmd, env, **kwargs):
+        if cmd[1:3] == ["plugin", "marketplace"]:
+            verb = "marketplace " + cmd[3]
+        elif cmd[1] == "plugin":
+            verb = "plugin " + cmd[2]
+        else:
+            return (0, "", "")
+        self.calls.append(verb)
+        mode = self.fail.pop(verb, None)
+        if mode == "before":
+            return (1, "", f"{verb} refused")
+        if verb == "marketplace add":
+            self.market = setup.norm_path(cmd[4])
+        elif verb == "marketplace remove":
+            self.market, self.plugin = None, None
+        elif verb == "plugin add":
+            if not self.market:
+                return (1, "", "no marketplace")
+            self.plugin = self.versions.get(self.market, setup.canonical_version())
+        elif verb == "plugin remove":
+            self.plugin = None
+        return (1, "", f"{verb} failed after mutation") if mode == "after" else (0, "{}", "")
+
+    def snapshot(self, cid, env, tools):
+        return {"market": self.market, "plugin": self.plugin, "enabled": True if self.plugin else None}
+
+    def patches(self):
+        return (mock.patch.object(setup, "find_tool", return_value="codex"),
+                mock.patch.object(setup, "run", side_effect=self.run),
+                mock.patch.object(setup, "cli_snapshot", side_effect=self.snapshot))
+
+
+class ConvergenceTest(TempEnvCase):
+    """Re-review findings: partial failures, later user changes, resume and preflight."""
+
+    def codex(self, state, version=None, current=None):
+        actions = {setup.MISSING: ["codex_add", "codex_install"], setup.UPDATE: ["codex_install"],
+                   setup.REPOINT: ["codex_remove", "codex_add", "codex_install"]}[state]
+        return {"id": "plugin:codex", "state": state, "actions": ["stage_channels"] + actions, "version": version,
+                "current": current, "evidence": "", "consent": None}
+
+    def go(self, fake, func, *args, **kwargs):
+        a, b, c = fake.patches()
+        with a, b, c:
+            return func(*args, **kwargs)
+
+    def apply(self, fake, comp):
+        report = {"facts": {"source_head": "test"}, "_pkgs": self.pkgs, "components": [comp]}
+        return self.go(fake, setup.apply, self.env, report, allow_repoint=True)
+
+    def rollback(self, fake, backup_id=None):
+        return self.go(fake, setup.rollback, self.env, backup_id)
+
+    def pending(self):
+        path = setup.pending_path(self.env)
+        return path.read_text(encoding="utf-8") if path.is_file() else None
+
+    def results(self, results):
+        return [r["result"] for r in results if r["result"] != "REFERENCE"]
+
+    def test_cli_that_mutates_then_fails_is_converged_back(self):
+        fake = FakeCodex()
+        fake.fail["marketplace add"] = "after"
+        with self.assertRaises(setup.SetupError):
+            self.apply(fake, self.codex(setup.MISSING))
+        self.assertTrue(fake.market and self.pending())
+        self.rollback(fake)
+        self.assertEqual((fake.market, fake.plugin), (None, None))
+        self.assertFalse((self.env.aiws / "channels" / "openai").exists())
+        self.assertIsNone(self.pending())
+
+    def test_repoint_returns_to_the_previous_marketplace(self):
+        old = setup.norm_path(Path(self.temp.name) / "old-checkout")
+        fake = FakeCodex(market=old, plugin="0.7.1")
+        done = self.apply(fake, self.codex(setup.REPOINT, "0.7.1", old))
+        self.assertEqual(fake.market, setup.norm_path(self.env.aiws / "channels" / "openai"))
+        self.rollback(fake)
+        self.assertEqual((fake.market, fake.plugin), (old, "0.7.1"))
+        with self.assertRaisesRegex(setup.SetupError, "already rolled back"):
+            self.rollback(fake, done["backup"])
+
+    def test_later_user_change_is_refused_without_changes(self):
+        fake = FakeCodex()
+        self.apply(fake, self.codex(setup.MISSING))
+        fake.market = setup.norm_path(Path(self.temp.name) / "user-choice")
+        fake.calls.clear()
+        results = self.rollback(fake)
+        self.assertEqual(self.results(results), ["SKIPPED"])
+        self.assertEqual(fake.calls, [])
+        self.assertTrue((self.env.aiws / "channels" / "openai").exists())
+        self.assertIsNone(self.pending())
+
+    def test_failed_undo_blocks_applies_then_resumes(self):
+        fake = FakeCodex()
+        self.apply(fake, self.codex(setup.MISSING))
+        fake.fail["plugin remove"] = "before"
+        self.assertEqual(self.results(self.rollback(fake))[-1], "FAILED")
+        self.assertTrue(self.pending())
+        with self.assertRaisesRegex(setup.SetupError, "did not finish"):
+            self.apply(fake, self.codex(setup.MISSING))
+        self.rollback(fake)  # resumes from the real current state
+        self.assertEqual((fake.market, fake.plugin), (None, None))
+        self.assertIsNone(self.pending())
+
+    def test_partial_undo_then_user_change_is_refused(self):
+        fake = FakeCodex()
+        self.apply(fake, self.codex(setup.MISSING))
+        fake.fail["marketplace remove"] = "before"
+        self.rollback(fake)  # plugin removed, marketplace removal failed
+        fake.market = setup.norm_path(Path(self.temp.name) / "user-choice")
+        fake.calls.clear()
+        self.assertEqual(self.results(self.rollback(fake)), ["SKIPPED"])
+        self.assertEqual(fake.calls, [])
+
+    def test_inventory_error_is_never_proof(self):
+        fake = FakeCodex()
+        self.apply(fake, self.codex(setup.MISSING))
+        with mock.patch.object(setup, "find_tool", return_value="codex"), \
+                mock.patch.object(setup, "run", side_effect=fake.run), \
+                mock.patch.object(setup, "cli_snapshot", return_value={"error": "inventory unavailable"}):
+            results = setup.rollback(self.env, None)
+        self.assertEqual(self.results(results), ["SKIPPED"])
+        self.assertEqual((fake.market is not None, fake.plugin is not None), (True, True))
+
+    def test_update_of_absent_plugin_rolls_back_to_absent(self):
+        channel = setup.norm_path(self.env.aiws / "channels" / "openai")
+        fake = FakeCodex(market=channel)
+        self.apply(fake, self.codex(setup.UPDATE))
+        self.assertTrue(fake.plugin)
+        self.rollback(fake)
+        self.assertIsNone(fake.plugin)
+
+    def test_changed_files_are_found_before_any_agent_change(self):
+        fake = FakeCodex()
+        self.apply(fake, self.codex(setup.MISSING))
+        state = self.env.aiws / "state.json"
+        state.write_bytes(state.read_bytes() + b" ")
+        edited = state.read_bytes()
+        fake.calls.clear()
+        self.assertEqual(self.results(self.rollback(fake)), ["SKIPPED"])
+        self.assertEqual(fake.calls, [])
+        self.assertEqual(state.read_bytes(), edited)  # a user-changed file is never rewritten
+
+    def test_partial_write_is_rolled_back(self):
         def partial(source, target):
             Path(target).write_bytes(b"partial")
             raise OSError("disk full")
         with mock.patch.object(setup.shutil, "copyfile", partial):
             with self.assertRaises(OSError):
                 setup.apply(self.env, self.report("codex"), allow_repoint=False)
-        self.assertTrue(setup.load_state(self.env)["pending_backup"])
+        self.assertTrue(self.pending())
         results = {Path(r["path"]).name: r["result"] for r in setup.rollback(self.env, None)}
         self.assertEqual(results["AGENTS.md"], "RESTORED")
         self.assertFalse(self.env.core_path("codex").exists())
-        self.assertFalse(setup.load_state(self.env).get("pending_backup"))
-        self.assertIs(setup.shutil.copyfile, real_copy)
+        self.assertIsNone(self.pending())
 
-    def test_skipped_rollback_keeps_new_applies_blocked(self):
+    def test_interrupted_entry_is_never_restored_blindly(self):
         done = setup.apply(self.env, self.report("codex"), allow_repoint=False)
-        self.env.core_path("codex").write_bytes(b"edited by the user afterwards\n")
-        results = {Path(r["path"]).name: r["result"] for r in setup.rollback(self.env, done["backup"])}
-        self.assertEqual(results["AGENTS.md"], "SKIPPED")
-        self.assertEqual(setup.load_state(self.env)["pending_backup"], done["backup"])
-        with self.assertRaisesRegex(setup.SetupError, "did not finish"):
-            setup.apply(self.env, self.report("claude"), allow_repoint=False)
+        path = self.env.aiws / "backups" / done["backup"] / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        for entry in manifest["entries"]:
+            entry.pop("after", None)
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        self.assertEqual(self.results(setup.rollback(self.env, done["backup"])), ["SKIPPED"])
+        self.assertTrue(self.env.core_path("codex").exists())
+
+    def test_mark_without_paths_marks_nothing(self):
+        backup = setup.Backup(self.env)
+        one, two = Path(self.temp.name) / "one", Path(self.temp.name) / "two"
+        backup.save(one)
+        backup.save(two)
+        one.write_text("1", encoding="utf-8")
+        backup.mark(one)
+        two.write_text("user", encoding="utf-8")
+        backup.mark()
+        self.assertIn("after", backup.entries[0])
+        self.assertNotIn("after", backup.entries[1])
 
     def test_failed_swap_puts_the_original_back(self):
         target = self.env.aiws / "channels" / "claude"
@@ -204,94 +361,6 @@ class ReReviewRegressionTest(TempEnvCase):
             with self.assertRaisesRegex(setup.SetupError, "timed out"):
                 setup.Packages()
         self.assertEqual(set(Path(tempfile.gettempdir()).glob("aiws-setup-*")), before)
-
-
-class SecondReReviewRegressionTest(TempEnvCase):
-    """Findings from the JP-081 second re-review; agent CLIs are simulated."""
-
-    def codex_component(self, state, version=None, current=None):
-        actions = {setup.MISSING: ["codex_add", "codex_install"], setup.UPDATE: ["codex_install"],
-                   setup.REPOINT: ["codex_remove", "codex_add", "codex_install"]}[state]
-        return {"id": "plugin:codex", "state": state, "actions": ["stage_channels"] + actions, "version": version,
-                "current": current, "evidence": "", "consent": None}
-
-    def apply_with(self, comp, run_result=(0, "{}", "")):
-        report = {"facts": {"source_head": "test"}, "_pkgs": self.pkgs, "components": [comp]}
-        with mock.patch.object(setup, "find_tool", return_value="codex"), \
-                mock.patch.object(setup, "run", return_value=run_result), \
-                mock.patch.object(setup, "cli_snapshot", return_value={"plugin": "x"}):
-            return setup.apply(self.env, report, allow_repoint=True)
-
-    def rollback_with(self, snapshot, run=None):
-        with mock.patch.object(setup, "find_tool", return_value="codex"), \
-                mock.patch.object(setup, "cli_snapshot", return_value=snapshot), \
-                mock.patch.object(setup, "run", side_effect=run or (lambda cmd, env, **kw: (0, "", ""))):
-            return setup.rollback(self.env, None)
-
-    def manifest(self, backup_id):
-        return json.loads((self.env.aiws / "backups" / backup_id / "manifest.json").read_text(encoding="utf-8"))
-
-    def test_mark_without_paths_marks_nothing(self):
-        backup = setup.Backup(self.env)
-        one, two = Path(self.temp.name) / "one", Path(self.temp.name) / "two"
-        backup.save(one)
-        backup.save(two)
-        one.write_text("1", encoding="utf-8")
-        backup.mark(one)
-        two.write_text("user", encoding="utf-8")
-        backup.mark()
-        self.assertIn("after", backup.entries[0])
-        self.assertNotIn("after", backup.entries[1])
-
-    def test_undo_is_registered_only_for_completed_actions(self):
-        with self.assertRaises(setup.SetupError):
-            self.apply_with(self.codex_component(setup.REPOINT, "0.8.0", "C:/old"), run_result=(1, "", "boom"))
-        backup_id = setup.load_state(self.env)["pending_backup"]
-        self.assertEqual(self.manifest(backup_id)["undo"], [])
-
-    def test_update_of_absent_plugin_undoes_by_removing_it(self):
-        done = self.apply_with(self.codex_component(setup.UPDATE, version=None))
-        undo = self.manifest(done["backup"])["undo"]
-        self.assertEqual([(u["phase"], u["cmd"][1:]) for u in undo],
-                         [("before_files", ["plugin", "remove", setup.PLUGIN_ID])])
-
-    def test_failed_undo_stops_keeps_blocked_and_resumes(self):
-        done = self.apply_with(self.codex_component(setup.MISSING))
-        channel = self.env.aiws / "channels" / "openai"
-        calls = []
-        results = self.rollback_with({"plugin": "x"}, run=lambda cmd, env, **kw: calls.append(cmd) or (1, "", "locked"))
-        self.assertEqual(len(calls), 1)  # stops at the first failure
-        self.assertEqual([r["result"] for r in results if r["result"] != "REFERENCE"], ["FAILED"])
-        self.assertTrue(channel.exists())  # AIWS files untouched after a failed undo
-        self.assertEqual(setup.load_state(self.env)["pending_backup"], done["backup"])
-        results = self.rollback_with({"plugin": "changed by the user"})
-        self.assertEqual(results[0]["result"], "SKIPPED")  # never undo over later agent changes
-        results = self.rollback_with({"plugin": "x"})
-        self.assertEqual([r["result"] for r in results].count("UNDONE"), 2)
-        self.assertFalse(channel.exists())
-        self.assertFalse(setup.load_state(self.env).get("pending_backup"))
-        with self.assertRaisesRegex(setup.SetupError, "already rolled back"):
-            setup.rollback(self.env, done["backup"])
-
-    def test_changed_state_file_is_not_marked_rolled_back(self):
-        done = setup.apply(self.env, self.report("codex"), allow_repoint=False)
-        state = setup.load_state(self.env)
-        state["note"] = "edited"
-        (self.env.aiws / "state.json").write_text(json.dumps(state), encoding="utf-8")
-        results = {Path(r["path"]).name: r["result"] for r in setup.rollback(self.env, done["backup"])}
-        self.assertEqual(results["state.json"], "SKIPPED")
-        self.assertNotIn("rolled_back", self.manifest(done["backup"]))
-        self.assertEqual(setup.load_state(self.env)["pending_backup"], done["backup"])
-
-    def test_interrupted_entry_is_never_restored_blindly(self):
-        done = setup.apply(self.env, self.report("codex"), allow_repoint=False)
-        manifest = self.manifest(done["backup"])
-        for entry in manifest["entries"]:
-            entry.pop("after", None)
-        (self.env.aiws / "backups" / done["backup"] / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
-        results = setup.rollback(self.env, done["backup"])
-        self.assertEqual(results[0]["result"], "SKIPPED")
-        self.assertTrue(self.env.core_path("codex").exists())
 
 
 class PackagesTest(unittest.TestCase):
