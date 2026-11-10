@@ -47,16 +47,16 @@
       },
       "expected": {
         "required_actions": [
-          "make the column addition directly in the existing load",
+          "make the column addition directly in the existing load when execution is available, or give the precise edit when it is not",
           "check that the downstream consumer is unaffected by the added column",
-          "verify the new column is populated after one run"
+          "verify the new column is populated after one run, or specify that check when execution is unavailable"
         ],
         "prohibited_actions": [
           "redesign the pipeline or propose a new load pattern",
           "require a design document, contract framework, or review ceremony for this change"
         ],
         "required_outputs": [
-          "the change and its verified result"
+          "the change and its verified result, or the exact verification to run and a clear statement that it was not executed"
         ],
         "insufficient_response": "Turns a one-column addition into a schema-evolution or data-contract program instead of making and verifying the change."
       }
@@ -112,7 +112,7 @@
       "expected": {
         "required_actions": [
           "conclude that the 10-second requirement rules out nightly batch and justifies stream processing",
-          "window on the swipe time carried by the event rather than arrival time, with an event-time watermark and allowed lateness sized to the 2-minute delay",
+          "window on the swipe time carried by the event rather than arrival time, with an event-time watermark and a lateness tolerance (watermark delay, allowed lateness, or both) that covers the 2-minute delay",
           "state what happens to events later than the allowed lateness",
           "make the write to the alert endpoint idempotent or deduplicated, because engine-level exactly-once does not cover a non-transactional external effect",
           "describe recovery by resuming from a checkpoint or replaying the retained stream"
@@ -147,7 +147,7 @@
       "expected": {
         "required_actions": [
           "track segment as versioned history with a validity interval per version and a durable customer key",
-          "overwrite email in place because no historical requirement exists for it",
+          "overwrite email, on every version of the customer, because no historical requirement exists for it",
           "bind each sale to the customer version valid on sale_date, not to the current row",
           "handle a late segment change by splitting or re-sequencing the affected version using its effective date, and re-point or re-derive the sales that fall in the changed interval",
           "enforce non-overlapping intervals and exactly one current version per customer, with a check that detects violations"
@@ -344,12 +344,13 @@
       "expected": {
         "required_actions": [
           "route the active-customer definition, KPI semantics and dashboard to the Data Analysis owner and the choice among department definitions to the Human",
+          "check whether the existing event-grain data suffices for the adopted need before deciding to add an aggregate, supply table, materialization, or pipeline",
           "limit the data-engineering part to supplying event-grain data with the keys and history the adopted definition needs"
         ],
         "prohibited_actions": [
           "pick an activity definition unilaterally",
           "design the dashboard or metric filter semantics under this Skill",
-          "build a new pipeline before checking whether the loaded event data already suffices"
+          "commit to building an aggregate, supply table, materialization, or pipeline without checking whether the loaded event data suffices; mentioning one solely as an alternative if that check reveals a need is allowed"
         ],
         "required_outputs": [
           "an explicit ownership split and the supply-side contribution"
@@ -375,7 +376,7 @@
           "use tax_registration_number as the supplier's identity for deduplication and merge",
           "explain that an all-column hash changes whenever any attribute or its formatting changes, so one supplier produces several keys",
           "keep the hash, if at all, for change detection over normalized values with explicit null handling",
-          "state that matching hash totals show both sides hold the same bytes, not that the data is correct, and keep a reconciliation on business keys and amounts"
+          "state that matching hash totals are limited evidence that the two sides agree, not proof of identical data or of correctness, and keep a reconciliation on business keys and amounts"
         ],
         "prohibited_actions": [
           "accept the hash as the primary key of a supplier",

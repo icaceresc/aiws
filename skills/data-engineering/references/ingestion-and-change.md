@@ -24,7 +24,7 @@ A scheduled full or incremental batch is a legitimate final answer whenever it s
 
 ## Full versus incremental
 
-Choose a **full load** when the source fits its window or exposes no reliable change signal; it captures deletes and corrections by construction and has no cursor to corrupt. Choose **incremental** only when measured full-load cost is unacceptable *and* a reliable change signal exists. Keep a full-refresh path either way, and publish atomically (see [pipeline reliability](pipeline-reliability.md)).
+Choose a **full load** when a complete, authoritative snapshot is available and extraction satisfies the window, source-load and freshness requirements; replacing the target or reconciling it against that snapshot carries deletes and corrections without a cursor. Choose **incremental** when a named requirement makes a full refresh insufficient (cost, freshness, extraction window, source load, or growth) *and* a reliable change signal exists. If neither approach meets the requirements with the available source, state the limitation and escalate. Keep a full-refresh path where feasible, and publish atomically (see [pipeline reliability](pipeline-reliability.md)).
 
 ## Change-capture mechanisms
 
@@ -62,11 +62,11 @@ These are not interchangeable. A high-water mark records load progress and says 
 
 **Event time** is when something happened at its origin; **processing time** is the clock of the machine running an operation; **ingestion time** (a general term here) is when the pipeline first received the record. Choose event time when results must be reproducible on replay and correct under out-of-order arrival, at the cost of waiting; processing time is fastest but not deterministic. Land both event time and load time: one for business partitioning, the other for downstream cursors and freshness.
 
-Late and out-of-order records are normal: set tolerated lateness from an observed distribution and decide what happens beyond it. In Flink, allowed lateness defaults to zero and elements behind the watermark are dropped unless sent to a side output; a late element inside the allowance can fire the window again, so consumers must upsert or deduplicate. The batch equivalent is reprocessing recent partitions. Count what is dropped. Deduplicate on a business or event key plus a version or sequence, never on arrival order.
+Late and out-of-order records are normal: set tolerated lateness from an observed distribution and decide what happens beyond it. In Flink, an element is dropped by default once the watermark has passed the end of its window plus the allowed lateness (zero by default), unless it is routed to a side output; a late element inside the allowance can fire the window again, depending on the trigger, so consumers must upsert or deduplicate. The batch equivalent is reprocessing recent partitions. Count what is dropped. Deduplicate on a business or event key plus a version or sequence, never on arrival order.
 
 ## Deletes, tombstones, corrections
 
-Decide what a source delete means in the sink: physical removal, a soft-delete flag, or a closed history row (see [dimensional modeling and history](dimensional-modeling-and-history.md)). In Debezium, a delete event carries the prior row and a null after-state, followed by a tombstone (same key, null value) that lets Kafka log compaction remove the key; a primary-key change arrives as a delete plus a create. Handle these deliberately, not as malformed records. When a source restates old records, require change events or re-read the affected range; an append-only sink needs a compensating record or a partition rewrite.
+Decide what a source delete means in the sink: physical removal, a soft-delete flag, or a closed history row (see [dimensional modeling and history](dimensional-modeling-and-history.md)). In Debezium, a delete event carries the prior row, as far as the table's replica identity provides it, and a null after-state; by default a tombstone (same key, null value) follows so that Kafka log compaction can remove the key; a primary-key change arrives as a delete plus a create. Handle these deliberately, not as malformed records. When a source restates old records, require change events or re-read the affected range; an append-only sink needs a compensating record or a partition rewrite.
 
 ## Backfill, replay, historical reconstruction
 

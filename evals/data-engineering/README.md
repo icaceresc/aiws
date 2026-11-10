@@ -25,6 +25,17 @@ case-specific decision is graded by `insufficient_response`, not by its keywords
 model and settings actually observed, the sample size, and who graded; one sample per case is an
 observation, not a rate.
 
+## Observed behavior and accepted limit
+
+Two fresh-session runs of 12 synthetic cases were independently graded against the fixture:
+OpenCode 2 (Kimi K2.7 Code) had 2 PASS, 9 PARTIAL and 1 FAIL; Antigravity (Gemini 4 Argon High)
+had 6 PASS, 5 PARTIAL and 1 FAIL. Both failed the existing-data reuse case. After a targeted
+clarification to the Skill and rubric, one fresh response per agent was evaluated on that case:
+Antigravity passed, while OpenCode 2 proposed metric definitions, a dashboard and new supply
+structures without first checking whether the existing data sufficed. The Human explicitly
+accepted this material residual risk for 0.8.2. These observations are not a global behavioral
+PASS, a model ranking or a guarantee for future runs.
+
 ## Structural check
 
 `validate.py` performs deterministic checks only: Skill frontmatter, sections and links, retained

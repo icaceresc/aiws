@@ -6,13 +6,13 @@ Consult when designing or changing fact and dimension tables, choosing keys, or 
 
 This reference owns the structure that supplies data (grain, keys, history); defining business metrics, filter semantics and interpretation belongs to the Data Analysis Skill, and reconstructing the meaning of unknown source columns belongs to the Semantic Data Dictionary Skill.
 
-The business's historical requirement determines the history strategy, not the agent's technical preference. Overwriting (Type 1) is correct when consumers need only current values or an error is being fixed. Versioning (Type 2) is correct when reports must reproduce an attribute as it was at the time of the fact. Ask for or find evidence of the requirement per attribute; do not default to Type 2 everywhere, nor to Type 1 because it is easier. Without evidence, state the assumption and its reversal cost: overwritten history cannot be rebuilt unless the source or raw landing data retains it.
+Business history requirements determine the strategy. Overwrite (Type 1) for current values or error correction; version (Type 2) when reports need the attribute as of the fact. Establish the requirement per attribute; do not default to either type. Without evidence, state the assumption and reversal cost: overwritten history cannot be rebuilt unless retained upstream.
 
 A dimensional model is itself optional; a small pipeline may need only one clean table at a declared grain.
 
 ## Grain, facts and dimensions
 
-Declare the grain, what exactly one row represents ("one row per order line", "one row per account per day"), before choosing any dimension or fact. Every dimension and measure must be true at that grain; a candidate that is not belongs in another table. Keep one grain per fact table: mixing header and line amounts, or daily and monthly rows, makes sums double-count. Prefer the atomic grain the process captures; summaries derive from detail, never the reverse.
+Declare what one row represents ("one row per order line", "one row per account per day") before choosing dimensions or facts. Every dimension and measure must fit that grain. Keep one grain per fact table: mixing header and line amounts, or daily and monthly rows, causes double-counting. Prefer atomic grain; derive summaries from detail.
 
 Facts are the measurements of a process event; dimensions are the context used to filter and group them. Verify the grain with a uniqueness check on its defining columns, and reconcile row counts before and after every join.
 
@@ -20,7 +20,7 @@ Facts are the measurements of a process event; dimensions are the context used t
 
 - **Natural (business) key:** assigned by the source; it can be reused, reformatted, or collide across sources. Verify uniqueness and stability per source.
 - **Durable key:** one warehouse-assigned identifier per real-world entity, unchanged when source keys or attributes change.
-- **Surrogate key:** meaningless warehouse-assigned primary key of a dimension row, one per version when history is kept. Verify every fact key resolves to exactly one row.
+- **Surrogate key:** meaningless warehouse-assigned primary key of a dimension row, one per version when history is kept.
 
 Add surrogate and durable keys when the dimension keeps versions, integrates several sources, or has an unstable natural key; a stable single-source natural key can serve a small current-only dimension.
 
@@ -67,11 +67,12 @@ Types 3 to 7 add load logic and consumer confusion; adopt one only for a stated 
 ## Type 2 mechanics
 
 - **Keys.** A new surrogate key per version; the durable key stays constant. Facts store the surrogate key of the version in effect at the event.
-- **Interval.** State one convention and apply it everywhere. This file uses half-open `[valid_from, valid_to)`: each version's `valid_to` equals its successor's `valid_from`, so adjacent versions meet without gap or overlap at any time precision; closed intervals ("ends the day before") break when dates become timestamps. Implementations differ on the open end (null or a far-future sentinel); pick one. Prefer the source's effective time; if only load time exists, label the history "as observed".
-- **Current marker.** Exactly one current version per durable key; set the flag and the open end in the same statement.
+- **Interval.** State one convention and apply it everywhere. This file uses half-open `[valid_from, valid_to)`: each version's `valid_to` equals its successor's `valid_from`, so adjacent versions meet without gap or overlap at any time precision; closed intervals ("ends the day before") break when dates become timestamps. Implementations differ on the open end (null or a far-future sentinel); pick one and make every comparison handle it. Prefer the source's effective time; if only load time exists, label the history "as observed".
+- **Current marker.** At most one current version per durable key; set the flag and the open end in the same statement.
+- **Deletes.** Decide what a source delete does: close the last version with no successor, so the entity has no current row and a later reinstatement opens a new version after a legitimate gap, or keep a current row flagged inactive.
 - **Out-of-order changes.** A change effective inside an existing version must split it: close that version at the change time and end the new one at the next version's start. Appending it as the newest version corrupts history. Re-point facts in the affected window.
-- **Corrections versus changes.** A wrong value is fixed by overwriting the affected versions; a genuine change adds a version. Sources rarely distinguish them; get the rule from the business. Keeping what was reported before a fix needs a second, recorded-at time axis; add it only when audit requires it.
-- **Checks after every load.** One current row per durable key; `valid_from < valid_to`; each `valid_to` equals the next `valid_from` per durable key (no overlap, no gap); every fact key resolves, with its event time inside that version's interval.
+- **Corrections versus changes.** A wrong value is fixed by overwriting the affected versions; a genuine change adds a version. When an overwrite-only attribute must show its corrected value in all history, update every version of the durable key. Sources rarely distinguish them; get the rule from the business. Keeping what was reported before a fix needs a second, recorded-at time axis; add it only when audit requires it.
+- **Checks after every load.** Per durable key: at most one current row, and exactly one while the entity exists; `valid_from < valid_to` on closed versions; no two intervals overlap; each closed `valid_to` equals the next `valid_from`, except across a recorded delete. Every fact key resolves, with its event time inside that version's interval.
 
 dbt snapshots are one implementation example: each run compares the source's current state with the stored one and maintains validity columns. So values overwritten between runs are never captured, validity may reflect run time rather than change time, and the history cannot be rebuilt from the source later. When every change matters, capture change events instead (see [ingestion and change](ingestion-and-change.md)).
 

@@ -6,11 +6,11 @@ Consult when making pipelines re-runnable, safely published, observable, and rec
 
 A reliable pipeline produces the same published state for the same logical input. That requires deterministic logic and idempotent effects.
 
-**Determinism.** Treat the transformation as a pure function: its output depends only on declared inputs and a logical time or partition, not on wall-clock time, hidden mutable state, or whatever data is "latest". Using `now()` or unbounded "latest" queries makes re-runs and backfills unreliable. Airflow passes each run a `logical date` and a `data interval`; use those to bound source queries and name partitions. Bind computation to a logical interval, not to the moment it executes.
+**Determinism.** Treat the transformation as a pure function: its output depends only on declared inputs and a logical time or partition, not on wall-clock time, hidden mutable state, or whatever data is "latest". Using `now()` or unbounded "latest" queries makes re-runs and backfills unreliable. Airflow, for example, gives scheduled runs a `logical date` and a `data interval`; use them to bound source queries and name partitions when the schedule supplies suitable values, and pass the interval as an explicit parameter otherwise (manual or event-triggered runs). Bind computation to a logical interval, not to the moment it executes.
 
 **Idempotence of processing.** A re-run must not double-count. Prefer `MERGE`/`UPSERT` on a business key, partition overwrite, or idempotent insert-overwrite over append. A keyed table can merge; an object-store partition can be replaced; a stream sink needs a keyed, idempotent write. Verify by re-running a completed interval and confirming that counts, totals, and key sets do not change.
 
-**Idempotence of external effects.** Notifications, API calls, file drops, and downstream triggers are part of the run. A retried task must not mislead operators or duplicate charges. Make external effects idempotent by run ID, or move them to a final step that runs only after publication succeeds.
+**Idempotence of external effects.** Notifications, API calls, file drops, and downstream triggers are part of the run. A retried task must not mislead operators or duplicate charges. Give each effect an idempotency key (run and interval, or a business key) that the receiver deduplicates. An outbox recorded atomically with the data makes intended delivery recoverable, but its delivery can still repeat and needs receiver deduplication. Placing the effect after publication narrows the window but does not close it: a crash after the call and before the task records success repeats the call on retry. Where the receiver cannot deduplicate, say so and keep a reconciliation or compensation path.
 
 ## Orchestration versus transformation logic
 
@@ -76,7 +76,7 @@ Before declaring DONE, confirm the logical interval produced the expected volume
 
 Two rules are explicit:
 
-- **A hash is not identity and not proof of correctness.** A row hash or checksum detects that the hashed bytes changed or match; it does not define a business entity, is sensitive to normalization, column order, and null handling, can collide, and does not prove the source was right.
+- **A hash is not identity and not proof of correctness.** Different hashes show different hashed inputs; matching hashes provide limited evidence of agreement, not proof of identical bytes. A hash does not define a business entity, is sensitive to normalization, column order, and null handling, can collide, and does not prove the source was right. Reconcile business keys and relevant amounts independently.
 - **A clean exit is not success.** A task finishing without error proves only that it finished. Success requires evidence about the data.
 
 ## Sources

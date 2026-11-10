@@ -5,7 +5,7 @@ description: Design, build, maintain, and verify reliable data pipelines and sup
 
 # Data Engineering
 
-Deliver data that is correct, carries the history the business needs, arrives when it is needed, and can be re-run and recovered, at a reasonable cost. Choose the simplest reliable data architecture that satisfies the actual requirements; make it correct, recoverable, and observable before making it complex. The outcome is trustworthy data in use, not a platform.
+Deliver correct, timely, recoverable data with the required history at a reasonable cost. Choose the simplest reliable data architecture that meets the requirements; make it correct, recoverable, and observable before making it complex.
 
 ## Ownership and routing
 
@@ -21,7 +21,7 @@ Remain stack-neutral: every engine, orchestrator, or format named in this Skill 
 
 ## Workflow
 
-Scale the work to the risk. Resolve a trivial, reversible change with a clear requirement directly and verify its result; do not open a design exercise for it. Apply the steps below when a choice can materially change data, history, integrity, or availability, and skip any step that cannot change the outcome.
+Scale work to risk. Resolve a trivial, reversible change directly and verify it. Apply these steps when a choice can materially change data, history, integrity, or availability; skip steps that cannot change the outcome.
 
 1. **Requirement before architecture.** Establish the consumer and use, required freshness, volume and growth, history requirement, tolerance for loss or duplication, and recovery expectation. A named technology is not a requirement.
 2. **Inspect what exists.** Check what the source really exposes (keys, change timestamps, deletes, logs), the pipelines, scheduler, storage, and conventions already in use, and the access actually granted.
@@ -33,14 +33,15 @@ Scale the work to the risk. Resolve a trivial, reversible change with a clear re
 
 ## Minimal decision rules
 
-- **Reuse before rebuild.** An adequate existing source, pipeline, or tool wins over a new one.
+- **Reuse before rebuild.** Check whether existing data meets the need before proposing an aggregate, supply table, or materialization; build only for a demonstrated gap. Reuse adequate pipelines and tools.
 - **Complexity by demonstrated need.** Prefer scheduled batch, full refresh, and a single stage while they meet the requirement. Move to incremental, change capture, streaming, or more layers when a named requirement fails without them; then adopt them fully instead of refusing.
 - **Verify the risks that can materially change data, history, integrity, or availability**, not everything.
 - **Grain before tables; identity before merge; time semantics before incrementality.**
 - **The business's history requirement selects the history strategy**, not technical preference.
 - **Every load answers three questions:** what happens when it runs twice, when it fails halfway, and when records arrive late, duplicated, changed, or deleted.
 - **Measure before optimizing.** No index, partition, or layer by reflex.
-- **A clean exit is not correctness; a hash is not identity.** A hash detects a difference in bytes; it neither defines a business entity nor proves the data is right.
+- **A clean exit is not correctness; a hash is not identity.** Matching hashes do not prove identical bytes or correct data; reconcile business keys and relevant amounts independently.
+- **External effects need receiver cooperation.** A checkpoint or successful publication alone cannot prevent repeated HTTP calls; require receiver deduplication or disclose the limitation and reconcile or compensate.
 - **Authorized access, minimum data.** Use the granted path and only the data the purpose needs; an access limit is escalated, never bypassed.
 
 ## References

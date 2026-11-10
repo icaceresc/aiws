@@ -73,7 +73,7 @@ Keep atomic detail when materializing; metric definitions and filter semantics b
 
 ## Multi-layer (medallion) architecture is optional
 
-The **medallion architecture** (bronze/silver/gold, a lakehouse vendor pattern popularized by Databricks; generically raw/cleaned/curated zones) is optional, not a requirement, as Databricks' documentation states. Each persisted layer adds storage, I/O, latency, and failure points, and must solve a named problem:
+The **medallion architecture** (bronze/silver/gold, a lakehouse vendor pattern popularized by Databricks; generically raw/cleaned/curated zones) is treated here as optional, whatever a platform recommends. Each persisted layer adds storage, I/O, latency, and failure points, and must solve a named problem:
 
 - **Raw (bronze)**: sources cannot be re-read on demand, emit transient events/files, or need an immutable replay/audit archive (see [ingestion and change](ingestion-and-change.md)).
 - **Cleaned (silver)**: multiple consumers share deduplicated, validated, key-checked, or conformed atomic entities.
