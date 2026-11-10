@@ -71,6 +71,7 @@ local review. The setup engine recognizes earlier AIWS Worker Core versions from
 | Semantic data dictionaries | [Semantic Data Dictionary Skill](skills/semantic-data-dictionary/SKILL.md) |
 | Presentations | [Presentation Design Skill](skills/presentation-design/SKILL.md) |
 | Descriptive analytics and BI | [Data Analysis Skill](skills/data-analysis/SKILL.md) |
+| Data pipelines, modeling and reliability | [Data Engineering Skill](skills/data-engineering/SKILL.md) |
 
 Each Skill owns its methodology; generated packages contain copies, not new owners.
 The optional [Environment Adapter](worker/environment_adapter.example.md) owns

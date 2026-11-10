@@ -24,7 +24,7 @@ REPO = Path(__file__).resolve().parents[2]
 CANONICAL_CORE = REPO / "worker" / "worker_core.md"
 FINGERPRINTS = REPO / "worker" / "core_fingerprints.json"
 SKILLS = ("ai-work-system-orchestrator", "model-development", "semantic-data-dictionary",
-          "presentation-design", "data-analysis")
+          "presentation-design", "data-analysis", "data-engineering")
 MARKETPLACE = "aiws-local"
 PLUGIN = "ai-work-system"
 PLUGIN_ID = f"{PLUGIN}@{MARKETPLACE}"
@@ -392,7 +392,7 @@ def detect_opencode_skills(env: Env, tools: dict, pkgs: Packages, state: dict) -
     if foreign:
         return component(cid, CONFLICT, f"existing non-AIWS-managed Skills preserved: {foreign}", path=str(root))
     if not differing:
-        return component(cid, PASS, "five global Skills equal the package", path=str(root))
+        return component(cid, PASS, "global Skills equal the package", path=str(root))
     return component(cid, MISSING if len(differing) == len(SKILLS) else UPDATE, f"to write: {differing}",
                      ["opencode_skills"], path=str(root))
 
@@ -992,7 +992,7 @@ def markdown(report: dict, extra: dict) -> str:
                       + ". Restart agent sessions after rollback."]
     if extra.get("live"):
         lines += ["", "| Live check | Result | Evidence |", "|---|---|---|"]
-        lines += [f"| {p['agent']} | {p['result']} | core quoted: {p.get('core_quoted')}; skills: {len(p.get('skills_seen', []))}/5 |"
+        lines += [f"| {p['agent']} | {p['result']} | core quoted: {p.get('core_quoted')}; skills: {len(p.get('skills_seen', []))}/{len(SKILLS)} |"
                   for p in extra["live"]]
     attention = [c for c in report["components"] if c["state"] in {CONFLICT, UNKNOWN, MANUAL, REPOINT}]
     if attention:

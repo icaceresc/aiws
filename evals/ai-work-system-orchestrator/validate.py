@@ -137,6 +137,8 @@ REQUIRED_TRACEABILITY_TERMS = (
     "canonical specialized Presentation Design owner",
     "skills/data-analysis/",
     "canonical specialized Data Analysis owner",
+    "skills/data-engineering/",
+    "canonical specialized Data Engineering owner",
     "Repository governance and integration",
     "Branch-local state and closure",
     "do not prove live agent behavior",
