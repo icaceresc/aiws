@@ -35,6 +35,8 @@ not global acceptance.
 
 Current release: **0.8.1** (Autonomous Bootstrap). Windows and Linux checkouts build
 byte-identical archives; the release assets carry the same bytes and their SHA-256.
+The source manifest targets **0.8.2**, which adds Data Engineering; its release assets
+and tag are pending the Human's release decision.
 
 **Let your agent do it** (new machine or update):
 
@@ -71,6 +73,7 @@ local review. The setup engine recognizes earlier AIWS Worker Core versions from
 | Semantic data dictionaries | [Semantic Data Dictionary Skill](skills/semantic-data-dictionary/SKILL.md) |
 | Presentations | [Presentation Design Skill](skills/presentation-design/SKILL.md) |
 | Descriptive analytics and BI | [Data Analysis Skill](skills/data-analysis/SKILL.md) |
+| Data pipelines, modeling and reliability | [Data Engineering Skill](skills/data-engineering/SKILL.md) |
 
 Each Skill owns its methodology; generated packages contain copies, not new owners.
 The optional [Environment Adapter](worker/environment_adapter.example.md) owns
@@ -103,7 +106,7 @@ verified by these checks, and an Orca Worker report does not by itself establish
 permissions. The [0.8.1 mission plan](project/plans/aiws-081-autonomous-bootstrap.md) records
 the evidence, independent reviews, recovery boundary and remaining gates.
 
-Versions follow `distribution/plugin.json` (0.6.x → 0.7.1 → 0.8.0 → 0.8.1). The historical
+Versions follow `distribution/plugin.json` (0.6.x → 0.7.1 → 0.8.0 → 0.8.1 → 0.8.2). The historical
 GitHub releases `v1.0.0` and `v1.0.1` predate that numbering and are kept unchanged;
 0.8.x is newer than both.
 

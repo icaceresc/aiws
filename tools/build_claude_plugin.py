@@ -20,6 +20,7 @@ SKILLS = (
     "semantic-data-dictionary",
     "presentation-design",
     "data-analysis",
+    "data-engineering",
 )
 
 

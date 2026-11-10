@@ -57,6 +57,7 @@ jobs:
           python -B evals/semantic-data-dictionary/validate.py
           python -B evals/presentation-design/validate.py
           python -B evals/data-analysis/validate.py
+          python -B evals/data-engineering/validate.py
 
       - name: Build distributions
         run: |

@@ -21,6 +21,7 @@ SKILL_NAMES = (
     "semantic-data-dictionary",
     "presentation-design",
     "data-analysis",
+    "data-engineering",
 )
 DIST_ROOT = ROOT / "dist" / "openai"
 PACKAGE = DIST_ROOT / "ai-work-system"
