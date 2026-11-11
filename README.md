@@ -9,6 +9,100 @@ task, checks its result and reports without accepting its own work globally.
 
 ## Start working
 
+AIWS assigns responsibilities, not mandatory layers. The **Human** authorizes the
+mission and material decisions; the **Orchestrator** matures intent, verifies evidence
+and applies applicable operational gates; the **Worker** executes a bounded task and
+reports without accepting its own work globally.
+
+### Mission flow
+
+```mermaid
+flowchart TD
+    H([Human])
+
+    subgraph OR["Orchestrator roles (combinable)"]
+        direction LR
+        SO[Strategic Orchestrator]
+        EO[Execution Orchestrator]
+    end
+
+    W[Workers]
+    R[Direct result]
+
+    H -->|authorizes mission<br/>and A3 gates| SO
+    H -.->|may initiate directly| EO
+    SO -.->|optional handoff| EO
+    EO -->|verified results| SO
+    EO -.->|evidence when direct| H
+    EO -->|delegates Job Packet| W
+    W -->|evidence| EO
+    EO -->|executes directly| R
+    R -->|verified evidence| H
+    SO -->|consolidated evidence| H
+```
+
+The two Orchestrator roles are responsibility assignments; one agent can perform both.
+The Human may initiate Execution directly when appropriate; the Orchestrator may
+execute directly or delegate, and **verified evidence** returns to the Human. Orca is an
+optional coordination runtime, not an authority.
+
+### AIWS architecture
+
+```mermaid
+flowchart TD
+    H([Human])
+
+    subgraph AIWS["AIWS Orchestration"]
+        direction TB
+        SO[Strategic Orchestrator]
+        EO[Execution Orchestrator]
+    end
+
+    W[Workers]
+
+    subgraph CS["Canonical Skills<br/>(0.8.3 candidate)"]
+        direction TB
+        MD[model-development]
+        DA[data-analysis]
+        DE[data-engineering]
+        SD[semantic-data-dictionary]
+        PD[presentation-design]
+        SE["skill-engineering<br/>(candidate)"]
+    end
+
+    subgraph DLC["DLC / Extensions<br/>(optional)"]
+        direction TB
+        X[...]
+    end
+
+    subgraph FOUNDATION["Worker Core + Environment Adapter<br/>(transversal foundation, not a mandatory phase)"]
+        direction LR
+        WC[Worker Core]
+        EA[Environment Adapter]
+    end
+
+    H -->|authorizes mission<br/>and A3 gates| AIWS
+    AIWS -->|delegates Job Packet| W
+    CS -.->|advises| AIWS
+    CS -.->|advises| W
+    DLC -.->|extends| AIWS
+    DLC -.->|extends| CS
+    W -.->|may use| DLC
+    W -.->|guided by| FOUNDATION
+    CS ~~~ FOUNDATION
+    DLC ~~~ FOUNDATION
+```
+
+- **Human** — authorizes the mission and retains material, architectural and release decisions.
+- **AIWS Orchestration (`ai-work-system-orchestrator`)** — general mission orchestration methodology; it advises the Strategic and Execution Orchestrators and does not hold autonomous authority.
+- **Canonical Skills** — domain methodology consulted by Orchestrators and Workers; they advise, they do not hold authority.
+- **`skill-engineering`** — proposed canonical Skill in the **0.8.3** candidate; it is not part of the published **0.8.2** release.
+- **DLC / Extensions** — optional future additions; they can extend the methodology without changing the core.
+- **Workers** — execute bounded tasks and report evidence.
+- **Worker Core + Environment Adapter** — portable Worker behavior and optional local routing. They are a transversal foundation, not a mandatory phase of every mission.
+
+### Direct work or Orca
+
 **Directly:** install an Orchestrator distribution, describe your objective and
 constraints, and agree on the result and decision gates. The Orchestrator can resolve
 small work directly or delegate a bounded Job Packet (a self-contained task brief). A compatible agent with Worker
@@ -17,30 +111,31 @@ specialist Skills when their methodology is relevant.
 
 **With several agents:** Orca is the recommended coordination environment. The
 Human may use ChatGPT as Strategic Orchestrator, then start a Codex or Claude Code
-Executor Orchestrator in Orca. That agent coordinates managed Workers and returns
+Execution Orchestrator in Orca. That agent coordinates managed Workers and returns
 verified evidence for Human decisions. Orca is the coordination runtime, not an agent;
 the portable CORE also works without Orca. See the [Orca workflow](deployment/orca/README.md).
 
-```text
-Human → Strategic Orchestrator → Executor Orchestrator in Orca
-      → managed Workers → verified evidence → Human
-```
+### A brief example
 
-These roles are assignments of responsibilities, not mandatory layers: one
-Orchestrator can perform both coordination roles when appropriate. The Human retains
-architecture, scope, risk and release decisions; a successful Worker report is evidence,
-not global acceptance.
+A Human asks the Orchestrator to add a data-quality check to a pipeline. The
+Orchestrator defines the outcome, acceptance test and Human gates, then either edits
+one file directly or hands a bounded Job Packet to a Worker. The Worker edits the file,
+runs the test, and reports the result and any side effects. The Orchestrator verifies
+the change and returns evidence; the Human decides on material acceptance. For a
+one-line fix, the same agent may do all three steps directly.
+
+A successful Worker report is evidence, not global acceptance.
 
 ## Install and update
 
-Current release: **0.8.1** (Autonomous Bootstrap). Windows and Linux checkouts build
-byte-identical archives; the release assets carry the same bytes and their SHA-256.
-The source manifest targets **0.8.2**, which adds Data Engineering; its release assets
-and tag are pending the Human's release decision.
+This checkout tracks an unapproved **0.8.3** candidate that includes the proposed
+`skill-engineering` Skill. The latest published release is **0.8.2**. The 0.8.3
+candidate has not been approved or published; cross-platform archive parity for
+this candidate has not been verified.
 
 **Let your agent do it** (new machine or update):
 
-1. Clone the release: `git clone --branch v0.8.1 https://github.com/icaceresc/ai-work-system.git`
+1. Clone the release: `git clone --branch v0.8.2 https://github.com/icaceresc/ai-work-system.git`
    (Git, Python 3.9+ and access to this private repository are required).
 2. Sign in to your agents (Codex, Claude Code, Antigravity, OpenCode) as you normally do.
 3. Open one of them in the cloned folder and say "Install A.I.W.S.".
@@ -74,6 +169,7 @@ local review. The setup engine recognizes earlier AIWS Worker Core versions from
 | Presentations | [Presentation Design Skill](skills/presentation-design/SKILL.md) |
 | Descriptive analytics and BI | [Data Analysis Skill](skills/data-analysis/SKILL.md) |
 | Data pipelines, modeling and reliability | [Data Engineering Skill](skills/data-engineering/SKILL.md) |
+| Skill engineering (candidate) | [Skill Engineering Skill](skills/skill-engineering/SKILL.md) |
 
 Each Skill owns its methodology; generated packages contain copies, not new owners.
 The optional [Environment Adapter](worker/environment_adapter.example.md) owns
@@ -100,14 +196,16 @@ ruled out. Historical Legacy files remain in Git at `b2655aa`; retrieve one with
 
 The release packages have structural and parity checks. On the creator's Windows
 workstation, fresh headless sessions of Codex, Claude Code, Antigravity and OpenCode 2
-loaded the Worker Core and all five Skills after a bootstrap install, and each of the four
-agents ran a real task as an Orca-managed Worker. A fresh ChatGPT conversation load is not
-verified by these checks, and an Orca Worker report does not by itself establish effective
-permissions. The [0.8.1 mission plan](project/plans/aiws-081-autonomous-bootstrap.md) records
+loaded the Worker Core and the five Skills available in **0.8.1** after a bootstrap install,
+and each of the four agents ran a real task as an Orca-managed Worker. **0.8.2** added
+Data Engineering as a canonical Skill. The **0.8.3** candidate keeps `skill-engineering`
+under evaluation; it is not approved and is not part of the stable **0.8.2** release.
+A fresh ChatGPT conversation load is not verified by these checks, and an Orca Worker
+report does not by itself establish effective permissions. The [0.8.1 mission plan](project/plans/aiws-081-autonomous-bootstrap.md) records
 the evidence, independent reviews, recovery boundary and remaining gates.
 
-Versions follow `distribution/plugin.json` (0.6.x → 0.7.1 → 0.8.0 → 0.8.1 → 0.8.2). The historical
-GitHub releases `v1.0.0` and `v1.0.1` predate that numbering and are kept unchanged;
-0.8.x is newer than both.
+Approved versions are 0.6.x → 0.7.1 → 0.8.0 → 0.8.1 → 0.8.2; **0.8.3** is not
+approved. The historical GitHub releases `v1.0.0` and `v1.0.1` predate that numbering
+and are kept unchanged; 0.8.x is newer than both.
 
 [MIT License](LICENSE)

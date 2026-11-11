@@ -11,10 +11,11 @@ python -B tools/build_antigravity_distribution.py
 python -B tools/test_antigravity_distribution.py
 ```
 
-The archive `dist/antigravity/ai-work-system.zip` contains only the six canonical
+The archive `dist/antigravity/ai-work-system.zip` contains only the seven canonical
 Skill directories (`ai-work-system-orchestrator`, `model-development`,
-`semantic-data-dictionary`, `presentation-design`, `data-analysis`, `data-engineering`) and their
-`SKILL.md` and `references/*.md` files (24 canonical files) under `.agents/skills/`.
+`semantic-data-dictionary`, `presentation-design`, `data-analysis`, `data-engineering`,
+`skill-engineering`) and their
+`SKILL.md` and `references/*.md` files (27 canonical files) under `.agents/skills/`.
 It includes no plugin manifest, executable code, hooks, MCP servers, Worker Core or
 credentials. The builder refuses to overwrite an existing archive or follow redirected
 paths; review and remove any prior `dist/antigravity/ai-work-system.zip` before
@@ -24,15 +25,15 @@ rebuilding. Verified locally with Python `3.9.13` (repository CI uses Python `3.
 
 Inspect the archive and the target project's `.agents/skills/` (plus any `.agent/`,
 `_agents/`, `_agent/`, `skills.json`, or global `~/.gemini/config/`) before extracting.
-If any of the six Skill IDs already exists, resolve ownership and precedence first;
+If any of the seven Skill IDs already exists, resolve ownership and precedence first;
 never overwrite unknown content. Extract the archive at the target project root and
 start a fresh Antigravity session. Antigravity applies progressive disclosure: only
 frontmatter `name` and `description` load initially, while `SKILL.md` and
 `references/*.md` are read on demand.
 
 To update, compare each existing project `.agents/skills/<id>/` directory against the
-previously verified package, preserve local changes, and replace only the six AIWS
-Skill directories. To uninstall, remove only those six directories after checking for
+previously verified package, preserve local changes, and replace only the seven AIWS
+Skill directories. To uninstall, remove only those seven directories after checking for
 local edits; leave other `.agents/` files and global configuration untouched.
 
 ## Canonical Worker Core
