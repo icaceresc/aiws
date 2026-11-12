@@ -1,52 +1,12 @@
-<p align="center"><img src="assets/banner.png" alt="A.I.W.S. — Orchestrator and Workers" width="100%"></p>
+<p align="center"><img src="assets/banner.png" alt="A.I.W.S. — Orchestrator and Workers" width="480"></p>
 
 # A.I.W.S.
 
 AI Work System turns a Human's intent into bounded, verifiable technical work.
-The Human makes material decisions. An **Orchestrator** clarifies the objective,
-coordinates work and verifies evidence. A **Worker** performs an assigned technical
-task, checks its result and reports without accepting its own work globally.
+The Human makes material decisions; Orchestrators coordinate and verify, and Workers
+execute and report evidence.
 
-## Start working
-
-AIWS assigns responsibilities, not mandatory layers. The **Human** authorizes the
-mission and material decisions; the **Orchestrator** matures intent, verifies evidence
-and applies applicable operational gates; the **Worker** executes a bounded task and
-reports without accepting its own work globally.
-
-### Mission flow
-
-```mermaid
-flowchart TD
-    H([Human])
-
-    subgraph OR["Orchestrator roles (combinable)"]
-        direction LR
-        SO[Strategic Orchestrator]
-        EO[Execution Orchestrator]
-    end
-
-    W[Workers]
-    R[Direct result]
-
-    H -->|authorizes mission<br/>and A3 gates| SO
-    H -.->|may initiate directly| EO
-    SO -.->|optional handoff| EO
-    EO -->|verified results| SO
-    EO -.->|evidence when direct| H
-    EO -->|delegates Job Packet| W
-    W -->|evidence| EO
-    EO -->|executes directly| R
-    R -->|verified evidence| H
-    SO -->|consolidated evidence| H
-```
-
-The two Orchestrator roles are responsibility assignments; one agent can perform both.
-The Human may initiate Execution directly when appropriate; the Orchestrator may
-execute directly or delegate, and **verified evidence** returns to the Human. Orca is an
-optional coordination runtime, not an authority.
-
-### AIWS architecture
+## How A.I.W.S. works
 
 ![A.I.W.S. architecture: Human authority, orchestration, canonical Skills, optional extensions, Workers, and their transversal execution foundation](assets/aiws-architecture.svg)
 
@@ -90,9 +50,8 @@ flowchart TD
     AIWS -->|delegates Job Packet| W
     CS -.->|advises| AIWS
     CS -.->|advises| W
-    DLC -.->|extends| AIWS
-    DLC -.->|extends| CS
-    W -.->|may use| DLC
+    AIWS -.->|may use| DLC
+    DLC -.->|assists| W
     W -.->|guided by| FOUNDATION
     CS ~~~ FOUNDATION
     DLC ~~~ FOUNDATION
@@ -107,6 +66,38 @@ flowchart TD
 - **DLC / Extensions** — optional future additions; they can extend the methodology without changing the core.
 - **Workers** — execute bounded tasks and report evidence.
 - **Worker Core + Environment Adapter** — portable Worker behavior and optional local routing. They are a transversal foundation, not a mandatory phase of every mission.
+
+### Mission flow
+
+```mermaid
+flowchart TD
+    H([Human])
+
+    subgraph OR["Orchestrator roles (combinable)"]
+        direction LR
+        SO[Strategic Orchestrator]
+        EO[Execution Orchestrator]
+    end
+
+    W[Workers]
+    R[Direct result]
+
+    H -->|authorizes mission<br/>and A3 gates| SO
+    H -.->|may initiate directly| EO
+    SO -.->|optional handoff| EO
+    EO -->|verified results| SO
+    EO -.->|evidence when direct| H
+    EO -->|delegates Job Packet| W
+    W -->|evidence| EO
+    EO -->|executes directly| R
+    R -->|verified evidence| H
+    SO -->|consolidated evidence| H
+```
+
+The two Orchestrator roles are responsibility assignments; one agent can perform both.
+The Human may initiate Execution directly when appropriate; the Orchestrator may
+execute directly or delegate, and **verified evidence** returns to the Human. Orca is an
+optional coordination runtime, not an authority.
 
 ### Direct work or Orca
 
