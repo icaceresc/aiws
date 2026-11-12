@@ -48,6 +48,11 @@ optional coordination runtime, not an authority.
 
 ### AIWS architecture
 
+![A.I.W.S. architecture: Human authority, orchestration, canonical Skills, optional extensions, Workers, and their transversal execution foundation](assets/aiws-architecture.svg)
+
+<details>
+<summary>Editable Mermaid architecture (technical reference)</summary>
+
 ```mermaid
 flowchart TD
     H([Human])
@@ -92,6 +97,8 @@ flowchart TD
     CS ~~~ FOUNDATION
     DLC ~~~ FOUNDATION
 ```
+
+</details>
 
 - **Human** — authorizes the mission and retains material, architectural and release decisions.
 - **AIWS Orchestration (`ai-work-system-orchestrator`)** — general mission orchestration methodology; it advises the Strategic and Execution Orchestrators and does not hold autonomous authority.
