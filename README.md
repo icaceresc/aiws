@@ -101,7 +101,7 @@ flowchart TD
 </details>
 
 - **Human** — authorizes the mission and retains material, architectural and release decisions.
-- **AIWS Orchestration** — responsibilities performed by Strategic and Execution Orchestrators to coordinate missions. The `ai-work-system-orchestrator` Skill provides their shared methodology; it does not hold authority independently of its assigned role or Human gates.
+- **AIWS Orchestration** — responsibilities performed by Strategic and Execution Orchestrators to coordinate missions. The `ai-work-system-orchestrator` Skill provides their shared methodology and holds no authority itself; authority rests with the agent performing the role, within Human gates.
 - **Canonical Skills** — domain methodology consulted by Orchestrators and Workers; they advise, they do not hold authority.
 - **`skill-engineering`** — proposed canonical Skill in the **0.8.3** candidate; it is not part of the published **0.8.2** release.
 - **DLC / Extensions** — optional future additions; they can extend the methodology without changing the core.
