@@ -21,6 +21,7 @@ SKILLS = (
     "presentation-design",
     "data-analysis",
     "data-engineering",
+    "skill-engineering",
 )
 
 

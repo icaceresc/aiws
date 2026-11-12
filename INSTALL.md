@@ -69,7 +69,7 @@ python -B deployment/setup/aiws_setup.py verify --live --json     # fresh sessio
 ```
 
 A live `PASS` means a fresh session of that agent quoted the Worker Core's A2 gate and listed the
-six A.I.W.S. Skills without reading files. Report `FAIL`, `PARTIAL` or `UNKNOWN` honestly with
+seven A.I.W.S. Skills without reading files. Report `FAIL`, `PARTIAL` or `UNKNOWN` honestly with
 the excerpt; do not claim loading from file presence alone.
 
 If Orca is present and you are running inside it, you may additionally start one small,

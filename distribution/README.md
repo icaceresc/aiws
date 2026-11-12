@@ -2,7 +2,7 @@
 
 `plugin.json` owns shared identity/version metadata, not an installable generic
 distribution. Existing targets are OpenAI (ChatGPT and Codex) and Claude
-Code; OpenCode and Antigravity are project-local distributions. All copy the same six canonical Skills and their references without
+Code; OpenCode and Antigravity are project-local distributions. All copy the same seven canonical Skills and their references without
 rewriting their behavior. Worker Core remains a separate native-instruction installation.
 
 ```powershell
@@ -33,7 +33,7 @@ The [Antigravity distribution](../deployment/antigravity/README.md) uses the nat
 
 ## OpenCode project-local distribution
 
-The OpenCode archive `dist/opencode/ai-work-system.zip` contains only the six
+The OpenCode archive `dist/opencode/ai-work-system.zip` contains only the seven
 canonical Skill directories and references under `.opencode/skills/`. It has no
 plugin manifest, executable plugin, Worker Core or credentials. The builder refuses
 to replace an existing archive; review and remove the prior generated archive before
@@ -42,12 +42,12 @@ and 3.13.9; the repository CI uses Python 3.13.11. Other Python versions have no
 been verified.
 
 To install in a project, inspect the archive and existing `.opencode/skills/`
-first. If any of the six IDs already exists there or in another discovered source,
+first. If any of the seven IDs already exists there or in another discovered source,
 resolve ownership and precedence before installing; do not overwrite unknown content.
 Extract the archive at the project root and start a fresh OpenCode session. To update,
 compare each existing AIWS Skill with the previous verified package, preserve local
-changes, then replace only the six owned directories with the new package. To
-uninstall, remove only those six directories after checking for local changes; keep
+changes, then replace only the seven owned directories with the new package. To
+uninstall, remove only those seven directories after checking for local changes; keep
 other Skills and configuration. No global configuration is changed by this package.
 
 V1 and V2 both document project-local `.opencode/skills/` discovery. V1 requires

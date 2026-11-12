@@ -24,7 +24,7 @@ REPO = Path(__file__).resolve().parents[2]
 CANONICAL_CORE = REPO / "worker" / "worker_core.md"
 FINGERPRINTS = REPO / "worker" / "core_fingerprints.json"
 SKILLS = ("ai-work-system-orchestrator", "model-development", "semantic-data-dictionary",
-          "presentation-design", "data-analysis", "data-engineering")
+          "presentation-design", "data-analysis", "data-engineering", "skill-engineering")
 MARKETPLACE = "aiws-local"
 PLUGIN = "ai-work-system"
 PLUGIN_ID = f"{PLUGIN}@{MARKETPLACE}"

@@ -1,0 +1,39 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 860" role="img" aria-labelledby="title desc">
+  <title id="title">A.I.W.S. architecture</title>
+  <desc id="desc">The Human authorizes orchestration. Canonical Skills advise orchestrators and Workers. Orchestration may use optional extensions and may delegate to Workers; extensions assist Workers. Workers are guided by Worker Core and the Environment Adapter. These components are complementary, not mandatory phases.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#424e62"/></marker>
+    <marker id="accent" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#ac009b"/></marker>
+  </defs>
+  <rect width="600" height="860" fill="#f8f7f6"/>
+  <g fill="none" stroke="#67748a" stroke-width="2" stroke-dasharray="7 7" marker-end="url(#arrow)">
+    <path d="M140 350V320H75V240H115"/>
+    <path d="M485 240H525V350"/>
+    <path d="M140 450V557H175"/>
+    <path d="M460 450V557H425"/>
+    <path d="M300 605V690"/>
+  </g>
+  <path d="M300 120V190" fill="none" stroke="#ac009b" stroke-width="2.5" marker-end="url(#accent)"/>
+  <path d="M300 290V510" fill="none" stroke="#424e62" stroke-width="2" marker-end="url(#arrow)"/>
+  <g font-family="system-ui, -apple-system, Segoe UI, sans-serif" text-anchor="middle">
+    <rect x="150" y="30" width="300" height="90" rx="9" fill="#f9eaf6" stroke="#ac009b" stroke-width="2"/>
+    <text x="300" y="69" fill="#292b3a" font-size="27" font-weight="700">Human</text>
+    <text x="300" y="100" fill="#424e62" font-size="19">Purpose · judgment · authority</text>
+    <rect x="115" y="190" width="370" height="100" rx="9" fill="#ffffff" stroke="#424e62" stroke-width="2"/>
+    <text x="300" y="233" fill="#292b3a" font-size="27" font-weight="700">AIWS Orchestration</text>
+    <text x="300" y="264" fill="#424e62" font-size="19">Mission · delegation · verification</text>
+    <rect x="20" y="350" width="245" height="100" rx="9" fill="#ffffff" stroke="#424e62" stroke-width="2"/>
+    <text x="142" y="391" fill="#292b3a" font-size="23" font-weight="700">Canonical Skills</text>
+    <text x="142" y="421" fill="#424e62" font-size="18">Shared expertise</text>
+    <rect x="335" y="350" width="245" height="100" rx="9" fill="#f8f7f6" stroke="#67748a" stroke-width="2" stroke-dasharray="7 6"/>
+    <text x="457" y="391" fill="#292b3a" font-size="22" font-weight="700">DLC / Extensions</text>
+    <text x="457" y="421" fill="#424e62" font-size="18">Optional capabilities</text>
+    <rect x="175" y="510" width="250" height="95" rx="9" fill="#ffffff" stroke="#424e62" stroke-width="2"/>
+    <text x="300" y="550" fill="#292b3a" font-size="26" font-weight="700">Workers</text>
+    <text x="300" y="581" fill="#424e62" font-size="19">Bounded execution</text>
+    <rect x="20" y="690" width="560" height="115" rx="9" fill="#efedf1" stroke="#67748a" stroke-width="2"/>
+    <text x="300" y="736" fill="#292b3a" font-size="22" font-weight="700">Worker Core + Environment Adapter</text>
+    <text x="300" y="768" fill="#424e62" font-size="18">Transversal · not a mandatory phase</text>
+  </g>
+</svg>

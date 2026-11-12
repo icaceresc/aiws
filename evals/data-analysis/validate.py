@@ -17,6 +17,7 @@ SKILL_FILE = SKILL / "SKILL.md"
 CASES_FILE = Path(__file__).with_name("cases.json")
 
 CONTRACT_REFERENCE = "references/analytical-contract-and-source-model.md"
+DECISIONS_REFERENCE = "references/analysis-and-visual-decisions.md"
 REQUIRED_SKILL_SECTIONS = (
     "Ownership and routing",
     "Workflow",
@@ -110,9 +111,11 @@ def check_skill() -> None:
     for section in REQUIRED_REFERENCE_SECTIONS:
         if not re.search(rf"(?m)^## {re.escape(section)}$", reference_text):
             fail(f"{CONTRACT_REFERENCE} lacks section: {section}")
+    if not (SKILL / DECISIONS_REFERENCE).is_file() or DECISIONS_REFERENCE not in text:
+        fail(f"SKILL.md must link existing reference: {DECISIONS_REFERENCE}")
     extra = {
         path.relative_to(SKILL).as_posix() for path in SKILL.rglob("*") if path.is_file()
-    } - {"SKILL.md", CONTRACT_REFERENCE}
+    } - {"SKILL.md", CONTRACT_REFERENCE, DECISIONS_REFERENCE}
     if extra:
         fail(f"unexpected files in Skill: {', '.join(sorted(extra))}")
 
@@ -152,6 +155,9 @@ def check_budget() -> None:
     reference_words = len((SKILL / CONTRACT_REFERENCE).read_text(encoding="utf-8").split())
     if not REFERENCE_WORDS[0] <= reference_words <= REFERENCE_WORDS[1]:
         fail(f"{CONTRACT_REFERENCE} has {reference_words} words; expected {REFERENCE_WORDS[0]}-{REFERENCE_WORDS[1]}")
+    decision_words = len((SKILL / DECISIONS_REFERENCE).read_text(encoding="utf-8").split())
+    if not REFERENCE_WORDS[0] <= decision_words <= REFERENCE_WORDS[1]:
+        fail(f"{DECISIONS_REFERENCE} has {decision_words} words; expected {REFERENCE_WORDS[0]}-{REFERENCE_WORDS[1]}")
 
 
 def check_cases() -> None:

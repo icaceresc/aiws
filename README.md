@@ -1,113 +1,124 @@
-<p align="center"><img src="assets/banner.png" alt="A.I.W.S. — Orchestrator and Workers" width="100%"></p>
-
 # A.I.W.S.
 
-AI Work System turns a Human's intent into bounded, verifiable technical work.
-The Human makes material decisions. An **Orchestrator** clarifies the objective,
-coordinates work and verifies evidence. A **Worker** performs an assigned technical
-task, checks its result and reports without accepting its own work globally.
+**Human Driven. AI Powered.**
 
-## Start working
+A.I.W.S. is a portable methodology for working with AI: people set direction and retain authority, while agents turn intent into bounded, verifiable work.
 
-**Directly:** install an Orchestrator distribution, describe your objective and
-constraints, and agree on the result and decision gates. The Orchestrator can resolve
-small work directly or delegate a bounded Job Packet (a self-contained task brief). A compatible agent with Worker
-Core can also carry out a directly assigned technical task. The Orchestrator consults
-specialist Skills when their methodology is relevant.
+[Get Started](#quick-start) · [Latest Stable Release](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.3) · [Documentation](#documentation)
 
-**With several agents:** Orca is the recommended coordination environment. The
-Human may use ChatGPT as Strategic Orchestrator, then start a Codex or Claude Code
-Executor Orchestrator in Orca. That agent coordinates managed Workers and returns
-verified evidence for Human decisions. Orca is the coordination runtime, not an agent;
-the portable CORE also works without Orca. See the [Orca workflow](deployment/orca/README.md).
+🇬🇧 EN · [🇵🇾 ES](README.es.md) · [🇩🇪 DE](README.de.md) · [🇯🇵 JA](README.ja.md)
 
-```text
-Human → Strategic Orchestrator → Executor Orchestrator in Orca
-      → managed Workers → verified evidence → Human
+## How it works
+
+The Human sets purpose and makes material decisions. **AIWS Orchestration** coordinates the mission; **Workers** can execute bounded tasks. Canonical Skills provide shared expertise, optional DLC extends capabilities, and Worker Core with an Environment Adapter guides execution. These components are complementary, not mandatory phases.
+
+![A.I.W.S. architecture: Human authority, orchestration, canonical Skills, optional extensions, Workers, and their transversal execution foundation](assets/aiws-architecture.svg)
+
+<details>
+<summary>Editable Mermaid architecture</summary>
+
+```mermaid
+flowchart TD
+    H([Human])
+
+    subgraph AIWS["AIWS Orchestration"]
+        direction TB
+        SO[Strategic Orchestrator]
+        EO[Execution Orchestrator]
+    end
+
+    W[Workers]
+
+    subgraph CS["Canonical Skills"]
+        direction TB
+        MD[model-development]
+        DA[data-analysis]
+        DE[data-engineering]
+        SD[semantic-data-dictionary]
+        PD[presentation-design]
+        SE["skill-engineering"]
+    end
+
+    subgraph DLC["DLC / Extensions<br/>(optional)"]
+        direction TB
+        X[...]
+    end
+
+    subgraph FOUNDATION["Worker Core + Environment Adapter<br/>(transversal foundation, not a mandatory phase)"]
+        direction LR
+        WC[Worker Core]
+        EA[Environment Adapter]
+    end
+
+    H -->|authorizes mission<br/>and A3 gates| AIWS
+    AIWS -->|delegates Job Packet| W
+    CS -.->|advises| AIWS
+    CS -.->|advises| W
+    AIWS -.->|may use| DLC
+    DLC -.->|assists| W
+    W -.->|guided by| FOUNDATION
+    CS ~~~ FOUNDATION
+    DLC ~~~ FOUNDATION
 ```
 
-These roles are assignments of responsibilities, not mandatory layers: one
-Orchestrator can perform both coordination roles when appropriate. The Human retains
-architecture, scope, risk and release decisions; a successful Worker report is evidence,
-not global acceptance.
+</details>
 
-## Install and update
+## Mission flow
 
-Current release: **0.8.1** (Autonomous Bootstrap). Windows and Linux checkouts build
-byte-identical archives; the release assets carry the same bytes and their SHA-256.
-The source manifest targets **0.8.2**, which adds Data Engineering; its release assets
-and tag are pending the Human's release decision.
+One agent may combine Orchestrator roles and work directly, or delegate to Workers. Evidence returns to the Human for material decisions. Orca is optional.
 
-**Let your agent do it** (new machine or update):
+![Mission flow: Human sets the goal, an Orchestrator works directly or delegates, verifies evidence, and returns the result to the Human](assets/mission-flow.svg)
 
-1. Clone the release: `git clone --branch v0.8.1 https://github.com/icaceresc/ai-work-system.git`
-   (Git, Python 3.9+ and access to this private repository are required).
-2. Sign in to your agents (Codex, Claude Code, Antigravity, OpenCode) as you normally do.
-3. Open one of them in the cloned folder and say "Install A.I.W.S.".
+<details>
+<summary>Editable Mermaid mission flow</summary>
 
-The agent follows [INSTALL.md](INSTALL.md): it detects what is installed, asks only material
-questions, installs through official CLIs into a stable `~/.aiws` channel (so the clone can be
-moved or updated later), verifies with fresh sessions and reports how to roll back. ChatGPT
-remains a manual ZIP upload. The guides below are the manual path.
+```mermaid
+flowchart TD
+    H([Human])
 
-| Family | Destination | Installation and update |
-|---|---|---|
-| Orchestrator distribution | ChatGPT and Codex | [OpenAI package and local Codex setup](distribution/README.md) |
-| Orchestrator distribution | Claude Code | [Native Claude package](distribution/README.md#claude-code-personal-installation) |
-| Orchestrator distribution | Antigravity | Global plugin via [INSTALL.md](INSTALL.md), or [project-local Skills](deployment/antigravity/README.md) |
-| Orchestrator distribution | OpenCode | Global Skills via [INSTALL.md](INSTALL.md), or [project-local Skills](distribution/README.md#opencode-project-local-distribution) |
-| Worker Core deployment | Codex, Claude Code, Antigravity, OpenCode | [INSTALL.md](INSTALL.md) (any OS), or the [Windows bootstrap](deployment/windows/README.md) |
-| Worker Core deployment | OpenCode (project) | [Native OpenCode instructions](deployment/opencode/README.md) |
+    subgraph OR["Orchestrator roles (combinable)"]
+        direction LR
+        SO[Strategic Orchestrator]
+        EO[Execution Orchestrator]
+    end
 
-Unknown or customized instruction files are never overwritten; they are reported for
-local review. The setup engine recognizes earlier AIWS Worker Core versions from
-`worker/core_fingerprints.json`; the Windows bootstrap's `-UpdateCore` still recognizes none.
+    W[Workers]
+    R[Direct result]
 
-## Canonical sources
+    H -->|authorizes mission<br/>and A3 gates| SO
+    H -.->|may initiate directly| EO
+    SO -.->|optional handoff| EO
+    EO -->|verified results| SO
+    EO -.->|evidence when direct| H
+    EO -->|delegates Job Packet| W
+    W -->|evidence| EO
+    EO -->|executes directly| R
+    R -->|verified evidence| H
+    SO -->|consolidated evidence| H
+```
 
-| Owner | Source |
-|---|---|
-| General Orchestrator behavior | [Orchestrator Skill](skills/ai-work-system-orchestrator/SKILL.md) and its references |
-| Technical Worker behavior | [Worker Core](worker/worker_core.md) |
-| Model development | [Model Development Skill](skills/model-development/SKILL.md) |
-| Semantic data dictionaries | [Semantic Data Dictionary Skill](skills/semantic-data-dictionary/SKILL.md) |
-| Presentations | [Presentation Design Skill](skills/presentation-design/SKILL.md) |
-| Descriptive analytics and BI | [Data Analysis Skill](skills/data-analysis/SKILL.md) |
-| Data pipelines, modeling and reliability | [Data Engineering Skill](skills/data-engineering/SKILL.md) |
+</details>
 
-Each Skill owns its methodology; generated packages contain copies, not new owners.
-The optional [Environment Adapter](worker/environment_adapter.example.md) owns
-Worker-side local routing and restrictions. Skills describe how to work; capabilities describe what a
-runtime can do. Native tools and MCP are possible bindings, not CORE dependencies.
-AIWS is harness-neutral: the CORE does not depend on any agent product or runtime.
-The broader Deployment Adapter pattern binds portable behavior to an environment;
-deployments own their runtimes, tools, resources, secrets, permissions and bindings,
-so they can change without changing the methodology. Orca, GitHub, GitLab and Jira
-are deployment options, not dependencies. Automate verification where reasonable;
-escalate to the Human only decisions requiring Human judgment.
-The architecture's evolving direction includes additional Skills, logical
-capabilities/resources and automated evaluation; it does not claim a formal capability
-registry, MCP server or generic eval framework already exists.
+## Quick Start
 
-Each managed repository owns its own `project/context.md` and plans; there is no
-shared project state, and Git tracking is a per-project choice. The [planning convention](skills/ai-work-system-orchestrator/references/planning-and-continuity.md)
-explains this. `dist/` is generated output and `scratch/` is disposable. The six old `orchestrator/` paths
-remain non-authoritative compatibility redirects because external consumers cannot be
-ruled out. Historical Legacy files remain in Git at `b2655aa`; retrieve one with
-`git show b2655aa:<path>`.
+The stable release is **[v0.8.3](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.3)**.
 
-## Evidence and limits
+1. Get the stable release: `git clone --branch v0.8.3 https://github.com/icaceresc/ai-work-system.git`
+2. Open the repository with a compatible agent.
+3. Follow [INSTALL.md for v0.8.3](https://github.com/icaceresc/ai-work-system/blob/v0.8.3/INSTALL.md) and verify the installation as instructed.
 
-The release packages have structural and parity checks. On the creator's Windows
-workstation, fresh headless sessions of Codex, Claude Code, Antigravity and OpenCode 2
-loaded the Worker Core and all five Skills after a bootstrap install, and each of the four
-agents ran a real task as an Orca-managed Worker. A fresh ChatGPT conversation load is not
-verified by these checks, and an Orca Worker report does not by itself establish effective
-permissions. The [0.8.1 mission plan](project/plans/aiws-081-autonomous-bootstrap.md) records
-the evidence, independent reviews, recovery boundary and remaining gates.
+You need Git, Python 3.9 or newer, access to this private repository, and a configured compatible agent. See the [distribution guide](distribution/README.md) for provider-specific options and ChatGPT's manual upload.
 
-Versions follow `distribution/plugin.json` (0.6.x → 0.7.1 → 0.8.0 → 0.8.1 → 0.8.2). The historical
-GitHub releases `v1.0.0` and `v1.0.1` predate that numbering and are kept unchanged;
-0.8.x is newer than both.
+## Documentation
+
+- [Architecture and methodology](skills/ai-work-system-orchestrator/SKILL.md) · [Mission planning and continuity](skills/ai-work-system-orchestrator/references/planning-and-continuity.md)
+- [Canonical Skills](skills/) · [Worker Core](worker/worker_core.md) · [Environment Adapter example](worker/environment_adapter.example.md)
+- [Distributions and installation](distribution/README.md) · [Evidence and limits](project/plans/aiws-084-core-evolution.md)
+
+The [previous detailed product overview](https://github.com/icaceresc/ai-work-system/blob/bec27b5b2f15d2651c0ee138247a030103b93230/README.md) remains available in Git history. See the evidence for runtime and evaluation limits.
+
+**More signal, less noise.**
+
+Make it exist. Make it work. Make it better.
 
 [MIT License](LICENSE)
