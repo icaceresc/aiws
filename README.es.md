@@ -4,9 +4,9 @@
 
 A.I.W.S. es una metodología portable para trabajar con IA: las personas marcan el rumbo y conservan la autoridad; los agentes convierten la intención en trabajo delimitado y verificable.
 
-[Inicio rápido](#inicio-rápido) · [Última versión estable](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.2) · [Documentación](#documentación)
+[Inicio rápido](#inicio-rápido) · [Última versión estable](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.3) · [Documentación](#documentación)
 
-[🇬🇧 English](README.md) · 🇪🇸 Español · [🇩🇪 Deutsch](README.de.md) · [🇯🇵 日本語](README.ja.md)
+[🇬🇧 EN](README.md) · 🇵🇾 ES · [🇩🇪 DE](README.de.md) · [🇯🇵 JA](README.ja.md)
 
 ## Cómo funciona
 
@@ -24,11 +24,11 @@ Los diagramas están en inglés; las fuentes Mermaid editables están en el [REA
 
 ## Inicio rápido
 
-La última versión estable publicada es **[v0.8.2](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.2)**; 0.8.3 es una candidata no publicada.
+La versión estable es **[v0.8.3](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.3)**.
 
-1. Obtén la versión estable: `git clone --branch v0.8.2 https://github.com/icaceresc/ai-work-system.git`.
+1. Obtén la versión estable: `git clone --branch v0.8.3 https://github.com/icaceresc/ai-work-system.git`.
 2. Abre el repositorio con un agente compatible.
-3. Sigue [INSTALL.md de v0.8.2](https://github.com/icaceresc/ai-work-system/blob/v0.8.2/INSTALL.md) y verifica la instalación según sus instrucciones.
+3. Sigue [INSTALL.md de v0.8.3](https://github.com/icaceresc/ai-work-system/blob/v0.8.3/INSTALL.md) y verifica la instalación según sus instrucciones.
 
 Necesitas Git, Python 3.9 o superior, acceso a este repositorio privado y un agente compatible configurado.
 

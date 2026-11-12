@@ -4,9 +4,9 @@
 
 A.I.W.S. is a portable methodology for working with AI: people set direction and retain authority, while agents turn intent into bounded, verifiable work.
 
-[Get Started](#quick-start) · [Latest Stable Release](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.2) · [Documentation](#documentation)
+[Get Started](#quick-start) · [Latest Stable Release](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.3) · [Documentation](#documentation)
 
-🇬🇧 English · [🇪🇸 Español](README.es.md) · [🇩🇪 Deutsch](README.de.md) · [🇯🇵 日本語](README.ja.md)
+🇬🇧 EN · [🇵🇾 ES](README.es.md) · [🇩🇪 DE](README.de.md) · [🇯🇵 JA](README.ja.md)
 
 ## How it works
 
@@ -29,14 +29,14 @@ flowchart TD
 
     W[Workers]
 
-    subgraph CS["Canonical Skills<br/>(0.8.3 candidate)"]
+    subgraph CS["Canonical Skills"]
         direction TB
         MD[model-development]
         DA[data-analysis]
         DE[data-engineering]
         SD[semantic-data-dictionary]
         PD[presentation-design]
-        SE["skill-engineering<br/>(candidate)"]
+        SE["skill-engineering"]
     end
 
     subgraph DLC["DLC / Extensions<br/>(optional)"]
@@ -101,11 +101,11 @@ flowchart TD
 
 ## Quick Start
 
-The latest published stable release is **[v0.8.2](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.2)**. This branch contains the unapproved 0.8.3 candidate.
+The stable release is **[v0.8.3](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.3)**.
 
-1. Get the stable release: `git clone --branch v0.8.2 https://github.com/icaceresc/ai-work-system.git`
+1. Get the stable release: `git clone --branch v0.8.3 https://github.com/icaceresc/ai-work-system.git`
 2. Open the repository with a compatible agent.
-3. Follow [INSTALL.md for v0.8.2](https://github.com/icaceresc/ai-work-system/blob/v0.8.2/INSTALL.md) and verify the installation as instructed.
+3. Follow [INSTALL.md for v0.8.3](https://github.com/icaceresc/ai-work-system/blob/v0.8.3/INSTALL.md) and verify the installation as instructed.
 
 You need Git, Python 3.9 or newer, access to this private repository, and a configured compatible agent. See the [distribution guide](distribution/README.md) for provider-specific options and ChatGPT's manual upload.
 
@@ -115,7 +115,7 @@ You need Git, Python 3.9 or newer, access to this private repository, and a conf
 - [Canonical Skills](skills/) · [Worker Core](worker/worker_core.md) · [Environment Adapter example](worker/environment_adapter.example.md)
 - [Distributions and installation](distribution/README.md) · [Evidence and limits](project/plans/aiws-084-core-evolution.md)
 
-The [previous detailed product overview](https://github.com/icaceresc/ai-work-system/blob/bec27b5b2f15d2651c0ee138247a030103b93230/README.md) remains available in Git history. Candidate 0.8.3 has not been published; see the evidence for runtime and evaluation limits.
+The [previous detailed product overview](https://github.com/icaceresc/ai-work-system/blob/bec27b5b2f15d2651c0ee138247a030103b93230/README.md) remains available in Git history. See the evidence for runtime and evaluation limits.
 
 **More signal, less noise.**
 

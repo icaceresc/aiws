@@ -4,9 +4,9 @@
 
 A.I.W.S. は、AI と協働するためのポータブルな方法論です。人が方向と最終的な判断権を持ち、エージェントが意図を範囲の明確な検証可能な作業に変えます。
 
-[はじめ方](#はじめ方) · [最新の安定版](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.2) · [ドキュメント](#ドキュメント)
+[はじめ方](#はじめ方) · [最新の安定版](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.3) · [ドキュメント](#ドキュメント)
 
-[🇬🇧 English](README.md) · [🇪🇸 Español](README.es.md) · [🇩🇪 Deutsch](README.de.md) · 🇯🇵 日本語
+[🇬🇧 EN](README.md) · [🇵🇾 ES](README.es.md) · [🇩🇪 DE](README.de.md) · 🇯🇵 JA
 
 ## 仕組み
 
@@ -24,11 +24,11 @@ Human が目的を定め、重要な意思決定を行います。AIWS Orchestra
 
 ## はじめ方
 
-最新の公開済み安定版は **[v0.8.2](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.2)** です。0.8.3 は未公開の候補版です。
+安定版は **[v0.8.3](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.3)** です。
 
-1. 安定版を取得します：`git clone --branch v0.8.2 https://github.com/icaceresc/ai-work-system.git`。
+1. 安定版を取得します：`git clone --branch v0.8.3 https://github.com/icaceresc/ai-work-system.git`。
 2. 対応するエージェントでリポジトリを開きます。
-3. [v0.8.2 の INSTALL.md](https://github.com/icaceresc/ai-work-system/blob/v0.8.2/INSTALL.md) に従い、記載された方法でインストールを検証します。
+3. [v0.8.3 の INSTALL.md](https://github.com/icaceresc/ai-work-system/blob/v0.8.3/INSTALL.md) に従い、記載された方法でインストールを検証します。
 
 Git、Python 3.9 以降、この非公開リポジトリへのアクセス権、設定済みの対応エージェントが必要です。
 
