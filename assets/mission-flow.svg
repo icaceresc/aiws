@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 740" role="img" aria-labelledby="title desc">
+  <title id="title">A.I.W.S. mission flow</title>
+  <desc id="desc">The Human sets the goal and decision gates. The Orchestrator can delegate a bounded task to Workers or execute directly. The Orchestrator verifies the result and evidence and returns them to the Human for material decisions. Orchestrator roles can be combined.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#424e62"/></marker>
+    <marker id="accent" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#ac009b"/></marker>
+  </defs>
+  <rect width="600" height="740" fill="#f8f7f6"/>
+  <g fill="none" stroke="#424e62" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M300 265V300H145V325"/>
+    <path d="M300 265V300H455V325"/>
+    <path d="M145 415V450H300V485"/>
+    <path d="M455 415V450H300V485"/>
+    <path d="M300 575V640"/>
+  </g>
+  <path d="M300 105V175" fill="none" stroke="#ac009b" stroke-width="2.5" marker-end="url(#accent)"/>
+  <g font-family="system-ui, -apple-system, Segoe UI, sans-serif" text-anchor="middle">
+    <rect x="150" y="15" width="300" height="90" rx="9" fill="#f9eaf6" stroke="#ac009b" stroke-width="2"/>
+    <text x="300" y="54" fill="#292b3a" font-size="27" font-weight="700">Human</text>
+    <text x="300" y="85" fill="#424e62" font-size="19">Goal and decision gates</text>
+    <rect x="115" y="175" width="370" height="90" rx="9" fill="#ffffff" stroke="#424e62" stroke-width="2"/>
+    <text x="300" y="214" fill="#292b3a" font-size="27" font-weight="700">Orchestrator</text>
+    <text x="300" y="245" fill="#424e62" font-size="19">Roles may be combined</text>
+    <rect x="25" y="325" width="240" height="90" rx="9" fill="#ffffff" stroke="#424e62" stroke-width="2"/>
+    <text x="145" y="364" fill="#292b3a" font-size="24" font-weight="700">Workers</text>
+    <text x="145" y="394" fill="#424e62" font-size="18">Bounded tasks</text>
+    <rect x="335" y="325" width="240" height="90" rx="9" fill="#ffffff" stroke="#424e62" stroke-width="2"/>
+    <text x="455" y="364" fill="#292b3a" font-size="24" font-weight="700">Direct work</text>
+    <text x="455" y="394" fill="#424e62" font-size="18">Without delegation</text>
+    <rect x="115" y="485" width="370" height="90" rx="9" fill="#ffffff" stroke="#424e62" stroke-width="2"/>
+    <text x="300" y="524" fill="#292b3a" font-size="24" font-weight="700">Orchestrator verifies</text>
+    <text x="300" y="555" fill="#424e62" font-size="19">Result and evidence</text>
+    <rect x="115" y="640" width="370" height="80" rx="9" fill="#f9eaf6" stroke="#ac009b" stroke-width="2"/>
+    <text x="300" y="675" fill="#292b3a" font-size="24" font-weight="700">Human</text>
+    <text x="300" y="704" fill="#424e62" font-size="19">Material decisions</text>
+  </g>
+</svg>
