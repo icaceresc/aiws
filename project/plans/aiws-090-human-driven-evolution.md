@@ -69,5 +69,13 @@ Independent reviews identified and prompted fixes for lost dictionary guidance, 
 
 The Human authorized candidate commit and push; `0520d9486761add3e7cd60f381b3e58366b6163f` is in Draft PR #17. The P0 evaluation design and matrix are being reviewed, with runtime isolation, stable-installation protection, independent held-out cases and actual behavioral sessions outstanding. An exploratory Codex client launch failed before creating a session due to access denial. No merge, tag, release or update of stable agents was authorized.
 
+### JP-090-C and Triple Verification
+
+The Human approved Engineering Tests, Behavioral Evals and Outcome Evals as complementary, proportionate dimensions. `evals/README.md` owns the brief common evidence contract; `evals/jp-090-evaluation-matrix.md` maps the dimensions to the ten Skills, Worker and cross-cutting capabilities. Independent review confirmed the definitions and corrected eight findings; this is not a behavioral or outcome PASS.
+
+Docker Desktop was reached from PowerShell and Debian WSL. Two ephemeral, network-disabled containers received separate read-only subsets of the baseline and candidate; independently checked hashes and negative tests support isolation only for the paths and user tested. No agent runtime or authorized temporary authentication was available in the containers, and no subjects ran. Behavioral and outcome evaluations remain UNKNOWN. See `evals/jp-090-c-isolation-evidence.md` for methods and limits.
+
+The four READMEs restore the architecture and mission-flow SVGs, local language flags and stable-release instructions. Independent visual inspection used a local GitHub-like renderer at desktop and mobile sizes, not GitHub itself; the direct Human→Worker route and mobile selector were corrected and reinspected. Actual GitHub rendering, other themes and assistive technologies remain to be checked.
+
 ## Next authorized task
 **Delegate JP-AIWS-090-B to the Orca execution coordinator**: use the completed audit and this plan to produce an exact migration inventory/Skill ownership contract and implement the first bounded CORE naming tranche on the candidate branch, with baseline tests and an independent reviewer. Subsequent tranches follow this finite plan; no further Human gate needed for in-scope reversible candidate edits. Escalate only material ambiguity or unauthorized external effects.

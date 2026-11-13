@@ -12,7 +12,7 @@ AI と協働するためのポータブルな方法です。人が方向と判�
 
 [はじめ方](#はじめ方) · [安定版 v0.8.3](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.3) · [ドキュメント](#ドキュメント)
 
-[English](README.md) · [Español](README.es.md) · [Deutsch](README.de.md) · 日本語
+[<img src="assets/flags/gb.svg" alt="English" width="100">](README.md) · [<img src="assets/flags/py.svg" alt="Español" width="100">](README.es.md) · [<img src="assets/flags/de.svg" alt="Deutsch" width="100">](README.de.md) · [<img src="assets/flags/jp.svg" alt="日本語" width="100">](README.ja.md)
 
 ## 仕組み
 
@@ -20,11 +20,17 @@ AI と協働するためのポータブルな方法です。人が方向と判�
 
 **AIWS Orchestration** は作業の具体化と調整を助け、根拠を確認し、直接作業することも委任することもできます。**AIWS Worker** は、範囲を定めたタスクの実行と結果の報告を行うエージェントを導きます。人が Worker と直接作業することもできます。**Skills** は作業の種類に応じた方法を提供します。Orca は任意です。
 
-```text
-人 → AIWS Orchestration → AIWS Worker → 結果と根拠 → 人
-                ↘ 直接作業 ↗
-       Skills が調整と作業を支える
-```
+![アーキテクチャ：人が作業を主導し、Orchestration、Worker、Skills、任意の拡張が支えます。](assets/aiws-architecture.svg)
+
+1 人 · 2 AIWS Orchestration · 3 Skills · 4 AIWS Worker · 5 任意の拡張 · 6 Environment Adapter
+
+## ミッションの流れ
+
+エージェントは調整と直接作業を行うか、範囲を定めたタスクを委任できます。人が Worker と直接作業することもできます。
+
+![ミッションの流れ：人が目標を定め、Orchestration が委任または直接作業し、根拠を検証して結果を返します。人は Worker と直接作業することもできます。](assets/mission-flow.svg)
+
+1 人 · 2 Orchestration · 3 Worker · 4 直接作業 · 5 Orchestration が検証
 
 ## 専門分野
 

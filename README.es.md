@@ -12,7 +12,7 @@ Rigor sin burocracia · Autonomía sin irresponsabilidad · Excelencia sin perfe
 
 [Inicio](#inicio) · [Versión estable v0.8.3](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.3) · [Documentación](#documentación)
 
-[English](README.md) · ES · [Deutsch](README.de.md) · [日本語](README.ja.md)
+[<img src="assets/flags/gb.svg" alt="English" width="100">](README.md) · [<img src="assets/flags/py.svg" alt="Español" width="100">](README.es.md) · [<img src="assets/flags/de.svg" alt="Deutsch" width="100">](README.de.md) · [<img src="assets/flags/jp.svg" alt="日本語" width="100">](README.ja.md)
 
 ## Cómo funciona
 
@@ -20,11 +20,17 @@ La **persona** define el objetivo y los límites, toma las decisiones importante
 
 **AIWS Orchestration** ayuda a definir y coordinar el trabajo, revisa la evidencia y puede trabajar directamente o delegar. **AIWS Worker** orienta al agente que realiza una tarea delimitada e informa sus resultados; una persona también puede trabajar directamente con un Worker. Las **Skills** aportan métodos para distintos tipos de trabajo. Orca es opcional.
 
-```text
-Persona → AIWS Orchestration → AIWS Worker → resultado + evidencia → Persona
-                    ↘ trabajo directo ↗
-          Las Skills apoyan la coordinación y el trabajo
-```
+![Arquitectura: la persona dirige el trabajo; Orchestration, Workers, Skills y extensiones opcionales lo apoyan.](assets/aiws-architecture.svg)
+
+1 Persona · 2 AIWS Orchestration · 3 Skills · 4 AIWS Worker · 5 extensiones opcionales · 6 Environment Adapter
+
+## Flujo de misión
+
+Un agente puede coordinar y trabajar directamente o delegar tareas delimitadas. Una persona también puede trabajar directamente con un Worker.
+
+![Flujo de misión: la persona define el objetivo; Orchestration delega o trabaja directamente, verifica evidencia y entrega resultados. La persona también puede trabajar directamente con un Worker.](assets/mission-flow.svg)
+
+1 Persona · 2 Orchestration · 3 Worker · 4 trabajo directo · 5 Orchestration verifica
 
 ## Áreas de especialidad
 

@@ -12,7 +12,7 @@ Sorgfalt ohne Bürokratie · Autonomie ohne Verantwortungslosigkeit · Exzellenz
 
 [Loslegen](#loslegen) · [Stabile Version v0.8.3](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.3) · [Dokumentation](#dokumentation)
 
-[English](README.md) · [Español](README.es.md) · DE · [日本語](README.ja.md)
+[<img src="assets/flags/gb.svg" alt="English" width="100">](README.md) · [<img src="assets/flags/py.svg" alt="Español" width="100">](README.es.md) · [<img src="assets/flags/de.svg" alt="Deutsch" width="100">](README.de.md) · [<img src="assets/flags/jp.svg" alt="日本語" width="100">](README.ja.md)
 
 ## So funktioniert es
 
@@ -20,11 +20,17 @@ Der **Mensch** legt Ziel und Grenzen fest, trifft wichtige Entscheidungen und ni
 
 **AIWS Orchestration** hilft, die Arbeit zu gestalten und zu koordinieren, prüft die Nachweise und kann selbst arbeiten oder Aufgaben delegieren. **AIWS Worker** leitet einen Agenten bei einer begrenzten Aufgabe und deren Ergebnisbericht an; ein Mensch kann auch direkt mit einem Worker arbeiten. **Skills** stellen Methoden für verschiedene Aufgaben bereit. Orca ist optional.
 
-```text
-Mensch → AIWS Orchestration → AIWS Worker → Ergebnis + Nachweise → Mensch
-                   ↘ direkte Arbeit ↗
-        Skills unterstützen Koordination und Arbeit
-```
+![Architektur: Der Mensch steuert die Arbeit; Orchestration, Worker, Skills und optionale Erweiterungen unterstützen sie.](assets/aiws-architecture.svg)
+
+1 Mensch · 2 AIWS Orchestration · 3 Skills · 4 AIWS Worker · 5 optionale Erweiterungen · 6 Environment Adapter
+
+## Missionsablauf
+
+Ein Agent kann koordinieren und selbst arbeiten oder begrenzte Aufgaben delegieren. Menschen können auch direkt mit einem Worker arbeiten.
+
+![Missionsablauf: Der Mensch setzt das Ziel; Orchestration delegiert oder arbeitet selbst, prüft Nachweise und liefert Ergebnisse. Menschen können auch direkt mit einem Worker arbeiten.](assets/mission-flow.svg)
+
+1 Mensch · 2 Orchestration · 3 Worker · 4 direkte Arbeit · 5 Orchestration prüft
 
 ## Fachgebiete
 
