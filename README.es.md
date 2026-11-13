@@ -10,7 +10,7 @@ Una forma portable de trabajar con IA: las personas marcan el rumbo y conservan 
 
 Rigor sin burocracia · Autonomía sin irresponsabilidad · Excelencia sin perfección
 
-[Inicio](#inicio) · [Versión estable v0.9.0](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.0) · [Documentación](#documentación)
+[Inicio](#inicio) · [Versión estable v0.9.1](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.1) · [Documentación](#documentación)
 
 [<img src="assets/flags/gb.svg" alt="English" width="100">](README.md) · [<img src="assets/flags/py.svg" alt="Español" width="100">](README.es.md) · [<img src="assets/flags/de.svg" alt="Deutsch" width="100">](README.de.md) · [<img src="assets/flags/jp.svg" alt="日本語" width="100">](README.ja.md)
 
@@ -42,10 +42,10 @@ Otras especialidades abarcan diccionarios de datos, diseño de presentaciones e 
 
 ## Inicio
 
-La versión adoptada es **[v0.9.0](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.0)**. Necesitas Git, Python 3.9 o superior, acceso a este repositorio privado y un agente compatible configurado.
+La versión adoptada es **[v0.9.1](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.1)**. Necesitas Git, Python 3.9 o superior, acceso a este repositorio privado y un agente compatible configurado.
 
-1. Obtén la versión estable: `git clone --branch v0.9.0 https://github.com/icaceresc/ai-work-system.git`
-2. Abre el repositorio clonado con tu agente y pídele que instale A.I.W.S. siguiendo [la guía de instalación de v0.9.0](https://github.com/icaceresc/ai-work-system/blob/v0.9.0/INSTALL.md).
+1. Obtén la versión estable: `git clone --branch v0.9.1 https://github.com/icaceresc/ai-work-system.git`
+2. Abre el repositorio clonado con tu agente y pídele que instale A.I.W.S. siguiendo [la guía de instalación de v0.9.1](https://github.com/icaceresc/ai-work-system/blob/v0.9.1/INSTALL.md).
 3. Revisa su plan y sigue la guía para instalar y verificar. ChatGPT requiere una carga manual; la disponibilidad depende del agente y sus capacidades.
 
 Clonar no instala AIWS. Revisa la guía de migración antes de actualizar una instalación existente.

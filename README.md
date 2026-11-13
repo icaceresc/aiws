@@ -10,7 +10,7 @@ A portable way to work with AI: people set the direction and keep authority; age
 
 Rigor without bureaucracy · Autonomy without irresponsibility · Excellence without perfection
 
-[Get started](#get-started) · [Stable release v0.9.0](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.0) · [Documentation](#documentation)
+[Get started](#get-started) · [Stable release v0.9.1](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.1) · [Documentation](#documentation)
 
 [<img src="assets/flags/gb.svg" alt="English" width="100">](README.md) · [<img src="assets/flags/py.svg" alt="Español" width="100">](README.es.md) · [<img src="assets/flags/de.svg" alt="Deutsch" width="100">](README.de.md) · [<img src="assets/flags/jp.svg" alt="日本語" width="100">](README.ja.md)
 
@@ -42,10 +42,10 @@ Other specialties cover data dictionaries, presentation design and skill enginee
 
 ## Get started
 
-The adopted release is **[v0.9.0](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.0)**. You need Git, Python 3.9 or newer, access to this private repository and a configured compatible agent.
+The adopted release is **[v0.9.1](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.1)**. You need Git, Python 3.9 or newer, access to this private repository and a configured compatible agent.
 
-1. Get the stable version: `git clone --branch v0.9.0 https://github.com/icaceresc/ai-work-system.git`
-2. Open the cloned repository with your agent and ask it to install A.I.W.S. following [the v0.9.0 installation guide](https://github.com/icaceresc/ai-work-system/blob/v0.9.0/INSTALL.md).
+1. Get the stable version: `git clone --branch v0.9.1 https://github.com/icaceresc/ai-work-system.git`
+2. Open the cloned repository with your agent and ask it to install A.I.W.S. following [the v0.9.1 installation guide](https://github.com/icaceresc/ai-work-system/blob/v0.9.1/INSTALL.md).
 3. Review its plan and follow the guide to install and verify. ChatGPT requires a manual upload; actual availability depends on the agent and its capabilities.
 
 Cloning alone does not install AIWS. Review the migration guidance before updating an existing installation.
