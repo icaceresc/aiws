@@ -38,7 +38,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 1
+          fetch-depth: 0
 
       - name: Set up Python 3.13
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
@@ -52,12 +52,15 @@ jobs:
 
       - name: Validate portable Skills
         run: |
-          python -B evals/ai-work-system-orchestrator/validate.py
-          python -B evals/model-development/validate.py
-          python -B evals/semantic-data-dictionary/validate.py
+          python -B evals/aiws-orchestration/validate.py
+          python -B evals/data-science/validate.py
+          python -B evals/data-dictionary/validate.py
+          python -B evals/data-dictionary/test_validator.py
           python -B evals/presentation-design/validate.py
           python -B evals/data-analysis/validate.py
           python -B evals/data-engineering/validate.py
+          python -B evals/it-triad/validate.py
+          python -B evals/it-triad/test_validate.py
 
       - name: Build distributions
         run: |

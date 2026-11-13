@@ -11,7 +11,7 @@ Orca is the recommended environment for supervised AIWS multi-agent coordination
 
 For example, a read-only Worker can inspect a specified fixture and report its content and effective launch settings. The coordinator verifies the result and resource release. A native CLI run is not evidence of an Orca-managed Worker. This workflow does not assert recursive multi-level delegation has been validated.
 
-The [Orchestrator Skill](../../skills/ai-work-system-orchestrator/SKILL.md), its [Worker routing contract](../../skills/ai-work-system-orchestrator/references/worker-routing.md), and [Worker Core](../../worker/worker_core.md) remain canonical. Make the canonical Worker Core available to each Worker through its native instruction mechanism or an explicit Job Packet reference; do not maintain another copy here. Environment-specific configuration stays with its approved local owner, following the optional [Environment Adapter pattern](../../worker/environment_adapter.example.md).
+The [Orchestrator Skill](../../skills/aiws-orchestration/SKILL.md), its [Worker routing contract](../../skills/aiws-orchestration/references/worker-routing.md), and [Worker Core](../../worker/aiws-worker.md) remain canonical. Make the canonical Worker Core available to each Worker through its native instruction mechanism or an explicit Job Packet reference; do not maintain another copy here. Environment-specific configuration stays with its approved local owner, following the optional [Environment Adapter pattern](../../worker/environment_adapter.example.md).
 
 ## Responsibilities and gates
 

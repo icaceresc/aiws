@@ -8,6 +8,8 @@ status: active
 
 # AI Work System — Current context
 
+**Active candidate (not adopted or released):** [JP-AIWS-090](plans/aiws-090-human-driven-evolution.md) on `feat/aiws-090-human-driven-evolution`, Draft PR #17. The Human approved development and the candidate names, including `aiws-development`, `aiws-infrastructure` and `aiws-cybersecurity`; stable 0.8.3 remains unchanged. Candidate implementation and evidence are in the active plan. The historical adopted-state descriptions below do not establish adoption of 0.9.0.
+
 ## 1. Current adopted system
 
 AIWS is a portable method for turning Human intent into bounded, verifiable technical work. The Human retains material decisions; the Orchestrator matures intent, owns scope, gates, and global verification; the Worker executes bounded technical work and provides local evidence without self-acceptance.
@@ -99,4 +101,4 @@ The following candidate-stage observations are historical. Integration is record
 
 Read this context, then its `active_plan` if one is set, then only the named owners needed for the next task; never reconstruct state from chat history.
 
-active_plan: plans/aiws-081-autonomous-bootstrap.md
+active_plan: plans/aiws-090-human-driven-evolution.md

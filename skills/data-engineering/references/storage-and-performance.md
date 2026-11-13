@@ -69,7 +69,7 @@ Type-aware encodings (dictionary, run-length, bit-packing, delta) precede block 
 | Dimensional (facts/dimensions) | Analytical slicing, conformed reuse, history | Denormalized dimensions; surrogate-key/SCD logic | Consumers analyze processes across shared context (see [dimensional modeling and history](dimensional-modeling-and-history.md)) |
 | Materialization / pre-aggregate | Low-latency repeated reads, lower scan cost | Write amplification, refresh jobs, staleness, lost detail | Measured latency/cost fails on atomic tables |
 
-Keep atomic detail when materializing; metric definitions and filter semantics belong to the Data Analysis Skill, and point-in-time features belong to the Model Development Skill.
+Keep atomic detail when materializing; metric definitions and filter semantics belong to the Data Analysis Skill, and point-in-time features belong to the Data Science Skill.
 
 ## Multi-layer (medallion) architecture is optional
 

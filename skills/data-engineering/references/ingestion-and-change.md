@@ -80,11 +80,11 @@ A **backfill** runs the same logic over an explicit past range: parameterize by 
 | At-least-once | Position saved after processing | Duplicates |
 | Exactly-once | Position and output commit together, or writes are idempotent | Neither, inside the enforcing boundary |
 
-A guarantee describes one system boundary; what matters is the effect on the sink. Kafka's design documentation says exactly-once toward external systems needs their cooperation: storing the position with the output, or keyed idempotent updates. Flink requires a rewindable source and a sink that joins checkpointing, transactionally or idempotently. Debezium says consumers see each event once in normal operation and at least once after failures. So assume at-least-once, make the sink write idempotent, and verify by repeating a batch: counts and totals must not move.
+Exactly-once does not ensure late-window completeness or external effects, as Dataflow illustrates. Kafka's design documentation says exactly-once toward external systems needs their cooperation: storing the position with the output, or keyed idempotent updates. Flink requires a rewindable source and a sink that joins checkpointing, transactionally or idempotently. Debezium says consumers see each event once in normal operation and at least once after failures. So assume at-least-once, make the sink write idempotent, and verify by repeating a batch: counts and totals must not move.
 
 ## Schema evolution and contracts
 
-Classify each change as additive (a new optional column) or breaking (removal, rename, type, key, grain, or meaning change), and choose the reaction on purpose: ignore, fail, add columns, or synchronize. dbt exposes these as `on_schema_change`, ignores by default, and does not backfill new columns in old rows. A producer-consumer contract states schema, keys, quality rules, and service levels in a versioned document; the Open Data Contract Standard defines such a YAML contract. Keep it proportional: one consumer may need only a declared schema and a check that fails loudly. Enforcement is in [pipeline reliability](pipeline-reliability.md); reconstructing an unknown source's meaning belongs to the Semantic Data Dictionary Skill.
+Classify each change as additive (a new optional column) or breaking (removal, rename, type, key, grain, or meaning change), and choose the reaction on purpose: ignore, fail, add columns, or synchronize. dbt exposes these as `on_schema_change`, ignores by default, and does not backfill new columns in old rows. A producer-consumer contract states schema, keys, quality rules, and service levels in a versioned document; the Open Data Contract Standard defines such a YAML contract. Keep it proportional: one consumer may need only a declared schema and a check that fails loudly. Enforcement is in [pipeline reliability](pipeline-reliability.md); reconstructing an unknown source's meaning belongs to the Data Dictionary Skill.
 
 ## Sources
 
@@ -96,3 +96,5 @@ Classify each change as additive (a new optional column) or breaking (removal, r
 - dbt, Configure incremental models: https://docs.getdbt.com/docs/build/incremental-models
 - Apache Kafka, Design: https://kafka.apache.org/43/design/design/
 - Bitol (Linux Foundation), Open Data Contract Standard: https://bitol-io.github.io/open-data-contract-standard/latest/
+
+- Google Cloud, Dataflow exactly-once: https://docs.cloud.google.com/dataflow/docs/concepts/exactly-once

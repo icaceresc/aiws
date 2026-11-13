@@ -92,10 +92,25 @@ are never written back wholesale, so unrelated user changes survive; pre-install
 as `REFERENCE` for manual recovery. Ask the user to start new agent sessions afterwards.
 
 Recovery boundary: do not use the agents or edit their settings while `apply` or `rollback` runs.
+In particular, pause other writers to native instruction files during `apply`: AIWS rechecks
+the diagnosed file immediately before an update, but that check and replacement are not atomic,
+so a concurrent edit in the remaining interval may still be overwritten. Backups support review
+and recovery; backup copies are checked during creation and before restoration, and rollback
+refuses a mismatched copy before changing the destination. These checks are not atomic against
+concurrent path, symlink or backup substitution; keep other writers stopped, preserve later edits
+and inspect any rollback refusal and its named backup copy before retrying.
 If either fails or is interrupted, `~/.aiws/PENDING` blocks new installs; running `rollback` again
-resumes from the real current state. If a crash happened between an agent CLI change and its
-record, rollback refuses rather than guess, and the report names the pre-install state to restore
-by hand.
+rechecks the real current state. Restoration first copies and verifies a staging item alongside
+the destination; if copying fails, the current destination and backup remain available for a
+retry. Replacing directories needs a separate rename of the current directory, so a crash or a
+failed reversal can leave it in the sibling `.name.restore-*/previous` path; preserve it and
+the backup and compare them before manual recovery. A reported cleanup failure names its retained
+path, which subsequent rollback reports as `REFERENCE` when the record could be saved; inspect it
+before any manual cleanup, since it may contain an incomplete previous destination or staged data.
+If a crash, external edit or agent CLI change
+leaves a state that rollback cannot prove, it refuses rather than guess and reports what to review.
+These operations do not provide a general atomicity or durability guarantee against concurrent
+changes, process termination or system failure.
 
 ## Never
 

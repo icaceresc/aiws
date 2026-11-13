@@ -64,3 +64,5 @@ The Worker reports what was built and where; the grid; passes and slides inspect
 ## Global verification
 
 The Orchestrator does not accept on the Worker's report alone. It inspects the rendered slides against the plan and criteria, confirms preservation, sourced figures, geometry, and density, reviews deviations, and returns defects as specific and observable.
+
+For essential charts, plan an accessible equivalent in the delivered format: convey the finding and relevant values in surrounding text or a usable data table, and use labels as well as color. Inspect the exported artifact and its target application before claiming accessibility. [W3C guidance on complex images](https://www.w3.org/WAI/tutorials/images/complex/) is a web-specific reference; its implementation details do not automatically transfer to every deck format.

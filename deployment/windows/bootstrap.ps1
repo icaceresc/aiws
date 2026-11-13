@@ -18,8 +18,8 @@ param(
 
 $script:RepoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 # Normalized SHA-256 fingerprints of independently verified previous distributions.
-# None have been established yet; unknown installations must remain untouched.
-$script:PreviousCoreHashes = @()
+# Verified 0.8.3 Worker Core; unknown installations remain untouched.
+$script:PreviousCoreHashes = @('D449AE98AF145C42849ACAC9FDA4A1152E7BED27EA0959B180E4A32D5958F206')
 
 function Get-UserPaths {
     if (-not $env:USERPROFILE -or -not $env:LOCALAPPDATA) { throw 'Windows user profile is unavailable.' }
@@ -288,7 +288,7 @@ function Invoke-Bootstrap {
     if ($UpdateCore -and $Mode -ne 'Install') { throw '-UpdateCore requires -Mode Install.' }
     if ($Mode -eq 'Install' -and $Agents.Count -eq 0) { throw 'Select at least one agent explicitly with -Agents.' }
     $paths = Get-UserPaths
-    $source = Join-Path $script:RepoRoot 'worker/worker_core.md'
+    $source = Join-Path $script:RepoRoot 'worker/aiws-worker.md'
     if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw 'Run from a complete, reviewed AIWS checkout.' }
     $rows = [Collections.Generic.List[object]]::new()
     if ($Agents.Count -eq 0) {
@@ -337,7 +337,7 @@ function Invoke-Bootstrap {
             if ($state -eq 'CONFLICT') {
                 $evidence += ' | canonical SHA256=' + (Get-FileHash -LiteralPath $source).Hash
                 if (Test-Path -LiteralPath $target -PathType Leaf) { $evidence += ' | existing SHA256=' + (Get-FileHash -LiteralPath $target).Hash }
-                $action = 'Compare locally with worker/worker_core.md; obtain owner consent for a manual merge. No content printed or overwritten.'
+                $action = 'Compare locally with worker/aiws-worker.md; obtain owner consent for a manual merge. No content printed or overwritten.'
             } elseif ($state -eq 'MISSING') { $action = 'Use -Mode Install to create the missing instruction file.' }
             elseif ($state -eq 'UPDATE_AVAILABLE') { $action = 'Use -Mode Install -UpdateCore to update with a retained backup.' }
             $rows.Add([pscustomobject]@{ Component = "Worker Core/$agent"; Status = $state; Evidence = $evidence; Action = $action })

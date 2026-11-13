@@ -15,13 +15,16 @@ PACKAGE = DIST_ROOT / "ai-work-system"
 ARCHIVE = DIST_ROOT / "ai-work-system.zip"
 MANIFEST_PATH = Path(".claude-plugin/plugin.json")
 SKILLS = (
-    "ai-work-system-orchestrator",
-    "model-development",
-    "semantic-data-dictionary",
+    "aiws-orchestration",
+    "data-science",
+    "data-dictionary",
     "presentation-design",
     "data-analysis",
     "data-engineering",
     "skill-engineering",
+    "aiws-development",
+    "aiws-infrastructure",
+    "aiws-cybersecurity",
 )
 
 
@@ -62,7 +65,7 @@ def source_files() -> list[tuple[Path, Path]]:
         if not (source_root / "SKILL.md").is_file():
             raise ValueError(f"Missing canonical Skill: {name}")
         references = source_root / "references"
-        if not references.is_dir() or references.is_symlink():
+        if references.is_symlink() or (references.exists() and not references.is_dir()):
             raise ValueError(f"{name} Skill references directory must be a real directory")
         for source in sorted(source_root.rglob("*")):
             if source.is_symlink():

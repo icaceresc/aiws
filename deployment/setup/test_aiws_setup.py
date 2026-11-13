@@ -1,5 +1,7 @@
 """Agent-free checks for the A.I.W.S. setup engine (real CLIs are exercised in clean-room runs)."""
+import contextlib
 import hashlib
+import io
 import json
 import os
 import subprocess
@@ -12,6 +14,19 @@ import aiws_setup as setup
 
 CORE = setup.CANONICAL_CORE.read_bytes()
 TOOLS = {"codex": "codex", "claude": "claude", "antigravity": "agy", "opencode": None}
+
+
+def release_skill_files():
+    ref = subprocess.run(["git", "-C", str(setup.REPO), "rev-parse", "v0.8.3^{commit}"],
+                         capture_output=True, text=True)
+    if ref.returncode or ref.stdout.strip() != "52d62e334e0b15782674911291ee78a0bb64af73":
+        raise RuntimeError("required v0.8.3 Skill baseline unavailable or unverified in Git history")
+    files = subprocess.run(["git", "-C", str(setup.REPO), "ls-tree", "-r", "--name-only",
+                            "v0.8.3", *["skills/" + n for n in setup.V083_SKILLS]],
+                           capture_output=True, text=True)
+    if files.returncode or not files.stdout.strip():
+        raise RuntimeError("required v0.8.3 Skill baseline unavailable in Git history")
+    return files.stdout.splitlines()
 
 
 class CoreStateTest(unittest.TestCase):
@@ -46,6 +61,14 @@ class CoreStateTest(unittest.TestCase):
                 self.skipTest("Git history unavailable (shallow checkout)")
             self.assertEqual(hashlib.sha256(setup.normalize(shown.stdout)).hexdigest(), entry["sha256"])
             self.assertNotEqual(entry["sha256"], hashlib.sha256(setup.normalize(CORE)).hexdigest())
+
+    def test_missing_upgrade_baseline_is_an_error(self):
+        with mock.patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 128, "", "missing")):
+            with self.assertRaisesRegex(RuntimeError, "required v0.8.3"):
+                release_skill_files()
+        with mock.patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "untrusted\n", "")):
+            with self.assertRaisesRegex(RuntimeError, "unverified"):
+                release_skill_files()
 
 
 class ApplyRollbackTest(unittest.TestCase):
@@ -111,6 +134,19 @@ class TempEnvCase(unittest.TestCase):
 class ReviewRegressionTest(TempEnvCase):
     """Findings from JP-081-REVIEW."""
 
+    def test_previous_candidate_version_requires_codex_update(self):
+        channel = str(self.env.aiws / "channels" / "openai")
+        listing = {
+            ("plugin", "marketplace", "list", "--json"): {"marketplaces": [{"name": setup.MARKETPLACE, "root": channel}]},
+            ("plugin", "list", "--json"): {"installed": [{"pluginId": setup.PLUGIN_ID, "installed": True,
+                                                             "enabled": True, "version": "0.9.0-alpha.1"}]},
+        }
+        with mock.patch.object(setup, "run_json", side_effect=lambda cmd, env: listing[tuple(cmd[1:])]):
+            result = setup.detect_codex(self.env, {"codex": "codex"}, self.pkgs)
+        self.assertEqual(result["state"], setup.UPDATE)
+        self.assertEqual(result["version"], "0.9.0-alpha.1")
+        self.assertIn("codex_install", result["actions"])
+
     def test_replace_dir_keeps_unrelated_siblings(self):
         target = self.env.aiws / "channels" / "x"
         for sibling in ("x.staging", "x.retired"):
@@ -151,6 +187,257 @@ class ReviewRegressionTest(TempEnvCase):
         tools = dict(TOOLS, opencode="opencode")
         result = setup.detect_opencode_skills(self.env, tools, self.pkgs, {})
         self.assertEqual(result["state"], setup.CONFLICT)
+
+    def test_core_change_after_diagnosis_is_preserved_and_rollback_safe(self):
+        path = self.env.core_path("codex")
+        for previous in (None, subprocess.run(["git", "-C", str(setup.REPO), "show",
+                                             "v0.8.3:worker/worker_core.md"],
+                                            capture_output=True, check=True).stdout):
+            with self.subTest(previous=previous is not None):
+                if previous is not None:
+                    path.write_bytes(previous)
+                report = self.report("codex")
+                self.assertIn(report["components"][0]["state"], (setup.MISSING, setup.UPDATE))
+                edited = b"user edited after diagnosis\n"
+                path.write_bytes(edited)
+                with self.assertRaisesRegex(setup.SetupError, "changed since diagnosis"):
+                    setup.apply(self.env, report, allow_repoint=False)
+                setup.rollback(self.env, None)
+                self.assertEqual(path.read_bytes(), edited)
+                path.unlink()
+
+    def test_failed_apply_reports_recovery_with_same_root(self):
+        def fail_after_pending(env, report, allow_repoint):
+            env.aiws.mkdir(parents=True, exist_ok=True)
+            setup.pending_path(env).write_text("test-backup", encoding="utf-8")
+            raise setup.SetupError("changed since diagnosis")
+        stderr = io.StringIO()
+        report = {"_pkgs": mock.Mock()}
+        with mock.patch.object(setup, "detect", return_value=report), \
+                mock.patch.object(setup, "apply", side_effect=fail_after_pending), \
+                contextlib.redirect_stderr(stderr):
+            result = setup.main(["apply", "--yes", "--root", self.temp.name, "--agents", "codex"])
+        self.assertEqual(result, 1)
+        self.assertIn("changed since diagnosis", stderr.getvalue())
+        self.assertIn("rollback", stderr.getvalue())
+        self.assertIn("same --root", stderr.getvalue())
+
+    def test_rollback_reports_backup_refusal_reason(self):
+        stdout = io.StringIO()
+        result = [{"path": "instructions", "result": "SKIPPED", "reason": "backup copy differs"}]
+        with mock.patch.object(setup, "rollback", return_value=result), contextlib.redirect_stdout(stdout):
+            code = setup.main(["rollback", "--root", self.temp.name])
+        self.assertEqual(code, 2)
+        self.assertIn("backup copy differs", stdout.getvalue())
+
+    def test_backup_rejects_mutation_during_copy(self):
+        path = self.env.home / "instructions.md"
+        path.write_bytes(b"original")
+        backup = setup.Backup(self.env)
+        real_copy = setup.shutil.copy2
+        def mutate(source, target):
+            result = real_copy(source, target)
+            path.write_bytes(b"user changed during backup")
+            return result
+        with mock.patch.object(setup.shutil, "copy2", side_effect=mutate):
+            with self.assertRaisesRegex(setup.SetupError, "changed during backup"):
+                backup.save(path)
+        self.assertEqual(path.read_bytes(), b"user changed during backup")
+        self.assertEqual(backup.entries, [])
+        self.assertEqual((backup.root / "files" / "0").read_bytes(), b"original")
+
+    def test_rollback_rejects_corrupt_backup_before_touching_destination(self):
+        path = self.env.core_path("codex")
+        previous = subprocess.run(["git", "-C", str(setup.REPO), "show", "v0.8.3:worker/worker_core.md"],
+                                  capture_output=True, check=True).stdout
+        path.write_bytes(previous)
+        done = setup.apply(self.env, self.report("codex"), allow_repoint=False)
+        manifest_path = self.env.aiws / "backups" / done["backup"] / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        entry = next(e for e in manifest["entries"] if e["path"] == str(path))
+        copy = Path(entry["copy"])
+        copy.write_bytes(b"corrupted backup")
+        results = setup.rollback(self.env, done["backup"])
+        self.assertEqual(results[-1]["result"], "SKIPPED")
+        self.assertIn("differs", results[-1]["reason"])
+        self.assertEqual(path.read_bytes(), CORE)
+        self.assertEqual(copy.read_bytes(), b"corrupted backup")
+        entry["before"] = None
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        results = setup.rollback(self.env, done["backup"])
+        self.assertEqual(results[-1]["result"], "SKIPPED")
+        self.assertIn("backup copy is missing", results[-1]["reason"])
+        self.assertEqual(path.read_bytes(), CORE)
+
+    def test_failed_restore_copy_preserves_current_file_and_can_resume(self):
+        path = self.env.core_path("codex")
+        previous = subprocess.run(["git", "-C", str(setup.REPO), "show", "v0.8.3:worker/worker_core.md"],
+                                  capture_output=True, check=True).stdout
+        path.write_bytes(previous)
+        done = setup.apply(self.env, self.report("codex"), allow_repoint=False)
+        manifest_path = self.env.aiws / "backups" / done["backup"] / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        entry = next(e for e in manifest["entries"] if e["path"] == str(path))
+        copy = Path(entry["copy"])
+        def partial_file(source, target):
+            Path(target).write_bytes(b"partial")
+            raise OSError("simulated copy failure")
+        with mock.patch.object(setup.shutil, "copy2", side_effect=partial_file):
+            results = setup.rollback(self.env, done["backup"])
+        self.assertIn("FAILED", [r["result"] for r in results])
+        self.assertEqual(path.read_bytes(), CORE)
+        self.assertEqual(copy.read_bytes(), previous)
+        self.assertEqual(setup.pending_path(self.env).read_text(encoding="utf-8"), done["backup"])
+        def corrupt_file(source, target):
+            Path(target).write_bytes(b"wrong bytes")
+        with mock.patch.object(setup.shutil, "copy2", side_effect=corrupt_file):
+            results = setup.rollback(self.env, None)
+        self.assertIn("FAILED", [r["result"] for r in results])
+        self.assertEqual(path.read_bytes(), CORE)
+        self.assertEqual(copy.read_bytes(), previous)
+        results = setup.rollback(self.env, None)
+        self.assertNotIn("FAILED", [r["result"] for r in results])
+        self.assertNotIn("SKIPPED", [r["result"] for r in results])
+        self.assertEqual(path.read_bytes(), previous)
+        self.assertEqual(copy.read_bytes(), previous)
+        self.assertFalse(setup.pending_path(self.env).exists())
+
+    def test_failed_restore_copy_preserves_current_directory_and_can_resume(self):
+        target = self.env.aiws / "channels" / "fixture"
+        target.mkdir(parents=True)
+        (target / "value").write_bytes(b"before")
+        backup = setup.Backup(self.env)
+        backup.save(target)
+        (target / "value").write_bytes(b"current")
+        backup.mark(target)
+        def partial_tree(source, destination):
+            Path(destination).mkdir()
+            (Path(destination) / "partial").write_bytes(b"partial")
+            raise OSError("simulated copy failure")
+        with mock.patch.object(setup.shutil, "copytree", side_effect=partial_tree):
+            results = setup.rollback(self.env, backup.id)
+        self.assertIn("FAILED", [r["result"] for r in results])
+        self.assertEqual((target / "value").read_bytes(), b"current")
+        self.assertEqual((Path(backup.entries[0]["copy"]) / "value").read_bytes(), b"before")
+        real_rename = Path.rename
+        def fail_staged_swap(path, destination):
+            if path.name == "new" and Path(destination) == target:
+                raise OSError("simulated swap failure")
+            return real_rename(path, destination)
+        with mock.patch.object(Path, "rename", fail_staged_swap):
+            results = setup.rollback(self.env, None)
+        self.assertIn("FAILED", [r["result"] for r in results])
+        self.assertEqual((target / "value").read_bytes(), b"current")
+        results = setup.rollback(self.env, None)
+        self.assertNotIn("FAILED", [r["result"] for r in results])
+        self.assertEqual((target / "value").read_bytes(), b"before")
+
+    def test_directory_cleanup_failure_reports_and_retains_residue_on_retry(self):
+        target = self.env.aiws / "channels" / "fixture"
+        target.mkdir(parents=True)
+        (target / "value").write_bytes(b"before")
+        backup = setup.Backup(self.env)
+        backup.save(target)
+        (target / "value").write_bytes(b"current")
+        backup.mark(target)
+        real_rmtree = setup.shutil.rmtree
+        def fail_previous(path, *args, **kwargs):
+            if Path(path).name == "previous":
+                raise OSError("simulated cleanup failure")
+            return real_rmtree(path, *args, **kwargs)
+        with mock.patch.object(setup.shutil, "rmtree", side_effect=fail_previous):
+            results = setup.rollback(self.env, backup.id)
+        failure = next(r for r in results if r["result"] == "FAILED")
+        residue = next(r for r in results if r["result"] == "REFERENCE")
+        self.assertIn(residue["path"], failure["reason"])
+        self.assertEqual((Path(residue["path"]) / "value").read_bytes(), b"current")
+        self.assertEqual((target / "value").read_bytes(), b"before")
+        self.assertEqual((Path(backup.entries[0]["copy"]) / "value").read_bytes(), b"before")
+        results = setup.rollback(self.env, None)
+        self.assertTrue(any(r["result"] == "REFERENCE" and r["path"] == residue["path"] for r in results))
+        self.assertEqual((Path(residue["path"]) / "value").read_bytes(), b"current")
+
+    def test_staging_cleanup_failure_reports_residue_on_retry(self):
+        target = self.env.aiws / "fixture"
+        target.parent.mkdir(parents=True)
+        target.write_bytes(b"before")
+        backup = setup.Backup(self.env)
+        backup.save(target)
+        target.write_bytes(b"current")
+        backup.mark(target)
+        real_rmtree = setup.shutil.rmtree
+        def fail_staging(path, *args, **kwargs):
+            if Path(path).name.startswith(".fixture.restore-"):
+                raise OSError("simulated staging cleanup failure")
+            return real_rmtree(path, *args, **kwargs)
+        with mock.patch.object(setup.shutil, "rmtree", side_effect=fail_staging):
+            results = setup.rollback(self.env, backup.id)
+        failure = next(r for r in results if r["result"] == "FAILED")
+        residue = next(r for r in results if r["result"] == "REFERENCE")
+        self.assertIn(residue["path"], failure["reason"])
+        self.assertTrue(Path(residue["path"]).is_dir())
+        self.assertEqual(target.read_bytes(), b"before")
+        results = setup.rollback(self.env, None)
+        self.assertTrue(any(r["result"] == "REFERENCE" and r["path"] == residue["path"] for r in results))
+        self.assertTrue(Path(residue["path"]).is_dir())
+
+    def test_opencode_083_upgrade_and_rollback(self):
+        root = self.env.opencode / "skills"
+        for name in release_skill_files():
+            content = subprocess.run(["git", "-C", str(setup.REPO), "show", "v0.8.3:" + name],
+                                     capture_output=True, check=True).stdout
+            target = root / Path(name).relative_to("skills")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(content)
+        originals = {n: setup.tree(root / n) for n in setup.V083_SKILLS}
+        self.assertTrue(all(originals.values()))
+        state = {"files": {str(root / n): setup.fingerprint(root / n) for n in setup.V083_SKILLS}}
+        self.env.aiws.mkdir(parents=True)
+        (self.env.aiws / "state.json").write_text(json.dumps(state), encoding="utf-8")
+        tools = dict(TOOLS, opencode="opencode")
+        comp = setup.detect_opencode_skills(self.env, tools, self.pkgs, state)
+        self.assertEqual(comp["state"], setup.UPDATE)
+        report = {"facts": {"source_head": "test"}, "_pkgs": self.pkgs, "components": [comp]}
+        with mock.patch.object(setup, "find_tool", return_value=None):
+            done = setup.apply(self.env, report, allow_repoint=False)
+        self.assertTrue(all(not (root / n).exists() for n in setup.V083_SKILLS))
+        self.assertEqual(setup.tree(root / "aiws-orchestration"), self.pkgs.skill_tree("aiws-orchestration"))
+        setup.rollback(self.env, done["backup"])
+        self.assertEqual({n: setup.tree(root / n) for n in setup.V083_SKILLS}, originals)
+        self.assertFalse((root / "aiws-orchestration").exists())
+
+    def test_opencode_preserves_unknown_legacy_skill(self):
+        old = self.env.opencode / "skills" / "ai-work-system-orchestrator"
+        old.mkdir(parents=True)
+        (old / "SKILL.md").write_text("custom", encoding="utf-8")
+        result = setup.detect_opencode_skills(self.env, dict(TOOLS, opencode="opencode"), self.pkgs, {})
+        self.assertEqual(result["state"], setup.CONFLICT)
+        self.assertEqual((old / "SKILL.md").read_text(encoding="utf-8"), "custom")
+
+    def test_opencode_candidate_it_upgrade_and_rollback_preserve_owned_ids(self):
+        root = self.env.opencode / "skills"
+        for name in setup.CANDIDATE_LEGACY_SKILLS:
+            old = root / name
+            old.mkdir(parents=True)
+            (old / "SKILL.md").write_bytes(f"---\nname: {name}\n---\nold candidate\n".encode())
+        originals = {n: setup.tree(root / n) for n in setup.CANDIDATE_LEGACY_SKILLS}
+        state = {"files": {str(root / n): setup.fingerprint(root / n) for n in setup.CANDIDATE_LEGACY_SKILLS}}
+        self.env.aiws.mkdir(parents=True)
+        (self.env.aiws / "state.json").write_text(json.dumps(state), encoding="utf-8")
+        tools = dict(TOOLS, opencode="opencode")
+        comp = setup.detect_opencode_skills(self.env, tools, self.pkgs, state)
+        self.assertEqual(comp["state"], setup.UPDATE)
+        report = {"facts": {"source_head": "test"}, "_pkgs": self.pkgs, "components": [comp]}
+        with mock.patch.object(setup, "find_tool", return_value=None):
+            done = setup.apply(self.env, report, allow_repoint=False)
+        for name in setup.CANDIDATE_LEGACY_SKILLS:
+            self.assertFalse((root / name).exists())
+            self.assertEqual(setup.tree(root / ("aiws-" + name)), self.pkgs.skill_tree("aiws-" + name))
+        setup.rollback(self.env, done["backup"])
+        self.assertEqual({n: setup.tree(root / n) for n in setup.CANDIDATE_LEGACY_SKILLS}, originals)
+        self.assertTrue(all(not (root / ("aiws-" + n)).exists() for n in setup.CANDIDATE_LEGACY_SKILLS))
+        (root / "development" / "SKILL.md").write_bytes(b"user changes")
+        self.assertEqual(setup.detect_opencode_skills(self.env, tools, self.pkgs, state)["state"], setup.CONFLICT)
 
 
 class FakeCodex:
@@ -307,9 +594,9 @@ class ConvergenceTest(TempEnvCase):
 
     def test_partial_write_is_rolled_back(self):
         def partial(source, target):
-            Path(target).write_bytes(b"partial")
+            target.write(b"partial")
             raise OSError("disk full")
-        with mock.patch.object(setup.shutil, "copyfile", partial):
+        with mock.patch.object(setup.shutil, "copyfileobj", partial):
             with self.assertRaises(OSError):
                 setup.apply(self.env, self.report("codex"), allow_repoint=False)
         self.assertTrue(self.pending())

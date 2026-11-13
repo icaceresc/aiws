@@ -15,8 +15,8 @@ complete minimal config. Add a separately owned Environment Adapter as another
 instruction only when appropriate. Never replace a project's `AGENTS.md` or adapter.
 
 The generator only prints; it neither installs nor changes a target project. The
-path points to this checkout's single canonical `worker/worker_core.md`, so moving
-or deleting the checkout breaks it. To update, update the reviewed checkout and
+path points to this checkout's single canonical `worker/aiws-worker.md`, so moving
+or deleting the checkout breaks it. On upgrading from 0.8.3, replace an existing `worker/worker_core.md` instruction path with `worker/aiws-worker.md` after reviewing the checkout. To update, update the reviewed checkout and
 start a fresh session; to uninstall, remove only the entry previously added. Check
 the target file and permissions first. Existing ambient and configured instructions
 combine; inspect conflicts and do not assume Worker Core grants harness permissions.

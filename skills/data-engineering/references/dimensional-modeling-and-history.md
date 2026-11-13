@@ -4,7 +4,7 @@ Consult when designing or changing fact and dimension tables, choosing keys, or 
 
 ## Scope and governing rule
 
-This reference owns the structure that supplies data (grain, keys, history); defining business metrics, filter semantics and interpretation belongs to the Data Analysis Skill, and reconstructing the meaning of unknown source columns belongs to the Semantic Data Dictionary Skill.
+This reference owns the structure that supplies data (grain, keys, history); defining business metrics, filter semantics and interpretation belongs to the Data Analysis Skill, and reconstructing the meaning of unknown source columns belongs to the Data Dictionary Skill.
 
 Business history requirements determine the strategy. Overwrite (Type 1) for current values or error correction; version (Type 2) when reports need the attribute as of the fact. Establish the requirement per attribute; do not default to either type. Without evidence, state the assumption and reversal cost: overwritten history cannot be rebuilt unless retained upstream.
 
