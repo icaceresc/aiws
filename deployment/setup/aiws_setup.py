@@ -720,6 +720,7 @@ def pending_path(env: Env) -> Path:
 
 
 AIWS_ENTRIES = ("state.json", "backups", "reports", "releases", "channels", "PENDING")
+CHANNEL_READERS = {"claude": {"plugin:claude"}, "openai": {"plugin:codex", "plugin:antigravity"}}
 
 
 def require_unlinked_aiws(env: Env):
@@ -792,12 +793,17 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
                               "previous_copy": backup.reference(env.gemini / "plugins" / PLUGIN)
                               if cid == "plugin:antigravity" else None}
         backup.write()
-    if any("stage_channels" in c["actions"] for c in todo):
+    staging = {c["id"] for c in todo if "stage_channels" in c["actions"]}
+    if staging:
         release = env.aiws / "releases" / version
-        for source, target in ((pkgs.claude, release / "claude"), (pkgs.openai, release / "openai")):
+        for name, source in (("claude", pkgs.claude), ("openai", pkgs.openai)):
+            # Claude Code reads its plugin in place from its channel: updating another agent must never
+            # rewrite it, so stage only the channels read by the components being applied.
+            if not CHANNEL_READERS[name] & staging:
+                continue
+            target = release / name
             if fingerprint(target) != fingerprint(source):
                 write_tree(source, target)
-        for name in ("claude", "openai"):
             archive = release / f"{PLUGIN}-{version}-{name}.zip"
             if fingerprint(archive) != pkgs.zips[name]:
                 require_owned(archive, files)

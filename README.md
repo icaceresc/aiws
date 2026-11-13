@@ -18,16 +18,16 @@ Rigor without bureaucracy · Autonomy without irresponsibility · Excellence wit
 
 **Human** sets the goal and boundaries, makes important decisions and accepts the result.
 
-**AIWS Orchestration** helps shape and coordinate the work, checks the evidence, and can work directly or delegate. **AIWS Worker** guides an agent carrying out a bounded task and reporting its results; a Human can also work directly with a Worker. **Skills** give agents methods for specific kinds of work. Orca is optional.
+**AIWS Orchestration** helps shape and coordinate the work, checks the evidence, and can work directly or delegate. **AIWS Worker** guides an agent carrying out a bounded task and reporting its results; a Human can also work directly with a Worker. **Skills** give agents methods for specific kinds of work. Optional **DLC** are external Skills a Human or Orchestration can select for one mission; they stay outside the canonical package and add no authority. Orca is optional.
 
-![Architecture: the Human directs Orchestration or a Worker; Skills provide methods and the optional Environment Adapter provides context.](assets/aiws-architecture.svg)
+![Architecture: the Human directs Orchestration or a Worker; canonical Skills and optional DLC provide methods to both, and the optional Environment Adapter provides context to the Worker.](assets/aiws-architecture.svg)
 
 
 ## Mission flow
 
 One agent may coordinate and work directly or delegate bounded tasks. A Human can also work directly with a Worker.
 
-![Mission flow: the Human sets the goal; orchestration delegates or works directly, verifies evidence and returns results. A Human may also work directly with a Worker.](assets/mission-flow.svg)
+![Mission flow: two routes start from the Human. Direct: a Worker executes the task and returns result and evidence. Coordinated: Orchestration plans, works or may delegate to a Worker, and verifies evidence. Both end at a Human Gate.](assets/mission-flow.svg)
 
 
 ## Areas of expertise

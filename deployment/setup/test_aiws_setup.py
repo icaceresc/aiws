@@ -726,6 +726,20 @@ class ConvergenceTest(TempEnvCase):
         self.assertFalse((self.env.aiws / "channels" / "openai").exists())
         self.assertIsNone(self.pending())
 
+    def test_other_agent_apply_never_rewrites_the_claude_channel(self):
+        # Claude Code reads its plugin in place from this channel; it may be the session running setup.
+        claude_channel = self.env.aiws / "channels" / "claude"
+        (claude_channel / "ai-work-system").mkdir(parents=True)
+        (claude_channel / "ai-work-system" / "marker.txt").write_bytes(b"live 0.8.3\r\n")
+        before = setup.fingerprint(claude_channel)
+        fake = FakeCodex()
+        done = self.apply(fake, self.codex(setup.MISSING))
+        self.assertEqual(setup.fingerprint(claude_channel), before)
+        self.assertFalse((self.env.aiws / "releases" / setup.canonical_version() / "claude").exists())
+        self.assertEqual(setup.tree(self.env.aiws / "channels" / "openai" / "ai-work-system"), self.pkgs.plugin_tree)
+        self.assertEqual(self.results(self.rollback(fake, done["backup"])).count("FAILED"), 0)
+        self.assertEqual(setup.fingerprint(claude_channel), before)
+
     def test_repoint_returns_to_the_previous_marketplace(self):
         old = setup.norm_path(Path(self.temp.name) / "old-checkout")
         fake = FakeCodex(market=old, plugin="0.7.1")

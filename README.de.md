@@ -18,16 +18,16 @@ Sorgfalt ohne Bürokratie · Autonomie ohne Verantwortungslosigkeit · Exzellenz
 
 Der **Mensch** legt Ziel und Grenzen fest, trifft wichtige Entscheidungen und nimmt das Ergebnis ab.
 
-**AIWS Orchestration** hilft, die Arbeit zu gestalten und zu koordinieren, prüft die Nachweise und kann selbst arbeiten oder Aufgaben delegieren. **AIWS Worker** leitet einen Agenten bei einer begrenzten Aufgabe und deren Ergebnisbericht an; ein Mensch kann auch direkt mit einem Worker arbeiten. **Skills** stellen Methoden für verschiedene Aufgaben bereit. Orca ist optional.
+**AIWS Orchestration** hilft, die Arbeit zu gestalten und zu koordinieren, prüft die Nachweise und kann selbst arbeiten oder Aufgaben delegieren. **AIWS Worker** leitet einen Agenten bei einer begrenzten Aufgabe und deren Ergebnisbericht an; ein Mensch kann auch direkt mit einem Worker arbeiten. **Skills** stellen Methoden für verschiedene Aufgaben bereit. Optionale **DLC** sind externe Skills, die ein Mensch oder Orchestration für eine Mission auswählen kann; sie bleiben außerhalb des kanonischen Pakets und verleihen keine Befugnisse. Orca ist optional.
 
-![Architektur: Der Mensch steuert Orchestration oder einen Worker; Skills liefern Methoden und der optionale Environment Adapter Kontext.](assets/aiws-architecture.svg)
+![Architektur: Der Mensch steuert Orchestration oder einen Worker; kanonische Skills und optionale DLC liefern beiden Methoden, der optionale Environment Adapter liefert dem Worker Kontext.](assets/aiws-architecture.svg)
 
 
 ## Missionsablauf
 
 Ein Agent kann koordinieren und selbst arbeiten oder begrenzte Aufgaben delegieren. Menschen können auch direkt mit einem Worker arbeiten.
 
-![Missionsablauf: Der Mensch setzt das Ziel; Orchestration delegiert oder arbeitet selbst, prüft Nachweise und liefert Ergebnisse. Menschen können auch direkt mit einem Worker arbeiten.](assets/mission-flow.svg)
+![Missionsablauf: Zwei Wege beginnen beim Menschen. Direkt: Ein Worker führt die Aufgabe aus und liefert Ergebnis und Nachweise. Koordiniert: Orchestration plant, arbeitet selbst oder delegiert an einen Worker und prüft die Nachweise. Beide enden an einem Human Gate.](assets/mission-flow.svg)
 
 
 ## Fachgebiete
