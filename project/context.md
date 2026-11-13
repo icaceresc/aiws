@@ -8,6 +8,8 @@ status: active
 
 # AI Work System — Current context
 
+**Adopted foundation:** The Human authorized integration and release of 0.9.0 in JP-AIWS-090-FINAL. [Mission history and evidence](plans/aiws-090-human-driven-evolution.md) retain earlier candidate decisions; comparative Behavioral and Outcome Evals remain UNKNOWN, and real migration coverage is limited. Historical adopted-state descriptions below describe their respective periods.
+
 ## 1. Current adopted system
 
 AIWS is a portable method for turning Human intent into bounded, verifiable technical work. The Human retains material decisions; the Orchestrator matures intent, owns scope, gates, and global verification; the Worker executes bounded technical work and provides local evidence without self-acceptance.
@@ -99,4 +101,4 @@ The following candidate-stage observations are historical. Integration is record
 
 Read this context, then its `active_plan` if one is set, then only the named owners needed for the next task; never reconstruct state from chat history.
 
-active_plan: plans/aiws-081-autonomous-bootstrap.md
+active_plan: plans/aiws-090-human-driven-evolution.md

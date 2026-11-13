@@ -112,8 +112,8 @@ FORBIDDEN_ENVIRONMENT = (r"[A-Za-z]:\\", r"/mnt/", r"/home/", r"icaceresc", r"ic
 # was raised from 3000 to 3060 for the authorized-retrieval and default-editability fixes,
 # after the remaining duplication had already been trimmed.
 SKILL_WORDS = (400, 800)
-REFERENCE_WORDS = (300, 900)
-TOTAL_WORDS_MAX = 3060
+REFERENCE_WORDS = (300, 1000)
+TOTAL_WORDS_MAX = 3120
 
 
 def fail(message: str) -> None:

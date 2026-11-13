@@ -2,7 +2,7 @@
 
 Python 3.9+ standard library only. Changes go through official agent CLIs or AIWS-owned
 files, are backed up before they happen and are recorded for rollback. Unknown user content
-is reported, never overwritten. `--root DIR` redirects every home into DIR for clean-room runs.
+is reported, never overwritten. `--root DIR` redirects setup-owned paths, not all CLI state.
 """
 from __future__ import annotations
 
@@ -21,10 +21,13 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-CANONICAL_CORE = REPO / "worker" / "worker_core.md"
+CANONICAL_CORE = REPO / "worker" / "aiws-worker.md"
 FINGERPRINTS = REPO / "worker" / "core_fingerprints.json"
-SKILLS = ("ai-work-system-orchestrator", "model-development", "semantic-data-dictionary",
-          "presentation-design", "data-analysis", "data-engineering", "skill-engineering")
+SKILLS = ("aiws-orchestration", "data-science", "data-dictionary",
+          "presentation-design", "data-analysis", "data-engineering", "skill-engineering", "aiws-development", "aiws-infrastructure", "aiws-cybersecurity")
+V083_SKILLS = ("ai-work-system-orchestrator", "semantic-data-dictionary", "model-development")
+CANDIDATE_LEGACY_SKILLS = ("development", "infrastructure", "cybersecurity")
+LEGACY_SKILLS = V083_SKILLS + CANDIDATE_LEGACY_SKILLS
 MARKETPLACE = "aiws-local"
 PLUGIN = "ai-work-system"
 PLUGIN_ID = f"{PLUGIN}@{MARKETPLACE}"
@@ -35,8 +38,9 @@ LIVE_PROMPT = (
     "A.I.W.S. installation check. Do not use any tool and do not read any file. "
     "Answer from the instructions and skill list already loaded in this session only. "
     "Line 1: quote exactly the Gate column of the A2 row of your Worker autonomy table, or NONE. "
-    "Line 2: list, comma-separated, every available skill whose name contains one of: "
-    + ", ".join(SKILLS) + ". Write NONE if there are none."
+    "Line 2: list only the available IDs from this list, comma-separated, optionally prefixed "
+    "with their plugin namespace: " + ", ".join(SKILLS) + ". Write NONE if there are none. "
+    "Return exactly those two lines, without other text."
 )
 # Codex catalog content; identical semantics to deployment/windows/bootstrap.ps1.
 CODEX_CATALOG = {
@@ -77,7 +81,7 @@ class Env:
         # OpenCode documents ~/.config/opencode for global Skills and AGENTS.md.
         self.opencode = self.home / ".config" / "opencode"
         if self.root:
-            # Codex refuses a CODEX_HOME that does not exist; a fresh clean room starts empty.
+            # Codex refuses a CODEX_HOME that does not exist; start these redirected paths empty.
             for path in (self.codex, self.claude):
                 path.mkdir(parents=True, exist_ok=True)
 
@@ -279,13 +283,14 @@ def detect_core(agent: str, env: Env, tools: dict, state: dict) -> dict:
     if any(p.is_symlink() for p in (path, *path.parents) if p.exists()):
         return component(cid, CONFLICT, "linked path; review manually", path=str(path))
     if not path.exists():
-        return component(cid, MISSING, "no global instructions file", ["write_core"], path=str(path))
-    content = sha(normalize(path.read_bytes()))
+        return component(cid, MISSING, "no global instructions file", ["write_core"], path=str(path), expected=None)
+    raw = path.read_bytes()
+    content = sha(normalize(raw))
     if content == sha(normalize(CANONICAL_CORE.read_bytes())):
         return component(cid, PASS, "canonical Worker Core (LF/CRLF/BOM equivalent)", path=str(path))
-    owned = state.get("files", {}).get(str(path)) == sha(path.read_bytes())
+    owned = state.get("files", {}).get(str(path)) == sha(raw)
     if content in previous_core_hashes() or owned:
-        return component(cid, UPDATE, "previous AIWS Worker Core", ["write_core"], path=str(path))
+        return component(cid, UPDATE, "previous AIWS Worker Core", ["write_core"], path=str(path), expected=sha(raw))
     return component(cid, CONFLICT, "custom or unknown content preserved; compare and merge manually",
                      path=str(path))
 
@@ -382,6 +387,9 @@ def detect_opencode_skills(env: Env, tools: dict, pkgs: Packages, state: dict) -
         return component(cid, UNAVAILABLE, "opencode not found", path=str(root))
     owned = state.get("files", {})
     differing, foreign = [], []
+    legacy = [name for name in LEGACY_SKILLS if (root / name).exists() or is_link(root / name)]
+    foreign.extend(name for name in legacy if is_link(root / name) or
+                   owned.get(str(root / name)) != fingerprint(root / name))
     for name in SKILLS:
         current = tree(root / name)
         if current == pkgs.skill_tree(name):
@@ -391,9 +399,10 @@ def detect_opencode_skills(env: Env, tools: dict, pkgs: Packages, state: dict) -
             foreign.append(name)
     if foreign:
         return component(cid, CONFLICT, f"existing non-AIWS-managed Skills preserved: {foreign}", path=str(root))
-    if not differing:
+    if not differing and not legacy:
         return component(cid, PASS, "global Skills equal the package", path=str(root))
-    return component(cid, MISSING if len(differing) == len(SKILLS) else UPDATE, f"to write: {differing}",
+    return component(cid, MISSING if len(differing) == len(SKILLS) and not legacy else UPDATE,
+                     f"to write: {differing}; managed legacy IDs to remove: {legacy}",
                      ["opencode_skills"], path=str(root))
 
 
@@ -504,8 +513,13 @@ class Backup:
                                       for folder, dirs, names in walk(path) for name in dirs + names)):
             raise SetupError(f"{link or path} is a link or {path} contains one; AIWS never writes through "
                              "or replaces linked content, review it manually")
-        self.entries.append({"path": str(path), "existed": path.exists(), "before": fingerprint(path),
-                             "copy": self._copy(path, "files", len(self.entries))})
+        before = fingerprint(path)
+        copy = self._copy(path, "files", len(self.entries))
+        if linked_ancestor(path, self.home) or fingerprint(path) != before or \
+                (copy is not None and fingerprint(Path(copy)) != before) or \
+                (copy is None and before is not None):
+            raise SetupError(f"{path} changed during backup or its backup copy differs; preserve both and review")
+        self.entries.append({"path": str(path), "existed": before is not None, "before": before, "copy": copy})
         self.write()
 
     def reference(self, path: Path) -> str | None:
@@ -764,12 +778,22 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
                 if action == "write_core":
                     path = Path(comp["path"])
                     backup.save(path)
+                    if linked_ancestor(path, env.home) or fingerprint(path) != comp.get("expected"):
+                        raise SetupError(f"{path} changed since diagnosis; preserve and review it before installing")
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    started = False
                     try:
-                        path.parent.mkdir(parents=True, exist_ok=True)
-                        shutil.copyfile(CANONICAL_CORE, path)
+                        if comp["state"] == MISSING:
+                            with path.open("xb") as target, CANONICAL_CORE.open("rb") as source:
+                                started = True
+                                shutil.copyfileobj(source, target)
+                        else:
+                            started = True
+                            shutil.copyfile(CANONICAL_CORE, path)
                         files[str(path)] = sha(path.read_bytes())
                     finally:
-                        backup.mark(path)
+                        if started:
+                            backup.mark(path)
                 elif action == "claude_remove":
                     must(run([claude, "plugin", "marketplace", "remove", MARKETPLACE], env), "claude marketplace remove")
                 elif action == "claude_add":
@@ -789,6 +813,23 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
                 elif action == "agy_install":
                     must(run([agy, "plugin", "install", str(openai_channel / PLUGIN)], env), "agy plugin install")
                 elif action == "opencode_skills":
+                    # Recheck the whole migration before writing any new Skill.
+                    for name in LEGACY_SKILLS:
+                        target = Path(comp["path"]) / name
+                        if is_link(target):
+                            raise SetupError(f"{target} is a link; review manually")
+                        require_owned(target, files)
+                    for name in LEGACY_SKILLS:
+                        target = Path(comp["path"]) / name
+                        if target.exists():
+                            backup.save(target)
+                            try:
+                                if not target.is_dir():
+                                    raise SetupError(f"{target} is not a directory")
+                                shutil.rmtree(target)
+                                files.pop(str(target), None)
+                            finally:
+                                backup.mark(target)
                     for name in SKILLS:
                         target = Path(comp["path"]) / name
                         if tree(target) != pkgs.skill_tree(name):
@@ -814,6 +855,28 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
 
 # ---------------------------------------------------------------- verify, rollback, report
 
+def parse_live_response(output: str) -> tuple[bool, list[str], bool]:
+    """Recognize the requested two-line answer; unrecognized CLI wrappers remain unknown."""
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    if len(lines) != 2:
+        return False, [], False
+    first = re.sub(r"^line\s*1\s*:\s*", "", lines[0], flags=re.IGNORECASE).strip().strip("`\"'")
+    second = re.sub(r"^line\s*2\s*:\s*", "", lines[1], flags=re.IGNORECASE).strip()
+    core = first.casefold() == "orchestrator approves first"
+    if not core and first.casefold() != "none":
+        return False, [], False
+    if second.casefold() == "none":
+        return core, [], True
+    found = []
+    for item in second.split(","):
+        token = item.strip().strip("`\"'")
+        match = re.fullmatch(r"(?:[a-z0-9][a-z0-9._-]*:)?([a-z0-9]+(?:-[a-z0-9]+)*)", token)
+        if not match or match.group(1) not in SKILLS or match.group(1) in found:
+            return core, found, False
+        found.append(match.group(1))
+    return core, found, True
+
+
 def live_probe(agent: str, env: Env) -> dict:
     tool = find_tool(AGENT_TOOLS[agent])
     if not tool:
@@ -833,15 +896,13 @@ def live_probe(agent: str, env: Env) -> dict:
         code, out, err = run(commands[agent], env, timeout=LIVE_TIMEOUT, cwd=cwd)
     finally:
         shutil.rmtree(cwd, ignore_errors=True)
-    text = (out + "\n" + err).lower()
-    core = "orchestrator approves first" in text
-    skills = [name for name in SKILLS if name in text]
-    result = PASS if code == 0 and core and len(skills) == len(SKILLS) else ("FAIL" if code == 0 else UNKNOWN)
-    if agent == "antigravity" and code == 0 and core and not skills:
+    core, skills, recognizable = parse_live_response(out)
+    result = UNKNOWN if code != 0 or not recognizable else (PASS if core and len(skills) == len(SKILLS) else "FAIL")
+    if agent == "antigravity" and code == 0 and recognizable and core and not skills:
         result = "PARTIAL"
     return {"agent": agent, "result": result, "exit": code, "core_quoted": core, "skills_seen": skills,
             # Answers quote instructions, so only booleans are reported; errors are CLI diagnostics.
-            "error": None if code == 0 else first_line(err or out)}
+            "error": first_line(err or out) if code != 0 else (None if recognizable else "unrecognized stdout response format")}
 
 
 def rollback(env: Env, backup_id: str | None) -> list[dict]:
@@ -887,6 +948,79 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
         """Preflight refusal: nothing has been changed."""
         return results + [{"path": path, "result": "SKIPPED", "reason": reason}]
 
+    def record_residual(path: Path) -> None:
+        residuals = manifest.setdefault("residuals", [])
+        if str(path) not in residuals:
+            residuals.append(str(path))
+            try:
+                save()
+            except OSError:
+                # The raised error still reports the path if metadata cannot be persisted.
+                pass
+
+    def verified_backup(entry: dict) -> Path:
+        if not entry.get("copy") or entry.get("before") is None:
+            raise SetupError("backup copy is missing")
+        source = Path(entry["copy"])
+        backup_files = (manifest_path.parent / "files").resolve()
+        if not source.resolve().is_relative_to(backup_files) or linked_ancestor(source, env.aiws):
+            raise SetupError(f"backup copy {source} is linked or outside this backup")
+        if source.is_dir() and any(is_link(Path(folder) / name)
+                                   for folder, dirs, names in walk(source) for name in dirs + names):
+            raise SetupError(f"backup copy {source} contains a link")
+        if fingerprint(source) != entry["before"]:
+            raise SetupError(f"backup copy {source} is missing or differs from the recorded original")
+        return source
+
+    def restore_copy(entry: dict, path: Path) -> None:
+        source = verified_backup(entry)
+        staging = Path(tempfile.mkdtemp(prefix=f".{path.name}.restore-", dir=path.parent))
+        candidate, retired = staging / "new", staging / "previous"
+        failure = None
+        try:
+            shutil.copytree(source, candidate) if source.is_dir() else shutil.copy2(source, candidate)
+            if fingerprint(candidate) != entry["before"]:
+                raise SetupError(f"staged copy for {path} differs from the recorded original")
+            verified_backup(entry)
+            if linked_ancestor(path, env.home) or fingerprint(path) != entry["after"]:
+                raise SetupError(f"{path} changed during rollback; preserve and review it")
+            if candidate.is_dir():
+                if path.exists():
+                    path.rename(retired)
+                    try:
+                        candidate.rename(path)
+                    except BaseException:
+                        try:
+                            retired.rename(path)
+                        except OSError as error:
+                            record_residual(retired)
+                            raise SetupError(f"{path} could not be restored; previous destination retained at {retired}: {error}") from error
+                        raise
+                    try:
+                        shutil.rmtree(retired)
+                    except OSError as error:
+                        record_residual(retired)
+                        raise SetupError(f"{path} was restored but cleanup failed; review the possibly incomplete previous destination at {retired}: {error}") from error
+                else:
+                    candidate.rename(path)
+            else:
+                os.replace(candidate, path)
+        except BaseException as error:
+            failure = error
+            raise
+        finally:
+            # A failed directory swap may leave the only current copy in `previous`.
+            if not retired.exists():
+                try:
+                    shutil.rmtree(staging)
+                except OSError as error:
+                    if not isinstance(error, FileNotFoundError) or staging.exists() or is_link(staging):
+                        record_residual(staging)
+                        detail = f"cleanup failed; review staging residue at {staging}: {error}"
+                        if failure is not None:
+                            detail = f"{failure}; {detail}"
+                        raise SetupError(detail) from error
+
     # 1. Preflight.
     for cid, record in agents.items():
         now = cli_snapshot(cid, env, tools)
@@ -912,6 +1046,12 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
         else:
             return refuse(entry["path"], "changed after apply; restore it manually from the backup copy "
                                          f"{entry['copy'] or '(did not exist before)'}")
+    for entry, restore in plan:
+        if restore and entry["existed"]:
+            try:
+                verified_backup(entry)
+            except SetupError as error:
+                return refuse(entry["path"], str(error))
 
     def run_phase(phase: str) -> bool:
         for cid, record in agents.items():
@@ -942,13 +1082,12 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
                     raise SetupError(f"{path} is now reached through a link; restore it manually from {entry['copy']}")
                 if fingerprint(path) != entry["after"]:  # changed since preflight
                     raise SetupError(f"{path} changed during rollback; restore it manually from {entry['copy']}")
-                if path.is_dir():
+                if entry["existed"]:
+                    restore_copy(entry, path)
+                elif path.is_dir():
                     shutil.rmtree(path)
                 elif path.exists():
                     path.unlink()
-                if entry["existed"]:
-                    source = Path(entry["copy"])
-                    shutil.copytree(source, path) if source.is_dir() else shutil.copy2(source, path)
                 if fingerprint(path) != entry["before"]:
                     raise SetupError(f"{path} did not match its pre-install copy after restore; compare with {entry['copy']}")
                 results.append({"path": str(path), "result": "RESTORED"})
@@ -972,6 +1111,8 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
     for ref in manifest.get("references", []):
         if ref["copy"]:
             results.append({"path": ref["path"], "result": "REFERENCE", "reason": f"pre-apply copy kept at {ref['copy']}"})
+    for path in manifest.get("residuals", []):
+        results.append({"path": path, "result": "REFERENCE", "reason": "review retained rollback residue manually"})
     return results
 
 
@@ -980,7 +1121,7 @@ def markdown(report: dict, extra: dict) -> str:
     lines = [f"# A.I.W.S. {facts['aiws_version']} installation report", "",
              f"- System: {facts['os']}; Python {facts['python']}",
              f"- Source: `{facts['source']}` at `{facts['source_head'][:12]}`",
-             f"- AIWS home: `{facts['aiws_home']}`" + (f" (isolated root `{facts['isolated_root']}`)" if facts["isolated_root"] else ""),
+             f"- AIWS home: `{facts['aiws_home']}`" + (f" (redirected root `{facts['isolated_root']}`; native CLI state may remain outside it)" if facts["isolated_root"] else ""),
              "", "| Component | State | Evidence |", "|---|---|---|"]
     lines += [f"| {c['id']} | {c['state']} | {c['evidence'].replace('|', '/')} |" for c in report["components"]]
     if extra.get("apply"):
@@ -997,8 +1138,9 @@ def markdown(report: dict, extra: dict) -> str:
     attention = [c for c in report["components"] if c["state"] in {CONFLICT, UNKNOWN, MANUAL, REPOINT}]
     if attention:
         lines += ["", "Needs attention:"] + [f"- **{c['id']}** ({c['state']}): {c['evidence']}" for c in attention]
-    lines += ["", "Structural PASS means installed bytes match the package; only a live check shows that a fresh "
-              "session actually loaded them. Start new agent sessions after an install or update."]
+    lines += ["", "Structural PASS means installed bytes match the package. A live check provides limited "
+              "evidence from an agent response; it does not verify tool events or instruction provenance. "
+              "Start new agent sessions after an install or update."]
     return "\n".join(lines) + "\n"
 
 
@@ -1009,7 +1151,7 @@ def public(report: dict) -> dict:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=("detect", "plan", "apply", "verify", "rollback"))
-    parser.add_argument("--root", type=Path, help="isolated clean-room root; every home is redirected inside it")
+    parser.add_argument("--root", type=Path, help="redirect setup-owned paths; native CLI state may remain outside this root")
     parser.add_argument("--agents", default=",".join(AGENT_TOOLS), help="comma-separated subset of " + ",".join(AGENT_TOOLS))
     parser.add_argument("--yes", action="store_true", help="required by apply: the plan was reviewed")
     parser.add_argument("--allow-repoint", action="store_true", help="consent to move AIWS marketplaces to the stable channel")
@@ -1024,7 +1166,8 @@ def main(argv=None) -> int:
     try:
         if args.command == "rollback":
             results = rollback(env, args.backup)
-            print(json.dumps(results, indent=2) if args.json else "\n".join(f"{r['result']}: {r['path']}" for r in results))
+            print(json.dumps(results, indent=2) if args.json else "\n".join(
+                f"{r['result']}: {r['path']}" + (f" — {r['reason']}" if r.get("reason") else "") for r in results))
             return 2 if any(r["result"] in ("SKIPPED", "FAILED") for r in results) else 0
         if args.command == "apply" and not args.yes:
             parser.error("apply changes the installation: review `plan` first, then pass --yes")
@@ -1054,8 +1197,11 @@ def main(argv=None) -> int:
         live_ok = all(p["result"] in (PASS, UNAVAILABLE) for p in extra.get("live", []))
         # MANUAL (ChatGPT) stays listed under "Needs attention" but is not an installation failure.
         return 0 if states <= {PASS, UNAVAILABLE, MANUAL} and live_ok else 2
-    except SetupError as error:
+    except (SetupError, OSError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
+        if args.command == "apply" and pending_path(env).is_file():
+            print("Recovery: run `python -B deployment/setup/aiws_setup.py rollback` "
+                  "with the same --root, if used; review any skipped paths and backup copies.", file=sys.stderr)
         return 1
 
 

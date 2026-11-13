@@ -2,7 +2,7 @@
 
 `plugin.json` owns shared identity/version metadata, not an installable generic
 distribution. Existing targets are OpenAI (ChatGPT and Codex) and Claude
-Code; OpenCode and Antigravity are project-local distributions. All copy the same seven canonical Skills and their references without
+Code; OpenCode and Antigravity are project-local distributions. All copy the same ten canonical Skills and any references without
 rewriting their behavior. Worker Core remains a separate native-instruction installation.
 
 ```powershell
@@ -33,8 +33,8 @@ The [Antigravity distribution](../deployment/antigravity/README.md) uses the nat
 
 ## OpenCode project-local distribution
 
-The OpenCode archive `dist/opencode/ai-work-system.zip` contains only the seven
-canonical Skill directories and references under `.opencode/skills/`. It has no
+The OpenCode archive `dist/opencode/ai-work-system.zip` contains only the ten
+canonical Skill directories and any references under `.opencode/skills/`. It has no
 plugin manifest, executable plugin, Worker Core or credentials. The builder refuses
 to replace an existing archive; review and remove the prior generated archive before
 rebuilding. The OpenCode builder and test have run successfully with Python 3.9.13
@@ -42,13 +42,17 @@ and 3.13.9; the repository CI uses Python 3.13.11. Other Python versions have no
 been verified.
 
 To install in a project, inspect the archive and existing `.opencode/skills/`
-first. If any of the seven IDs already exists there or in another discovered source,
+first. If any of the ten IDs already exists there or in another discovered source,
 resolve ownership and precedence before installing; do not overwrite unknown content.
 Extract the archive at the project root and start a fresh OpenCode session. To update,
 compare each existing AIWS Skill with the previous verified package, preserve local
-changes, then replace only the seven owned directories with the new package. To
-uninstall, remove only those seven directories after checking for local changes; keep
+changes, then replace only the owned directories with the new package; for a 0.8.3 upgrade, verify and remove the old `ai-work-system-orchestrator`, `model-development`, and `semantic-data-dictionary` directories after preserving local changes. To
+uninstall, remove only those ten directories after checking for local changes; keep
 other Skills and configuration. No global configuration is changed by this package.
+
+An earlier 0.9 candidate used the IDs `development`, `infrastructure` and `cybersecurity`.
+Inspect and preserve user changes before removing those owned directories during a manual
+upgrade to the corresponding `aiws-*` IDs; unknown or modified content requires manual review.
 
 V1 and V2 both document project-local `.opencode/skills/` discovery. V1 requires
 frontmatter names to match directories; V2 derives IDs from paths and resolves

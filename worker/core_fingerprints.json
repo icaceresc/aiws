@@ -1,8 +1,21 @@
 {
   "normalization": "UTF-8 bytes; strip one leading BOM; CRLF -> LF; SHA-256",
   "previous": [
-    {"sha256": "f88d043e6ebc5d5fc1e33507c2a12821abf8ba3850171a4703feb869ccfe0554", "source": "d7eeae2:worker/worker_core.md"},
-    {"sha256": "c56dea7a069d4d3f5cfaaecd2ed07f645df4f533c13f401558ea35845d9bfb7a", "source": "60f4194:worker/system_prompt.md"},
-    {"sha256": "e3ed76bbb08516014bedf02dbcfe06cee4f1a374356d1d20995198fafa7018ca", "source": "7679b0a:worker/CLAUDE.md"}
+    {
+      "sha256": "e338377dae051ff668f25bb0ddda1f79d1d61060876f78ea0618654ade58fa4f",
+      "source": "59c6e7e:worker/worker_core.md"
+    },
+    {
+      "sha256": "f88d043e6ebc5d5fc1e33507c2a12821abf8ba3850171a4703feb869ccfe0554",
+      "source": "d7eeae2:worker/worker_core.md"
+    },
+    {
+      "sha256": "c56dea7a069d4d3f5cfaaecd2ed07f645df4f533c13f401558ea35845d9bfb7a",
+      "source": "60f4194:worker/system_prompt.md"
+    },
+    {
+      "sha256": "e3ed76bbb08516014bedf02dbcfe06cee4f1a374356d1d20995198fafa7018ca",
+      "source": "7679b0a:worker/CLAUDE.md"
+    }
   ]
 }

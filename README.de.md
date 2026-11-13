@@ -2,38 +2,58 @@
 
 **Vom Menschen geführt. Von KI unterstützt.**
 
-A.I.W.S. ist eine portable Methodik für die Arbeit mit KI: Menschen geben die Richtung vor und behalten die Entscheidungsgewalt; Agenten machen daraus klar begrenzte, überprüfbare Arbeit.
+Eine portable Methode für die Arbeit mit KI: Menschen geben die Richtung vor und behalten die Entscheidungsgewalt; Agenten helfen, Ideen in klar begrenzte, überprüfbare Arbeit umzusetzen.
 
-[Schnellstart](#schnellstart) · [Aktuelle stabile Version](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.3) · [Dokumentation](#dokumentation)
+**Mehr Signal. Weniger Rauschen.**
 
-[<img src="assets/flags/gb.svg" alt="" width="18" height="9"> EN](README.md) · [<img src="assets/flags/py.svg" alt="" width="18" height="9"> ES](README.es.md) · <img src="assets/flags/de.svg" alt="" width="18" height="9"> DE · [<img src="assets/flags/jp.svg" alt="" width="18" height="9"> JP](README.ja.md)
+**Erst entstehen lassen. Dann zum Laufen bringen. Dann verbessern.**
+
+Sorgfalt ohne Bürokratie · Autonomie ohne Verantwortungslosigkeit · Exzellenz ohne Perfektion
+
+[Loslegen](#loslegen) · [Stabile Version v0.9.0](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.0) · [Dokumentation](#dokumentation)
+
+[<img src="assets/flags/gb.svg" alt="English" width="100">](README.md) · [<img src="assets/flags/py.svg" alt="Español" width="100">](README.es.md) · [<img src="assets/flags/de.svg" alt="Deutsch" width="100">](README.de.md) · [<img src="assets/flags/jp.svg" alt="日本語" width="100">](README.ja.md)
 
 ## So funktioniert es
 
-Der Human bestimmt den Zweck und trifft wesentliche Entscheidungen. AIWS Orchestration koordiniert die Mission und kann begrenzte Aufgaben an Workers delegieren. Canonical Skills liefern gemeinsames Fachwissen, DLC sind optional, und Worker Core mit Environment Adapter gibt der Ausführung Orientierung. Die Komponenten ergänzen sich; sie sind keine Pflichtphasen.
+Der **Mensch** legt Ziel und Grenzen fest, trifft wichtige Entscheidungen und nimmt das Ergebnis ab.
 
-![A.I.W.S.-Architektur](assets/aiws-architecture.svg)
+**AIWS Orchestration** hilft, die Arbeit zu gestalten und zu koordinieren, prüft die Nachweise und kann selbst arbeiten oder Aufgaben delegieren. **AIWS Worker** leitet einen Agenten bei einer begrenzten Aufgabe und deren Ergebnisbericht an; ein Mensch kann auch direkt mit einem Worker arbeiten. **Skills** stellen Methoden für verschiedene Aufgaben bereit. Orca ist optional.
+
+![Architektur: Der Mensch steuert die Arbeit; Orchestration, Worker, Skills und optionale Erweiterungen unterstützen sie.](assets/aiws-architecture.svg)
+
+1 Mensch · 2 AIWS Orchestration · 3 Skills · 4 AIWS Worker · 5 optionale Erweiterungen · 6 Environment Adapter
 
 ## Missionsablauf
 
-Ein Agent kann die Orchestrator-Rollen kombinieren und selbst arbeiten oder delegieren. Der Human erhält Ergebnis und Nachweise für wesentliche Entscheidungen. Orca ist optional.
+Ein Agent kann koordinieren und selbst arbeiten oder begrenzte Aufgaben delegieren. Menschen können auch direkt mit einem Worker arbeiten.
 
-![A.I.W.S.-Missionsablauf](assets/mission-flow.svg)
+![Missionsablauf: Der Mensch setzt das Ziel; Orchestration delegiert oder arbeitet selbst, prüft Nachweise und liefert Ergebnisse. Menschen können auch direkt mit einem Worker arbeiten.](assets/mission-flow.svg)
 
-Die Diagramme sind auf Englisch; die editierbaren Mermaid-Quellen stehen im [englischen README](README.md).
+1 Mensch · 2 Orchestration · 3 Worker · 4 direkte Arbeit · 5 Orchestration prüft
 
-## Schnellstart
+## Fachgebiete
 
-Die stabile Version ist **[v0.8.3](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.3)**.
+A.I.W.S. 0.9 umfasst zwei sich ergänzende Dreiergruppen:
 
-1. Stabile Version beziehen: `git clone --branch v0.8.3 https://github.com/icaceresc/ai-work-system.git`.
-2. Das Repository mit einem kompatiblen Agenten öffnen.
-3. [INSTALL.md für v0.8.3](https://github.com/icaceresc/ai-work-system/blob/v0.8.3/INSTALL.md) folgen und die Installation wie beschrieben überprüfen.
+| Daten | IT |
+| --- | --- |
+| Data Engineering: zuverlässige Datenpipelines | [Entwicklung](skills/aiws-development/SKILL.md) (`aiws-development`): Software erstellen und prüfen |
+| Data Analysis: Daten verstehen und vermitteln | [Infrastruktur](skills/aiws-infrastructure/SKILL.md) (`aiws-infrastructure`): Systeme, Betrieb und Zuverlässigkeit |
+| Data Science: Statistik, Experimente und Vorhersagemodelle | [Cybersicherheit](skills/aiws-cybersecurity/SKILL.md) (`aiws-cybersecurity`): defensive Sicherheit und Prüfung |
 
-Voraussetzungen: Git, Python 3.9 oder neuer, Zugriff auf dieses private Repository und ein eingerichteter kompatibler Agent.
+Weitere Fachgebiete sind Datenwörterbücher, Präsentationsdesign und Skill Engineering. Orchestration ist ebenfalls ein Skill; die Worker-Anweisungen sind getrennt davon. Vergleichende Verhaltens- und Ergebnisevaluationen stehen noch aus; technische Prüfungen belegen keine Überlegenheit im Verhalten.
+
+## Loslegen
+
+Die angenommene Version ist **[v0.9.0](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.0)**. Benötigt werden Git, Python 3.9 oder neuer, Zugriff auf dieses private Repository und ein eingerichteter kompatibler Agent.
+
+1. Stabile Version beziehen: `git clone --branch v0.9.0 https://github.com/icaceresc/ai-work-system.git`
+2. Das geklonte Repository mit dem Agenten öffnen und ihn bitten, A.I.W.S. nach der [Installationsanleitung für v0.9.0](https://github.com/icaceresc/ai-work-system/blob/v0.9.0/INSTALL.md) zu installieren.
+3. Den Plan prüfen und der Anleitung zur Installation und Überprüfung folgen. ChatGPT erfordert einen manuellen Upload; die tatsächliche Verfügbarkeit hängt vom Agenten und seinen Fähigkeiten ab.
+
+Das Klonen allein installiert AIWS nicht. Vor einem Update die Migrationshinweise prüfen.
 
 ## Dokumentation
 
-[Methodik und Architektur](skills/ai-work-system-orchestrator/SKILL.md) · [Canonical Skills](skills/) · [Worker Core](worker/worker_core.md) · [Environment Adapter](worker/environment_adapter.example.md) · [Distributionen](distribution/README.md) · [Nachweise und Grenzen](project/plans/aiws-084-core-evolution.md)
-
-**Mehr Signal, weniger Rauschen.** Erst entstehen lassen. Dann zum Laufen bringen. Dann verbessern.
+[Orchestration](skills/aiws-orchestration/SKILL.md) · [Skills](skills/) · [AIWS Worker](worker/aiws-worker.md) · [Environment-Adapter-Beispiel](worker/environment_adapter.example.md) · [Distributionen](distribution/README.md) · [Missionsverlauf und Grenzen](project/plans/aiws-090-human-driven-evolution.md) · [MIT-Lizenz](LICENSE)

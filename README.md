@@ -2,123 +2,58 @@
 
 **Human Driven. AI Powered.**
 
-A.I.W.S. is a portable methodology for working with AI: people set direction and retain authority, while agents turn intent into bounded, verifiable work.
+A portable way to work with AI: people set the direction and keep authority; agents help turn ideas into bounded, verifiable work.
 
-[Get Started](#quick-start) · [Latest Stable Release](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.3) · [Documentation](#documentation)
+**More Signal. Less Noise.**
 
-<img src="assets/flags/gb.svg" alt="" width="18" height="9"> EN · [<img src="assets/flags/py.svg" alt="" width="18" height="9"> ES](README.es.md) · [<img src="assets/flags/de.svg" alt="" width="18" height="9"> DE](README.de.md) · [<img src="assets/flags/jp.svg" alt="" width="18" height="9"> JP](README.ja.md)
+**Make it exist. Make it work. Make it better.**
+
+Rigor without bureaucracy · Autonomy without irresponsibility · Excellence without perfection
+
+[Get started](#get-started) · [Stable release v0.9.0](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.0) · [Documentation](#documentation)
+
+[<img src="assets/flags/gb.svg" alt="English" width="100">](README.md) · [<img src="assets/flags/py.svg" alt="Español" width="100">](README.es.md) · [<img src="assets/flags/de.svg" alt="Deutsch" width="100">](README.de.md) · [<img src="assets/flags/jp.svg" alt="日本語" width="100">](README.ja.md)
 
 ## How it works
 
-The Human sets purpose and makes material decisions. **AIWS Orchestration** coordinates the mission; **Workers** can execute bounded tasks. Canonical Skills provide shared expertise, optional DLC extends capabilities, and Worker Core with an Environment Adapter guides execution. These components are complementary, not mandatory phases.
+**Human** sets the goal and boundaries, makes important decisions and accepts the result.
 
-![A.I.W.S. architecture: Human authority, orchestration, canonical Skills, optional extensions, Workers, and their transversal execution foundation](assets/aiws-architecture.svg)
+**AIWS Orchestration** helps shape and coordinate the work, checks the evidence, and can work directly or delegate. **AIWS Worker** guides an agent carrying out a bounded task and reporting its results; a Human can also work directly with a Worker. **Skills** give agents methods for specific kinds of work. Orca is optional.
 
-<details>
-<summary>Editable Mermaid architecture</summary>
+![Architecture: the Human directs the work; orchestration, Workers, Skills and optional extensions support it.](assets/aiws-architecture.svg)
 
-```mermaid
-flowchart TD
-    H([Human])
-
-    subgraph AIWS["AIWS Orchestration"]
-        direction TB
-        SO[Strategic Orchestrator]
-        EO[Execution Orchestrator]
-    end
-
-    W[Workers]
-
-    subgraph CS["Canonical Skills"]
-        direction TB
-        MD[model-development]
-        DA[data-analysis]
-        DE[data-engineering]
-        SD[semantic-data-dictionary]
-        PD[presentation-design]
-        SE["skill-engineering"]
-    end
-
-    subgraph DLC["DLC / Extensions<br/>(optional)"]
-        direction TB
-        X[...]
-    end
-
-    subgraph FOUNDATION["Worker Core + Environment Adapter<br/>(transversal foundation, not a mandatory phase)"]
-        direction LR
-        WC[Worker Core]
-        EA[Environment Adapter]
-    end
-
-    H -->|authorizes mission<br/>and A3 gates| AIWS
-    AIWS -->|delegates Job Packet| W
-    CS -.->|advises| AIWS
-    CS -.->|advises| W
-    AIWS -.->|may use| DLC
-    DLC -.->|assists| W
-    W -.->|guided by| FOUNDATION
-    CS ~~~ FOUNDATION
-    DLC ~~~ FOUNDATION
-```
-
-</details>
+1 Human · 2 AIWS Orchestration · 3 Skills · 4 AIWS Worker · 5 optional extensions · 6 Environment Adapter
 
 ## Mission flow
 
-One agent may combine Orchestrator roles and work directly, or delegate to Workers. Evidence returns to the Human for material decisions. Orca is optional.
+One agent may coordinate and work directly or delegate bounded tasks. A Human can also work directly with a Worker.
 
-![Mission flow: Human sets the goal, an Orchestrator works directly or delegates, verifies evidence, and returns the result to the Human](assets/mission-flow.svg)
+![Mission flow: the Human sets the goal; orchestration delegates or works directly, verifies evidence and returns results. A Human may also work directly with a Worker.](assets/mission-flow.svg)
 
-<details>
-<summary>Editable Mermaid mission flow</summary>
+1 Human · 2 Orchestration · 3 Worker · 4 direct work · 5 Orchestration verifies
 
-```mermaid
-flowchart TD
-    H([Human])
+## Areas of expertise
 
-    subgraph OR["Orchestrator roles (combinable)"]
-        direction LR
-        SO[Strategic Orchestrator]
-        EO[Execution Orchestrator]
-    end
+A.I.W.S. 0.9 has two complementary triads:
 
-    W[Workers]
-    R[Direct result]
+| Data | IT |
+| --- | --- |
+| Data Engineering: reliable data pipelines | [Development](skills/aiws-development/SKILL.md) (`aiws-development`): building and reviewing software |
+| Data Analysis: understanding and communicating data | [Infrastructure](skills/aiws-infrastructure/SKILL.md) (`aiws-infrastructure`): systems, operations and reliability |
+| Data Science: statistics, experiments and predictive models | [Cybersecurity](skills/aiws-cybersecurity/SKILL.md) (`aiws-cybersecurity`): defensive security and validation |
 
-    H -->|authorizes mission<br/>and A3 gates| SO
-    H -.->|may initiate directly| EO
-    SO -.->|optional handoff| EO
-    EO -->|verified results| SO
-    EO -.->|evidence when direct| H
-    EO -->|delegates Job Packet| W
-    W -->|evidence| EO
-    EO -->|executes directly| R
-    R -->|verified evidence| H
-    SO -->|consolidated evidence| H
-```
+Other specialties cover data dictionaries, presentation design and skill engineering. Orchestration is also a Skill; Worker instructions are separate. Behavioral and outcome comparisons remain untested; engineering checks do not establish behavioral superiority.
 
-</details>
+## Get started
 
-## Quick Start
+The adopted release is **[v0.9.0](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.0)**. You need Git, Python 3.9 or newer, access to this private repository and a configured compatible agent.
 
-The stable release is **[v0.8.3](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.3)**.
+1. Get the stable version: `git clone --branch v0.9.0 https://github.com/icaceresc/ai-work-system.git`
+2. Open the cloned repository with your agent and ask it to install A.I.W.S. following [the v0.9.0 installation guide](https://github.com/icaceresc/ai-work-system/blob/v0.9.0/INSTALL.md).
+3. Review its plan and follow the guide to install and verify. ChatGPT requires a manual upload; actual availability depends on the agent and its capabilities.
 
-1. Get the stable release: `git clone --branch v0.8.3 https://github.com/icaceresc/ai-work-system.git`
-2. Open the repository with a compatible agent.
-3. Follow [INSTALL.md for v0.8.3](https://github.com/icaceresc/ai-work-system/blob/v0.8.3/INSTALL.md) and verify the installation as instructed.
-
-You need Git, Python 3.9 or newer, access to this private repository, and a configured compatible agent. See the [distribution guide](distribution/README.md) for provider-specific options and ChatGPT's manual upload.
+Cloning alone does not install AIWS. Review the migration guidance before updating an existing installation.
 
 ## Documentation
 
-- [Architecture and methodology](skills/ai-work-system-orchestrator/SKILL.md) · [Mission planning and continuity](skills/ai-work-system-orchestrator/references/planning-and-continuity.md)
-- [Canonical Skills](skills/) · [Worker Core](worker/worker_core.md) · [Environment Adapter example](worker/environment_adapter.example.md)
-- [Distributions and installation](distribution/README.md) · [Evidence and limits](project/plans/aiws-084-core-evolution.md)
-
-The [previous detailed product overview](https://github.com/icaceresc/ai-work-system/blob/bec27b5b2f15d2651c0ee138247a030103b93230/README.md) remains available in Git history. See the evidence for runtime and evaluation limits.
-
-**More signal, less noise.**
-
-Make it exist. Make it work. Make it better.
-
-[MIT License](LICENSE)
+[Orchestration](skills/aiws-orchestration/SKILL.md) · [Skills](skills/) · [AIWS Worker](worker/aiws-worker.md) · [Environment Adapter example](worker/environment_adapter.example.md) · [Distributions](distribution/README.md) · [Mission history and limits](project/plans/aiws-090-human-driven-evolution.md) · [MIT License](LICENSE)

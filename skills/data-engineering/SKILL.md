@@ -9,13 +9,13 @@ Deliver correct, timely, recoverable data with the required history at a reasona
 
 ## Ownership and routing
 
-This is a specialist methodology overlay. Inherit Human gates, mission control, bounded delegation, autonomy, general repository engineering, and global acceptance from the canonical **AI Work System Orchestrator**. This Skill owns ingestion, movement, and transformation of data; logical and physical supply structures; incrementality, change capture, streaming, and re-execution; dimensional modeling and history; orchestration, quality, reliability, and operation of pipelines; schema evolution, observability, and recovery.
+This is a specialist methodology overlay. Inherit Human gates, mission control, bounded delegation, autonomy, general repository engineering, and global acceptance from the canonical **AIWS Orchestration**. This Skill owns ingestion, movement, and transformation of data; logical and physical supply structures; incrementality, change capture, streaming, and re-execution; dimensional modeling and history; orchestration, quality, reliability, and operation of pipelines; schema evolution, observability, and recovery.
 
 When another specialist applies, hand off; do not become a second owner:
 
 - **Data Analysis** owns metric definitions, filter semantics, interpretation, and visual products. Supply the grain, keys, and history its metrics need; do not define the metric.
-- **Model Development** owns targets, validation design, leakage, and experiments. Build feature or scoring pipelines to its point-in-time requirements.
-- **Semantic Data Dictionary** owns reconstructing what an unfamiliar source means. When source meaning is unknown and material, route there before modeling on a guess.
+- **Data Science** owns targets, validation design, leakage, and experiments. Build feature or scoring pipelines to its point-in-time requirements.
+- **Data Dictionary** owns reconstructing what an unfamiliar source means. When source meaning is unknown and material, route there before modeling on a guess.
 
 Remain stack-neutral: every engine, orchestrator, or format named in this Skill is an example, never a requirement. The existing platform, project conventions, access controls, and approved definitions take precedence.
 

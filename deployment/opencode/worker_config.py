@@ -4,7 +4,7 @@ from pathlib import Path
 
 
 def main():
-    core = Path(__file__).resolve().parents[2] / 'worker' / 'worker_core.md'
+    core = Path(__file__).resolve().parents[2] / 'worker' / 'aiws-worker.md'
     if not core.is_file():
         raise FileNotFoundError('Canonical Worker Core is missing')
     print(json.dumps({'instructions': [core.as_posix()]}, indent=2))

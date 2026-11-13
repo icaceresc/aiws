@@ -101,12 +101,16 @@ try {
     Assert ((Get-FileHash $personal).Hash -eq $settingsHash) 'Personal configuration is preserved'
 
     # Line-ending differences are equivalent, and never rewritten.
-    $canonical = Get-NormalizedText (Join-Path $script:RepoRoot 'worker/worker_core.md')
+    $canonical = Get-NormalizedText (Join-Path $script:RepoRoot 'worker/aiws-worker.md')
     [IO.File]::WriteAllText($corePath, $canonical + "`n", [Text.UTF8Encoding]::new($false))
     $lfHash = (Get-FileHash $corePath).Hash
     $rows = @(Invoke-Bootstrap -Mode Install -Agents Claude)
     Assert ((Row $rows 'Worker Core/Claude').Status -eq 'PASS') 'LF/CRLF equivalence is accepted'
     Assert ((Get-FileHash $corePath).Hash -eq $lfHash) 'Equivalent formatting is preserved'
+    [IO.File]::WriteAllText($corePath, $canonical + "`n`n", [Text.UTF8Encoding]::new($false))
+    Assert ((Get-CoreState (Join-Path $script:RepoRoot 'worker/aiws-worker.md') $corePath) -eq 'PASS') 'Trailing newlines are normalized'
+    [IO.File]::WriteAllText($corePath, ($canonical -replace "`n", "`r"), [Text.UTF8Encoding]::new($false))
+    Assert ((Get-CoreState (Join-Path $script:RepoRoot 'worker/aiws-worker.md') $corePath) -eq 'PASS') 'Lone CR is normalized'
 
     # Incompatible instructions: hashes identify the difference without exposing contents.
     [IO.File]::WriteAllText($corePath, 'personal private instruction fixture')
@@ -116,11 +120,12 @@ try {
     Assert ((Get-FileHash $corePath).Hash -eq $conflictHash) 'Conflict never overwrites instructions'
     Assert (($rows | ConvertTo-Json) -notmatch 'personal private instruction fixture') 'Instructions are never printed'
     $denied = $false
-    try { Install-Core (Join-Path $script:RepoRoot 'worker/worker_core.md') $corePath } catch { $denied = $true }
+    try { Install-Core (Join-Path $script:RepoRoot 'worker/aiws-worker.md') $corePath } catch { $denied = $true }
     Assert ($denied -and (Get-FileHash $corePath).Hash -eq $conflictHash) 'CreateNew also protects files created after diagnosis'
 
-    # A synthetic prior distribution exercises the update without trusting any real version.
-    Assert ($script:PreviousCoreHashes.Count -eq 0) 'No unverified real prior version is trusted'
+    # The 0.8.3 release is the only real prior version admitted here.
+    Assert ('D449AE98AF145C42849ACAC9FDA4A1152E7BED27EA0959B180E4A32D5958F206' -in $script:PreviousCoreHashes) 'Verified 0.8.3 Core is trusted for update'
+    # A synthetic prior distribution exercises the failure paths independently.
     $previous = 'synthetic prior official core fixture'
     $script:PreviousCoreHashes = @(Get-CoreHash $previous)
     [IO.File]::WriteAllText($corePath, $previous)
@@ -143,7 +148,7 @@ try {
     $held = [IO.File]::Open($corePath, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
     try {
         $denied = $false
-        try { Update-Core (Join-Path $script:RepoRoot 'worker/worker_core.md') $corePath } catch { $denied = $true }
+        try { Update-Core (Join-Path $script:RepoRoot 'worker/aiws-worker.md') $corePath } catch { $denied = $true }
         Assert $denied 'Concurrent exclusive access blocks update'
     } finally { $held.Dispose() }
     Assert ([IO.File]::ReadAllText($corePath) -eq $previous -and -not (Test-Path ($corePath + '.aiws-backup'))) 'Failed substitution leaves original intact'
@@ -167,7 +172,7 @@ try {
     Remove-Item -LiteralPath ($corePath + '.aiws-backup')
     [IO.File]::WriteAllText($corePath, 'personal modification')
     $denied = $false
-    try { Update-Core (Join-Path $script:RepoRoot 'worker/worker_core.md') $corePath } catch { $denied = $true }
+    try { Update-Core (Join-Path $script:RepoRoot 'worker/aiws-worker.md') $corePath } catch { $denied = $true }
     Assert ($denied -and -not (Test-Path ($corePath + '.aiws-backup'))) 'Recheck rejects a target changed since diagnosis'
     $rows = @(Invoke-Bootstrap -Mode Install -Agents Claude -UpdateCore)
     Assert ((Row $rows 'Worker Core/Claude').Status -eq 'CONFLICT' -and [IO.File]::ReadAllText($corePath) -eq 'personal modification') 'Unknown instructions remain untouched even with opt-in'
@@ -214,7 +219,7 @@ try {
     $rows = @(Invoke-Bootstrap -Mode Install -Agents Codex -CodexPlugin)
     Assert ((Row $rows 'AIWS Codex plugin').Status -eq 'CONFLICT' -and $PluginInstalls -eq 0) 'Disabled plugin requires owner review'
     $PluginEnabled = $true
-    [IO.File]::AppendAllText((Join-Path $cache 'skills/ai-work-system-orchestrator/SKILL.md'), 'changed')
+    [IO.File]::AppendAllText((Join-Path $cache 'skills/aiws-orchestration/SKILL.md'), 'changed')
     $rows = @(Invoke-Bootstrap -Mode Install -Agents Codex -CodexPlugin)
     Assert ((Row $rows 'AIWS Codex plugin').Status -eq 'CONFLICT' -and $PluginInstalls -eq 0) 'Cache drift requires owner review'
     $InventoryFails = $true

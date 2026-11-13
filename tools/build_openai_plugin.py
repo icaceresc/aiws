@@ -16,13 +16,16 @@ ROOT = Path(__file__).resolve().parents[1]
 PORTABLE_MANIFEST = ROOT / "distribution" / "plugin.json"
 LOGO_SOURCE = ROOT / "assets" / "logo.png"
 SKILL_NAMES = (
-    "ai-work-system-orchestrator",
-    "model-development",
-    "semantic-data-dictionary",
+    "aiws-orchestration",
+    "data-science",
+    "data-dictionary",
     "presentation-design",
     "data-analysis",
     "data-engineering",
     "skill-engineering",
+    "aiws-development",
+    "aiws-infrastructure",
+    "aiws-cybersecurity",
 )
 DIST_ROOT = ROOT / "dist" / "openai"
 PACKAGE = DIST_ROOT / "ai-work-system"
@@ -180,7 +183,7 @@ def source_files() -> list[tuple[Path, Path]]:
         skill_destination = Path("skills") / skill_name
         require_regular_file(skill_source / "SKILL.md", f"{skill_name} Skill")
         references = skill_source / "references"
-        if not references.is_dir() or references.is_symlink():
+        if references.is_symlink() or (references.exists() and not references.is_dir()):
             fail(f"{skill_name} Skill references directory must be a real directory")
 
         planned.append((skill_source / "SKILL.md", skill_destination / "SKILL.md"))

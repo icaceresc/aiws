@@ -57,16 +57,29 @@ class SkillParityTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Out-of-scope package input"):
                     build_claude_plugin.source_files()
 
-    def test_claude_builder_requires_references_directory(self):
+    def test_both_builders_allow_absent_references_but_reject_a_file(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             skill = root / "skills" / "example"
             skill.mkdir(parents=True)
             (skill / "SKILL.md").write_text("skill", encoding="utf-8")
+            (root / "assets").mkdir()
+            logo = root / "assets" / "logo.png"
+            logo.write_bytes(b"logo")
+            (root / "distribution" / "claude").mkdir(parents=True)
+            (root / "distribution" / "claude" / "README.md").write_text("readme", encoding="utf-8")
             with patch.object(build_claude_plugin, "ROOT", root), \
-                    patch.object(build_claude_plugin, "SKILLS", ("example",)):
+                    patch.object(build_claude_plugin, "SKILLS", ("example",)), \
+                    patch.object(build_openai_plugin, "ROOT", root), \
+                    patch.object(build_openai_plugin, "LOGO_SOURCE", logo), \
+                    patch.object(build_openai_plugin, "SKILL_NAMES", ("example",)):
+                self.assertEqual(len(build_claude_plugin.source_files()), 3)
+                self.assertEqual(len(build_openai_plugin.source_files()), 2)
+                (skill / "references").write_text("not a directory", encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "references directory must be a real directory"):
                     build_claude_plugin.source_files()
+                with self.assertRaises(SystemExit):
+                    build_openai_plugin.source_files()
 
     def test_claude_builder_rejects_unallowlisted_skill_support_files(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -9,7 +9,7 @@ Create useful, trustworthy analytical answers and reusable BI products. The outc
 
 ## Ownership and routing
 
-This is a specialist methodology overlay. Inherit Human gates, mission control, bounded delegation, autonomy, general repository engineering, and global acceptance from the canonical **AI Work System Orchestrator**. Use **Model Development** for target design, training, predictive validation, and leakage methodology; use **Semantic Data Dictionary** for reconstructing unknown source systems; use **Data Engineering** for pipeline reliability and dimensional history; use **Presentation Design** for slide decks. Do not duplicate any of those owners. This Skill owns analysis questions, analytical data contracts, metric and filter semantics, information design, and analyst-facing acceptance.
+This is a specialist methodology overlay. Inherit Human gates, mission control, bounded delegation, autonomy, general repository engineering, and global acceptance from the canonical **AIWS Orchestration**. Use **Data Science** for target design, training, predictive validation, and leakage methodology; use **Data Dictionary** for reconstructing unknown source systems; use **Data Engineering** for pipeline reliability and dimensional history; use **Presentation Design** for slide decks. Do not duplicate any of those owners. This Skill owns analysis questions, analytical data contracts, metric and filter semantics, information design, and analyst-facing acceptance.
 
 Remain tool-, renderer-, provider-, and file-format-neutral. Existing project conventions, data access controls, and approved definitions take precedence. Do not turn a BI request into a framework, data platform, or new semantic service without demonstrated need.
 
