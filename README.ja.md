@@ -10,7 +10,7 @@ AI と協働するためのポータブルな方法です。人が方向と判�
 
 官僚的にならずに厳密に · 無責任にならずに自律的に · 完璧を求めすぎずに優れた成果を
 
-[はじめ方](#はじめ方) · [安定版 v0.9.0](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.0) · [ドキュメント](#ドキュメント)
+[はじめ方](#はじめ方) · [安定版 v0.9.1](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.1) · [ドキュメント](#ドキュメント)
 
 [<img src="assets/flags/gb.svg" alt="English" width="100">](README.md) · [<img src="assets/flags/py.svg" alt="Español" width="100">](README.es.md) · [<img src="assets/flags/de.svg" alt="Deutsch" width="100">](README.de.md) · [<img src="assets/flags/jp.svg" alt="日本語" width="100">](README.ja.md)
 
@@ -42,10 +42,10 @@ A.I.W.S. 0.9 には、互いを補う二つの三分野があります。
 
 ## はじめ方
 
-採用されたバージョンは **[v0.9.0](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.0)** です。Git、Python 3.9 以降、この非公開リポジトリへのアクセス権、設定済みの対応エージェントが必要です。
+採用されたバージョンは **[v0.9.1](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.1)** です。Git、Python 3.9 以降、この非公開リポジトリへのアクセス権、設定済みの対応エージェントが必要です。
 
-1. 安定版を取得します：`git clone --branch v0.9.0 https://github.com/icaceresc/ai-work-system.git`
-2. クローンしたリポジトリをエージェントで開き、[v0.9.0 のインストールガイド](https://github.com/icaceresc/ai-work-system/blob/v0.9.0/INSTALL.md) に従って A.I.W.S. をインストールするよう依頼します。
+1. 安定版を取得します：`git clone --branch v0.9.1 https://github.com/icaceresc/ai-work-system.git`
+2. クローンしたリポジトリをエージェントで開き、[v0.9.1 のインストールガイド](https://github.com/icaceresc/ai-work-system/blob/v0.9.1/INSTALL.md) に従って A.I.W.S. をインストールするよう依頼します。
 3. 提示された計画を確認し、ガイドに従ってインストールと検証を行います。ChatGPT では手動アップロードが必要です。利用可能な機能はエージェントとその能力によって異なります。
 
 クローンするだけでは AIWS はインストールされません。既存のインストールを更新する前に移行ガイドを確認してください。

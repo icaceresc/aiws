@@ -1,6 +1,6 @@
 # JP-AIWS-091 — Safe Worker upgrade
 
-**State:** 0.9.1 candidate prepared for the Human Gate, not adopted or released. Base: `0f86ec0b704767da1f9266010241f8ec760dd4ac`; branch `fix/aiws-091-safe-worker-upgrade`, Draft PR #18.
+**State:** adopted. The Human approved JP-AIWS-091-FINAL; PR #18 was integrated into `main` at `8259378b3fdf7d80d073df2b8d19708a32c224d7` and released as `v0.9.1`. Base: `0f86ec0b704767da1f9266010241f8ec760dd4ac`.
 
 The Human authorized a 0.9.1 corrective mission covering readable diagrams, legacy review and safe local agent upgrades. The first Worker installer change at `ac92b449986b8c4cd603c521d07951e9ffdb9e68` passed independent source review and [Linux and Windows CI](https://github.com/icaceresc/ai-work-system/actions/runs/43482308482). This candidate adds explicit adapter failure cases, named diagrams, retirement of repository-internal legacy redirects, and 0.9.1 package metadata. The 0.9.0 release remains the adopted installation source until a separate release gate.
 
@@ -10,7 +10,7 @@ The installer must identify a known Worker and an explicitly approved adapter-lo
 
 Behavioral and Outcome Evals remain UNKNOWN. Preserve 0.8.3 and 0.9.0 releases and JP-090 history.
 
-**Next gate:** Human Gate for merge, release `v0.9.1` and the ChatGPT Plugin update. JP-091-D (autonomous chain, A2) runs phases A–E below and stops there; none of those three actions is authorized before that gate. Actual GitHub rendering, Behavioral and Outcome Evals remain UNKNOWN.
+**Human Gate:** passed. JP-091-FINAL authorized the release, the Claude Code update from a process independent of Claude, and cleanup of merged temporary branches; ChatGPT updates the existing private Plugin with the final OpenAI package. Actual GitHub rendering, Behavioral and Outcome Evals remain UNKNOWN.
 
 ## JP-091-D record
 

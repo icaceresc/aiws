@@ -8,7 +8,7 @@ status: active
 
 # AI Work System — Current context
 
-**Adopted foundation:** The Human authorized integration and release of 0.9.0 in JP-AIWS-090-FINAL. [Mission history and evidence](plans/aiws-090-human-driven-evolution.md) retain earlier candidate decisions; comparative Behavioral and Outcome Evals remain UNKNOWN, and real migration coverage is limited. Historical adopted-state descriptions below describe their respective periods.
+**Adopted foundation:** The Human authorized integration and release of 0.9.0 in JP-AIWS-090-FINAL and of the 0.9.1 correction in JP-AIWS-091-FINAL ([0.9.1 record](plans/aiws-091-safe-worker-upgrade.md)). [Mission history and evidence](plans/aiws-090-human-driven-evolution.md) retain earlier candidate decisions; comparative Behavioral and Outcome Evals remain UNKNOWN, and real migration coverage is limited. Historical adopted-state descriptions below describe their respective periods.
 
 ## 1. Current adopted system
 
