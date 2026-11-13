@@ -6,7 +6,7 @@ A.I.W.S. es una metodología portable para trabajar con IA: las personas marcan 
 
 [Inicio rápido](#inicio-rápido) · [Última versión estable](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.3) · [Documentación](#documentación)
 
-[🇬🇧 EN](README.md) · 🇵🇾 ES · [🇩🇪 DE](README.de.md) · [🇯🇵 JA](README.ja.md)
+[<img src="assets/flags/gb.svg" alt="" width="18" height="9"> EN](README.md) · <img src="assets/flags/py.svg" alt="" width="18" height="9"> ES · [<img src="assets/flags/de.svg" alt="" width="18" height="9"> DE](README.de.md) · [<img src="assets/flags/jp.svg" alt="" width="18" height="9"> JP](README.ja.md)
 
 ## Cómo funciona
 

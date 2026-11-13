@@ -6,7 +6,7 @@ A.I.W.S. は、AI と協働するためのポータブルな方法論です。�
 
 [はじめ方](#はじめ方) · [最新の安定版](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.3) · [ドキュメント](#ドキュメント)
 
-[🇬🇧 EN](README.md) · [🇵🇾 ES](README.es.md) · [🇩🇪 DE](README.de.md) · 🇯🇵 JA
+[<img src="assets/flags/gb.svg" alt="" width="18" height="9"> EN](README.md) · [<img src="assets/flags/py.svg" alt="" width="18" height="9"> ES](README.es.md) · [<img src="assets/flags/de.svg" alt="" width="18" height="9"> DE](README.de.md) · <img src="assets/flags/jp.svg" alt="" width="18" height="9"> JP
 
 ## 仕組み
 

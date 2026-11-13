@@ -6,7 +6,7 @@ A.I.W.S. is a portable methodology for working with AI: people set direction and
 
 [Get Started](#quick-start) · [Latest Stable Release](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.3) · [Documentation](#documentation)
 
-🇬🇧 EN · [🇵🇾 ES](README.es.md) · [🇩🇪 DE](README.de.md) · [🇯🇵 JA](README.ja.md)
+<img src="assets/flags/gb.svg" alt="" width="18" height="9"> EN · [<img src="assets/flags/py.svg" alt="" width="18" height="9"> ES](README.es.md) · [<img src="assets/flags/de.svg" alt="" width="18" height="9"> DE](README.de.md) · [<img src="assets/flags/jp.svg" alt="" width="18" height="9"> JP](README.ja.md)
 
 ## How it works
 
