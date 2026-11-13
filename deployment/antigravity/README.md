@@ -11,7 +11,7 @@ python -B tools/build_antigravity_distribution.py
 python -B tools/test_antigravity_distribution.py
 ```
 
-The archive `dist/antigravity/ai-work-system.zip` contains only the ten candidate canonical
+The archive `dist/antigravity/ai-work-system.zip` contains only the ten canonical
 Skill directories (`aiws-orchestration`, `data-science`,
 `data-dictionary`, `presentation-design`, `data-analysis`, `data-engineering`,
 `skill-engineering`, `aiws-development`, `aiws-infrastructure`, `aiws-cybersecurity`) and their

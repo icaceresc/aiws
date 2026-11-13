@@ -1,5 +1,7 @@
 # JP-AIWS-090 — Human Driven 0.9.0: capability system
 
+**2026-11-13 final Human decision:** JP-AIWS-090-FINAL adopts 0.9.0 as the foundation and authorizes integration, release, branch cleanup and controlled agent updates. The earlier candidate-only restrictions and NO GO statements below are historical. Comparative Behavioral and Outcome Evals remain UNKNOWN; real migration coverage remains limited. Adoption is not proof of behavioral superiority or universal reliability.
+
 **State:** Human-approved PRODUCT TARGET, audit received, candidate implementation not yet verified. **Active candidate branch:** `feat/aiws-090-human-driven-evolution` → Draft PR #17. **Stable source:** `main` at `d9b4d6b1c9678d6ae34005d084d5124e7783ca2c`; release `v0.8.3` remains immutable. Human approves structural/naming design **on this candidate branch**, NOT merge, tag, release or plugin deployment.
 
 ## Human outcome (non-negotiable)

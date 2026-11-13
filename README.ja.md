@@ -10,7 +10,7 @@ AI と協働するためのポータブルな方法です。人が方向と判�
 
 官僚的にならずに厳密に · 無責任にならずに自律的に · 完璧を求めすぎずに優れた成果を
 
-[はじめ方](#はじめ方) · [安定版 v0.8.3](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.3) · [ドキュメント](#ドキュメント)
+[はじめ方](#はじめ方) · [安定版 v0.9.0](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.0) · [ドキュメント](#ドキュメント)
 
 [<img src="assets/flags/gb.svg" alt="English" width="100">](README.md) · [<img src="assets/flags/py.svg" alt="Español" width="100">](README.es.md) · [<img src="assets/flags/de.svg" alt="Deutsch" width="100">](README.de.md) · [<img src="assets/flags/jp.svg" alt="日本語" width="100">](README.ja.md)
 
@@ -34,7 +34,7 @@ AI と協働するためのポータブルな方法です。人が方向と判�
 
 ## 専門分野
 
-0.9 候補版は、互いを補う二つの三分野を目指しています。
+A.I.W.S. 0.9 には、互いを補う二つの三分野があります。
 
 | データ | IT |
 | --- | --- |
@@ -42,18 +42,18 @@ AI と協働するためのポータブルな方法です。人が方向と判�
 | データ分析：データの理解と伝達 | [インフラ](skills/aiws-infrastructure/SKILL.md)（`aiws-infrastructure`）：システム、運用、信頼性 |
 | データサイエンス：統計、実験、予測モデル | [サイバーセキュリティ](skills/aiws-cybersecurity/SKILL.md)（`aiws-cybersecurity`）：防御と検証 |
 
-そのほかに、データ辞書、プレゼンテーション設計、スキルエンジニアリングの専門分野があります。Orchestration も Skill であり、Worker の指示は別のものです。これらは候補版で目指す能力で、実装と検証は進行中です。このチェックアウトではデータサイエンスは `data-science` という名前です。安定版の名前と内容は異なります。
+そのほかに、データ辞書、プレゼンテーション設計、スキルエンジニアリングの専門分野があります。Orchestration も Skill であり、Worker の指示は別のものです。行動と成果の比較評価は未実施です。技術検証は行動上の優位性を証明しません。
 
 ## はじめ方
 
-公開済みの安定版は **[v0.8.3](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.3)** です。Git、Python 3.9 以降、この非公開リポジトリへのアクセス権、設定済みの対応エージェントが必要です。
+採用されたバージョンは **[v0.9.0](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.0)** です。Git、Python 3.9 以降、この非公開リポジトリへのアクセス権、設定済みの対応エージェントが必要です。
 
-1. 安定版を取得します：`git clone --branch v0.8.3 https://github.com/icaceresc/ai-work-system.git`
-2. クローンしたリポジトリをエージェントで開き、[v0.8.3 のインストールガイド](https://github.com/icaceresc/ai-work-system/blob/v0.8.3/INSTALL.md) に従って A.I.W.S. をインストールするよう依頼します。
+1. 安定版を取得します：`git clone --branch v0.9.0 https://github.com/icaceresc/ai-work-system.git`
+2. クローンしたリポジトリをエージェントで開き、[v0.9.0 のインストールガイド](https://github.com/icaceresc/ai-work-system/blob/v0.9.0/INSTALL.md) に従って A.I.W.S. をインストールするよう依頼します。
 3. 提示された計画を確認し、ガイドに従ってインストールと検証を行います。ChatGPT では手動アップロードが必要です。利用可能な機能はエージェントとその能力によって異なります。
 
-クローンするだけでは AIWS はインストールされません。このページは未公開の 0.9 候補版を説明しており、v0.8.3 をインストールしても候補版はインストールされません。
+クローンするだけでは AIWS はインストールされません。既存のインストールを更新する前に移行ガイドを確認してください。
 
 ## ドキュメント
 
-[Orchestration](skills/aiws-orchestration/SKILL.md) · [Skills](skills/) · [AIWS Worker](worker/aiws-worker.md) · [Environment Adapter の例](worker/environment_adapter.example.md) · [配布](distribution/README.md) · [候補版の計画と制約](project/plans/aiws-090-human-driven-evolution.md) · [MIT ライセンス](LICENSE)
+[Orchestration](skills/aiws-orchestration/SKILL.md) · [Skills](skills/) · [AIWS Worker](worker/aiws-worker.md) · [Environment Adapter の例](worker/environment_adapter.example.md) · [配布](distribution/README.md) · [ミッションの履歴と制約](project/plans/aiws-090-human-driven-evolution.md) · [MIT ライセンス](LICENSE)

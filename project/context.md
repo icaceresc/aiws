@@ -8,7 +8,7 @@ status: active
 
 # AI Work System — Current context
 
-**Active candidate (not adopted or released):** [JP-AIWS-090](plans/aiws-090-human-driven-evolution.md) on `feat/aiws-090-human-driven-evolution`, Draft PR #17. The Human approved development and the candidate names, including `aiws-development`, `aiws-infrastructure` and `aiws-cybersecurity`; stable 0.8.3 remains unchanged. Candidate implementation and evidence are in the active plan. The historical adopted-state descriptions below do not establish adoption of 0.9.0.
+**Adopted foundation:** The Human authorized integration and release of 0.9.0 in JP-AIWS-090-FINAL. [Mission history and evidence](plans/aiws-090-human-driven-evolution.md) retain earlier candidate decisions; comparative Behavioral and Outcome Evals remain UNKNOWN, and real migration coverage is limited. Historical adopted-state descriptions below describe their respective periods.
 
 ## 1. Current adopted system
 

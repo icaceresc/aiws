@@ -10,7 +10,7 @@ Una forma portable de trabajar con IA: las personas marcan el rumbo y conservan 
 
 Rigor sin burocracia · Autonomía sin irresponsabilidad · Excelencia sin perfección
 
-[Inicio](#inicio) · [Versión estable v0.8.3](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.3) · [Documentación](#documentación)
+[Inicio](#inicio) · [Versión estable v0.9.0](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.0) · [Documentación](#documentación)
 
 [<img src="assets/flags/gb.svg" alt="English" width="100">](README.md) · [<img src="assets/flags/py.svg" alt="Español" width="100">](README.es.md) · [<img src="assets/flags/de.svg" alt="Deutsch" width="100">](README.de.md) · [<img src="assets/flags/jp.svg" alt="日本語" width="100">](README.ja.md)
 
@@ -34,7 +34,7 @@ Un agente puede coordinar y trabajar directamente o delegar tareas delimitadas. 
 
 ## Áreas de especialidad
 
-La candidata 0.9 apunta a dos tríadas complementarias:
+A.I.W.S. 0.9 tiene dos tríadas complementarias:
 
 | Datos | Tecnología |
 | --- | --- |
@@ -42,18 +42,18 @@ La candidata 0.9 apunta a dos tríadas complementarias:
 | Análisis de datos: comprender y comunicar los datos | [Infraestructura](skills/aiws-infrastructure/SKILL.md) (`aiws-infrastructure`): sistemas, operaciones y confiabilidad |
 | Ciencia de datos: estadística, experimentos y modelos predictivos | [Ciberseguridad](skills/aiws-cybersecurity/SKILL.md) (`aiws-cybersecurity`): seguridad defensiva y validación |
 
-Otras especialidades abarcan diccionarios de datos, diseño de presentaciones e ingeniería de Skills. Orchestration también es una Skill; las instrucciones de Worker son independientes. Estas son capacidades previstas para la candidata, aún en implementación y verificación. En este checkout, Ciencia de datos se llama `data-science`; la versión estable tiene sus propios nombres y contenidos.
+Otras especialidades abarcan diccionarios de datos, diseño de presentaciones e ingeniería de Skills. Orchestration también es una Skill; las instrucciones de Worker son independientes. Las comparaciones conductuales y de resultados siguen sin ejecutarse; las pruebas de ingeniería no demuestran superioridad conductual.
 
 ## Inicio
 
-La versión estable publicada es **[v0.8.3](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.3)**. Necesitas Git, Python 3.9 o superior, acceso a este repositorio privado y un agente compatible configurado.
+La versión adoptada es **[v0.9.0](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.0)**. Necesitas Git, Python 3.9 o superior, acceso a este repositorio privado y un agente compatible configurado.
 
-1. Obtén la versión estable: `git clone --branch v0.8.3 https://github.com/icaceresc/ai-work-system.git`
-2. Abre el repositorio clonado con tu agente y pídele que instale A.I.W.S. siguiendo [la guía de instalación de v0.8.3](https://github.com/icaceresc/ai-work-system/blob/v0.8.3/INSTALL.md).
+1. Obtén la versión estable: `git clone --branch v0.9.0 https://github.com/icaceresc/ai-work-system.git`
+2. Abre el repositorio clonado con tu agente y pídele que instale A.I.W.S. siguiendo [la guía de instalación de v0.9.0](https://github.com/icaceresc/ai-work-system/blob/v0.9.0/INSTALL.md).
 3. Revisa su plan y sigue la guía para instalar y verificar. ChatGPT requiere una carga manual; la disponibilidad depende del agente y sus capacidades.
 
-Clonar no instala AIWS. Esta página describe la candidata 0.9 aún no publicada; instalar v0.8.3 no instala esa candidata.
+Clonar no instala AIWS. Revisa la guía de migración antes de actualizar una instalación existente.
 
 ## Documentación
 
-[Orchestration](skills/aiws-orchestration/SKILL.md) · [Skills](skills/) · [AIWS Worker](worker/aiws-worker.md) · [Ejemplo de Environment Adapter](worker/environment_adapter.example.md) · [Distribuciones](distribution/README.md) · [Plan y límites de la candidata](project/plans/aiws-090-human-driven-evolution.md) · [Licencia MIT](LICENSE)
+[Orchestration](skills/aiws-orchestration/SKILL.md) · [Skills](skills/) · [AIWS Worker](worker/aiws-worker.md) · [Ejemplo de Environment Adapter](worker/environment_adapter.example.md) · [Distribuciones](distribution/README.md) · [Historia y límites de la misión](project/plans/aiws-090-human-driven-evolution.md) · [Licencia MIT](LICENSE)

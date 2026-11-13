@@ -10,7 +10,7 @@ A portable way to work with AI: people set the direction and keep authority; age
 
 Rigor without bureaucracy · Autonomy without irresponsibility · Excellence without perfection
 
-[Get started](#get-started) · [Stable release v0.8.3](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.3) · [Documentation](#documentation)
+[Get started](#get-started) · [Stable release v0.9.0](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.0) · [Documentation](#documentation)
 
 [<img src="assets/flags/gb.svg" alt="English" width="100">](README.md) · [<img src="assets/flags/py.svg" alt="Español" width="100">](README.es.md) · [<img src="assets/flags/de.svg" alt="Deutsch" width="100">](README.de.md) · [<img src="assets/flags/jp.svg" alt="日本語" width="100">](README.ja.md)
 
@@ -34,7 +34,7 @@ One agent may coordinate and work directly or delegate bounded tasks. A Human ca
 
 ## Areas of expertise
 
-The 0.9 candidate aims for two complementary triads:
+A.I.W.S. 0.9 has two complementary triads:
 
 | Data | IT |
 | --- | --- |
@@ -42,18 +42,18 @@ The 0.9 candidate aims for two complementary triads:
 | Data Analysis: understanding and communicating data | [Infrastructure](skills/aiws-infrastructure/SKILL.md) (`aiws-infrastructure`): systems, operations and reliability |
 | Data Science: statistics, experiments and predictive models | [Cybersecurity](skills/aiws-cybersecurity/SKILL.md) (`aiws-cybersecurity`): defensive security and validation |
 
-Other specialties cover data dictionaries, presentation design and skill engineering. Orchestration is also a Skill; Worker instructions are separate. These are the candidate's intended capabilities, still under implementation and verification. In this checkout Data Science is named `data-science`; the stable release has its own names and contents.
+Other specialties cover data dictionaries, presentation design and skill engineering. Orchestration is also a Skill; Worker instructions are separate. Behavioral and outcome comparisons remain untested; engineering checks do not establish behavioral superiority.
 
 ## Get started
 
-The published stable version is **[v0.8.3](https://github.com/icaceresc/ai-work-system/releases/tag/v0.8.3)**. You need Git, Python 3.9 or newer, access to this private repository and a configured compatible agent.
+The adopted release is **[v0.9.0](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.0)**. You need Git, Python 3.9 or newer, access to this private repository and a configured compatible agent.
 
-1. Get the stable version: `git clone --branch v0.8.3 https://github.com/icaceresc/ai-work-system.git`
-2. Open the cloned repository with your agent and ask it to install A.I.W.S. following [the v0.8.3 installation guide](https://github.com/icaceresc/ai-work-system/blob/v0.8.3/INSTALL.md).
+1. Get the stable version: `git clone --branch v0.9.0 https://github.com/icaceresc/ai-work-system.git`
+2. Open the cloned repository with your agent and ask it to install A.I.W.S. following [the v0.9.0 installation guide](https://github.com/icaceresc/ai-work-system/blob/v0.9.0/INSTALL.md).
 3. Review its plan and follow the guide to install and verify. ChatGPT requires a manual upload; actual availability depends on the agent and its capabilities.
 
-Cloning alone does not install AIWS. This page describes the unreleased 0.9 candidate; installing v0.8.3 does not install that candidate.
+Cloning alone does not install AIWS. Review the migration guidance before updating an existing installation.
 
 ## Documentation
 
-[Orchestration](skills/aiws-orchestration/SKILL.md) · [Skills](skills/) · [AIWS Worker](worker/aiws-worker.md) · [Environment Adapter example](worker/environment_adapter.example.md) · [Distributions](distribution/README.md) · [Candidate plan and limits](project/plans/aiws-090-human-driven-evolution.md) · [MIT License](LICENSE)
+[Orchestration](skills/aiws-orchestration/SKILL.md) · [Skills](skills/) · [AIWS Worker](worker/aiws-worker.md) · [Environment Adapter example](worker/environment_adapter.example.md) · [Distributions](distribution/README.md) · [Mission history and limits](project/plans/aiws-090-human-driven-evolution.md) · [MIT License](LICENSE)

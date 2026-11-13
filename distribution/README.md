@@ -2,7 +2,7 @@
 
 `plugin.json` owns shared identity/version metadata, not an installable generic
 distribution. Existing targets are OpenAI (ChatGPT and Codex) and Claude
-Code; OpenCode and Antigravity are project-local distributions. All copy the same ten candidate canonical Skills and any references without
+Code; OpenCode and Antigravity are project-local distributions. All copy the same ten canonical Skills and any references without
 rewriting their behavior. Worker Core remains a separate native-instruction installation.
 
 ```powershell
@@ -34,7 +34,7 @@ The [Antigravity distribution](../deployment/antigravity/README.md) uses the nat
 ## OpenCode project-local distribution
 
 The OpenCode archive `dist/opencode/ai-work-system.zip` contains only the ten
-candidate canonical Skill directories and any references under `.opencode/skills/`. It has no
+canonical Skill directories and any references under `.opencode/skills/`. It has no
 plugin manifest, executable plugin, Worker Core or credentials. The builder refuses
 to replace an existing archive; review and remove the prior generated archive before
 rebuilding. The OpenCode builder and test have run successfully with Python 3.9.13
