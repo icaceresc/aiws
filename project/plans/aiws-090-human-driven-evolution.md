@@ -1,39 +1,63 @@
-# JP-AIWS-090 — Human Driven capability evolution
+# JP-AIWS-090 — Human Driven 0.9.0: capability system
 
-Status: **candidate branch created, discovery/audit pending**. Stable baseline: `main` at `d9b4d6b1c9678d6ae34005d084d5124e7783ca2c` (published release `v0.8.3` remains immutable). Scope approved by Human for **candidate development and evaluation**, not integration or release.
+**State:** Human-approved PRODUCT TARGET, audit received, candidate implementation not yet verified. **Active candidate branch:** `feat/aiws-090-human-driven-evolution` → Draft PR #17. **Stable source:** `main` at `d9b4d6b1c9678d6ae34005d084d5124e7783ca2c`; release `v0.8.3` remains immutable. Human approves structural/naming design **on this candidate branch**, NOT merge, tag, release or plugin deployment.
 
-## Mission
-Produce a reviewable, evidence-backed **A.I.W.S. 0.9.0 candidate** that improves the reusable methodology of canonical Skills, makes the Orchestrator/Worker/Skill Engineering architecture intelligible, tests specialized skill quality, and presents the Human Driven philosophy proudly without sacrificing a short README.
+## Human outcome (non-negotiable)
+Make AIWS a portable, Human Driven AI work methodology usable by people with ordinary paid or free agent access, subject to actual tool/model capabilities. A newcomer should understand the architecture, install it and accomplish real bounded work. Preserve and make visible, without bloating the landing page:
 
-**Human-facing principles:** Human Driven · More Signal, Less Noise · Make it exist, make it work, make it better · Rigor, sin burocracia · Autonomía, sin irresponsabilidad · Excelencia, sin perfección.
+- Human Driven. AI Powered.
+- More Signal. Less Noise.
+- Make it exist. Make it work. Make it better.
+- Rigor, sin burocracia.
+- Autonomía, sin irresponsabilidad.
+- Excelencia, sin perfección.
 
-## Adopted boundaries
-- Preserve the stable `main` branch, `v0.8.3` tag and release, installed agent versions, plugin identity, and all existing data.
-- Work and verify only on this candidate branch; use PR, independent review, required CI, and a final Human gate before any merge, tag, version rollout or public visibility change.
-- Preserve compatibility for existing Skill IDs, package manifests, references and Worker Core installation. User-facing name proposals may be adopted in candidate; technical rename is not automatic and requires migration/alias and behavioral validation.
-- A user-friendly **data triad** (Engineering / Analysis / Science) and **IT triad** (Development / Infrastructure / Security) are information architecture, not a quota forcing new Skills.
-- `skill-engineering` owns researching/evaluating Skills; Orchestrator owns scope/delegation/gates, Worker Core owns worker behavior. Do not duplicate authority.
-- Inspect `project/context.md` reconstruction metadata: currently its historical `active_plan` points to an older mission; reconcile only from evidence, without rewriting history or making the candidate appear adopted.
-- No proprietary employer data, customer database extracts, credentials or corporate environment configuration enters this repository, external research services, or evaluation fixtures.
+**No cosmetic rename only.** The Human wants well-named, correctly routed, testable and compatible CORE and specialists. This authorizes doing the work to solve migration problems, not ignoring them because migration is hard.
 
-## Ordered bounded phases
-1. **Inventory and audit (A0):** consume the already-requested JP canonical Skill audit when available; independently inspect baseline source and six specialist Skills, Skill Engineering, Worker Core and package/discovery contracts. Report actual overlap, regressions, missing ownership and evaluation gaps.
-2. **Target design and admission (A0 → A2):** use Skill Engineering's admit / investigate / evaluate / adopt criteria. Assess specialist naming and compatibility, Model Development versus broader Data Science, Development as separate skill versus existing governance, and candidate Infrastructure and defensive Cybersecurity. Reject duplicates. Specify exact proposed ownership, tests and migration before editing identifiers.
-3. **Candidate implementation (A1/A2 by bounded JP):** improve incumbent methodologies only for demonstrated gaps; add specialist Skills only if admission evidence warrants. Provide a lightweight markdown semantic data dictionary: root `README.md` navigation and one object page per table/view by default. Optional source/bronze/silver/gold organization documents actual layers and lineage, not imagined ones; source systems are not automatically Bronze storage.
-4. **Identity and docs:** concise README with a clear 3-part core mental model, optional Skills and DLC, Human Driven philosophy and working multilingual landing-page links. Preserve archive and stable install instructions; document actual version/candidate status.
-5. **Verification and Human gate:** predefine comparable 0.8.3 baseline and representative/held-out tasks per material change; run source/structural checks, full distribution parity, Windows/Linux setup checks, verified runtime discovery where available, and independent review matched to risk. Publish Draft PR candidate plus a compact decision brief. Human alone approves final integration and release.
+## Target names and ownership (provisional exact technical design to implement and test)
+- `skills/aiws-orchestration/` — new canonical identifier for current `ai-work-system-orchestrator`; displayed as **AIWS Orchestration**. Owns mission, scope, delegation, autonomy routing, Job Packets, Human gates, global verification. May coordinate or directly execute; not a mandatory agent tier.
+- `worker/aiws-worker.md` — proposed canonical **AIWS Worker** instructions replacing `worker/worker_core.md`; **not a Skill**. Worker-side permissions, bounded execution, evidence, escalation. Preserve independent Human→Worker mode.
+- `skills/skill-engineering/` — methodology for upgrading, evaluating, admitting, reusing and retiring skills; NOT delegation owner.
+- **Data triad:** `data-engineering`, `data-analysis`, `data-science` (evolve/migrate `model-development`; cover legitimate statistical, experimental and predictive decisions without usurping descriptive analytics).
+- **IT triad:** `development`, `infrastructure`, `cybersecurity`. New distinct methodologies: software implementation/review/test and maintainability; servers/operations/deployment/reliability; defensive threat modeling/access/hardening/security validation respectively. Inherit AIWS gates; do not override specialized project tooling or give blanket permission to alter systems.
+- **Additional specialist canonicals:** `data-dictionary` (evolve `semantic-data-dictionary` preserving evidence and provenance, with progressive simple Markdown), `presentation-design`. Optional externally audited DLC stays external.
+- Target **10 canonical Skills plus one portable Worker instruction layer**. These ten targets are an adopted product direction, not proof of technical completion. If a new methodology cannot meet quality/security criteria, report a concrete NO GO instead of shipping a hollow placeholder; present an actionable way to meet the Human's target.
 
-## Acceptance
-- No regressions in authority, Human gates, job packets, scope or plugin distribution; 0.8.3 stable unchanged.
-- Each canonical Skill has a documented owner, entry conditions, exclusions, and evidence-backed minimal guidance.
-- Every new Skill has an admitted recurring decision, non-overlapping ownership, reviewed source/provenance, bounded tests and meaningful observable utility; an unjustified proposal is rejected.
-- Technical rename decisions include every integration surface (routes, tests, readmes, packaging, references, installers and backward compatibility), not search-and-replace.
-- Dictionary stays lightweight for simple projects, supports evidence/uncertainty/curation/lineage, and scales to real medallion structures without mandating a lakehouse.
-- The Human can understand the architecture and proceed through a verified installation.
-- The candidate is reviewable and checked; **candidate DONE does not equal release DONE**.
+**Compatibility is an engineering acceptance criterion, not a veto:** audit every older reference and installed path, manifests, installers, build artifacts, tests, evals, skill discoverability, routing and docs. Develop tested migration/aliases where supported. Avoid advertising duplicate active canonical IDs or silently breaking existing installations. User-facing identity may be clean even if transitional internals require a compatibility bridge. Preserve the repository and release history.
 
-## One next task
-**Receive/read JP-AIWS-090-A audit and reconcile it against live `main`, then propose a bounded implementation sequence with named gates.** Do not implement speculative Skills or rename technical IDs before that evaluation.
+## Current audit: evidence, not scope authority
+JP-AIWS-090-A completed on `main` `d9b4d6b` as A0 inspection, no behavioral campaign. Findings to retain:
+- Orchestrator routing for Semantic Data Dictionary is indirect; Development and Worker Core have overlapping safeguards worth assigning to one owner each.
+- Data Dictionary's canonical object pages/profiles and DEV→PUBLIC gates are rigorous but heavy for small dictionaries; support a progressive minimum.
+- Data Engineering reuse case remained unresolved on one tested agent; historical synthetic runs were 2 PASS / 9 PARTIAL / 1 FAIL and 6 PASS / 5 PARTIAL / 1 FAIL; **not reliability estimates**.
+- Data Analysis, Model Development and Presentation Design already contain valuable methodological boundaries, not a blank slate. No audited new IT Skill or Data Science expansion exists yet.
 
-## Explicitly out of scope
-New agent runtime/orchestrator services, universal Skill installation promises, cloud deployments, software production rollouts, data migrations, mass DLC import, ongoing monitoring, or automatic merging/releasing.
+These observations justify test cases and specialist research. The audit recommended keeping technical IDs and deferring new IT Skills; Human has explicitly **overridden that product-scope recommendation** and authorized research, candidate implementation and migration. Risks remain valid and must be tested.
+
+## Data Dictionary minimum and medallion
+- Default lightweight product: `README.md` index + one `.md` per table/view or object. Root README may serve as the interpretive guide.
+- Describe source-system objects and (when present) ingestion and transformations for Bronze → Silver → Gold with explicit lineage, object grain, ownership, update pattern and uncertainty. Source DB is *not* automatically equivalent to persisted Bronze.
+- Layers and extra files only when actual layers, consumers or evidence warrant them; no obligatory lakehouse and no empty layers.
+- Preserve human curation, provenance, evidence strength, unknowns, navigable relations and consumer compatibility. If DEV/PUBLIC handling is needed, use those publication gates without imposing it on all simple dictionaries.
+- Use synthetic/public test fixtures only; no ExampleCo/AIE customer data or corporate paths.
+
+## Finite execution (mission progression)
+1. **Audit and contracts (A0 — received):** read JP-090-A as an input; map exact owners/overlaps, establish baseline and representative cases. Do not re-audit repetitively.
+2. **Research/admission (A0/A1):** apply canonical Skill Engineering to each newly expanded domain; inspect standards, external reusable Skills and contradictory evidence. Document the smallest set of expert decisions, exclusions and testable claims. Do not make textbooks or copy unreviewed external code.
+3. **CORE migration (A2 scoped):** implement `aiws-orchestration` and `aiws-worker` with correct ownership; inventory and migrate all references/installs/builders/validators, preserve runtime behavior and Human gates, implement compatibility where needed.
+4. **Specialist Skills (A2 scoped):** improve audited incumbents, deliver the data and IT triads, minimal `data-dictionary`, and Presentation Design. Define specialist boundaries to avoid general-purpose duplicates. Treat all new Skills as candidate until tested.
+5. **Human entry point (A1):** short multilingual README, accurate visual 3-part model and triads, visible philosophy, compatible installation and stable-release link. Explain CORE/Worker/Skills with ordinary language, not oversized diagrams or jargon.
+6. **Verification and handoff:** deterministic validation, representative and held-out behavior against 0.8.3, runtime loading/discovery (report blocked as UNKNOWN), package parity, installer upgrade/rollback from 0.8.3, Windows/Linux checks, realistic safe demos and independent review. Resolve material regressions. Update Draft PR #17 with precise facts and a compact Human decision brief.
+
+This is a **finite 0.9 candidate mission**, not a standing quality backlog. Use `project/context.md` and one active mission plan with accurate branch-local state; its `active_plan` currently references a historical mission — reconcile carefully with evidence, don't erase history. Use `scratch/` only for disposable artifacts and keep true source/evidence in the correct owner. The candidate's plan has a single writer.
+
+## Delegation and authorization
+Human authorizes planning, research, tests and bounded candidate edits on the named 0.9 branch, including material **A2 technical changes** listed in this plan and the proposed architectural/naming **A3 choices**. A Worker cannot independently approve new unlisted A3 scope or production impact. Route high-effort architectural decisions/review to capable agents; cheaper available models may implement targeted tasks, but verify actual provider/model/account and privilege. Have a different agent/Human review material author changes when available.
+
+No changes to `main`, `v0.8.3`, stable installed plugins, repository visibility, business systems, remote infrastructure or production/customer data. No auto-merge, auto-release or live agent reinstall. Draft PR does not imply integration authorization.
+
+## Acceptance / DONE
+Deliver an auditable Draft PR with coherent new canonical IDs and worker naming, all targeted specialist methodologies genuinely authored and tested, README and language links correct, verified compatibility/upgrade path, passing relevant CI, independent technical review, explicit material limitations. Human sees the new mental model and actual differences from 0.8.3 in three minutes. **Only Human can approve merging/releasing v0.9.0.** A partial or blocked candidate is PARTIAL, never DONE.
+
+## Next authorized task
+**Delegate JP-AIWS-090-B to the Orca execution coordinator**: use the completed audit and this plan to produce an exact migration inventory/Skill ownership contract and implement the first bounded CORE naming tranche on the candidate branch, with baseline tests and an independent reviewer. Subsequent tranches follow this finite plan; no further Human gate needed for in-scope reversible candidate edits. Escalate only material ambiguity or unauthorized external effects.
