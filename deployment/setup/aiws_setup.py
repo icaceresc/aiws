@@ -797,10 +797,8 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
     if staging:
         release = env.aiws / "releases" / version
         for name, source in (("claude", pkgs.claude), ("openai", pkgs.openai)):
-            # Claude Code reads its plugin in place from its channel: updating another agent must never
-            # rewrite it, so stage only the channels read by the components being applied.
-            if not CHANNEL_READERS[name] & staging:
-                continue
+            # Release trees and archives are read by no agent in place (the OpenAI archive is the ChatGPT
+            # upload), so they are always refreshed. Channels are restricted below.
             target = release / name
             if fingerprint(target) != fingerprint(source):
                 write_tree(source, target)
@@ -813,6 +811,10 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
                     files[str(archive)] = fingerprint(archive)
                 finally:
                     backup.mark(archive)
+            # Claude Code reads its plugin in place from its channel: updating another agent must never
+            # rewrite it, so a channel changes only when one of its readers is being applied.
+            if not CHANNEL_READERS[name] & staging:
+                continue
             channel = env.aiws / "channels" / name
             if fingerprint(channel) != fingerprint(release / name):
                 write_tree(release / name, channel)

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="520" height="776" viewBox="0 0 440 656" role="img" aria-labelledby="mission-flow-title mission-flow-desc">
 <title id="mission-flow-title">A.I.W.S. mission flow</title>
-<desc id="mission-flow-desc">Two routes start from the Human. Direct route: an AIWS Worker executes the task and returns its result and evidence. Coordinated route: AIWS Orchestration plans the mission, works or may delegate to a Worker, and verifies the evidence. Both routes end at a Human Gate that reviews the evidence and accepts or redirects.</desc>
+<desc id="mission-flow-desc">Two routes start from the Human. Direct route: an AIWS Worker executes the task and returns its result and evidence. Coordinated route: AIWS Orchestration plans the mission, works itself or may delegate to a Worker, and verifies the evidence. Both routes end at a Human Gate that reviews the evidence and accepts or redirects.</desc>
 <defs>
 <marker id="mf-ink" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 4L0 8Z" fill="#292b3a"/></marker>
 </defs>
@@ -8,14 +8,16 @@
 
 <!-- Route zones are painted first, then connectors, labels and boxes. -->
 <rect x="12" y="112" width="196" height="444" rx="10" fill="#efecea" stroke="#d9d5d1" stroke-width="1"/>
-<rect x="232" y="112" width="196" height="444" rx="10" fill="#efecea" stroke="#d9d5d1" stroke-width="1"/>
+<rect x="232" y="112" width="200" height="444" rx="10" fill="#efecea" stroke="#d9d5d1" stroke-width="1"/>
 
 <g fill="none" stroke="#292b3a" stroke-width="2" stroke-linecap="round">
 <path d="M70 372V562" marker-end="url(#mf-ink)"/>
 <path d="M70 88V282" marker-end="url(#mf-ink)"/>
 <path d="M290 88V146" marker-end="url(#mf-ink)"/>
 <path d="M290 236V282" stroke-dasharray="6 5" marker-end="url(#mf-ink)"/>
-<path d="M290 372V418" marker-end="url(#mf-ink)"/>
+<path d="M290 372V418" stroke-dasharray="6 5" marker-end="url(#mf-ink)"/>
+<!-- Orchestration may also work itself: a solid path bypasses the optional Worker. -->
+<path d="M416 192Q424 192 424 200V456Q424 464 418 464" marker-end="url(#mf-ink)"/>
 <path d="M290 508V562" marker-end="url(#mf-ink)"/>
 </g>
 

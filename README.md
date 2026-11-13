@@ -22,13 +22,11 @@ Rigor without bureaucracy · Autonomy without irresponsibility · Excellence wit
 
 ![Architecture: the Human directs Orchestration or a Worker; canonical Skills and optional DLC provide methods to both, and the optional Environment Adapter provides context to the Worker.](assets/aiws-architecture.svg)
 
-
 ## Mission flow
 
 One agent may coordinate and work directly or delegate bounded tasks. A Human can also work directly with a Worker.
 
 ![Mission flow: two routes start from the Human. Direct: a Worker executes the task and returns result and evidence. Coordinated: Orchestration plans, works or may delegate to a Worker, and verifies evidence. Both end at a Human Gate.](assets/mission-flow.svg)
-
 
 ## Areas of expertise
 

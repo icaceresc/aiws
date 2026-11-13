@@ -189,8 +189,10 @@ class ApplyRollbackTest(unittest.TestCase):
     def test_approved_adapter_compositions_upgrade_idempotently_and_restore_exact_bytes(self):
         previous = subprocess.check_output(["git", "-C", str(setup.REPO), "show", "v0.8.3:worker/worker_core.md"])
         all_tools = dict(TOOLS, opencode="opencode")
-        for agent in ("codex", "claude", "antigravity", "opencode"):
-            with self.subTest(agent=agent), tempfile.TemporaryDirectory() as temp:
+        bom = b"\xef\xbb\xbf"
+        cases = [(agent, b"") for agent in ("codex", "claude", "antigravity", "opencode")] + [("claude", bom), ("codex", bom)]
+        for agent, prefix in cases:
+            with self.subTest(agent=agent, bom=bool(prefix)), tempfile.TemporaryDirectory() as temp:
                 env = setup.Env(Path(temp))
                 path = env.core_path(agent)
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -206,7 +208,7 @@ class ApplyRollbackTest(unittest.TestCase):
                               (" This agent does not expand `@file` imports, so this explicit instruction replaces "
                                "the previous `@environment_adapter.md` line." if agent in ("codex", "antigravity") else "") + "\n").encode()
                 newline = b"\r\n" if agent in ("codex", "opencode") else b"\n"
-                original = (previous + suffix).replace(b"\n", newline)
+                original = prefix + (previous + suffix).replace(b"\n", newline)
                 path.write_bytes(original)
                 pkgs = setup.Packages()
                 try:
@@ -224,7 +226,7 @@ class ApplyRollbackTest(unittest.TestCase):
                     self.assertEqual(path.read_bytes(), changed)
                     path.write_bytes(original)
                     done = setup.apply(env, report(), allow_repoint=False)
-                    self.assertEqual(path.read_bytes(), (CORE + suffix).replace(b"\n", newline))
+                    self.assertEqual(path.read_bytes(), prefix + (CORE + suffix).replace(b"\n", newline))
                     self.assertEqual(adapter.read_bytes(), b"private adapter sentinel\r\n")
                     self.assertEqual(report()["components"][0]["state"], setup.PASS)
                     self.assertIsNone(setup.apply(env, report(), allow_repoint=False)["backup"])
@@ -726,19 +728,46 @@ class ConvergenceTest(TempEnvCase):
         self.assertFalse((self.env.aiws / "channels" / "openai").exists())
         self.assertIsNone(self.pending())
 
+    def own(self, *paths):
+        """Record paths as unchanged AIWS output, as a previous apply would have."""
+        self.env.aiws.mkdir(parents=True, exist_ok=True)
+        state = {"files": {str(p): setup.fingerprint(p) for p in paths}}
+        (self.env.aiws / "state.json").write_text(json.dumps(state), encoding="utf-8")
+
     def test_other_agent_apply_never_rewrites_the_claude_channel(self):
-        # Claude Code reads its plugin in place from this channel; it may be the session running setup.
+        # Claude Code reads its plugin in place from this AIWS-owned channel; it may be the session running setup.
         claude_channel = self.env.aiws / "channels" / "claude"
         (claude_channel / "ai-work-system").mkdir(parents=True)
         (claude_channel / "ai-work-system" / "marker.txt").write_bytes(b"live 0.8.3\r\n")
+        self.own(claude_channel)
         before = setup.fingerprint(claude_channel)
         fake = FakeCodex()
         done = self.apply(fake, self.codex(setup.MISSING))
         self.assertEqual(setup.fingerprint(claude_channel), before)
-        self.assertFalse((self.env.aiws / "releases" / setup.canonical_version() / "claude").exists())
         self.assertEqual(setup.tree(self.env.aiws / "channels" / "openai" / "ai-work-system"), self.pkgs.plugin_tree)
         self.assertEqual(self.results(self.rollback(fake, done["backup"])).count("FAILED"), 0)
         self.assertEqual(setup.fingerprint(claude_channel), before)
+
+    def test_claude_only_apply_refreshes_the_chatgpt_archive_but_not_the_openai_channel(self):
+        version = setup.canonical_version()
+        archive = self.env.aiws / "releases" / version / f"ai-work-system-{version}-openai.zip"
+        archive.parent.mkdir(parents=True)
+        archive.write_bytes(b"stale same-version archive")
+        self.own(archive)
+        claude = {"id": "plugin:claude", "state": setup.UPDATE, "actions": ["stage_channels"],
+                  "version": None, "current": None, "evidence": "", "consent": None}
+        report = {"facts": {"source_head": "test"}, "_pkgs": self.pkgs, "components": [claude]}
+        untouched = {"market": None, "plugin": None, "enabled": None}
+        with mock.patch.object(setup, "find_tool", return_value="claude"), \
+                mock.patch.object(setup, "cli_snapshot", return_value=untouched):
+            done = setup.apply(self.env, report, allow_repoint=False)
+            self.assertEqual(setup.fingerprint(archive), self.pkgs.zips["openai"])
+            self.assertTrue(str(archive) in setup.detect_chatgpt(self.env, self.pkgs)["evidence"])
+            self.assertFalse((self.env.aiws / "channels" / "openai").exists())
+            self.assertTrue((self.env.aiws / "channels" / "claude").is_dir())
+            results = setup.rollback(self.env, done["backup"])
+        self.assertNotIn("FAILED", self.results(results))
+        self.assertEqual(archive.read_bytes(), b"stale same-version archive")
 
     def test_repoint_returns_to_the_previous_marketplace(self):
         old = setup.norm_path(Path(self.temp.name) / "old-checkout")

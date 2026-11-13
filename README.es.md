@@ -22,13 +22,11 @@ La **persona** define el objetivo y los límites, toma las decisiones importante
 
 ![Arquitectura: la persona dirige Orchestration o un Worker; las Skills canónicas y los DLC opcionales aportan métodos a ambos, y el Environment Adapter opcional aporta contexto al Worker.](assets/aiws-architecture.svg)
 
-
 ## Flujo de misión
 
 Un agente puede coordinar y trabajar directamente o delegar tareas delimitadas. Una persona también puede trabajar directamente con un Worker.
 
 ![Flujo de misión: dos recorridos parten de la persona. Directo: un Worker ejecuta la tarea y devuelve resultado y evidencia. Coordinado: Orchestration planifica, trabaja o puede delegar en un Worker, y verifica la evidencia. Ambos terminan en un Human Gate.](assets/mission-flow.svg)
-
 
 ## Áreas de especialidad
 

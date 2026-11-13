@@ -22,13 +22,11 @@ Der **Mensch** legt Ziel und Grenzen fest, trifft wichtige Entscheidungen und ni
 
 ![Architektur: Der Mensch steuert Orchestration oder einen Worker; kanonische Skills und optionale DLC liefern beiden Methoden, der optionale Environment Adapter liefert dem Worker Kontext.](assets/aiws-architecture.svg)
 
-
 ## Missionsablauf
 
 Ein Agent kann koordinieren und selbst arbeiten oder begrenzte Aufgaben delegieren. Menschen können auch direkt mit einem Worker arbeiten.
 
-![Missionsablauf: Zwei Wege beginnen beim Menschen. Direkt: Ein Worker führt die Aufgabe aus und liefert Ergebnis und Nachweise. Koordiniert: Orchestration plant, arbeitet selbst oder delegiert an einen Worker und prüft die Nachweise. Beide enden an einem Human Gate.](assets/mission-flow.svg)
-
+![Missionsablauf: Zwei Wege beginnen beim Menschen. Direkt: Ein Worker führt die Aufgabe aus und liefert Ergebnis und Nachweise. Koordiniert: Orchestration plant, arbeitet selbst oder kann an einen Worker delegieren und prüft die Nachweise. Beide enden an einem Human Gate.](assets/mission-flow.svg)
 
 ## Fachgebiete
 
