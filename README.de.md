@@ -20,9 +20,8 @@ Der **Mensch** legt Ziel und Grenzen fest, trifft wichtige Entscheidungen und ni
 
 **AIWS Orchestration** hilft, die Arbeit zu gestalten und zu koordinieren, prüft die Nachweise und kann selbst arbeiten oder Aufgaben delegieren. **AIWS Worker** leitet einen Agenten bei einer begrenzten Aufgabe und deren Ergebnisbericht an; ein Mensch kann auch direkt mit einem Worker arbeiten. **Skills** stellen Methoden für verschiedene Aufgaben bereit. Orca ist optional.
 
-![Architektur: Der Mensch steuert die Arbeit; Orchestration, Worker, Skills und optionale Erweiterungen unterstützen sie.](assets/aiws-architecture.svg)
+![Architektur: Der Mensch steuert Orchestration oder einen Worker; Skills liefern Methoden und der optionale Environment Adapter Kontext.](assets/aiws-architecture.svg)
 
-1 Mensch · 2 AIWS Orchestration · 3 Skills · 4 AIWS Worker · 5 optionale Erweiterungen · 6 Environment Adapter
 
 ## Missionsablauf
 
@@ -30,7 +29,6 @@ Ein Agent kann koordinieren und selbst arbeiten oder begrenzte Aufgaben delegier
 
 ![Missionsablauf: Der Mensch setzt das Ziel; Orchestration delegiert oder arbeitet selbst, prüft Nachweise und liefert Ergebnisse. Menschen können auch direkt mit einem Worker arbeiten.](assets/mission-flow.svg)
 
-1 Mensch · 2 Orchestration · 3 Worker · 4 direkte Arbeit · 5 Orchestration prüft
 
 ## Fachgebiete
 

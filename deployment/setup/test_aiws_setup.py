@@ -65,6 +65,33 @@ class CoreStateTest(unittest.TestCase):
         state = {"files": {str(path): setup.sha(unknown)}}
         self.assertEqual(setup.detect_core("codex", self.env, TOOLS, state)["state"], setup.CONFLICT)
 
+    def test_composition_rejects_missing_adapter(self):
+        previous = subprocess.check_output(["git", "-C", str(setup.REPO), "show", "v0.8.3:worker/worker_core.md"])
+        self.assertEqual(self.state("claude", previous + b"\n@environment_adapter.md\n"), setup.CONFLICT)
+
+    def test_composition_rejects_linked_adapter(self):
+        previous = subprocess.check_output(["git", "-C", str(setup.REPO), "show", "v0.8.3:worker/worker_core.md"])
+        adapter = self.env.claude / "environment_adapter.md"
+        adapter.write_bytes(b"synthetic adapter\n")
+        original = setup.is_link
+        with mock.patch.object(setup, "is_link", side_effect=lambda p: p == adapter or original(p)):
+            self.assertEqual(self.state("claude", previous + b"\n@environment_adapter.md\n"), setup.CONFLICT)
+
+    def test_composition_rejects_actual_adapter_symlink(self):
+        previous = subprocess.check_output(["git", "-C", str(setup.REPO), "show", "v0.8.3:worker/worker_core.md"])
+        target = self.env.claude / "synthetic-adapter.md"
+        target.write_bytes(b"synthetic adapter\n")
+        try:
+            (self.env.claude / "environment_adapter.md").symlink_to(target)
+        except OSError as error:
+            self.skipTest(f"symlink creation unavailable: {error.winerror if hasattr(error, 'winerror') else error.errno}")
+        self.assertEqual(self.state("claude", previous + b"\n@environment_adapter.md\n"), setup.CONFLICT)
+
+    def test_composition_rejects_unapproved_adapter_instruction(self):
+        previous = subprocess.check_output(["git", "-C", str(setup.REPO), "show", "v0.8.3:worker/worker_core.md"])
+        (self.env.claude / "environment_adapter.md").write_bytes(b"synthetic adapter\n")
+        self.assertEqual(self.state("claude", previous + b"\n@other_adapter.md\n"), setup.CONFLICT)
+
     def test_root_redirects_setup_paths_but_inherits_other_cli_environment(self):
         inherited = {"APPDATA": "appdata-sentinel", "LOCALAPPDATA": "localappdata-sentinel",
                      "XDG_CONFIG_HOME": "xdg-config-sentinel", "XDG_DATA_HOME": "xdg-data-sentinel"}

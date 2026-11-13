@@ -20,9 +20,8 @@ Rigor without bureaucracy · Autonomy without irresponsibility · Excellence wit
 
 **AIWS Orchestration** helps shape and coordinate the work, checks the evidence, and can work directly or delegate. **AIWS Worker** guides an agent carrying out a bounded task and reporting its results; a Human can also work directly with a Worker. **Skills** give agents methods for specific kinds of work. Orca is optional.
 
-![Architecture: the Human directs the work; orchestration, Workers, Skills and optional extensions support it.](assets/aiws-architecture.svg)
+![Architecture: the Human directs Orchestration or a Worker; Skills provide methods and the optional Environment Adapter provides context.](assets/aiws-architecture.svg)
 
-1 Human · 2 AIWS Orchestration · 3 Skills · 4 AIWS Worker · 5 optional extensions · 6 Environment Adapter
 
 ## Mission flow
 
@@ -30,7 +29,6 @@ One agent may coordinate and work directly or delegate bounded tasks. A Human ca
 
 ![Mission flow: the Human sets the goal; orchestration delegates or works directly, verifies evidence and returns results. A Human may also work directly with a Worker.](assets/mission-flow.svg)
 
-1 Human · 2 Orchestration · 3 Worker · 4 direct work · 5 Orchestration verifies
 
 ## Areas of expertise
 
