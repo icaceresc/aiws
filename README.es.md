@@ -18,19 +18,15 @@ Rigor sin burocracia · Autonomía sin irresponsabilidad · Excelencia sin perfe
 
 La **persona** define el objetivo y los límites, toma las decisiones importantes y acepta el resultado.
 
-**AIWS Orchestration** ayuda a definir y coordinar el trabajo, revisa la evidencia y puede trabajar directamente o delegar. **AIWS Worker** orienta al agente que realiza una tarea delimitada e informa sus resultados; una persona también puede trabajar directamente con un Worker. Las **Skills** aportan métodos para distintos tipos de trabajo. Orca es opcional.
+**AIWS Orchestration** ayuda a definir y coordinar el trabajo, revisa la evidencia y puede trabajar directamente o delegar. **AIWS Worker** orienta al agente que realiza una tarea delimitada e informa sus resultados; una persona también puede trabajar directamente con un Worker. Las **Skills** aportan métodos para distintos tipos de trabajo. Los **DLC** opcionales son Skills externas que la persona u Orchestration pueden seleccionar para una misión; quedan fuera del paquete canónico y no agregan autoridad. Orca es opcional.
 
-![Arquitectura: la persona dirige el trabajo; Orchestration, Workers, Skills y extensiones opcionales lo apoyan.](assets/aiws-architecture.svg)
-
-1 Persona · 2 AIWS Orchestration · 3 Skills · 4 AIWS Worker · 5 extensiones opcionales · 6 Environment Adapter
+![Arquitectura: la persona dirige Orchestration o un Worker; las Skills canónicas y los DLC opcionales aportan métodos a ambos, y el Environment Adapter opcional aporta contexto al Worker.](assets/aiws-architecture.svg)
 
 ## Flujo de misión
 
 Un agente puede coordinar y trabajar directamente o delegar tareas delimitadas. Una persona también puede trabajar directamente con un Worker.
 
-![Flujo de misión: la persona define el objetivo; Orchestration delega o trabaja directamente, verifica evidencia y entrega resultados. La persona también puede trabajar directamente con un Worker.](assets/mission-flow.svg)
-
-1 Persona · 2 Orchestration · 3 Worker · 4 trabajo directo · 5 Orchestration verifica
+![Flujo de misión: dos recorridos parten de la persona. Directo: un Worker ejecuta la tarea y devuelve resultado y evidencia. Coordinado: Orchestration planifica, trabaja o puede delegar en un Worker, y verifica la evidencia. Ambos terminan en un Human Gate.](assets/mission-flow.svg)
 
 ## Áreas de especialidad
 

@@ -18,19 +18,15 @@ AI と協働するためのポータブルな方法です。人が方向と判�
 
 **人**が目的と範囲を定め、重要な判断を行い、結果を受け入れます。
 
-**AIWS Orchestration** は作業の具体化と調整を助け、根拠を確認し、直接作業することも委任することもできます。**AIWS Worker** は、範囲を定めたタスクの実行と結果の報告を行うエージェントを導きます。人が Worker と直接作業することもできます。**Skills** は作業の種類に応じた方法を提供します。Orca は任意です。
+**AIWS Orchestration** は作業の具体化と調整を助け、根拠を確認し、直接作業することも委任することもできます。**AIWS Worker** は、範囲を定めたタスクの実行と結果の報告を行うエージェントを導きます。人が Worker と直接作業することもできます。**Skills** は作業の種類に応じた方法を提供します。任意の **DLC** は、人または Orchestration が特定のミッションのために選ぶ外部 Skill で、正式パッケージには含まれず、権限も追加しません。Orca は任意です。
 
-![アーキテクチャ：人が作業を主導し、Orchestration、Worker、Skills、任意の拡張が支えます。](assets/aiws-architecture.svg)
-
-1 人 · 2 AIWS Orchestration · 3 Skills · 4 AIWS Worker · 5 任意の拡張 · 6 Environment Adapter
+![アーキテクチャ：人が Orchestration または Worker を指揮し、正式な Skills と任意の DLC が両方に方法を、任意の Environment Adapter が Worker に環境情報を提供します。](assets/aiws-architecture.svg)
 
 ## ミッションの流れ
 
 エージェントは調整と直接作業を行うか、範囲を定めたタスクを委任できます。人が Worker と直接作業することもできます。
 
-![ミッションの流れ：人が目標を定め、Orchestration が委任または直接作業し、根拠を検証して結果を返します。人は Worker と直接作業することもできます。](assets/mission-flow.svg)
-
-1 人 · 2 Orchestration · 3 Worker · 4 直接作業 · 5 Orchestration が検証
+![ミッションの流れ：二つの経路が人から始まります。直接：Worker がタスクを実行し、結果と根拠を返します。調整：Orchestration が計画し、自ら作業するか Worker に委任でき、根拠を検証します。どちらも Human Gate で終わります。](assets/mission-flow.svg)
 
 ## 専門分野
 

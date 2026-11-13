@@ -14,7 +14,7 @@ status: active
 
 AIWS is a portable method for turning Human intent into bounded, verifiable technical work. The Human retains material decisions; the Orchestrator matures intent, owns scope, gates, and global verification; the Worker executes bounded technical work and provides local evidence without self-acceptance.
 
-`skills/ai-work-system-orchestrator/` is the canonical portable owner of general Orchestrator behavior: its kernel and references own planning, Worker delegation, development, project-control convention, and reusable adoption principles. `skills/model-development/` is the canonical portable owner of CRISP-DM Model Development methodology. `skills/semantic-data-dictionary/` is the canonical portable owner of the Semantic Data Dictionary specialist methodology. `skills/presentation-design/` is the canonical portable owner of the Presentation Design specialist methodology. `skills/data-analysis/` is the canonical portable owner of descriptive analytics and BI methodology. These specialists are Orchestrator-side; the Orchestrator keeps Human authority, planning, routing and global verification. `worker/worker_core.md` supplies the separate canonical Worker-side behavior. `project/context.md` and one finite active plan control mutable repository-local state; they are reconstructive and do not replace stable owners. An optional Deployment Adapter owns environment-specific routing and restrictions. Verification is evidence-based, with facts distinguished from inference where material.
+`skills/aiws-orchestration/` owns general orchestration; `worker/aiws-worker.md` owns separate Worker-side behavior. The ten canonical Skills comprise orchestration, skill engineering, data engineering, data analysis, data science, data dictionary, presentation design, development, infrastructure and cybersecurity. The Human retains material decisions; specialists provide methods, and orchestration owns coordination and global verification. `project/context.md` and the active plan track mutable repository state. An optional Environment Adapter owns environment-specific routing and restrictions. Verification distinguishes facts from inference.
 
 The AI Work System repository and its source are private by default. This is a repository/source-distribution boundary; it does not remove or alter the Semantic Data Dictionary specialist's own `DEV → Human review → downstream compatibility/sanitization → PUBLIC` publication lifecycle where that topology exists, since that lifecycle concerns the artifacts the specialist produces, not the visibility of this repository. AIWS's own `project/` is tracked in Git (a Human-approved application of the project-level tracking decision, not a universal mandate); if repository publication status changes materially, tracked project-control content must be consciously reviewed before publication.
 
@@ -24,7 +24,7 @@ AIWS `0.8.0` (Renaissance) is published as GitHub release `v0.8.0` (`f4a6fb8`). 
 
 ## 2. Adopted portable Skills
 
-The five canonical Skills named above have harness-neutral fixtures and deterministic structural validators under `evals/`. Semantic Data Dictionary's remediation (downstream functional-contract handling, DEV/PUBLIC specialist ownership, behavioral eval coverage, relationship evidence vocabulary, regression safeguards, ownership boundaries, traceability, and executable validators) is complete and passed independent re-verification; the Human canonical-adoption gate approved it. Historical Orchestrator Prime and Model Development sources, including the former `semantic_data_dictionary_protocol.md`, are preserved in Git at `b2655aa:legacy/` and are non-authoritative; compatibility redirects at former general Orchestrator paths, including `orchestrator/knowledge/semantic_data_dictionary_protocol.md`, contain no methodology.
+The canonical Skills have structural validators and fixtures under `evals/`; these do not establish behavior or outcomes. Historical Orchestrator Prime and Model Development sources are preserved in Git at `b2655aa:legacy/` and are non-authoritative. The former `orchestrator/` redirects contained no unique methodology and are retired in the 0.9.1 candidate; external consumers are unverified.
 
 ## 3. OpenAI migration — historical 0.6.1 evidence
 
@@ -101,4 +101,4 @@ The following candidate-stage observations are historical. Integration is record
 
 Read this context, then its `active_plan` if one is set, then only the named owners needed for the next task; never reconstruct state from chat history.
 
-active_plan: plans/aiws-090-human-driven-evolution.md
+active_plan: plans/aiws-091-safe-worker-upgrade.md

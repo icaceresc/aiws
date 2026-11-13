@@ -58,6 +58,40 @@ class CoreStateTest(unittest.TestCase):
         self.assertEqual(self.state("codex", CORE + b"\n"), setup.CONFLICT)
         self.assertEqual(self.state("codex", CORE.replace(b"\n", b"\r")), setup.CONFLICT)
 
+    def test_owned_hash_does_not_authorize_unknown_instruction_content(self):
+        path = self.env.core_path("codex")
+        unknown = CORE + b"\nunknown instruction\n"
+        path.write_bytes(unknown)
+        state = {"files": {str(path): setup.sha(unknown)}}
+        self.assertEqual(setup.detect_core("codex", self.env, TOOLS, state)["state"], setup.CONFLICT)
+
+    def test_composition_rejects_missing_adapter(self):
+        previous = subprocess.check_output(["git", "-C", str(setup.REPO), "show", "v0.8.3:worker/worker_core.md"])
+        self.assertEqual(self.state("claude", previous + b"\n@environment_adapter.md\n"), setup.CONFLICT)
+
+    def test_composition_rejects_linked_adapter(self):
+        previous = subprocess.check_output(["git", "-C", str(setup.REPO), "show", "v0.8.3:worker/worker_core.md"])
+        adapter = self.env.claude / "environment_adapter.md"
+        adapter.write_bytes(b"synthetic adapter\n")
+        original = setup.is_link
+        with mock.patch.object(setup, "is_link", side_effect=lambda p: p == adapter or original(p)):
+            self.assertEqual(self.state("claude", previous + b"\n@environment_adapter.md\n"), setup.CONFLICT)
+
+    def test_composition_rejects_actual_adapter_symlink(self):
+        previous = subprocess.check_output(["git", "-C", str(setup.REPO), "show", "v0.8.3:worker/worker_core.md"])
+        target = self.env.claude / "synthetic-adapter.md"
+        target.write_bytes(b"synthetic adapter\n")
+        try:
+            (self.env.claude / "environment_adapter.md").symlink_to(target)
+        except OSError as error:
+            self.skipTest(f"symlink creation unavailable: {error.winerror if hasattr(error, 'winerror') else error.errno}")
+        self.assertEqual(self.state("claude", previous + b"\n@environment_adapter.md\n"), setup.CONFLICT)
+
+    def test_composition_rejects_unapproved_adapter_instruction(self):
+        previous = subprocess.check_output(["git", "-C", str(setup.REPO), "show", "v0.8.3:worker/worker_core.md"])
+        (self.env.claude / "environment_adapter.md").write_bytes(b"synthetic adapter\n")
+        self.assertEqual(self.state("claude", previous + b"\n@other_adapter.md\n"), setup.CONFLICT)
+
     def test_root_redirects_setup_paths_but_inherits_other_cli_environment(self):
         inherited = {"APPDATA": "appdata-sentinel", "LOCALAPPDATA": "localappdata-sentinel",
                      "XDG_CONFIG_HOME": "xdg-config-sentinel", "XDG_DATA_HOME": "xdg-data-sentinel"}
@@ -152,6 +186,85 @@ class LiveProbeTest(unittest.TestCase):
 
 
 class ApplyRollbackTest(unittest.TestCase):
+    def test_approved_adapter_compositions_upgrade_idempotently_and_restore_exact_bytes(self):
+        previous = subprocess.check_output(["git", "-C", str(setup.REPO), "show", "v0.8.3:worker/worker_core.md"])
+        all_tools = dict(TOOLS, opencode="opencode")
+        bom = b"\xef\xbb\xbf"
+        cases = [(agent, b"") for agent in ("codex", "claude", "antigravity", "opencode")] + [("claude", bom), ("codex", bom)]
+        for agent, prefix in cases:
+            with self.subTest(agent=agent, bom=bool(prefix)), tempfile.TemporaryDirectory() as temp:
+                env = setup.Env(Path(temp))
+                path = env.core_path(agent)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                adapter = env.claude / "environment_adapter.md"
+                adapter.parent.mkdir(parents=True, exist_ok=True)
+                adapter.write_bytes(b"private adapter sentinel\r\n")
+                adapter_path = adapter.as_posix()
+                if agent == "claude":
+                    suffix = b"\n@environment_adapter.md\n"
+                else:
+                    suffix = ("\nEnvironment Adapter: at the start of every session, read `" + adapter_path +
+                              "` and apply it as the Environment Adapter described in section 6." +
+                              (" This agent does not expand `@file` imports, so this explicit instruction replaces "
+                               "the previous `@environment_adapter.md` line." if agent in ("codex", "antigravity") else "") + "\n").encode()
+                newline = b"\r\n" if agent in ("codex", "opencode") else b"\n"
+                original = prefix + (previous + suffix).replace(b"\n", newline)
+                path.write_bytes(original)
+                pkgs = setup.Packages()
+                try:
+                    def report():
+                        return {"facts": {"source_head": "test"}, "_pkgs": pkgs,
+                                "components": [setup.detect_core(agent, env, all_tools, setup.load_state(env))]}
+                    planned = report()
+                    self.assertEqual(planned["components"][0]["state"], setup.UPDATE)
+                    changed = original + b"unknown concurrent edit\n"
+                    path.write_bytes(changed)
+                    self.assertEqual(report()["components"][0]["state"], setup.CONFLICT)
+                    with self.assertRaisesRegex(setup.SetupError, "changed since diagnosis"):
+                        setup.apply(env, planned, allow_repoint=False)
+                    setup.rollback(env, None)
+                    self.assertEqual(path.read_bytes(), changed)
+                    path.write_bytes(original)
+                    done = setup.apply(env, report(), allow_repoint=False)
+                    self.assertEqual(path.read_bytes(), prefix + (CORE + suffix).replace(b"\n", newline))
+                    self.assertEqual(adapter.read_bytes(), b"private adapter sentinel\r\n")
+                    self.assertEqual(report()["components"][0]["state"], setup.PASS)
+                    self.assertIsNone(setup.apply(env, report(), allow_repoint=False)["backup"])
+                    installed = path.read_bytes()
+                    path.write_bytes(installed + b"unknown later edit\n")
+                    self.assertEqual(report()["components"][0]["state"], setup.CONFLICT)
+                    self.assertTrue(any(r["result"] == "SKIPPED" for r in setup.rollback(env, done["backup"])))
+                    self.assertEqual(path.read_bytes(), installed + b"unknown later edit\n")
+                    path.write_bytes(installed)
+                    results = setup.rollback(env, done["backup"])
+                    self.assertTrue(any(r["path"] == str(path) and r["result"] == "RESTORED" for r in results))
+                    self.assertEqual(path.read_bytes(), original)
+                    self.assertEqual(adapter.read_bytes(), b"private adapter sentinel\r\n")
+                finally:
+                    pkgs.close()
+
+    def test_composition_rejects_unknown_and_detects_intervening_edit(self):
+        previous = subprocess.check_output(["git", "-C", str(setup.REPO), "show", "v0.8.3:worker/worker_core.md"])
+        with tempfile.TemporaryDirectory() as temp:
+            env = setup.Env(Path(temp))
+            path = env.core_path("claude")
+            (env.claude / "environment_adapter.md").write_bytes(b"adapter sentinel\n")
+            path.write_bytes(previous + b"\n@environment_adapter.md\n")
+            pkgs = setup.Packages()
+            try:
+                report = {"facts": {"source_head": "test"}, "_pkgs": pkgs,
+                          "components": [setup.detect_core("claude", env, TOOLS, {})]}
+                self.assertEqual(report["components"][0]["state"], setup.UPDATE)
+                changed = path.read_bytes() + b"unknown addition\n"
+                path.write_bytes(changed)
+                self.assertEqual(setup.detect_core("claude", env, TOOLS, {})["state"], setup.CONFLICT)
+                with self.assertRaisesRegex(setup.SetupError, "changed since diagnosis"):
+                    setup.apply(env, report, allow_repoint=False)
+                setup.rollback(env, None)
+                self.assertEqual(path.read_bytes(), changed)
+            finally:
+                pkgs.close()
+
     def test_core_apply_is_idempotent_preserves_conflicts_and_rolls_back(self):
         with tempfile.TemporaryDirectory() as temp:
             env = setup.Env(Path(temp))
@@ -614,6 +727,47 @@ class ConvergenceTest(TempEnvCase):
         self.assertEqual((fake.market, fake.plugin), (None, None))
         self.assertFalse((self.env.aiws / "channels" / "openai").exists())
         self.assertIsNone(self.pending())
+
+    def own(self, *paths):
+        """Record paths as unchanged AIWS output, as a previous apply would have."""
+        self.env.aiws.mkdir(parents=True, exist_ok=True)
+        state = {"files": {str(p): setup.fingerprint(p) for p in paths}}
+        (self.env.aiws / "state.json").write_text(json.dumps(state), encoding="utf-8")
+
+    def test_other_agent_apply_never_rewrites_the_claude_channel(self):
+        # Claude Code reads its plugin in place from this AIWS-owned channel; it may be the session running setup.
+        claude_channel = self.env.aiws / "channels" / "claude"
+        (claude_channel / "ai-work-system").mkdir(parents=True)
+        (claude_channel / "ai-work-system" / "marker.txt").write_bytes(b"live 0.8.3\r\n")
+        self.own(claude_channel)
+        before = setup.fingerprint(claude_channel)
+        fake = FakeCodex()
+        done = self.apply(fake, self.codex(setup.MISSING))
+        self.assertEqual(setup.fingerprint(claude_channel), before)
+        self.assertEqual(setup.tree(self.env.aiws / "channels" / "openai" / "ai-work-system"), self.pkgs.plugin_tree)
+        self.assertEqual(self.results(self.rollback(fake, done["backup"])).count("FAILED"), 0)
+        self.assertEqual(setup.fingerprint(claude_channel), before)
+
+    def test_claude_only_apply_refreshes_the_chatgpt_archive_but_not_the_openai_channel(self):
+        version = setup.canonical_version()
+        archive = self.env.aiws / "releases" / version / f"ai-work-system-{version}-openai.zip"
+        archive.parent.mkdir(parents=True)
+        archive.write_bytes(b"stale same-version archive")
+        self.own(archive)
+        claude = {"id": "plugin:claude", "state": setup.UPDATE, "actions": ["stage_channels"],
+                  "version": None, "current": None, "evidence": "", "consent": None}
+        report = {"facts": {"source_head": "test"}, "_pkgs": self.pkgs, "components": [claude]}
+        untouched = {"market": None, "plugin": None, "enabled": None}
+        with mock.patch.object(setup, "find_tool", return_value="claude"), \
+                mock.patch.object(setup, "cli_snapshot", return_value=untouched):
+            done = setup.apply(self.env, report, allow_repoint=False)
+            self.assertEqual(setup.fingerprint(archive), self.pkgs.zips["openai"])
+            self.assertTrue(str(archive) in setup.detect_chatgpt(self.env, self.pkgs)["evidence"])
+            self.assertFalse((self.env.aiws / "channels" / "openai").exists())
+            self.assertTrue((self.env.aiws / "channels" / "claude").is_dir())
+            results = setup.rollback(self.env, done["backup"])
+        self.assertNotIn("FAILED", self.results(results))
+        self.assertEqual(archive.read_bytes(), b"stale same-version archive")
 
     def test_repoint_returns_to_the_previous_marketplace(self):
         old = setup.norm_path(Path(self.temp.name) / "old-checkout")

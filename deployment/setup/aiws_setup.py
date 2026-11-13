@@ -229,6 +229,41 @@ def previous_core_hashes() -> set[str]:
     return {entry["sha256"] for entry in json.loads(FINGERPRINTS.read_text(encoding="utf-8"))["previous"]}
 
 
+def adapter_composition(agent: str, env: Env, raw: bytes) -> tuple[str, bytes, bytes] | None:
+    """Recognize only the specifically approved 0.8.3/current Worker and adapter instruction."""
+    adapter_path = env.claude / "environment_adapter.md"
+    if not adapter_path.is_file() or linked_ancestor(adapter_path, env.home):
+        return None
+    adapter = adapter_path.as_posix()
+    if agent == "claude":
+        suffix = "\n@environment_adapter.md\n"
+    else:
+        suffix = ("\nEnvironment Adapter: at the start of every session, read `" + adapter +
+                  "` and apply it as the Environment Adapter described in section 6.")
+        if agent in ("codex", "antigravity"):
+            suffix += (" This agent does not expand `@file` imports, so this explicit instruction replaces "
+                       "the previous `@environment_adapter.md` line.")
+        suffix += "\n"
+    old_hash = "e338377dae051ff668f25bb0ddda1f79d1d61060876f78ea0618654ade58fa4f"
+    current_hash = sha(normalize(CANONICAL_CORE.read_bytes()))
+    offset = 0
+    for line in raw.splitlines(keepends=True):
+        offset += len(line)
+        prefix, tail = raw[:offset], raw[offset:]
+        if normalize(tail) != suffix.encode("utf-8"):
+            continue
+        prefix_hash = sha(normalize(prefix))
+        if prefix_hash not in (old_hash, current_hash):
+            return None
+        # Preserve the local suffix byte-for-byte; refuse mixed or lone-CR Worker lines.
+        body = prefix[3:] if prefix.startswith(b"\xef\xbb\xbf") else prefix
+        newline = b"\r\n" if b"\r\n" in body else b"\n"
+        if b"\r" in body.replace(b"\r\n", b"") or (newline == b"\r\n" and b"\n" in body.replace(b"\r\n", b"")):
+            return None
+        return ("current" if prefix_hash == current_hash else "previous", tail, newline)
+    return None
+
+
 # ---------------------------------------------------------------- packages
 
 class Packages:
@@ -288,8 +323,13 @@ def detect_core(agent: str, env: Env, tools: dict, state: dict) -> dict:
     content = sha(normalize(raw))
     if content == sha(normalize(CANONICAL_CORE.read_bytes())):
         return component(cid, PASS, "canonical Worker Core (LF/CRLF/BOM equivalent)", path=str(path))
-    owned = state.get("files", {}).get(str(path)) == sha(raw)
-    if content in previous_core_hashes() or owned:
+    composition = adapter_composition(agent, env, raw)
+    if composition:
+        if composition[0] == "current":
+            return component(cid, PASS, "canonical Worker with approved adapter instruction", path=str(path))
+        return component(cid, UPDATE, "previous Worker with approved adapter instruction", ["write_core"],
+                         path=str(path), expected=sha(raw), composition=True)
+    if content in previous_core_hashes():
         return component(cid, UPDATE, "previous AIWS Worker Core", ["write_core"], path=str(path), expected=sha(raw))
     return component(cid, CONFLICT, "custom or unknown content preserved; compare and merge manually",
                      path=str(path))
@@ -680,6 +720,7 @@ def pending_path(env: Env) -> Path:
 
 
 AIWS_ENTRIES = ("state.json", "backups", "reports", "releases", "channels", "PENDING")
+CHANNEL_READERS = {"claude": {"plugin:claude"}, "openai": {"plugin:codex", "plugin:antigravity"}}
 
 
 def require_unlinked_aiws(env: Env):
@@ -752,12 +793,15 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
                               "previous_copy": backup.reference(env.gemini / "plugins" / PLUGIN)
                               if cid == "plugin:antigravity" else None}
         backup.write()
-    if any("stage_channels" in c["actions"] for c in todo):
+    staging = {c["id"] for c in todo if "stage_channels" in c["actions"]}
+    if staging:
         release = env.aiws / "releases" / version
-        for source, target in ((pkgs.claude, release / "claude"), (pkgs.openai, release / "openai")):
+        for name, source in (("claude", pkgs.claude), ("openai", pkgs.openai)):
+            # Release trees and archives are read by no agent in place (the OpenAI archive is the ChatGPT
+            # upload), so they are always refreshed. Channels are restricted below.
+            target = release / name
             if fingerprint(target) != fingerprint(source):
                 write_tree(source, target)
-        for name in ("claude", "openai"):
             archive = release / f"{PLUGIN}-{version}-{name}.zip"
             if fingerprint(archive) != pkgs.zips[name]:
                 require_owned(archive, files)
@@ -767,6 +811,10 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
                     files[str(archive)] = fingerprint(archive)
                 finally:
                     backup.mark(archive)
+            # Claude Code reads its plugin in place from its channel: updating another agent must never
+            # rewrite it, so a channel changes only when one of its readers is being applied.
+            if not CHANNEL_READERS[name] & staging:
+                continue
             channel = env.aiws / "channels" / name
             if fingerprint(channel) != fingerprint(release / name):
                 write_tree(release / name, channel)
@@ -787,6 +835,15 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
                             with path.open("xb") as target, CANONICAL_CORE.open("rb") as source:
                                 started = True
                                 shutil.copyfileobj(source, target)
+                        elif comp.get("composition"):
+                            raw = path.read_bytes()
+                            composition = adapter_composition(cid.split(":", 1)[1], env, raw)
+                            if sha(raw) != comp.get("expected") or not composition or composition[0] != "previous":
+                                raise SetupError(f"{path} changed since diagnosis; preserve and review it before installing")
+                            bom = b"\xef\xbb\xbf" if raw.startswith(b"\xef\xbb\xbf") else b""
+                            updated = bom + normalize(CANONICAL_CORE.read_bytes()).replace(b"\n", composition[2]) + composition[1]
+                            started = True
+                            path.write_bytes(updated)
                         else:
                             started = True
                             shutil.copyfile(CANONICAL_CORE, path)
