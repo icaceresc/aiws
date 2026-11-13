@@ -1,6 +1,14 @@
 # JP-AIWS-091 — Safe Worker upgrade
 
-**State:** adopted. The Human approved JP-AIWS-091-FINAL; PR #18 was integrated into `main` at `8259378b3fdf7d80d073df2b8d19708a32c224d7` and released as `v0.9.1`. Base: `0f86ec0b704767da1f9266010241f8ec760dd4ac`.
+**State:** completed. The Human approved JP-AIWS-091-FINAL; PR #18 was integrated into `main` at `8259378b3fdf7d80d073df2b8d19708a32c224d7`. The final `v0.9.1` tag points to `ac903e1ad8bba21a6f905fc842fb4696db8834d2`. Base: `0f86ec0b704767da1f9266010241f8ec760dd4ac`.
+
+## Workstation closeout
+
+On 2026-11-13, the four main agent profiles passed structural verification of the canonical 0.9.1 Worker and their 0.9.1 plugin or native Skills distribution. Their adapter instruction suffixes and the Environment Adapter retained their recorded fingerprints. Fresh-session probes passed for Codex and the Orca Claude profile, each reporting the Worker and 10/10 Skills; prior fresh-session probes passed for Antigravity and OpenCode. The separate Claude home live probe remains UNKNOWN after a quota error; its Worker and plugin passed structural verification. Live responses are limited evidence, not proof of instruction provenance.
+
+Codex exposes the locally installed plugin and a platform-managed remote copy: their 31 Skill files are byte-identical, and the three legacy directories remaining in the remote cache contain no files. The CLI lists the local 0.9.1 plugin as installed and enabled; source precedence is not established, but no content conflict was observed. Orca's customized `CLAUDE.md` imports the main Claude instructions; the installer reports CONFLICT because it does not recognize that composition, which was preserved and verified by the Orca live probe. Claude's historical 0.8.1 project registration is not enabled for this repository; the CLI reports that both registrations read the same 0.9.1 channel. It was preserved. The Strategic Orchestrator independently verified the existing private ChatGPT plugin at 0.9.1 with ten Skills and no legacy paths.
+
+The four update backups have manifests, present reference copies and recorded original fingerprints matching their backup copies. Recovery was rehearsed on copies, not executed against healthy installations; shared state requires reviewing rollback order. The pre-closeout local and remote `main` matched the release tag, with Windows and Linux [CI passing](https://github.com/icaceresc/ai-work-system/actions/runs/43502024132). Behavioral and Outcome Evals, actual GitHub diagram rendering, and the separate Claude home live load remain UNKNOWN.
 
 The Human authorized a 0.9.1 corrective mission covering readable diagrams, legacy review and safe local agent upgrades. The first Worker installer change at `ac92b449986b8c4cd603c521d07951e9ffdb9e68` passed independent source review and [Linux and Windows CI](https://github.com/icaceresc/ai-work-system/actions/runs/43482308482). This candidate adds explicit adapter failure cases, named diagrams, retirement of repository-internal legacy redirects, and 0.9.1 package metadata. The 0.9.0 release remains the adopted installation source until a separate release gate.
 
