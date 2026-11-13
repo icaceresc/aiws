@@ -58,6 +58,13 @@ class CoreStateTest(unittest.TestCase):
         self.assertEqual(self.state("codex", CORE + b"\n"), setup.CONFLICT)
         self.assertEqual(self.state("codex", CORE.replace(b"\n", b"\r")), setup.CONFLICT)
 
+    def test_owned_hash_does_not_authorize_unknown_instruction_content(self):
+        path = self.env.core_path("codex")
+        unknown = CORE + b"\nunknown instruction\n"
+        path.write_bytes(unknown)
+        state = {"files": {str(path): setup.sha(unknown)}}
+        self.assertEqual(setup.detect_core("codex", self.env, TOOLS, state)["state"], setup.CONFLICT)
+
     def test_root_redirects_setup_paths_but_inherits_other_cli_environment(self):
         inherited = {"APPDATA": "appdata-sentinel", "LOCALAPPDATA": "localappdata-sentinel",
                      "XDG_CONFIG_HOME": "xdg-config-sentinel", "XDG_DATA_HOME": "xdg-data-sentinel"}
@@ -152,6 +159,83 @@ class LiveProbeTest(unittest.TestCase):
 
 
 class ApplyRollbackTest(unittest.TestCase):
+    def test_approved_adapter_compositions_upgrade_idempotently_and_restore_exact_bytes(self):
+        previous = subprocess.check_output(["git", "-C", str(setup.REPO), "show", "v0.8.3:worker/worker_core.md"])
+        all_tools = dict(TOOLS, opencode="opencode")
+        for agent in ("codex", "claude", "antigravity", "opencode"):
+            with self.subTest(agent=agent), tempfile.TemporaryDirectory() as temp:
+                env = setup.Env(Path(temp))
+                path = env.core_path(agent)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                adapter = env.claude / "environment_adapter.md"
+                adapter.parent.mkdir(parents=True, exist_ok=True)
+                adapter.write_bytes(b"private adapter sentinel\r\n")
+                adapter_path = adapter.as_posix()
+                if agent == "claude":
+                    suffix = b"\n@environment_adapter.md\n"
+                else:
+                    suffix = ("\nEnvironment Adapter: at the start of every session, read `" + adapter_path +
+                              "` and apply it as the Environment Adapter described in section 6." +
+                              (" This agent does not expand `@file` imports, so this explicit instruction replaces "
+                               "the previous `@environment_adapter.md` line." if agent in ("codex", "antigravity") else "") + "\n").encode()
+                newline = b"\r\n" if agent in ("codex", "opencode") else b"\n"
+                original = (previous + suffix).replace(b"\n", newline)
+                path.write_bytes(original)
+                pkgs = setup.Packages()
+                try:
+                    def report():
+                        return {"facts": {"source_head": "test"}, "_pkgs": pkgs,
+                                "components": [setup.detect_core(agent, env, all_tools, setup.load_state(env))]}
+                    planned = report()
+                    self.assertEqual(planned["components"][0]["state"], setup.UPDATE)
+                    changed = original + b"unknown concurrent edit\n"
+                    path.write_bytes(changed)
+                    self.assertEqual(report()["components"][0]["state"], setup.CONFLICT)
+                    with self.assertRaisesRegex(setup.SetupError, "changed since diagnosis"):
+                        setup.apply(env, planned, allow_repoint=False)
+                    setup.rollback(env, None)
+                    self.assertEqual(path.read_bytes(), changed)
+                    path.write_bytes(original)
+                    done = setup.apply(env, report(), allow_repoint=False)
+                    self.assertEqual(path.read_bytes(), (CORE + suffix).replace(b"\n", newline))
+                    self.assertEqual(adapter.read_bytes(), b"private adapter sentinel\r\n")
+                    self.assertEqual(report()["components"][0]["state"], setup.PASS)
+                    self.assertIsNone(setup.apply(env, report(), allow_repoint=False)["backup"])
+                    installed = path.read_bytes()
+                    path.write_bytes(installed + b"unknown later edit\n")
+                    self.assertEqual(report()["components"][0]["state"], setup.CONFLICT)
+                    self.assertTrue(any(r["result"] == "SKIPPED" for r in setup.rollback(env, done["backup"])))
+                    self.assertEqual(path.read_bytes(), installed + b"unknown later edit\n")
+                    path.write_bytes(installed)
+                    results = setup.rollback(env, done["backup"])
+                    self.assertTrue(any(r["path"] == str(path) and r["result"] == "RESTORED" for r in results))
+                    self.assertEqual(path.read_bytes(), original)
+                    self.assertEqual(adapter.read_bytes(), b"private adapter sentinel\r\n")
+                finally:
+                    pkgs.close()
+
+    def test_composition_rejects_unknown_and_detects_intervening_edit(self):
+        previous = subprocess.check_output(["git", "-C", str(setup.REPO), "show", "v0.8.3:worker/worker_core.md"])
+        with tempfile.TemporaryDirectory() as temp:
+            env = setup.Env(Path(temp))
+            path = env.core_path("claude")
+            (env.claude / "environment_adapter.md").write_bytes(b"adapter sentinel\n")
+            path.write_bytes(previous + b"\n@environment_adapter.md\n")
+            pkgs = setup.Packages()
+            try:
+                report = {"facts": {"source_head": "test"}, "_pkgs": pkgs,
+                          "components": [setup.detect_core("claude", env, TOOLS, {})]}
+                self.assertEqual(report["components"][0]["state"], setup.UPDATE)
+                changed = path.read_bytes() + b"unknown addition\n"
+                path.write_bytes(changed)
+                self.assertEqual(setup.detect_core("claude", env, TOOLS, {})["state"], setup.CONFLICT)
+                with self.assertRaisesRegex(setup.SetupError, "changed since diagnosis"):
+                    setup.apply(env, report, allow_repoint=False)
+                setup.rollback(env, None)
+                self.assertEqual(path.read_bytes(), changed)
+            finally:
+                pkgs.close()
+
     def test_core_apply_is_idempotent_preserves_conflicts_and_rolls_back(self):
         with tempfile.TemporaryDirectory() as temp:
             env = setup.Env(Path(temp))

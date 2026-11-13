@@ -101,4 +101,4 @@ The following candidate-stage observations are historical. Integration is record
 
 Read this context, then its `active_plan` if one is set, then only the named owners needed for the next task; never reconstruct state from chat history.
 
-active_plan: plans/aiws-090-human-driven-evolution.md
+active_plan: plans/aiws-091-safe-worker-upgrade.md
