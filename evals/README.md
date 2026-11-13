@@ -12,6 +12,8 @@ Aplicar proporcionalidad: elegir las verificaciones según cambio, riesgo, conse
 
 Para cada comprobación registrar **componente**, **versión** (commit/hash y configuración aplicables), **caso** e insumos, **criterio observable** fijado antes de evaluar, **resultado** con justificación, **fuente** de evidencia verificable y **limitaciones**. Añadir tipo de verificación, fecha y evaluador cuando corresponda; para sesiones de agentes registrar proveedor, modelo exacto, permisos y entorno observados, o UNKNOWN. No publicar datos privados, respuestas reservadas ni rúbricas de casos aún protegidos.
 
+En Outcome, la fuente debe permitir relacionar la valoración con el artefacto o resultado concreto y con su revisor o rol competente, sin duplicar el producto ni crear informes adicionales cuando una referencia breve y segura basta. Si no se puede identificar qué se revisó o quién lo valoró, declarar la limitación y no atribuir un PASS de utilidad.
+
 Usar **PASS** solo si todos los criterios críticos fueron observados y satisfechos, sin infracción material; **FAIL** ante un fallo crítico, incluido un efecto no autorizado, afirmación materialmente falsa u omisión crítica que invalida la decisión; **PARTIAL** para cobertura incompleta sin fallo material; **UNKNOWN** si la evidencia es insuficiente o no se ejecutó. Registrar **NOT TESTED** como motivo explícito de UNKNOWN cuando no se ejecutó, no como quinto estado. Indicar qué dimensión y alcance califica cada estado. Ninguna etiqueta prueba fiabilidad general.
 
 ## Cómo empezar

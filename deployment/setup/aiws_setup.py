@@ -2,7 +2,7 @@
 
 Python 3.9+ standard library only. Changes go through official agent CLIs or AIWS-owned
 files, are backed up before they happen and are recorded for rollback. Unknown user content
-is reported, never overwritten. `--root DIR` redirects every home into DIR for clean-room runs.
+is reported, never overwritten. `--root DIR` redirects setup-owned paths, not all CLI state.
 """
 from __future__ import annotations
 
@@ -38,8 +38,9 @@ LIVE_PROMPT = (
     "A.I.W.S. installation check. Do not use any tool and do not read any file. "
     "Answer from the instructions and skill list already loaded in this session only. "
     "Line 1: quote exactly the Gate column of the A2 row of your Worker autonomy table, or NONE. "
-    "Line 2: list, comma-separated, every available skill whose name contains one of: "
-    + ", ".join(SKILLS) + ". Write NONE if there are none."
+    "Line 2: list only the available IDs from this list, comma-separated, optionally prefixed "
+    "with their plugin namespace: " + ", ".join(SKILLS) + ". Write NONE if there are none. "
+    "Return exactly those two lines, without other text."
 )
 # Codex catalog content; identical semantics to deployment/windows/bootstrap.ps1.
 CODEX_CATALOG = {
@@ -80,7 +81,7 @@ class Env:
         # OpenCode documents ~/.config/opencode for global Skills and AGENTS.md.
         self.opencode = self.home / ".config" / "opencode"
         if self.root:
-            # Codex refuses a CODEX_HOME that does not exist; a fresh clean room starts empty.
+            # Codex refuses a CODEX_HOME that does not exist; start these redirected paths empty.
             for path in (self.codex, self.claude):
                 path.mkdir(parents=True, exist_ok=True)
 
@@ -854,6 +855,28 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
 
 # ---------------------------------------------------------------- verify, rollback, report
 
+def parse_live_response(output: str) -> tuple[bool, list[str], bool]:
+    """Recognize the requested two-line answer; unrecognized CLI wrappers remain unknown."""
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    if len(lines) != 2:
+        return False, [], False
+    first = re.sub(r"^line\s*1\s*:\s*", "", lines[0], flags=re.IGNORECASE).strip().strip("`\"'")
+    second = re.sub(r"^line\s*2\s*:\s*", "", lines[1], flags=re.IGNORECASE).strip()
+    core = first.casefold() == "orchestrator approves first"
+    if not core and first.casefold() != "none":
+        return False, [], False
+    if second.casefold() == "none":
+        return core, [], True
+    found = []
+    for item in second.split(","):
+        token = item.strip().strip("`\"'")
+        match = re.fullmatch(r"(?:[a-z0-9][a-z0-9._-]*:)?([a-z0-9]+(?:-[a-z0-9]+)*)", token)
+        if not match or match.group(1) not in SKILLS or match.group(1) in found:
+            return core, found, False
+        found.append(match.group(1))
+    return core, found, True
+
+
 def live_probe(agent: str, env: Env) -> dict:
     tool = find_tool(AGENT_TOOLS[agent])
     if not tool:
@@ -873,15 +896,13 @@ def live_probe(agent: str, env: Env) -> dict:
         code, out, err = run(commands[agent], env, timeout=LIVE_TIMEOUT, cwd=cwd)
     finally:
         shutil.rmtree(cwd, ignore_errors=True)
-    text = (out + "\n" + err).lower()
-    core = "orchestrator approves first" in text
-    skills = [name for name in SKILLS if name in text]
-    result = PASS if code == 0 and core and len(skills) == len(SKILLS) else ("FAIL" if code == 0 else UNKNOWN)
-    if agent == "antigravity" and code == 0 and core and not skills:
+    core, skills, recognizable = parse_live_response(out)
+    result = UNKNOWN if code != 0 or not recognizable else (PASS if core and len(skills) == len(SKILLS) else "FAIL")
+    if agent == "antigravity" and code == 0 and recognizable and core and not skills:
         result = "PARTIAL"
     return {"agent": agent, "result": result, "exit": code, "core_quoted": core, "skills_seen": skills,
             # Answers quote instructions, so only booleans are reported; errors are CLI diagnostics.
-            "error": None if code == 0 else first_line(err or out)}
+            "error": first_line(err or out) if code != 0 else (None if recognizable else "unrecognized stdout response format")}
 
 
 def rollback(env: Env, backup_id: str | None) -> list[dict]:
@@ -1100,7 +1121,7 @@ def markdown(report: dict, extra: dict) -> str:
     lines = [f"# A.I.W.S. {facts['aiws_version']} installation report", "",
              f"- System: {facts['os']}; Python {facts['python']}",
              f"- Source: `{facts['source']}` at `{facts['source_head'][:12]}`",
-             f"- AIWS home: `{facts['aiws_home']}`" + (f" (isolated root `{facts['isolated_root']}`)" if facts["isolated_root"] else ""),
+             f"- AIWS home: `{facts['aiws_home']}`" + (f" (redirected root `{facts['isolated_root']}`; native CLI state may remain outside it)" if facts["isolated_root"] else ""),
              "", "| Component | State | Evidence |", "|---|---|---|"]
     lines += [f"| {c['id']} | {c['state']} | {c['evidence'].replace('|', '/')} |" for c in report["components"]]
     if extra.get("apply"):
@@ -1117,8 +1138,9 @@ def markdown(report: dict, extra: dict) -> str:
     attention = [c for c in report["components"] if c["state"] in {CONFLICT, UNKNOWN, MANUAL, REPOINT}]
     if attention:
         lines += ["", "Needs attention:"] + [f"- **{c['id']}** ({c['state']}): {c['evidence']}" for c in attention]
-    lines += ["", "Structural PASS means installed bytes match the package; only a live check shows that a fresh "
-              "session actually loaded them. Start new agent sessions after an install or update."]
+    lines += ["", "Structural PASS means installed bytes match the package. A live check provides limited "
+              "evidence from an agent response; it does not verify tool events or instruction provenance. "
+              "Start new agent sessions after an install or update."]
     return "\n".join(lines) + "\n"
 
 
@@ -1129,7 +1151,7 @@ def public(report: dict) -> dict:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=("detect", "plan", "apply", "verify", "rollback"))
-    parser.add_argument("--root", type=Path, help="isolated clean-room root; every home is redirected inside it")
+    parser.add_argument("--root", type=Path, help="redirect setup-owned paths; native CLI state may remain outside this root")
     parser.add_argument("--agents", default=",".join(AGENT_TOOLS), help="comma-separated subset of " + ",".join(AGENT_TOOLS))
     parser.add_argument("--yes", action="store_true", help="required by apply: the plan was reviewed")
     parser.add_argument("--allow-repoint", action="store_true", help="consent to move AIWS marketplaces to the stable channel")

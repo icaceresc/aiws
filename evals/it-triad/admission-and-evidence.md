@@ -49,6 +49,8 @@ The current validator checks exact anchors for required-check integrity, redirec
 
 Development's repository toolchain, uv and conditional Docker paragraphs were verified byte-for-byte as UTF-8 text against the corresponding v0.8.3 reference; no dependency or tooling change is authorized by their transfer. The shared orchestration reference now routes those decisions to Development. The test command is separate from the validator; the currently inspected CI workflow invokes the validator but not this mutation suite, so CORE should decide whether to add it. No CI execution or independent behavioral comparison was performed in this follow-up.
 
+Later configuration note: the current `.github/workflows/aiws-checks.yml` includes both `evals/it-triad/validate.py` and `evals/it-triad/test_validate.py`. This updates the historical configuration statement above; it does not establish that a CI run occurred or change the evidence reported for that follow-up.
+
 ## Round-two follow-up
 
 The support-access case was reserved while drafting but was used in the author demonstration; it is now labeled regression in cases.json and the validator rejects its relabeling as held-out. No fresh held-out case or independent agent result is claimed. Compared with the v0.8.3 development reference, Development now explicitly preserves proportional alternative evidence, avoiding a test framework solely for process, measuring before optimization, and proposing rather than imposing a new standard. The validator uses exact textual anchors and a limited grant pattern: it cannot establish semantic completeness, detect every contradiction or prove agent behavior.

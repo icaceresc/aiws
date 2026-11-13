@@ -88,14 +88,13 @@ ni fusión automática.
 
 `-Mode Install -Agents <agente> -UpdateCore` habilita explícitamente la sustitución
 solo cuando el contenido existente coincide con una huella normalizada de una
-distribución anterior oficial verificada. **En esta candidata la lista de huellas
-está vacía:** ninguna versión anterior real se reconoce automáticamente y cualquier
-archivo diferente permanece en `CONFLICT`; compárelo localmente y obtenga el
-consentimiento del dueño para una fusión manual. La ruta de actualización fue
-probada con fixtures, no con una instalación real anterior.
+distribución anterior oficial verificada. La lista reconoce el Worker Core de
+**0.8.3**; cualquier archivo diferente que no coincida con esa huella permanece
+en `CONFLICT`. La ruta de actualización fue probada con fixtures, no con una
+instalación real anterior.
 
-Si en el futuro se acredita una huella y se habilita esa ruta, el script conserva
-un respaldo `<archivo>.aiws-backup`, verifica el resultado y no sobrescribe un
+Al usar `-UpdateCore` para una huella reconocida, el script conserva un respaldo
+`<archivo>.aiws-backup`, verifica el resultado y no sobrescribe un
 respaldo existente. Ante `UNKNOWN` o una interrupción, revise el destino y el
 respaldo antes de reintentar; la recuperación es manual. No elimina ni modifica
 Environment Adapters o configuraciones personales.
@@ -182,7 +181,7 @@ ni se copian guías que podrían quedar desincronizadas con el binario.
 
 `-Json` devuelve filas estructuradas; no incluye salida cruda de CLI o instrucciones.
 Los estados son `PASS`, `MISSING`, `CONFLICT`, `MANUAL`, `UNKNOWN` y
-`UPDATE_AVAILABLE` (este último requiere una huella anterior verificada, aún ausente).
+`UPDATE_AVAILABLE` (este último requiere una huella anterior verificada, incluida 0.8.3).
 Código de salida `0`: todos los controles estructurales solicitados pasan;
 `2`: hay pendientes/conflictos/no verificables; `1`: argumentos o precondiciones inválidos.
 `-WhatIf` también puede emitir mensajes de PowerShell; no combine su salida con un

@@ -54,6 +54,32 @@ class CoreStateTest(unittest.TestCase):
         if previous.returncode == 0:
             self.assertEqual(self.state("antigravity", previous.stdout), setup.UPDATE)
 
+    def test_normalization_preserves_extra_newline_and_lone_cr(self):
+        self.assertEqual(self.state("codex", CORE + b"\n"), setup.CONFLICT)
+        self.assertEqual(self.state("codex", CORE.replace(b"\n", b"\r")), setup.CONFLICT)
+
+    def test_root_redirects_setup_paths_but_inherits_other_cli_environment(self):
+        inherited = {"APPDATA": "appdata-sentinel", "LOCALAPPDATA": "localappdata-sentinel",
+                     "XDG_CONFIG_HOME": "xdg-config-sentinel", "XDG_DATA_HOME": "xdg-data-sentinel"}
+        with mock.patch.dict(os.environ, inherited):
+            env = setup.Env(Path(self.temp.name))
+        for name, value in inherited.items():
+            self.assertEqual(env.vars[name], value)
+        self.assertTrue(env.home.is_relative_to(Path(self.temp.name).resolve()))
+        self.assertTrue(all(path.is_relative_to(env.home) for path in
+                            (env.aiws, env.codex, env.claude, env.gemini, env.opencode)))
+        for name in ("HOME", "USERPROFILE", "AIWS_HOME", "CODEX_HOME", "CLAUDE_CONFIG_DIR"):
+            self.assertTrue(Path(env.vars[name]).is_relative_to(env.home))
+
+    def test_root_report_does_not_claim_cli_isolation(self):
+        report = {"facts": {"aiws_version": "test", "os": "test", "python": "test", "source": "test",
+                            "source_head": "test", "aiws_home": "test-home", "isolated_root": "test-root"},
+                  "components": []}
+        text = setup.markdown(report, {})
+        self.assertIn("redirected root `test-root`; native CLI state may remain outside it", text)
+        self.assertNotIn("isolated root", text)
+        self.assertIn("does not verify tool events or instruction provenance", text)
+
     def test_fingerprints_match_history(self):
         for entry in json.loads(setup.FINGERPRINTS.read_text(encoding="utf-8"))["previous"]:
             shown = subprocess.run(["git", "-C", str(setup.REPO), "show", entry["source"]], capture_output=True)
@@ -69,6 +95,60 @@ class CoreStateTest(unittest.TestCase):
         with mock.patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "untrusted\n", "")):
             with self.assertRaisesRegex(RuntimeError, "unverified"):
                 release_skill_files()
+
+
+class LiveProbeTest(unittest.TestCase):
+    def probe(self, stdout, stderr="", code=0, agent="codex"):
+        with mock.patch.object(setup, "find_tool", return_value="fake-cli"), \
+                mock.patch.object(setup, "run", return_value=(code, stdout, stderr)):
+            return setup.live_probe(agent, mock.sentinel.env)
+
+    def test_two_line_response_and_namespaced_ids(self):
+        ids = ", ".join(setup.SKILLS)
+        response = self.probe("Orchestrator approves first\n" + ids + "\n")
+        self.assertEqual(response["result"], setup.PASS)
+        namespaced = ", ".join("ai-work-system:" + name for name in setup.SKILLS)
+        response = self.probe('Line 1: `Orchestrator approves first`\nLine 2: ' + namespaced)
+        self.assertEqual(response["result"], setup.PASS)
+        self.assertEqual(response["skills_seen"], list(setup.SKILLS))
+
+    def test_stderr_is_never_answer_evidence(self):
+        gate = "Orchestrator approves first"
+        ids = ", ".join(setup.SKILLS)
+        self.assertNotEqual(self.probe("", gate + "\n" + ids)["result"], setup.PASS)
+        self.assertNotEqual(self.probe(gate + "\nNONE", ids)["result"], setup.PASS)
+        self.assertNotEqual(self.probe("NONE\n" + ids, gate)["result"], setup.PASS)
+
+    def test_substrings_and_wrapped_or_echoed_text_do_not_pass(self):
+        ids = ", ".join(setup.SKILLS)
+        bad_id = ", ".join(name + "-extra" for name in setup.SKILLS)
+        self.assertNotEqual(self.probe("Orchestrator approves first\n" + bad_id)["result"], setup.PASS)
+        bad_prefix = ", ".join("extra-" + name for name in setup.SKILLS)
+        self.assertNotEqual(self.probe("Orchestrator approves first\n" + bad_prefix)["result"], setup.PASS)
+        self.assertNotEqual(self.probe("Not Orchestrator approves first\n" + ids)["result"], setup.PASS)
+        wrapped = self.probe("diagnostic output\nOrchestrator approves first\n" + ids)
+        self.assertEqual(wrapped["result"], setup.UNKNOWN)
+        self.assertEqual(wrapped["error"], "unrecognized stdout response format")
+        self.assertEqual(self.probe(setup.LIVE_PROMPT + "\nOrchestrator approves first\n" + ids)["result"], setup.UNKNOWN)
+
+    def test_unknown_first_line_and_explicit_none_are_distinct(self):
+        ids = ", ".join(setup.SKILLS)
+        for first in ("CLI diagnostic header", "Not Orchestrator approves first", "Line 1: unexpected wrapper"):
+            with self.subTest(first=first):
+                response = self.probe(first + "\n" + ids)
+                self.assertEqual(response["result"], setup.UNKNOWN)
+                self.assertEqual(response["error"], "unrecognized stdout response format")
+        for second in (ids, "NONE"):
+            with self.subTest(second=second):
+                response = self.probe("NONE\n" + second)
+                self.assertEqual(response["result"], "FAIL")
+                self.assertIsNone(response["error"])
+
+    def test_missing_and_error_responses_do_not_pass(self):
+        ids = ", ".join(setup.SKILLS)
+        self.assertEqual(self.probe("Orchestrator approves first\nNONE")["result"], "FAIL")
+        self.assertEqual(self.probe("Orchestrator approves first\nNONE", agent="antigravity")["result"], "PARTIAL")
+        self.assertEqual(self.probe("Orchestrator approves first\n" + ids, code=1)["result"], setup.UNKNOWN)
 
 
 class ApplyRollbackTest(unittest.TestCase):
@@ -133,6 +213,21 @@ class TempEnvCase(unittest.TestCase):
 
 class ReviewRegressionTest(TempEnvCase):
     """Findings from JP-081-REVIEW."""
+
+    def test_checkout_marketplace_requires_repoint_consent(self):
+        checkout = str(setup.REPO / "dist" / "openai")
+        listing = {
+            ("plugin", "marketplace", "list", "--json"): {"marketplaces": [{"name": setup.MARKETPLACE, "root": checkout}]},
+            ("plugin", "list", "--json"): {"installed": []},
+        }
+        with mock.patch.object(setup, "run_json", side_effect=lambda cmd, env: listing[tuple(cmd[1:])]):
+            comp = setup.detect_codex(self.env, {"codex": "codex"}, self.pkgs)
+        self.assertEqual(comp["state"], setup.REPOINT)
+        self.assertTrue(comp["consent"])
+        report = {"facts": {"source_head": "test"}, "_pkgs": self.pkgs, "components": [comp]}
+        result = setup.apply(self.env, report, allow_repoint=False)
+        self.assertEqual(result["blocked"], ["plugin:codex"])
+        self.assertIsNone(result["backup"])
 
     def test_previous_candidate_version_requires_codex_update(self):
         channel = str(self.env.aiws / "channels" / "openai")

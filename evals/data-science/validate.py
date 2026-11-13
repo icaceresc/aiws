@@ -1,4 +1,4 @@
-"""Deterministic structural checks for the canonical Model Development Skill.
+"""Deterministic structural checks for the canonical Data Science Skill.
 
 These checks validate shape, routing, portability, fixture integrity, and source-section
 accounting. They do not establish behavioral or semantic equivalence.

@@ -9,7 +9,8 @@ python -B deployment/setup/aiws_setup.py <detect|plan|apply|verify|rollback> [--
 ```
 
 It needs Python 3.9+ and only the standard library. It builds the packages from this checkout in a
-temporary directory, installs them through each agent's official CLI, writes only AIWS-owned files,
+temporary directory, uses official CLIs for plugin installation, and writes OpenCode Skills directly
+to its global Skills directory; it writes only AIWS-owned files,
 backs up everything it changes under `~/.aiws/backups/`, and never overwrites unknown content.
 
 ## 1. Detect and plan (no changes)
@@ -68,9 +69,12 @@ python -B deployment/setup/aiws_setup.py verify --json            # structural: 
 python -B deployment/setup/aiws_setup.py verify --live --json     # fresh sessions, with consent
 ```
 
-A live `PASS` means a fresh session of that agent quoted the Worker Core's A2 gate and listed the
-seven A.I.W.S. Skills without reading files. Report `FAIL`, `PARTIAL` or `UNKNOWN` honestly with
-the excerpt; do not claim loading from file presence alone.
+A live `PASS` means the headless command exited successfully and its stdout contained the requested
+two-line answer with the exact A2 gate phrase and all ten canonical Skill IDs. Unrecognized output
+formats are `UNKNOWN`; stderr is diagnostic, not answer evidence. The prompt asks the agent not to use tools or read files,
+but this check does not inspect tool events to prove compliance. Report `FAIL`, `PARTIAL` or
+`UNKNOWN` honestly; the report records checks and counts, not the quoted instruction text.
+Do not claim loading from file presence alone.
 
 If Orca is present and you are running inside it, you may additionally start one small,
 reversible managed Worker per agent (see `deployment/orca/README.md`) to show that it works as a
@@ -112,6 +116,32 @@ leaves a state that rollback cannot prove, it refuses rather than guess and repo
 These operations do not provide a general atomicity or durability guarantee against concurrent
 changes, process termination or system failure.
 
+## Installation boundaries and older identifiers
+
+The Python setup engine installs OpenCode Skills in the user's global OpenCode directory;
+the OpenCode and Antigravity archives instead target a selected project's `.opencode/skills/`
+and `.agents/skills/` directories. Review both project and global sources for precedence and
+duplicates. AIWS packages do not declare runtime aliases for the old Skill IDs: update old
+explicit invocations and path links to the new canonical IDs. Setup can migrate unchanged, state-managed legacy
+OpenCode directories; unknown or locally changed directories remain conflicts for manual review.
+Plugin cache upgrade and actual runtime discovery remain dependent on the relevant CLI.
+
+The replacements are `ai-work-system-orchestrator` → `aiws-orchestration`,
+`model-development` → `data-science`, and `semantic-data-dictionary` → `data-dictionary`.
+The earlier candidate IDs `development`, `infrastructure`, and `cybersecurity` become
+`aiws-development`, `aiws-infrastructure`, and `aiws-cybersecurity` respectively.
+
+The Windows bootstrap and Python setup are distinct installation paths. For Worker comparison,
+the Windows bootstrap normalizes lone CR and trailing newlines as well as CRLF and leading BOMs;
+Python normalizes CRLF and one leading BOM only, so the same file may have different states.
+Windows recognizes its allowlisted 0.8.3 normalized fingerprint for an explicit `-UpdateCore`;
+Python uses `worker/core_fingerprints.json` and unchanged setup-owned files. Unknown content is
+preserved by both. For Codex, Windows bootstrap registers the checkout's `dist/openai` marketplace;
+Python setup uses the AIWS channel under `~/.aiws/channels/openai`. When `aiws-local` already
+points to the other location, inspect ownership; Python reports `REPOINT` and requires consent,
+while the Windows plugin installation path refuses a different marketplace root for manual
+reconciliation. A successful Windows plugin-state check alone does not establish that root.
+
 ## Never
 
 - Overwrite, merge or delete user content, other plugins, Skills or settings.
@@ -119,5 +149,12 @@ changes, process termination or system failure.
 - Read credential stores, or print instruction files' contents into chat.
 - Pretend to automate ChatGPT: the user uploads the package in ChatGPT's own interface.
 
-To rehearse safely, add `--root <empty-dir>` to every command: all homes are redirected there and
-the user's real configuration is not read or changed.
+`--root <empty-dir>` redirects the setup engine's own home paths and sets HOME, USERPROFILE,
+AIWS_HOME, CODEX_HOME and CLAUDE_CONFIG_DIR for child processes. It is **not a sandbox**: other
+variables, including APPDATA, LOCALAPPDATA and XDG paths, remain inherited; executable discovery
+uses the real environment, and native CLIs may access other locations, caches or credentials.
+The existing JSON field `isolated_root` identifies that redirected root for compatibility; its
+name does not mean the native CLI is isolated.
+Do not run real CLI apply/live operations under `--root` on the assumption that the user's real
+state is isolated. For agent-free checks, use the mocked temporary fixtures in
+`deployment/setup/test_aiws_setup.py`; real CLI trials require an independently isolated environment.

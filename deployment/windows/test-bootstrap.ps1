@@ -107,6 +107,10 @@ try {
     $rows = @(Invoke-Bootstrap -Mode Install -Agents Claude)
     Assert ((Row $rows 'Worker Core/Claude').Status -eq 'PASS') 'LF/CRLF equivalence is accepted'
     Assert ((Get-FileHash $corePath).Hash -eq $lfHash) 'Equivalent formatting is preserved'
+    [IO.File]::WriteAllText($corePath, $canonical + "`n`n", [Text.UTF8Encoding]::new($false))
+    Assert ((Get-CoreState (Join-Path $script:RepoRoot 'worker/aiws-worker.md') $corePath) -eq 'PASS') 'Trailing newlines are normalized'
+    [IO.File]::WriteAllText($corePath, ($canonical -replace "`n", "`r"), [Text.UTF8Encoding]::new($false))
+    Assert ((Get-CoreState (Join-Path $script:RepoRoot 'worker/aiws-worker.md') $corePath) -eq 'PASS') 'Lone CR is normalized'
 
     # Incompatible instructions: hashes identify the difference without exposing contents.
     [IO.File]::WriteAllText($corePath, 'personal private instruction fixture')
