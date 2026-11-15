@@ -1,0 +1,18 @@
+# JP-AIWS-092 — fire test corrective mission
+
+status: active
+commits: authorized
+
+Objective: correct the proven causes of the first fire test's FAIL (credential exposure, the authority block before review, and the routing defaults) while keeping the four-pillar architecture. Prepare a second fire test with frozen criteria. Human gate: approved as a technical correction of the candidate CORE. Local commits on `feat/aiws-092-four-pillars` and isolated tests are authorized. Prohibited: changing stable installations, `main`, push, publication, and changing credentials or real services. The Orchestrator executing this mission may choose Orca Workers, agents, models and effort autonomously. A technical PASS is not global acceptance.
+
+Evidence: `evals/four-pillars/jp092-corrective/README.md`. The first FAIL stays untouched in `evals/four-pillars/jp092-fire-evidence/` (untracked here, with its own Git at `067c3ac`), as do the other untracked evaluator and Human files.
+
+- [x] Investigate both exposures without reprinting values: the commands, origin (Orca skills read `ORCA_CLI_COMMAND`; wildcard `Env:ORCA*`), scope, persistence and validity are recorded in the evidence README §1. The probes printed names, counts and yes/no answers only.
+- [x] Correct the causes in CORE §4, `deployment/orca/README.md` and `check_trace.py`, with reproducible negative tests: test_check_trace 13 tests OK. Preserved traces: B question and B final FAIL `environment-exposure`; A, A reviewer and B reviewer PASS.
+- [x] Correct the autonomy and routing causes in CORE §7, `planning-and-continuity.md`, `worker-routing.md` and the Orca adapter: evidence README §2–3.
+- [x] Regression checks: all CI validators and unit tests pass, including test_aiws_setup (OK, 1 skipped), test_check_fire OK and test_continuity_scorers (45 OK). Builds and package verifiers pass in an isolated export under `scratch/` (repository `dist/` untouched). First-FAIL `reproduce.py`: 226 hashes PASS.
+- [ ] Build fixture branch `eval/jp092y-fire` from the corrected CORE and skills, and freeze criteria in `evals/four-pillars/fire-test/frozen.json`.
+- [ ] Independent review through an autonomously chosen Orca Worker; record options, requested versus effective settings and the result; resolve findings (at most two correction cycles); release the Worker.
+- [ ] Final check: `git status` and `git log --stat`, `reproduce.py` PASS, plan completed and `active_plan: none`.
+
+Pending outside DONE: running the second fire test (needs a Human GO and an independent evaluator), the decision on how its agents load the candidate CORE, and Human acceptance and integration.

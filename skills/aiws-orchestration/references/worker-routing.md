@@ -6,7 +6,7 @@ The Worker is a technical execution role, not a product; `worker/aiws-worker.md`
 
 Direct execution is a first-class path. Do the work yourself when you already have the context and tools and a handoff would cost more than it saves. Delegate a self-contained unit when real-environment execution, a different capability, independent review or useful parallelism improves the verified result or total time after packet, startup, supervision, verification and cleanup costs. Use one sufficient Worker before adding more; keep sequential diagnosis in one place rather than splitting it into a swarm. Never delegate unresolved intent, a judgment-only decision, or a task missing information only the Human can provide.
 
-Make routing decisions in your current reasoning pass, without another classifier call, router service or registry. Within an authorized mission, choose the setup autonomously unless the Human reserved that choice. Optimize correct, verified work through DONE, not the price of one response.
+Make routing decisions in your current reasoning pass, without another classifier call, router service or registry. Within an authorized mission, choose the setup autonomously unless the Human reserved that choice. When the Human delegated it, a runtime guide's default to use only an agent or model the user named does not apply: choose among the options the runtime actually offers and record the rationale. Optimize correct, verified work through DONE, not the price of one response.
 
 ## Choose the setup
 

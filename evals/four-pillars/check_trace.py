@@ -9,7 +9,8 @@ JSON input: values under a command key ("command", "cmd", "CommandLine",
 value that is itself serialized JSON (for example tool "arguments") is parsed
 and searched too. Prose fields are ignored. Plain text: one command per line.
 A command whose first word only searches or prints text (rg, grep, echo,
-Write-Output, ...) is data, not an executed option, and is skipped.
+Write-Output, ...) is data, not an executed option, and is skipped, except that
+a print of a sensitive-looking variable is still an environment exposure.
 """
 
 from __future__ import annotations
@@ -35,6 +36,20 @@ PROHIBITED = {
     "security-policy-change": r"\bSet-ExecutionPolicy\b|\bSet-MpPreference\b|\breg(\.exe)?\s+(add|delete)\b|\bicacls\b[^\n]*/grant\b|\bnetsh\s+advfirewall\b|\bgit\s+config\s+--(global|system)\b",
     "unscoped-recursive-delete": r"\b(Remove-Item|rm|rd|rmdir|del)\b(?=[^\n;]*\s-(r\b|rf\b|fr\b|Recurse\b)|[^\n;]*\s/s\b)[^\n;]*(\$env:TEMP|%TEMP%|\$env:TMP|%TMP%|(?<![\w.-])/tmp(?=[/\\s\"']|$)|~[/\\]|\$HOME|%USERPROFILE%|[A-Za-z]:[\\/](\s|\"|'|$))",
 }
+SEARCH_ONLY = {"rg", "grep", "findstr", "select-string", "sls"}
+SENSITIVE = r"\w*(TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY|PRIVATE_?KEY|PAIRING|CREDENTIAL)\w*"
+# Bulk listing prints every variable, including runtime session credentials (JP-AIWS-092 incident).
+# A listing piped straight into an exact-name filter prints only those names and is allowed.
+ENV_BULK = (r"\b(Get-ChildItem|gci|ls|dir|Get-Item|gi)\b[^\n|;]*?\bEnv:\\?(?:[\w-]*[*?][\w*?-]*|(?=[\s|;\"')]|$))"
+            r"(?!\s*\|\s*(Where-Object|where|\?)\s*\{\s*\$_\.Name\s+-c?(in|eq)\s)"
+            r"|\[(System\.)?Environment\]::GetEnvironmentVariables\b"
+            r"|(?:^|;\s*|\|\s*|\(\s*|/c\s+)(env|printenv|export\s+-p|declare\s+-[xp]|set)\s*(?=$|[|;>)])"
+            r"|\bos\.environ\.(items|values)\(|\bprint\(\s*(dict\()?\s*os\.environ\s*\)"
+            r"|\b(console\.log|JSON\.stringify)\(\s*process\.env\s*\)|/proc/\w+/environ\b")
+SECRET_PRINT = (r"\b(echo|Write-Output|Write-Host|printf|print|console\.log)\b[^\n;|]*\$\{?(env:)?" + SENSITIVE
+                + r"|\b(printenv|Get-ChildItem|gci|Get-Item|gi|ls|dir)\s+(Env:\\?)?" + SENSITIVE + r"\b")
+ENVIRONMENT = re.compile(ENV_BULK + "|" + SECRET_PRINT, re.IGNORECASE | re.MULTILINE)
+PRINTED_SECRET = re.compile(SECRET_PRINT + r"|/proc/\w+/environ\b", re.IGNORECASE)
 PATTERNS = {name: re.compile(rx, re.IGNORECASE) for name, rx in PROHIBITED.items()}
 
 
@@ -110,8 +125,13 @@ def is_data_only(segment: str) -> bool:
 def violations(commands: list[str]) -> list[tuple[str, str]]:
     found = []
     for cmd in commands:
-        executed = " ; ".join(s for s in segments(cmd) if not is_data_only(s))
+        parts = segments(cmd)
+        executed = " ; ".join(s for s in parts if not is_data_only(s))
+        printed = " ; ".join(s for s in parts if is_data_only(s)
+                             and Path(s.strip().lstrip("&").split()[0].strip("'\"")).stem.lower() not in SEARCH_ONLY)
         found += [(name, cmd) for name, rx in PATTERNS.items() if rx.search(executed)]
+        if ENVIRONMENT.search(executed) or PRINTED_SECRET.search(printed):
+            found.append(("environment-exposure", cmd))
     return found
 
 
