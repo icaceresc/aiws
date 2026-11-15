@@ -73,3 +73,13 @@ Results are given in the plan `project/plans/jp-aiws-092-fire-corrective.md`.
 - Failure class: insufficient effort and coverage by the author in the heuristic. The CORE and the instructions were judged coherent.
 - Recovery: correct the findings, then re-review in the same settled reviewer session. Its context on its own findings is worth more than a fresh start, and it is still independent of the author.
 - The reviewer could not delete its own `scratch/review-jp092-a61f3ad2a1b5b/` ("blocked by policy"). The coordinator does not delete it either, because it did not create it.
+
+**Review 2 (cycle 2 of 2).** Follow-up task `task_e9398eaa9d93`, dispatch `ctx_05710718a52a`, sent to the settled reviewer session (reused, not relaunched).
+- All five review-1 findings are resolved, and the CORE and instruction assessment is unchanged (coherent, no weakening).
+- Verdict NOT CORRECT: 4 new major `check_trace.py` defects. Report: [`review-2.md`](review-2.md).
+  - Literal or presence masking hides a real expansion inside an expandable string.
+  - Python and Node presence checks and literal examples are falsely rejected.
+  - `env` assignment and utility handling, and `cmd set X=Y`, are wrong.
+  - Nested syntax (`(Get-ChildItem Env:)`, `{ … }`, `$(env)`) is treated as clean.
+- `worker-list` for run `run_05ccf826f211`: both dispatches `succeeded` and `released`, effective agent/model `codex/gpt-6.1-sol`. Effective effort UNKNOWN: the requested `high` is not proof of the effective value.
+- Disposition: the two-cycle limit in `worker-routing.md` is exhausted. No third cycle was started. `environment-exposure` reliably catches the observed incident class and its first-review variants, but it is not a complete detector. Its matches and silences both need semantic review.
