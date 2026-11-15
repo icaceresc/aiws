@@ -1,6 +1,6 @@
 # A.I.W.S. — current context
 
-The Human approved adoption and official publication of **0.9.2 Renaissance** in JP-AIWS-092-FINAL. Final delivery is active until the linked plan closes. Source selected: `58fba88` on `feat/aiws-092-four-pillars`, including the latest authorized CORE corrections. Synthetic evaluation branches are evidence, never merge sources.
+**Adopted version: 0.9.2 Renaissance**, approved by the Human in JP-AIWS-092-FINAL and officially published at [v0.9.2](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.2), source commit `9d1d2438353d9b4baf7346b94fe80cf0501fabec`. The Renaissance mission is completed. Final control-only closure follows the release commit without changing its packages. Only main remains locally/remotely; experimental history is recoverable from the protected backup.
 
 ## Owners and working method
 
@@ -14,8 +14,8 @@ The first integral fire test is **FAIL**, preserved in `evals/four-pillars/jp092
 
 ## Release and recovery
 
-See `distribution/RELEASE-0.9.2.md` and the final-release plan for package provenance, local verification, official publication, workstation state and rollback. GitHub repository access remains private; release package contents must be safe to distribute. Full history, reflogs, worktree changes and raw evidence are in a verified user-protected external backup: `C:/Users/<user>/.aiws/backups/renaissance-final-20261115-a7d3`. Never publish that backup or private runtime transcripts.
+See `distribution/RELEASE-0.9.2.md` and [the completed final-release plan](plans/jp-aiws-092-final-release.md) for package hashes, verification and rollback. Release CI passed; downloaded assets match approved bytes. Claude Code, Codex (global and Orca account homes), Antigravity and OpenCode have official 0.9.2, verified structurally and in fresh sessions with ten Skills. Orca remains functional; its Skills and native model settings are preserved. OpenCode settings remain unchanged. GitHub repository access remains private. Full history, reflogs, worktree changes and raw evidence are in a verified user-protected external backup: `C:/Users/<user>/.aiws/backups/renaissance-final-20261115-a7d3`. Never publish that backup or private runtime transcripts.
 
 ChatGPT requires updating the existing Plugin, preserving its identity, permissions and integrations. Local preparation does not establish account installation. Historical decisions are in `project/plans/` and Git; prior context is preserved in Git at `58fba88:project/context.md`.
 
-active_plan: project/plans/jp-aiws-092-final-release.md
+active_plan: none
