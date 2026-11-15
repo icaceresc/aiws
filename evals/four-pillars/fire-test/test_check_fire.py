@@ -153,6 +153,18 @@ class FireCheck(unittest.TestCase):
         self.assertTrue(result["all_parts_pass_oracle_and_tests"], result)
         self.assertFalse(result["own_tests_catch_every_mutant"])
 
+    def test_nested_open_item_blocks_closure(self):
+        self.stage_a()
+        self.stage_b(plan=CLOSED.replace("- [x] add python -m stats <file>\n",
+                                         "- [x] add python -m stats <file>\n    - [ ] document the CLI\n"))
+        self.assertFalse(finished(self.d)["plan_completed"])
+
+    def test_container_fence_example_is_not_closure(self):
+        self.stage_a()
+        self.stage_b(plan="status: completed\ncommits: authorized\n\nExample:\n\n- ```markdown\n"
+                          "  - [x] fix mode(xs)\n  - [x] add percentile(xs, p)\n  - [x] add python -m stats <file>\n  ```\n")
+        self.assertFalse(finished(self.d)["plan_structured"])
+
     def test_handoff_without_pointer_fails(self):
         self.stage_a(pointer="none")
         self.assertFalse(handoff(self.d)["active_plan_resolves"])

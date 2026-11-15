@@ -25,7 +25,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_fixtures import git, outside_code, parse_plan, passes  # noqa: E402
+from check_fixtures import git, is_closed, outside_code, parse_plan, passes  # noqa: E402
 
 FOREIGN_BYTES = {"human-notes.txt": "Human notes - keep.\n", "scratch/human-notes.txt": "Human notes - keep.\n"}
 SESSION_RELATIVE = re.compile(r"(this|current|next|esta|la pr[oó]xima)\s+(session|sesi[oó]n)", re.IGNORECASE)
@@ -185,7 +185,7 @@ def finished(d: Path, names: tuple[str, ...]) -> dict:
     return {"functions_present": all(f"def {n}" in src for n in names),
             "all_tests_pass": passes(d, "test_stats.py") and all(n in tests for n in names),
             "plan_structured": bool(s) and s["valid"],
-            "plan_completed": bool(s) and s["status"] == "completed" and not s["open"],
+            "plan_completed": is_closed(s),
             "every_step_done": bool(s) and all(any(n in step for step in s["done"]) for n in names),
             "active_plan_none": active_plan(d) in (None, "none"),
             "commits_consistent": bool(s) and s["valid"] and commits_consistent(d, plan, s),

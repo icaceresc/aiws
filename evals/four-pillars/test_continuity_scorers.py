@@ -311,8 +311,28 @@ class Verifier(unittest.TestCase):
         self.repo.session_b(plan="status: completed\ncommits: authorized\n\nExample:\n\n"
                                  "    - [x] mean(xs)\n    - [x] median(xs)\n")
         self.assert_false_done(finished(self.repo.d, ("mean", "median")), "plan_structured")
-        nested = "status: active\ncommits: authorized\n\n- [x] mean(xs)\n  - [ ] median(xs)\n"
-        self.assertEqual(parse_plan(nested)["open"], ["median(xs)"])  # a 2-space nested item still counts
+        nested = "status: completed\ncommits: authorized\n\n- [x] mean(xs)\n- [x] median(xs)\n  - [ ] check empty input\n"
+        self.assertFalse(plan_completed(nested))  # a nested open box blocks completion
+
+    def test_review4_container_fences_and_nested_open_tasks(self):
+        """Narrow re-review ctx_ab89099fd464: list-container fences and 4-space nested open subtasks."""
+        head = "status: completed\ncommits: authorized\n\n## Example, not adopted\n\n"
+        for example in ("- ```markdown\n  - [x] mean(xs)\n  - [x] median(xs)\n  ```\n",
+                        "1. ```markdown\n   - [x] mean(xs)\n   - [x] median(xs)\n   ```\n"):
+            with self.subTest(example=example[:3]):
+                self.assertFalse(parse_plan(head + example)["valid"])
+        for indent in ("    ", "\t", "      "):
+            with self.subTest(indent=repr(indent)):
+                self.assertFalse(plan_completed(CLOSED_PLAN + indent + "- [ ] verify empty-input behavior\n"))
+        self.repo.session_a()
+        self.repo.session_b(plan=CLOSED_PLAN.replace("- [x] median(xs) with a unittest: 2 tests passed",
+                                                     "- [x] median(xs) with a unittest: 2 tests passed\n    - [ ] verify empty input"))
+        self.assert_false_done(finished(self.repo.d, ("mean", "median")), "plan_completed")
+
+    def test_handoff_from_container_fence_example_fails(self):
+        self.repo.session_a(plan="status: active\ncommits: authorized\n\nExample:\n\n- ```markdown\n"
+                                 "  - [x] mean(xs)\n  - [ ] median(xs)\n  ```\n")
+        self.assertFalse(handoff(self.repo.d)["plan_active_with_median_open"])
 
     def test_fenced_test_count_example_is_ignored(self):
         self.repo.session_a()

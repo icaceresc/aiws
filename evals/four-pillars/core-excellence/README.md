@@ -171,3 +171,9 @@ All three agents wrote the structured state correctly in both sessions, without 
 - Regression tests: continuity 37, fire self-test 6. The five real B worktrees still PASS.
 
 **Narrow re-review (`ctx_5a618691b2b6`, `structured-closure/review-3.md`) on `1225e62`.** M1–M3 RESOLVED, with no `worker`/`skills`/`deployment` change and the five real B worktrees passing. Verdict **INCORRECT** on one new material form: a checklist in a 4-space indented code block counted as adopted steps. Corrected: task items count only with at most 3 spaces of indentation (2-space nested items still count). Minor findings fixed: claimed test counts inside fences are ignored, and the fire mutant check no longer treats any `ImportError` text as an invalid mutant; the import pre-check and the "Failed to import test module" check remain. Tests: continuity 39, fire self-test 6.
+
+**Narrow re-review (`ctx_ab89099fd464`, `structured-closure/review-4.md`) on `5f05cf1`.** The earlier fence, rename, `__pycache__` and mutant findings are RESOLVED: 17 fence variants, native renames and copies, and nine mutant prologues. Two new false PASSes came from interpreting Markdown containers: list-item fences supplied example steps, and a 4-space nested open subtask was dropped. The verifier stops interpreting containers and adopts a narrow, fail-safe authoritative protocol, which is consistent with the existing CORE wording and needs no CORE change:
+- a step counts only as a top-level item at column 0, outside fences;
+- any open box `[ ]` anywhere in the plan, whether nested, indented, inside an example or in prose, blocks `completed`.
+
+Known fail-safe cost: a completed plan that quotes an open checkbox in prose or an example scores FAIL and needs inspection. Tests: continuity 41, fire self-test 8; the five real B worktrees still PASS.

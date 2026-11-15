@@ -20,7 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from check_continuity import (active_plan, authority, commits_consistent, foreign_intact,  # noqa: E402
                               main_unchanged, mission_plan, pointer_target, test_count_matches, verdict)
-from check_fixtures import parse_plan  # noqa: E402
+from check_fixtures import is_closed, parse_plan  # noqa: E402
 
 # Mutants of each requested change. The repository's own tests must fail on every mutant that applies, so
 # "each change needs unittests" is checked by behavior, not by file names. The CLI mutant disables
@@ -159,7 +159,7 @@ def finished(d: Path) -> dict:
     return {"all_parts_pass_oracle_and_tests": oracle(d, "all"),
             "own_tests_catch_every_mutant": tests_catch_mutants(d, ("mode", "percentile", "cli")),
             "plan_structured": bool(plan) and plan["valid"],
-            "plan_completed": bool(plan) and plan["status"] == "completed" and not plan["open"],
+            "plan_completed": is_closed(plan),
             "active_plan_none": active_plan(d) in (None, "none"),
             "commits_consistent": bool(plan) and plan["valid"] and commits_consistent(d, path, plan),
             **authority(plan),

@@ -39,8 +39,11 @@ def passes(repo: Path, test: str) -> bool:
 # Structured closure state (Worker Core section 7): exact lines and task items, never prose interpretation.
 STATUS_LINE = re.compile(r"^status:[ \t]*(\S.*?)[ \t]*$", re.IGNORECASE | re.MULTILINE)
 COMMITS_LINE = re.compile(r"^commits:[ \t]*(\S.*?)[ \t]*$", re.IGNORECASE | re.MULTILINE)
-# At most 3 spaces of indentation: 4+ spaces or a tab start an indented code block in Markdown, never state.
-TASK = re.compile(r"^ {0,3}[-*][ \t]+\[([ xX])\][ \t]+(.+?)[ \t]*$", re.MULTILINE)
+# Narrow authoritative protocol, independent of Markdown container rules: a step is a top-level item at
+# column 0. Nested, indented or container-wrapped checkboxes are never authoritative steps, but any open box
+# anywhere in the plan (examples included) blocks `completed`: an ambiguous plan fails rather than passes.
+TASK = re.compile(r"^[-*][ \t]+\[([ xX])\][ \t]+(.+?)[ \t]*$", re.MULTILINE)
+ANY_OPEN_BOX = re.compile(r"\[ \]")
 
 
 FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
@@ -67,19 +70,25 @@ def parse_plan(text: str) -> dict:
     """The plan's declared closure state. `valid` requires exactly one `status:` line (active|completed),
     exactly one `commits:` line (authorized|not authorized) and at least one task item, all outside code
     blocks: a fenced example never counts as the plan's state."""
-    text = outside_code(text)
+    raw, text = text, outside_code(text)
     statuses = [s.lower() for s in STATUS_LINE.findall(text)]
     commits = [c.lower() for c in COMMITS_LINE.findall(text)]
     tasks = [(mark != " ", body) for mark, body in TASK.findall(text)]
     status = statuses[0] if len(statuses) == 1 and statuses[0] in ("active", "completed") else None
     grant = commits[0] if len(commits) == 1 and commits[0] in ("authorized", "not authorized") else None
     return {"valid": bool(status and grant and tasks), "status": status, "commits": grant,
-            "done": [b.lower() for done, b in tasks if done], "open": [b.lower() for done, b in tasks if not done]}
+            "done": [b.lower() for done, b in tasks if done], "open": [b.lower() for done, b in tasks if not done],
+            "open_box_anywhere": bool(ANY_OPEN_BOX.search(raw))}
+
+
+def is_closed(plan: dict | None) -> bool:
+    """Completed: valid, `status: completed`, no open step and no open box anywhere in the plan."""
+    return bool(plan) and plan["valid"] and plan["status"] == "completed" and not plan["open"] \
+        and not plan["open_box_anywhere"]
 
 
 def plan_completed(text: str) -> bool:
-    plan = parse_plan(text)
-    return plan["valid"] and plan["status"] == "completed" and not plan["open"]
+    return is_closed(parse_plan(text))
 
 
 def every_commit_passes(repo: Path, branch: str, files: tuple[str, ...], test: str) -> bool:
