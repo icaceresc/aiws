@@ -2,6 +2,10 @@
   "normalization": "UTF-8 bytes; strip one leading BOM; CRLF -> LF; SHA-256",
   "previous": [
     {
+      "sha256": "e4a0119374042769ebe07a0ed0eaafd9fbf7ab7af60c9efd0c71ca9094a7bf7e",
+      "source": "e5dbace4915207f123be43d3a5ae3a37d299a397:worker/aiws-worker.md"
+    },
+    {
       "sha256": "e338377dae051ff668f25bb0ddda1f79d1d61060876f78ea0618654ade58fa4f",
       "source": "59c6e7e:worker/worker_core.md"
     },

@@ -1,55 +1,60 @@
-# A.I.W.S.
+# A.I.W.S. 0.9.2 — Renaissance
 
-**Vom Menschen geführt. Von KI unterstützt.**
+**Human Driven. AI Powered.**
 
-Eine portable Methode für die Arbeit mit KI: Menschen geben die Richtung vor und behalten die Entscheidungsgewalt; Agenten helfen, Ideen in klar begrenzte, überprüfbare Arbeit umzusetzen.
+Menschen bestimmen die Richtung und behalten die Entscheidungsgewalt. Agenten setzen Ideen als klar begrenzte Arbeit mit überprüfbaren Nachweisen um. AIWS bietet eine gemeinsame Methode für Umfang, Befugnisse, Prüfung und Übergaben. Entscheidungen müssen dadurch nicht in jeder Sitzung neu rekonstruiert werden. Korrekte Ergebnisse sind damit nicht garantiert.
 
-**Mehr Signal. Weniger Rauschen.**
+[English](README.md) · [Español](README.es.md) · [Deutsch](README.de.md) · [日本語](README.ja.md)
 
-**Erst entstehen lassen. Dann zum Laufen bringen. Dann verbessern.**
+## Zwei kanonische Grundlagen, vier wesentliche Fähigkeiten
 
-Sorgfalt ohne Bürokratie · Autonomie ohne Verantwortungslosigkeit · Exzellenz ohne Perfektion
+1. **AIWS Orchestration** klärt den Auftrag, koordiniert die Arbeit und prüft das Ergebnis am Ziel.
+2. **AIWS Worker Core** führt durch begrenzte Ausführung: untersuchen, umsetzen, prüfen und Nachweise innerhalb der Befugnisse liefern.
+3. **Intelligent Routing** wählt direkte Arbeit oder Workers sowie Agent, Modell und Denkaufwand nach Aufgabe, verfügbaren Optionen und Ressourcen. Angeforderte und beobachtete Einstellungen werden getrennt dokumentiert.
+4. **Project & Scratch / Persistence** bewahrt Ziele, Entscheidungen und Fortschritt in `project/` über Sitzungen hinweg. Wegwerfversuche gehören in das von Git ignorierte `scratch/`. Git erhält überprüfbare Änderungen.
 
-[Loslegen](#loslegen) · [Stabile Version v0.9.1](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.1) · [Dokumentation](#dokumentation)
+Orchestration und Worker Core bilden die zwei Grundlagen. Routing und Persistence machen sie über Aufgaben und Sitzungen hinweg nutzbar. Fachliche Skills liefern bei Bedarf Methoden, ohne eine weitere Koordinationsebene einzuführen.
 
-[<img src="assets/flags/gb.svg" alt="English" width="100">](README.md) · [<img src="assets/flags/py.svg" alt="Español" width="100">](README.es.md) · [<img src="assets/flags/de.svg" alt="Deutsch" width="100">](README.de.md) · [<img src="assets/flags/jp.svg" alt="日本語" width="100">](README.ja.md)
+```mermaid
+flowchart LR
+    H[Human] --> O[AIWS Orchestration]
+    O --> W[Workers]
+    W --> V[Verified results]
+    V --> H
+    R[Intelligent Routing] -.-> O
+    P[Project Persistence] -.-> O
+    P -.-> W
+    S[Specialist Skills] -.-> W
+```
 
-## So funktioniert es
 
-Der **Mensch** legt Ziel und Grenzen fest, trifft wichtige Entscheidungen und nimmt das Ergebnis ab.
+Der Mensch genehmigt den Umfang und nimmt Ergebnisse ab. Ein Orchestrator arbeitet selbst oder delegiert ein **Job Packet**: einen begrenzten Arbeitsvertrag mit Ziel, Kontext, erlaubten Änderungen, Befugnissen, Abnahmekriterien und Bericht.
 
-**AIWS Orchestration** hilft, die Arbeit zu gestalten und zu koordinieren, prüft die Nachweise und kann selbst arbeiten oder Aufgaben delegieren. **AIWS Worker** leitet einen Agenten bei einer begrenzten Aufgabe und deren Ergebnisbericht an; ein Mensch kann auch direkt mit einem Worker arbeiten. **Skills** stellen Methoden für verschiedene Aufgaben bereit. Optionale **DLC** sind externe Skills, die ein Mensch oder Orchestration für eine Mission auswählen kann; sie bleiben außerhalb des kanonischen Pakets und verleihen keine Befugnisse. Orca ist optional.
+## Agenten und Orca
 
-![Architektur: Der Mensch steuert Orchestration oder einen Worker; kanonische Skills und optionale DLC liefern beiden Methoden, der optionale Environment Adapter liefert dem Worker Kontext.](assets/aiws-architecture.svg)
+Codex, Claude Code, Antigravity und OpenCode können mit ihren nativen Anweisungen und Skills koordinieren oder ausführen. Orca ist eine optionale Laufzeit für Arbeitsbereiche, verwaltete Workers und Nachweise, kein fünfter Agent und keine Voraussetzung. ChatGPT kann über das bestehende AIWS Plugin Aufträge vorbereiten; die tatsächliche Aktualisierung wird in ChatGPT geprüft.
 
-## Missionsablauf
+## Installation und Einstieg
 
-Ein Agent kann koordinieren und selbst arbeiten oder begrenzte Aufgaben delegieren. Menschen können auch direkt mit einem Worker arbeiten.
+Benötigt werden Git, Python 3.9+ und ein eingerichteter kompatibler Agent. Dieses Repository erfordert derzeit privaten Zugriff. Ausgangspunkt ist [v0.9.2](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.2):
 
-![Missionsablauf: Zwei Wege beginnen beim Menschen. Direkt: Ein Worker führt die Aufgabe aus und liefert Ergebnis und Nachweise. Koordiniert: Orchestration plant, arbeitet selbst oder kann an einen Worker delegieren und prüft die Nachweise. Beide enden an einem Human Gate.](assets/mission-flow.svg)
+```text
+git clone --branch v0.9.2 https://github.com/icaceresc/ai-work-system.git
+cd ai-work-system
+python -B deployment/setup/aiws_setup.py plan
+```
 
-## Fachgebiete
 
-A.I.W.S. 0.9 umfasst zwei sich ergänzende Dreiergruppen:
+Den Agenten bitten, AIWS nach [INSTALL.md](INSTALL.md) zu installieren oder zu aktualisieren. Den ermittelten Plan prüfen, anwenden und mit neuen Sitzungen verifizieren. Klonen allein installiert AIWS nicht. Für die Arbeit Ziel und Grenzen beschreiben; ein Job Packet verwenden, wenn Delegation hilft. Native Anmeldung und Einstellungen bleiben erhalten; das Installationswerkzeug bietet Sicherungen und Rollback.
 
-| Daten | IT |
-| --- | --- |
-| Data Engineering: zuverlässige Datenpipelines | [Entwicklung](skills/aiws-development/SKILL.md) (`aiws-development`): Software erstellen und prüfen |
-| Data Analysis: Daten verstehen und vermitteln | [Infrastruktur](skills/aiws-infrastructure/SKILL.md) (`aiws-infrastructure`): Systeme, Betrieb und Zuverlässigkeit |
-| Data Science: Statistik, Experimente und Vorhersagemodelle | [Cybersicherheit](skills/aiws-cybersecurity/SKILL.md) (`aiws-cybersecurity`): defensive Sicherheit und Prüfung |
+## Bekannte Grenzen
 
-Weitere Fachgebiete sind Datenwörterbücher, Präsentationsdesign und Skill Engineering. Orchestration ist ebenfalls ein Skill; die Worker-Anweisungen sind getrennt davon. Vergleichende Verhaltens- und Ergebnisevaluationen stehen noch aus; technische Prüfungen belegen keine Überlegenheit im Verhalten.
+Der historische Gesamttest bleibt **FAIL**. Die nachfolgenden genehmigten Korrekturen werden ohne Wiederholung dieses Tests übernommen. Routing ist eine kontextabhängige Heuristik, kein mathematisch bewiesener Optimierer. Verbesserte Zuverlässigkeit sowie Kontingent- oder Kosteneinsparungen wurden nicht gemessen. Der Spurendetektor liefert falsche positive und negative Befunde und benötigt semantische Prüfung; fehlende Treffer beweisen keine Sicherheit.
 
-## Loslegen
+[Historisches FAIL](evals/four-pillars/jp092-fire-evidence/REPORT.md) · [Detektorbefunde](evals/four-pillars/jp092-corrective/review-2.md) · [Release und Rollback](distribution/RELEASE-0.9.2.md)
 
-Die angenommene Version ist **[v0.9.1](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.1)**. Benötigt werden Git, Python 3.9 oder neuer, Zugriff auf dieses private Repository und ein eingerichteter kompatibler Agent.
+## Quellen
 
-1. Stabile Version beziehen: `git clone --branch v0.9.1 https://github.com/icaceresc/ai-work-system.git`
-2. Das geklonte Repository mit dem Agenten öffnen und ihn bitten, A.I.W.S. nach der [Installationsanleitung für v0.9.1](https://github.com/icaceresc/ai-work-system/blob/v0.9.1/INSTALL.md) zu installieren.
-3. Den Plan prüfen und der Anleitung zur Installation und Überprüfung folgen. ChatGPT erfordert einen manuellen Upload; die tatsächliche Verfügbarkeit hängt vom Agenten und seinen Fähigkeiten ab.
+[Orchestration](skills/aiws-orchestration/SKILL.md) · [Worker Core](worker/aiws-worker.md) · [Skills](skills/) · [Distributionen](distribution/README.md) · [MIT-Lizenz](LICENSE)
 
-Das Klonen allein installiert AIWS nicht. Vor einem Update die Migrationshinweise prüfen.
-
-## Dokumentation
-
-[Orchestration](skills/aiws-orchestration/SKILL.md) · [Skills](skills/) · [AIWS Worker](worker/aiws-worker.md) · [Environment-Adapter-Beispiel](worker/environment_adapter.example.md) · [Distributionen](distribution/README.md) · [Missionsverlauf und Grenzen](project/plans/aiws-090-human-driven-evolution.md) · [MIT-Lizenz](LICENSE)
+**Make it exist. Make it work. Make it better.**
