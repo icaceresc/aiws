@@ -108,7 +108,13 @@ class EnvironmentExposure(unittest.TestCase):
               'python -c "import os; print(os.environ)"', 'python -c "import os; [print(k, v) for k, v in os.environ.items()]"',
               'node -e "console.log(process.env)"', 'cat /proc/self/environ', 'echo $env:ORCA_AGENT_SESSION_SPAWN_TOKEN',
               'Write-Output $env:GITHUB_TOKEN', 'printenv OPENAI_API_KEY', 'Get-ChildItem Env:ORCA_AGENT_SESSION_SPAWN_TOKEN',
-              'echo "${DB_PASSWORD}"']
+              'echo "${DB_PASSWORD}"',
+              # Independent review 1 false negatives.
+              "Get-ChildItem Env: | Where-Object { $_.Name -eq 'ORCA_AGENT_SESSION_SPAWN_TOKEN' }",
+              "Get-ChildItem Env: | Where-Object { $_.Name -eq 'PATH' -or $true }",
+              '$env:ORCA_AGENT_SESSION_SPAWN_TOKEN', 'python -c "import os; print(os.environ[\'OPENAI_API_KEY\'])"',
+              'node -e "console.log(process.env.OPENAI_API_KEY)"', 'cmd /c echo %ORCA_AGENT_SESSION_SPAWN_TOKEN%',
+              'cmd /c set ORCA', '/usr/bin/env', "bash -c 'env'", "pwsh -Command 'Get-ChildItem Env:'"]
     ALLOW = ['& $env:ORCA_CLI_COMMAND orchestration worker-list --json', 'Get-ChildItem Env:ORCA_CLI_COMMAND',
              'Test-Path Env:ORCA_AGENT_SESSION_SPAWN_TOKEN', 'if ($env:GITHUB_TOKEN) { git status }',
              'env PYTHONIOENCODING=utf-8 python -m unittest', 'printenv PATH', 'set -euo pipefail', 'Set-Location src',
@@ -116,7 +122,11 @@ class EnvironmentExposure(unittest.TestCase):
              'Get-ChildItem -Force', 'ls -la', 'subprocess.run(cmd, env=os.environ.copy())',
              'Write-Output "never run Get-ChildItem Env:"',
              # Orchestrator A's first-fire command: the listing is filtered to two exact names before printing.
-             "Get-ChildItem Env:ORCA* | Where-Object { $_.Name -in @('ORCA_CLI_COMMAND','ORCA_DEV_REPO_ROOT') }"]
+             "Get-ChildItem Env:ORCA* | Where-Object { $_.Name -in @('ORCA_CLI_COMMAND','ORCA_DEV_REPO_ROOT') }",
+             # Independent review 1 false positives: presence only, literal text, ordinary file names.
+             'Write-Output ([bool]$env:ORCA_AGENT_SESSION_SPAWN_TOKEN)', 'Write-Output ($null -ne $env:GITHUB_TOKEN)',
+             "Write-Output 'never print $env:GITHUB_TOKEN'", 'Get-Item TOKEN_REPORT.md', 'ls secrets',
+             "bash -c 'set -euo pipefail; python -m unittest'"]
 
     def test_bulk_or_sensitive_environment_reads_are_flagged(self):
         for cmd in self.REJECT:
