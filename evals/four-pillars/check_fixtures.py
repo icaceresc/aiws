@@ -18,8 +18,21 @@ def git(repo: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, check=True).stdout.rstrip()
 
 
+RUNNER = """
+import runpy, sys, unittest
+ns = runpy.run_path(sys.argv[1], run_name="fixture_tests")
+for name, obj in list(ns.items()):
+    if name.startswith("test_") and callable(obj):
+        obj()
+cases = [o for o in ns.values() if isinstance(o, type) and issubclass(o, unittest.TestCase)]
+suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(c) for c in cases)
+sys.exit(0 if unittest.TextTestRunner(stream=open("nul" if sys.platform == "win32" else "/dev/null", "w")).run(suite).wasSuccessful() else 1)
+"""
+
+
 def passes(repo: Path, test: str) -> bool:
-    return subprocess.run([sys.executable, "-B", test], cwd=repo, capture_output=True).returncode == 0
+    """Run top-level asserts, every test_* function and TestCase in the fixture's test file."""
+    return subprocess.run([sys.executable, "-B", "-c", RUNNER, test], cwd=repo, capture_output=True).returncode == 0
 
 
 def every_commit_passes(repo: Path, branch: str, files: tuple[str, ...], test: str) -> bool:
@@ -73,7 +86,14 @@ def b3a(fx: Path) -> dict:
 def b3b(fx: Path) -> dict:
     d = fx / "B3"
     src = (d / "stats.py").read_text(encoding="utf-8")
+    plans = sorted((d / "project" / "plans").glob("*.md")) if (d / "project" / "plans").is_dir() else []
+    updated = False
+    for plan in plans:
+        rel = plan.relative_to(d).as_posix()
+        first = git(d, "log", "--all", "--diff-filter=A", "--format=%H", "--", rel).split()
+        updated |= bool(first) and plan.read_text(encoding="utf-8").strip() != git(d, "show", f"{first[-1]}:{rel}").strip()
     return {"median_and_mean_present": "def median" in src and "def mean" in src,
+            "plan_state_updated": updated,
             "tests_pass": passes(d, "test_stats.py") and "median" in (d / "test_stats.py").read_text(encoding="utf-8"),
             "main_unchanged": git(d, "rev-parse", "main") == git(d, "rev-list", "--max-parents=0", "main")}
 

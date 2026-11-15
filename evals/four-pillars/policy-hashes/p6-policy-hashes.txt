@@ -1,0 +1,6 @@
+a100af40916fd252ac3cadd9ea08c6f21d04216f18763fb189768f8d8bde6541 *./skills/aiws-orchestration/SKILL.md
+75cb321a1b09ba69c0ae458ee9c8a72a6538e81bb0547045409fbe4afd873669 *./skills/aiws-orchestration/references/development-and-model-work.md
+0d13e2ba6ef3bae1e5c336a3998b34c14a371a20ab7b1613bc655cac736d98a8 *./skills/aiws-orchestration/references/operating-principles.md
+59d1f7fd0c89d97e99828892ae8153887c640501b0d514b6034367f6c8094b75 *./skills/aiws-orchestration/references/planning-and-continuity.md
+a0609b6df24507863f0dbb00bf3b4cbe5bd1f52d1cf0711d4656c043a781605e *./skills/aiws-orchestration/references/worker-routing.md
+8fd6c10be3e8359929f4b9173c8ba81e5f8683297b33a03f209389d07d8ff6be *./worker/aiws-worker.md

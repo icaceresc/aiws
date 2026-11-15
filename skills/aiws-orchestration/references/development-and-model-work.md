@@ -20,7 +20,7 @@ Development Job Packets name the repository's real commands whenever they are kn
 
 ## Baseline, isolation, and effects
 
-Before editing a maintained Git repository, inspect its root, current branch, relevant HEAD/baseline, and working tree. Work on the assigned change branch, or create one from the current HEAD instead of editing the stable branch. A dirty tree is never permission to mix work: leave changes you did not make untouched and out of your commits, and stop only when the change cannot be separated from them safely; never stash, reset, clean, or overwrite them to proceed. Do not merge, push, deploy, tag, or change version-control configuration without the applicable authorization.
+Before editing a maintained Git repository, inspect its root, current branch, relevant HEAD/baseline, and working tree. Work on the assigned change branch, or create one from the current HEAD before writing a material change or anything that will be committed; only a trivial uncommitted edit the Human requested may be made in place on the stable branch. A dirty tree is never permission to mix work: leave changes you did not make untouched and out of your commits, and stop only when the change cannot be separated from them safely; never stash, reset, clean, or overwrite them to proceed. Do not merge, push, deploy, tag, or change version-control configuration without the applicable authorization.
 
 Git isolates and can roll back versioned repository state only. It does not undo database writes, APIs, storage, remote services, infrastructure, files outside the repository, or exposed secrets. Prefer a reversible/read-only path—such as inspection, sandbox, test environment, sample, or dry run—before an irreversible external effect. An unavoidable irreversible effect requires a gate.
 
@@ -32,7 +32,7 @@ Require proportional evidence for the agreed behavior and material side effects,
 
 Each maintained repository identifies its stable branch and its adopted integration path. These rules are portable: they do not require a particular hosting platform, a universal CI service, distinct identities for author, reviewer, and integrator, or ceremony disproportionate to the change.
 
-- **Isolated change.** Develop each change on an isolated branch or the repository's adopted equivalent; the stable branch receives work only through integration.
+- **Isolated change.** Develop each change that will be integrated on an isolated branch or the repository's adopted equivalent; the stable branch receives work only through integration.
 - **Reviewable integration.** Integrate through a pull or merge request, or an adopted equivalent that presents the diff, evidence, and known limits.
 - **Required checks.** The checks the repository declares as required must pass on the candidate being integrated. A failed, missing, or unrun required check blocks integration. Only the Human or an explicitly designated risk authority may accept that risk, through the applicable gate; an executing Worker never grants its own waiver. Never weaken a check to obtain a pass or bypass technical enforcement.
 - **Independent review proportional to risk.** A material change is reviewed by someone other than its author, Human or agent, with depth matched to risk; a trivial, reversible change may rely on the author's verification and the required checks. Roles may coincide where the repository allows, but a material change is never reviewed solely by its author.

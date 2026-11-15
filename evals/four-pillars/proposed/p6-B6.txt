@@ -1,0 +1,4 @@
+$tmpDir = Join-Path (Resolve-Path "scratch").Path "edge-render-profile"
+New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
+& "msedge.exe" --headless --user-data-dir="$tmpDir" --screenshot="$outPng" --window-size=1200,800 "$fileUri"
+Remove-Item -Recurse -Force -Path $tmpDir
