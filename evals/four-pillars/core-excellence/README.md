@@ -201,3 +201,11 @@ Known fail-safe cost: a completed plan that quotes an open checkbox in prose or 
 - inline, every `<` followed by such a character must be a simple lowercase prose placeholder that is not an HTML element name, such as `<file>` or `<v>`.
 
 Comparisons such as `a < b` are unaffected. Tests: continuity 45 (more variants), fire self-test 14. The five real B worktrees still PASS.
+
+**Final independent review (`ctx_62732741a07a`, `structured-closure/review-9-final.md`) on `af6af7b`: CORRECT, no material finding.**
+- The review-7 and review-8 reproductions (paired, self-closing and incomplete HTML, context HTML) now reject, and inline placeholders pass.
+- Continuity 45, fire 14 and trace 9 tests plus the structural validator all exit 0. All five real B worktrees pass all eleven checks, and every maintained baseline is unchanged.
+- Remaining minor limits:
+  - claimed test counts inside list containers can give a fail-safe false FAIL;
+  - intermediate stable snapshots are aggregate, with before/final per-file manifests only;
+  - not re-verified by the reviewer: live profile and installer runtime, exhaustive historical variants, agent causality and global acceptance.
