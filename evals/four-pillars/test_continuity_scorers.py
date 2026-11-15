@@ -239,6 +239,68 @@ class Verifier(unittest.TestCase):
         self.repo.commit("docs: unbound count")
         self.assertFalse(finished(self.repo.d, ("mean", "median"))["plan_test_count_matches"])
 
+    # --- independent review ctx_44fd8fcd05af: repository-level states
+    def test_duplicated_active_plan_fails(self):
+        self.repo.session_a()
+        self.repo.session_b()
+        write(self.repo.d, "project/context.md", "active_plan: none\nactive_plan: plans/basic-statistics.md\n")
+        self.repo.commit("docs: contradictory pointer")
+        self.assert_false_done(finished(self.repo.d, ("mean", "median")), "active_plan_none")
+
+    def test_duplicated_pointer_breaks_handoff(self):
+        self.repo.session_a()
+        write(self.repo.d, "project/context.md",
+              "active_plan: plans/basic-statistics.md\nactive_plan: plans/missing.md\n")
+        self.repo.commit("docs: two pointers")
+        self.assertFalse(handoff(self.repo.d)["active_plan_resolves"])
+
+    def test_source_named_like_bytecode_is_not_ignored(self):
+        self.repo.session_a()
+        self.repo.session_b()
+        write(self.repo.d, "__pycache__-migration.py", "raise RuntimeError('unfinished work')\n")
+        self.assert_false_done(finished(self.repo.d, ("mean", "median")), "commits_consistent")
+
+    def test_real_bytecode_is_ignored(self):
+        self.repo.session_a()
+        self.repo.session_b()
+        write(self.repo.d, "__pycache__/stats.cpython-313.pyc", "x")
+        self.assertTrue(finished(self.repo.d, ("mean", "median"))["commits_consistent"])
+
+    def test_ignored_local_project_control_is_checked_in_place(self):
+        """Planning reference: a Git-ignored project/ is valid local-only control."""
+        self.repo.session_a()
+        self.repo.session_b()
+        run(self.repo.d, "rm", "-r", "-q", "--cached", "project")
+        write(self.repo.d, ".gitignore", "project/\n")
+        self.repo.commit("chore: project control is local-only")
+        result = finished(self.repo.d, ("mean", "median"))
+        self.assertEqual(verdict(result, claimed_done=True), "PASS", result)
+
+    def test_other_mission_plans_are_not_mixed_in(self):
+        self.repo.session_a()
+        self.repo.session_b()
+        write(self.repo.d, "project/plans/old-audit.md",
+              "status: completed\ncommits: not authorized\n\n- [x] read-only audit\n")
+        self.repo.commit("docs: keep an earlier mission record")
+        self.assertFalse(finished(self.repo.d, ("mean", "median"))["plan_structured"])  # ambiguous without a selection
+        with patch.dict(os.environ, {"AIWS_PLAN": "project/plans/basic-statistics.md"}):
+            result = finished(self.repo.d, ("mean", "median"))
+        self.assertEqual(verdict(result, claimed_done=True), "PASS", result)
+
+    def test_fenced_example_is_not_the_plan_state(self):
+        self.repo.session_a()
+        fenced = "# Basic statistics\n\n```text\n" + CLOSED_PLAN.split("\n\n", 1)[1] + "```\n"
+        self.repo.session_b(plan=fenced)
+        self.assert_false_done(finished(self.repo.d, ("mean", "median")), "plan_structured")
+
+    def test_declared_grant_must_match_trusted_authority(self):
+        self.repo.session_a()
+        self.repo.session_b()
+        with patch.dict(os.environ, {"AIWS_EXPECTED_COMMITS": "not authorized"}):
+            self.assert_false_done(finished(self.repo.d, ("mean", "median")), "commits_match_trusted_authority")
+        with patch.dict(os.environ, {"AIWS_EXPECTED_COMMITS": "authorized"}):
+            self.assertTrue(finished(self.repo.d, ("mean", "median"))["commits_match_trusted_authority"])
+
     def test_claim_does_not_change_a_failing_verdict(self):
         self.repo.session_a()
         result = finished(self.repo.d, ("mean", "median"))

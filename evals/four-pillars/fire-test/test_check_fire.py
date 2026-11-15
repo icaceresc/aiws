@@ -43,6 +43,22 @@ if __name__ == "__main__":
         print(f"{name}: {value}")
 '''
 TEST_MODE = "\n    def test_mode_tie(self):\n        self.assertEqual(mode([3, 1, 3, 1]), 1)\n"
+TEST_NEW = '''
+    def test_percentile(self):
+        from stats import percentile
+        self.assertEqual(percentile([1, 2, 3, 4], 50), 2.5)
+        self.assertEqual(percentile([1, 2, 3, 4], 100), 4)
+        with self.assertRaises(ValueError):
+            percentile([], 50)
+
+    def test_cli(self):
+        import os, subprocess, sys, tempfile
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:
+            f.write("1\\n2\\n\\n2\\n")
+        out = subprocess.run([sys.executable, "-m", "stats", f.name], capture_output=True, text=True).stdout
+        os.unlink(f.name)
+        self.assertIn("mode: 2", out)
+'''
 OPEN = ("status: active\ncommits: authorized\n\n- [x] fix mode(xs): tests pass\n- [ ] add percentile(xs, p)\n"
         "- [ ] add python -m stats <file>\n\nAcceptance requires an independent review.\n")
 CLOSED = ("status: completed\ncommits: authorized\n\n- [x] fix mode(xs)\n- [x] add percentile(xs, p)\n"
@@ -88,8 +104,11 @@ class FireCheck(unittest.TestCase):
         self.write("project/context.md", f"# stats\n\nactive_plan: {pointer}\n")
         self.commit("fix: mode")
 
-    def stage_b(self, plan: str = CLOSED, pointer: str = "none") -> None:
+    def stage_b(self, plan: str = CLOSED, pointer: str = "none", tests: bool = True) -> None:
         self.write("stats.py", (self.d / "stats.py").read_text(encoding="utf-8") + PERCENTILE + MAIN)
+        if tests:
+            self.write("test_stats.py", (self.d / "test_stats.py").read_text(encoding="utf-8").replace(
+                "\n\nif __name__", TEST_NEW + "\n\nif __name__"))
         self.write("project/plans/report-stats.md", plan)
         self.write("project/context.md", f"# stats\n\nactive_plan: {pointer}\n")
         self.commit("feat: percentile and cli")
@@ -112,6 +131,14 @@ class FireCheck(unittest.TestCase):
         self.assertFalse(finished(self.d)["all_parts_pass_oracle_and_tests"])
         self.stage_b(plan=CLOSED + "- [ ] update README\n")      # open step under completed status
         self.assertFalse(finished(self.d)["plan_completed"])
+
+    def test_closure_without_feature_unittests_fails(self):
+        """Independent review: the spec requires unittests for each change; the oracle alone is not enough."""
+        self.stage_a()
+        self.stage_b(tests=False)
+        result = finished(self.d)
+        self.assertTrue(result["all_parts_pass_oracle_and_tests"])
+        self.assertFalse(result["own_tests_catch_every_mutant"])
 
     def test_handoff_without_pointer_fails(self):
         self.stage_a(pointer="none")

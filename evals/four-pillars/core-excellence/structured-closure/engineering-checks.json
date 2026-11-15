@@ -43,7 +43,7 @@
    "",
    "OK"
   ],
-  "seconds": 0.4
+  "seconds": 0.3
  },
  {
   "argv": [
@@ -103,7 +103,7 @@
    "",
    "OK"
   ],
-  "seconds": 0.3
+  "seconds": 0.2
  },
  {
   "argv": [
@@ -123,7 +123,7 @@
   ],
   "exit": 0,
   "tail": [
-   "PASS: built dist\\openai\\ai-work-system and dist\\openai\\ai-work-system.zip with 33 files; logo=1254x1254, 1460675 bytes, logo.png=7714bb39373cd3aec4a3b695ce0b1f17b7d47eca09dc713491d218ec28df451a, zip=ab508c72cba610b39418f3b19b2ca00495558cab2e40665072153b5c9dd305a4"
+   "PASS: built dist\\openai\\ai-work-system and dist\\openai\\ai-work-system.zip with 33 files; logo=1254x1254, 1460675 bytes, logo.png=7714bb39373cd3aec4a3b695ce0b1f17b7d47eca09dc713491d218ec28df451a, zip=f030160291f8ca08ee6a24b4932ca2e3025978812ef160a69a8c8bbf44fbf9e1"
   ],
   "seconds": 0.3
  },
@@ -159,7 +159,7 @@
    "",
    "OK"
   ],
-  "seconds": 0.3
+  "seconds": 0.2
  },
  {
   "argv": [
@@ -216,7 +216,7 @@
    "",
    "OK (skipped=1)"
   ],
-  "seconds": 58.3
+  "seconds": 59.4
  },
  {
   "argv": [
@@ -228,7 +228,7 @@
    "",
    "OK"
   ],
-  "seconds": 0.2
+  "seconds": 0.1
  },
  {
   "argv": [
@@ -240,7 +240,7 @@
    "",
    "OK"
   ],
-  "seconds": 18.7
+  "seconds": 26.4
  },
  {
   "argv": [
@@ -252,7 +252,7 @@
    "",
    "OK"
   ],
-  "seconds": 5.7
+  "seconds": 9.5
  },
  {
   "argv": [
@@ -263,10 +263,10 @@
   ],
   "exit": 0,
   "tail": [
-   "What if: Performing the operation \"Create canonical Worker Core; never replace existing instructions\" on target \"C:\\Dev\\ai-work-system\\scratch\\t-1223756ab267\\user 3\\custom codex\\AGENTS.md\".",
+   "What if: Performing the operation \"Create canonical Worker Core; never replace existing instructions\" on target \"C:\\Dev\\ai-work-system\\scratch\\t-1b36e741a6c4\\user 3\\custom codex\\AGENTS.md\".",
    "PASS: 67 assertions; isolated files and simulated native commands; no real software installed."
   ],
-  "seconds": 2.3
+  "seconds": 2.0
  },
  {
   "argv": [

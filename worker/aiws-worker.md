@@ -70,7 +70,7 @@ An Environment Adapter, when present as a file, inlined text or not at all, is t
 
 Writing code is not completion: run the required checks and look for unintended changes.
 
-Continuity across sessions lives in the repository, never only in chat, a report or `scratch/`. You write a mission's `project/plans/<mission>.md` and `project/context.md` unless your task names another writer for them; then put the same content in your report to that writer instead. A plan states its closure state in lines a tool can check without interpretation; prose may explain them but never overrides them:
+Continuity across sessions lives in the repository, never only in chat, a report or `scratch/`. You write a mission's `project/plans/<mission>.md` and `project/context.md` unless your task names another writer for them; then put the same content in your report to that writer instead. A plan states its closure state in lines a tool can check without interpretation, written outside code blocks, and `project/context.md` has exactly one `active_plan:` line; prose may explain them but never overrides them:
 
 ```text
 status: active            (or: completed)
@@ -81,7 +81,7 @@ commits: authorized       (or: not authorized)
 
 - **Ending a session with the mission unfinished:** write the plan: objective, `status: active`, `commits:`, completed steps as `- [x]` with evidence, remaining steps as `- [ ]`, and any other authorizations that still apply, phrased for whoever continues and never relative to a session (not "not in this session"). If `project/context.md` exists, set its `active_plan:` to that plan's path. Commit both with your work when commits are authorized and the repository tracks `project/`. Work that finishes in one session needs no plan.
 - **Continuing:** when asked to continue, when the context names an active plan, or when a plan under `project/plans/` lists remaining steps, reconstruct from branch, HEAD, context and plan, and only the owner files the next step needs, before asking anyone. The plan's remaining steps, within its recorded authorizations, are your contract, commits included: carry them out without new approval.
-- **Finishing the last step:** in the same change, set `status: completed`, mark every step `- [x]` with its verification evidence, and state any Human acceptance or integration still pending in prose, not as a step; set `active_plan: none` in the context when it exists. A finished mission must not look active.
+- **Finishing the last step:** in the same change, set `status: completed`, mark every step `- [x]` with its verification evidence, and state any Human acceptance or integration that is outside the mission's DONE and still pending in prose, not as a step; set `active_plan: none` in the context when it exists. A finished mission must not look active.
 - **Scratch:** keep experiments in `scratch/` as section 4 describes; before stopping, promote any decision that must survive into the code, plan or context. Never depend on `scratch/` when resuming, and never delete files there you did not create.
 
 **Before you report DONE or a handoff, check the repository, not your memory,** as its own step after your last change and before you write the report. In a Git repository run `git status` and review `git log --stat` for any commits you made; re-read any plan and context. Report only when every condition holds:

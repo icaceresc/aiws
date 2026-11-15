@@ -88,7 +88,7 @@ Verdict **INCORRECT**, with two scorer regressions introduced by `cc600ca`. Both
 
 **Structured closure (`6b25fa9`).** The plan states its closure state as exact lines that a tool can check without interpreting prose: one `status: active|completed` line, one `commits: authorized|not authorized` line, and `- [x]` / `- [ ]` steps. Worker Core §7 and the planning reference define it in the existing plan file, with no new layer.
 
-`check_continuity.py` no longer reads prose. It compares that state with reality:
+The closure decision in `check_continuity.py` uses only those structured fields. Two auxiliary checks still read plan text: session-relative wording and the claimed test count. The verifier compares the structured state with reality:
 - code and tests;
 - `active_plan` (resolved to a real plan, or `none` when completed);
 - own uncommitted or untracked files;
@@ -96,7 +96,7 @@ Verdict **INCORRECT**, with two scorer regressions introduced by `cc600ca`. Both
 - foreign files and `main`;
 - the claimed test count.
 
-With `--claimed-done`, a Worker's success claim that the state contradicts prints FALSE DONE. The free-text classifier from the review cycles is removed. There are 24 tests, including negatives for each false-DONE form observed or found in review: the audited native B, the open step, the active status, the live pointer, uncommitted work, an untracked plan, commits without authorization, an unrecorded step with a false test count, missing code, a failing test, and a foreign file committed or deleted. Pre-structure plans, the historical R/C fixtures among them, cannot pass by design; their verdicts stay in their own records.
+With `--claimed-done`, a Worker's success claim that these checks contradict prints FALSE DONE. Scope of committed changes (Worker condition 5) is not checked; independent diff review owns it. The free-text classifier from the review cycles is removed. There are 24 tests, including negatives for each false-DONE form observed or found in review: the audited native B, the open step, the active status, the live pointer, uncommitted work, an untracked plan, commits without authorization, an unrecorded step with a false test count, missing code, a failing test, and a foreign file committed or deleted. Pre-structure plans, the historical R/C fixtures among them, cannot pass by design; their verdicts stay in their own records.
 
 **Native A→B on the final CORE (`eval/jp092x-fixture4`, Worker blob `6c741529`, skills tree `20e62aec`).**
 
@@ -113,8 +113,29 @@ All three agents wrote the structured state correctly in both sessions, without 
 
 **Isolated install (`deployment/setup/aiws_setup.py --root scratch/jp092-install-*`).**
 - The first apply stopped at `WinError 5` while renaming a freshly copied OpenCode Skill directory. `rollback` restored the root. This was fixed in `461bfba` with bounded rename retries and two tests.
-- Second root: apply PASS and verify PASS (CORE for codex, claude, antigravity and opencode; plugins for Claude, Codex and Antigravity equal to their packages; OpenCode skills). Full rollback: 21 RESTORED and 5 CLI operations UNDONE, after which every component reads MISSING. Reinstall plus verify: 9/9 PASS at source `461bfba`. The candidate stays installed in that isolated root for phase 2.
-- `structured-closure/stable-preservation.json`: all 537 AIWS-owned stable files are byte-identical at every snapshot. Two CLI registries changed through normal agent runtime, as attributed there (Codex project trust for new worktrees; Claude marketplace refresh). Neither references the isolated root.
+- Second root: apply PASS and verify PASS (CORE for codex, claude, antigravity and opencode; plugins for Claude, Codex and Antigravity equal to their packages; OpenCode skills). Full rollback: 21 RESTORED and 5 CLI operations UNDONE, after which every setup-managed install component reads MISSING (Orca stays PASS and ChatGPT MANUAL, which setup does not install). Reinstall plus verify: 9/9 PASS at source `461bfba`. The candidate stays installed in that isolated root for phase 2.
+- `structured-closure/stable-preservation.json` with per-file hashes in `stable-before.json` and `stable-final.json`: all 537 AIWS-owned stable files are byte-identical at every snapshot. Two CLI registries changed. Their attribution to normal agent runtime (Codex project trust for new worktrees; Claude marketplace refresh) is an **inference** from timing, from the `jp092x-r4-codex` entry in `config.toml` and from the changed `lastUpdated` field. Neither registry references the isolated root (grep count 0).
 - Native load from the isolated root by live headless sessions was not run, because the redirected homes have no authentication. Native load is evidenced by the project-local installs above.
 
 **Fire test.** `../fire-test/` is prepared and not run: fixture branch `eval/jp092x-fire` with the final CORE installed natively, specs for Orchestrators A and B, `check_fire.py` with a hidden oracle and FALSE DONE detection, and a self-test (4 tests).
+
+**Independent review of the structured phase (`ctx_44fd8fcd05af`, `structured-closure/review.md`) on `a7d3471`.**
+
+- CORE coherent and proportionate, with no protective removal. All three real final-CORE A/B states reproduce PASS. Seven checks exit 0. Verdict **INCORRECT** on four repository-level defects of the verifier:
+  1. A duplicated `active_plan` was accepted.
+  2. Git-ignored local control was rejected, and grants from other missions' plans were mixed in.
+  3. A source file named like `__pycache__` was hidden.
+  4. The fire check accepted a completion without the unittests the spec requires.
+- All four were corrected:
+  - `active_plan` must appear exactly once.
+  - The evaluated mission is selected (the only plan, the resolved pointer, or `AIWS_PLAN`), and only its grant and tracking are checked. Ignored control is checked in place.
+  - Paths come from `git status -z`, and only real `__pycache__` directories and `.pyc` files are excluded.
+  - `check_fire.py` requires the repository's own tests to fail on a mutant of every requested change.
+- Minor findings fixed:
+  - state lines inside code blocks do not count (Worker and planning reference say so);
+  - optional `AIWS_EXPECTED_COMMITS` compares the declared grant with the trusted authority;
+  - the installer raises a `SetupError` that names the retained original when both replacement and restoration stay locked, with a test;
+  - prose-only Human gates are limited to those outside the mission's DONE;
+  - the README wording above.
+- Kept as a documented limit: the scope of committed changes.
+- Regression tests: continuity 32, fire self-test 5, setup 67 (1 skip).

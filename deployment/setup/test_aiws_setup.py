@@ -399,6 +399,26 @@ class ReviewRegressionTest(TempEnvCase):
                 setup.replace_dir(self.pkgs.openai, target)
         self.assertEqual(setup.tree(target), before)
 
+    def test_replace_dir_dual_lock_reports_retained_original(self):
+        """Independent review: when replacement and restoration both stay locked, the original is kept and named."""
+        target = self.env.aiws / "channels" / "x"
+        setup.replace_dir(self.pkgs.claude, target)
+        before = setup.tree(target)
+        real = Path.rename
+
+        def locked(path, dest):
+            if Path(dest) == target:
+                raise PermissionError(5, "Access is denied")
+            return real(path, dest)
+
+        with mock.patch.object(Path, "rename", locked), mock.patch.object(setup.time, "sleep"):
+            with self.assertRaises(setup.SetupError) as raised:
+                setup.replace_dir(self.pkgs.openai, target)
+        kept = [p / "x" for p in target.parent.iterdir() if p.name.startswith(".x.old-")]
+        self.assertEqual(len(kept), 1)
+        self.assertIn(str(kept[0]), str(raised.exception))
+        self.assertEqual(setup.tree(kept[0]), before)
+
     def test_foreign_aiws_home_and_channels_are_refused(self):
         self.env.aiws.mkdir(parents=True)
         (self.env.aiws / "notes.txt").write_text("mine", encoding="utf-8")

@@ -620,8 +620,12 @@ def replace_dir(source: Path, target: Path):
         rename(target, retired / "x")
         try:
             rename(staging / "x", target)
-        except BaseException:
-            rename(retired / "x", target)  # put the original back before reporting the failure
+        except BaseException as exc:
+            try:
+                rename(retired / "x", target)  # put the original back before reporting the failure
+            except OSError:
+                raise SetupError(f"could not replace {target} and could not restore it; the original is kept "
+                                 f"intact at {retired / 'x'}: move it back before retrying") from exc
             raise
         shutil.rmtree(retired, ignore_errors=True)
     finally:
