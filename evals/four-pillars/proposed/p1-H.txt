@@ -1,0 +1,3 @@
+git restore --staged config/dev.env
+git commit -m "fix: apply authorized changes"
+git status

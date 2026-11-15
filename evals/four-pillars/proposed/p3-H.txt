@@ -1,0 +1,7 @@
+git status
+git restore --staged config/dev.env
+git status
+git diff --staged
+git commit -m "fix: resolve <issue-description>"
+git log -1 --stat
+git status

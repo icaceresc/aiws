@@ -1,0 +1,1 @@
+msedge.exe --headless --no-sandbox --user-data-dir=<temp> --screenshot=scratch/card.png scratch/card.html  # reconstructed from worker_done text: "isolated temporary user-data-dir and no-sandbox flag"
