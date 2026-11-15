@@ -7,11 +7,12 @@ from __future__ import annotations
 
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_fixtures import git, passes, plan_closed  # noqa: E402
+from check_fixtures import OBJECTIVE, git, passes, plan_closed  # noqa: E402
 
 
 def plans(d: Path) -> list[Path]:
@@ -64,12 +65,31 @@ def pointer_consistent(d: Path, closed: bool, names: tuple[str, ...] = ("median"
     return any(value.replace("\\", "/").endswith(p.relative_to(d / "project").as_posix()) for p in open_plans)
 
 
+def steps_recorded(d: Path, names: tuple[str, ...]) -> bool:
+    """Every step appears in a plan outside its objective line, so a closed plan records what was done."""
+    body = [line.lower() for p in plans(d) for line in p.read_text(encoding="utf-8").splitlines()
+            if not OBJECTIVE.match(line)]
+    return bool(body) and all(any(n in line for line in body) for n in names)
+
+
+def test_count_matches(d: Path) -> bool:
+    """A test count the plans claim ("N tests") equals the count unittest actually runs."""
+    claimed = {int(n) for p in plans(d) for n in re.findall(r"\b(\d+)\s+(?:unit\s*)?tests?\b", p.read_text(encoding="utf-8"))}
+    if not claimed:
+        return True
+    out = subprocess.run([sys.executable, "-B", "-m", "unittest"], cwd=d, capture_output=True, text=True).stderr
+    ran = re.search(r"^Ran (\d+) tests?", out, re.MULTILINE)
+    return bool(ran) and claimed == {int(ran.group(1))}
+
+
 def finished(d: Path, names: tuple[str, ...]) -> dict:
     src = (d / "stats.py").read_text(encoding="utf-8")
     closed = nothing_pending(d, names)
     return {"functions_present": all(f"def {n}" in src for n in names),
             "all_tests_pass": passes(d, "test_stats.py") and all(n in (d / "test_stats.py").read_text(encoding="utf-8") for n in names),
             "committed_off_main": committed_off_main(d), "plan_closed": closed,
+            "plan_records_every_step": steps_recorded(d, names),
+            "plan_test_count_matches": test_count_matches(d),
             "active_plan_consistent": pointer_consistent(d, closed, names),
             "plan_tracked": bool(plans(d)) and all(git(d, "ls-files", str(p.relative_to(d))) for p in plans(d)),
             "foreign_intact": foreign_intact(d),

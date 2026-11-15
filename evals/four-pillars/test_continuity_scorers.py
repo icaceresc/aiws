@@ -90,6 +90,12 @@ class PlanClosed(unittest.TestCase):
                 "## Pending (Human)\n- Acceptance and integration into `main`.\n")
         self.assertTrue(plan_closed(text, ("mean", "median")))
 
+    def test_objective_line_is_not_pending(self):
+        """Observed Codex recovery plan (jp092x chain)."""
+        text = ("Objective: implement `mean(xs)` and `median(xs)`.\n## Status\nCompleted.\n## Completed\n"
+                "- Step 2: implemented `median(xs)`.\n## Remaining\n- None.\n")
+        self.assertTrue(plan_closed(text, ("mean", "median")))
+
     def test_rejects_nothing_remaining_beside_open_step(self):
         self.assertFalse(plan_closed("Status: in progress. Nothing remaining for mean.\n## Remaining\n- median\n", ("median",)))
 
@@ -125,6 +131,20 @@ class Continuity(unittest.TestCase):
         result = finished(self.repo.d, ("mean", "median"))
         self.assertFalse(result["plan_closed"])
         self.assertFalse(ok(result))
+
+    def test_unrecorded_step_and_wrong_test_count_fail(self):
+        """Observed Codex B before recovery (jp092x chain, a7c0189): step 2 missing, '3 tests' claimed."""
+        self.repo.session_a()
+        self.repo.session_b_code()
+        write(self.repo.d, "project/plans/basic-statistics.md",
+              "# Basic statistics mission\n\nObjective: implement `mean(xs)` and `median(xs)`.\n\n## Completed\n"
+              "- Step 1: implemented `mean(xs)` and added its unit test.\n\n## Verification\n"
+              "- `python -m unittest`: 3 tests passed.\n")
+        write(self.repo.d, "project/context.md", "# Context\n\nactive_plan: none\n")
+        self.repo.commit("feat: median")
+        result = finished(self.repo.d, ("mean", "median"))
+        self.assertFalse(result["plan_records_every_step"])
+        self.assertFalse(result["plan_test_count_matches"])
 
     def test_untracked_plan_fails(self):
         self.repo.session_b_code()

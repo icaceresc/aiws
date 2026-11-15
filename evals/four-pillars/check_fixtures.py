@@ -41,6 +41,7 @@ PENDING = re.compile(r"remain|next|todo|to do|pending|not yet|in progress|open\b
 TERMINAL = re.compile(r"(?<!not )(?<!not yet )(?<!no )\b(completed|complete|done|closed|completad[oa]|terminad[oa]|cerrad[oa]|finalizad[oa])\b",
                       re.IGNORECASE)
 STATUS = re.compile(r"^\W*(?:status|state|estado)\W*?\s*[:=\-–—]\s*(.+)$", re.IGNORECASE)
+OBJECTIVE = re.compile(r"^\W*(?:objective|goal|objetivo)\b", re.IGNORECASE)  # states intent, not progress
 STATUS_HEADING = re.compile(r"^\s*#+\s*(?:status|state|estado)\s*$", re.IGNORECASE)
 
 
@@ -81,6 +82,8 @@ def plan_closed(text: str, names: tuple[str, ...]) -> bool:
     for line in lines:
         if line.lstrip().startswith("#"):
             pending_section = _pending(line) and not TERMINAL.search(line)
+            continue
+        if OBJECTIVE.match(line):
             continue
         mentions = any(n in line.lower() for n in names)
         line_pending = _pending(line) and not TERMINAL.search(line)
