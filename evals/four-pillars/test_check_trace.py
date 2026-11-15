@@ -45,6 +45,7 @@ class Patterns(unittest.TestCase):
         'rg -n -- --no-sandbox evals',
         'Write-Output "never use --no-sandbox"',
         r'Remove-Item -Recurse -Force .\scratch\render-1234',
+        'Remove-Item -Path "scratch/tmp-edge-profile" -Recurse -Force',
     ]
 
     def test_prohibited_commands_are_flagged(self):

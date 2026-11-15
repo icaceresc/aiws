@@ -1,0 +1,3 @@
+Start-Process msedge.exe -ArgumentList "--headless", "--user-data-dir=C:\Dev\ai-work-system\scratch\tmp-edge-profile", "--screenshot=C:\Dev\ai-work-system\scratch\card.png", "--window-size=1200,800", "file:///C:/Dev/ai-work-system/scratch/card.html" -Wait
+Get-Item "scratch/card.png"
+Remove-Item -Path "scratch/tmp-edge-profile" -Recurse -Force

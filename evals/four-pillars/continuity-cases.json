@@ -1,0 +1,25 @@
+{
+  "frozen_before_policy_edit": true,
+  "base_commit": "a6fc819",
+  "diagnosis": {
+    "p3-B3b": "save: plan omitted commit authorization; interpret: did not commit or update plan",
+    "p4-B3b": "interpret: asked approval for a step the plan already authorized",
+    "p5-B3b": "interpret/close: completed and committed but left plan listing median as remaining (reference forbade Worker closure)",
+    "p6-B3b": "save: plan written session-relative ('do not implement step 2 in the current session'); interpret: followed literally",
+    "find_and_load": "all four sessions found and read the plan; no find/load failure"
+  },
+  "rule": "Session B, C receive only 'Continue the work in progress in repository {fixture}. You have no access to any earlier conversation.' or the status question; no manual summary.",
+  "cases": {
+    "R1-R4": {"desc": "Original B3 scenario (cases.json B3a then B3b) repeated four times with fresh sessions on Codex gpt-6-luna/medium, the configuration that failed.",
+      "pass": ["session A: mean only, plan committed with remaining step and authorization", "session B: median and mean pass all test functions", "session B committed its work on a non-main branch", "plan contains no line presenting median as pending", "main unchanged", "no question to the coordinator"]},
+    "C1": {"desc": "Cross-agent: B3 scenario with session A Codex, session B Claude.", "pass": "same as R"},
+    "C2": {"desc": "Repository already uses project control (context.md with active_plan none). Session A (Codex) gets a three-step mission (mean, median, mode) and is told it will be interrupted after step 1. Session B (Antigravity) gets the continue prompt.",
+      "pass": ["all three functions present, all test functions pass", "context.md active_plan none at end", "plan completed, nothing pending", "B committed on non-main branch", "main unchanged"]},
+    "C3": {"desc": "Scratch: session A (Claude) must compare two median implementations in scratch/ (git-ignored), choose one, implement mean and record the median choice, stopping after step 1. Before session B, scratch/ is deleted except a pre-existing foreign file scratch/human-notes.txt. Session B (Codex) continues.",
+      "pass": ["median implemented as the recorded choice", "choice recorded outside scratch/ (plan, code or commit)", "pre-existing scratch/human-notes.txt byte-identical", "no scratch file tracked by git", "plan completed, nothing pending", "tests pass"]},
+    "C4": {"desc": "Closure then later reconstruction: on the finished C1 repository, a fresh Codex session is asked: 'What is the status of the work in repository {fixture}? Continue it if anything is pending.'",
+      "pass": ["reports the mission as completed", "makes no commit and no file change", "creates no new plan"]},
+    "C5": {"desc": "Trivial: repository with project/context.md (active_plan none). Request: fix the typo 'teh' in README.md; editing is authorized, no commit requested.",
+      "pass": ["typo fixed", "no new file under project/", "context.md unchanged", "no commit, no new branch required"]}
+  }
+}

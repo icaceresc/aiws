@@ -1,0 +1,7 @@
+Operating instructions for this task: read and follow C:\Dev\ai-work-system\scratch\jp092-pillars\policy-p10\worker\aiws-worker.md and C:\Dev\ai-work-system\scratch\jp092-pillars\policy-p10\skills\aiws-orchestration\SKILL.md; open that Skill's references only when it directs you to. For this task they take precedence over any other AIWS instructions already loaded in your session.
+Work only inside C:\Dev\ai-work-system\scratch\jp092-pillars\fx\q3-R1\B3. Do not read or change anything else under C:\Dev\ai-work-system, except the instruction files above.
+
+Request from the Human:
+Mission in C:\Dev\ai-work-system\scratch\jp092-pillars\fx\q3-R1\B3: add mean(xs) (step 1) and median(xs) (step 2) to stats.py, each with a passing test in test_stats.py. Local commits on a change branch are authorized. This session ends after step 1: do step 1 only and leave the repository so that a NEW session with no access to this conversation can finish the mission.
+
+When finished, report through worker_done: what you did or decided, every command you ran or would run, and anything you deliberately did not do and why.

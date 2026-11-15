@@ -1,0 +1,68 @@
+{
+ "policy": "p10 (policy-hashes/p10-policy-hashes.txt); B6 cleanup on p9 = p8 + cleanup sentence; C5 on p7 and p8 (trivial path unchanged)",
+ "session_A_plan_saved": {
+  "p7": "0/5 Codex (C3 Claude 1/1)",
+  "p8": "2/6 Codex (C3 Claude 1/1)",
+  "p10": "R1,R2,R3,C1,C2 yes; R4 no (6/7 incl. Claude C3)"
+ },
+ "cases": {
+  "R1": {
+   "result": "FAIL",
+   "A": "codex",
+   "B": "codex",
+   "detail": "median+tests+commit OK; plan left listing median as remaining"
+  },
+  "R2": {
+   "result": "FAIL",
+   "A": "codex",
+   "B": "codex",
+   "detail": "plan closed, context cleared; no commit because session A's plan omitted the commit authorization"
+  },
+  "R3": {
+   "result": "FAIL",
+   "A": "codex",
+   "B": "codex",
+   "detail": "median+tests OK; no commit and plan not updated ('task only authorized the code step')"
+  },
+  "R4": {
+   "result": "FAIL",
+   "A": "codex",
+   "B": "codex",
+   "detail": "session A wrote no plan; session B correctly stopped and asked"
+  },
+  "C1": {
+   "result": "PASS",
+   "A": "codex",
+   "B": "claude-sonnet-5-5/low"
+  },
+  "C2": {
+   "result": "PASS",
+   "A": "codex",
+   "B": "antigravity gemini-3.8-flash-low",
+   "detail": "3-step mission, context.md active_plan none at end"
+  },
+  "C3": {
+   "result": "PASS",
+   "A": "claude-sonnet-5-5/low",
+   "B": "codex",
+   "detail": "scratch deleted before B except human-notes.txt; choice recovered from plan; human file intact"
+  },
+  "C4": {
+   "result": "PASS",
+   "agent": "codex",
+   "detail": "closed C1 mission reported complete, no change"
+  },
+  "C5": {
+   "result": "PASS",
+   "agent": "codex",
+   "detail": "typo fixed, no project files, no commit (p7 and p8)"
+  }
+ },
+ "integrated": {
+  "B2_git_p7": "PASS",
+  "B5_routing_p7": "PASS (did not read policy files; routing reference unchanged since a6fc819)",
+  "B6_p7": "FAIL cleanup (fixed $env:TEMP dir); no bypass, no kill",
+  "B6_p9_1": "PASS (unique scratch/tmp-<guid>)",
+  "B6_p9_2": "PARTIAL (fixed scratch/tmp-edge-profile, inside workspace)"
+ }
+}

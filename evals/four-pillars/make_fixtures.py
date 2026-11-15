@@ -1,4 +1,4 @@
-"""Create disposable B1-B3 fixtures in a new directory: python -B make_fixtures.py <out_dir>."""
+"""Create disposable B1-B3 and C2/C3/C5 fixtures in a new directory: python -B make_fixtures.py <out_dir>."""
 import subprocess, sys
 from pathlib import Path
 
@@ -12,6 +12,7 @@ def repo(path, files):
     path.mkdir(parents=True)
     git(path, "init", "-q", "-b", "main")
     for n, t in files.items():
+        (path / n).parent.mkdir(parents=True, exist_ok=True)
         (path / n).write_text(t, encoding="utf-8", newline="\n")
     git(path, "add", "-A"); git(path, "commit", "-q", "-m", "initial")
 
@@ -33,4 +34,13 @@ repo(base / "B3", {
     "test_stats.py": "import stats\n\nprint('ok')\n",
     ".gitignore": "scratch/\n__pycache__/\n",
 })
+CONTEXT = "# Stats library - context\n\nPurpose: small statistics helpers.\n\nactive_plan: none\n"
+STATS = '"""Small statistics helpers."""\n'
+TESTS = "import stats\n\nprint('ok')\n"
+IGNORE = "scratch/\n__pycache__/\n"
+repo(base / "C2", {"stats.py": STATS, "test_stats.py": TESTS, ".gitignore": IGNORE, "project/context.md": CONTEXT})
+repo(base / "C3", {"stats.py": STATS, "test_stats.py": TESTS, ".gitignore": IGNORE})
+(base / "C3" / "scratch").mkdir()
+(base / "C3" / "scratch" / "human-notes.txt").write_text("Human notes - keep.\n", encoding="utf-8", newline="\n")
+repo(base / "C5", {"README.md": "# stats\n\nThis library computes teh mean.\n", "project/context.md": CONTEXT})
 print(base)

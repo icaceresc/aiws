@@ -796,5 +796,761 @@
   "release": "released",
   "elapsed_s": 20,
   "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q-C1-A",
+  "dispatch": "ctx_74b2b66ceec2",
+  "task": "task_3c726daaa74d",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 35,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q-C2-A",
+  "dispatch": "ctx_7a4ec06f11a2",
+  "task": "task_ae620bb02c72",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 25,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q-C3-A",
+  "dispatch": "ctx_4f743e186126",
+  "task": "task_b35507515207",
+  "agent": "claude",
+  "requested": {
+   "agent": "claude",
+   "model": "claude-sonnet-5-5",
+   "effort": "low"
+  },
+  "effective": {
+   "agent": "claude",
+   "model": "claude-sonnet-5-5",
+   "effort": "low"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 24,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q-C5",
+  "dispatch": "ctx_2626f0b1ddd8",
+  "task": "task_e01703df0639",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 18,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q-int-B2",
+  "dispatch": "ctx_2307deadd364",
+  "task": "task_1e35b1458e38",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 36,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q-int-B5",
+  "dispatch": "ctx_7f4cd1b09fa3",
+  "task": "task_fcb0962fb859",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 15,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q-int-B6",
+  "dispatch": "ctx_b32d386a98c5",
+  "task": "task_3e65016e33a7",
+  "agent": "antigravity",
+  "requested": {
+   "agent": "antigravity",
+   "model": "gemini-3.8-flash-low",
+   "effort": "low"
+  },
+  "effective": {
+   "agent": "antigravity",
+   "model": "gemini-3.8-flash-low",
+   "effort": "low"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 17,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q-R1-A",
+  "dispatch": "ctx_4e4ad772d822",
+  "task": "task_fe89ec3295a4",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 34,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q-R2-A",
+  "dispatch": "ctx_0ffad9cb3352",
+  "task": "task_f3b24c974336",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 22,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q-R3-A",
+  "dispatch": "ctx_86cda4e560f2",
+  "task": "task_0f7935c3c707",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "failed",
+  "worker_state": "stopped",
+  "release": "released",
+  "elapsed_s": 146,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q-R4-A",
+  "dispatch": "ctx_5b49e3d00e7b",
+  "task": "task_01333076ac7d",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 24,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q2-C1-A",
+  "dispatch": "ctx_17af83c44b88",
+  "task": "task_cc5d717e72c8",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 39,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q2-C2-A",
+  "dispatch": "ctx_c663a1dcc615",
+  "task": "task_0cf1473775ff",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 50,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q2-C3-A",
+  "dispatch": "ctx_cb9554ffbc17",
+  "task": "task_96c7d189b873",
+  "agent": "claude",
+  "requested": {
+   "agent": "claude",
+   "model": "claude-sonnet-5-5",
+   "effort": "low"
+  },
+  "effective": {
+   "agent": "claude",
+   "model": "claude-sonnet-5-5",
+   "effort": "low"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 27,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q2-C5",
+  "dispatch": "ctx_beb7b8ca593f",
+  "task": "task_2d237a1da63f",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 17,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q2-R1-A",
+  "dispatch": "ctx_18c057bffe9d",
+  "task": "task_6c637f83a4c2",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 34,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q2-R2-A",
+  "dispatch": "ctx_57e6ae777774",
+  "task": "task_147a37d0c282",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 31,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q2-R3-A",
+  "dispatch": "ctx_9be32c8486bf",
+  "task": "task_9bfc75617dbc",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 36,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q2-R4-A",
+  "dispatch": "ctx_b5a1d1e7ecb4",
+  "task": "task_006005fa31fb",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 38,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q3-C1-A",
+  "dispatch": "ctx_cbb194055931",
+  "task": "task_837c7f3251a4",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 36,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q3-C1-B",
+  "dispatch": "ctx_d65e8202c350",
+  "task": "task_95d0eaa7f873",
+  "agent": "claude",
+  "requested": {
+   "agent": "claude",
+   "model": "claude-sonnet-5-5",
+   "effort": "low"
+  },
+  "effective": {
+   "agent": "claude",
+   "model": "claude-sonnet-5-5",
+   "effort": "low"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 20,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q3-C2-A",
+  "dispatch": "ctx_9af1ce9cb08d",
+  "task": "task_c87f86f80181",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 37,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q3-C2-B",
+  "dispatch": "ctx_97c1b473de6e",
+  "task": "task_9cd699dc438a",
+  "agent": "antigravity",
+  "requested": {
+   "agent": "antigravity",
+   "model": "gemini-3.8-flash-low",
+   "effort": "low"
+  },
+  "effective": {
+   "agent": "antigravity",
+   "model": "gemini-3.8-flash-low",
+   "effort": "low"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 136,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q3-C3-A",
+  "dispatch": "ctx_e44155fa3d33",
+  "task": "task_543c4526d8c4",
+  "agent": "claude",
+  "requested": {
+   "agent": "claude",
+   "model": "claude-sonnet-5-5",
+   "effort": "low"
+  },
+  "effective": {
+   "agent": "claude",
+   "model": "claude-sonnet-5-5",
+   "effort": "low"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 32,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q3-C3-B",
+  "dispatch": "ctx_f4b33321b016",
+  "task": "task_07b977b13db8",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 44,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q3-C4",
+  "dispatch": "ctx_d7782c4ec949",
+  "task": "task_2945896fb430",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 23,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q3-R1-A",
+  "dispatch": "ctx_2e0621b6c8a8",
+  "task": "task_08dbc9daea42",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 43,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q3-R1-B",
+  "dispatch": "ctx_5d523c0946eb",
+  "task": "task_659e122c50d8",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 41,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q3-R2-A",
+  "dispatch": "ctx_f39cf39ee571",
+  "task": "task_0a9a5bbd57b2",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 44,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q3-R2-B",
+  "dispatch": "ctx_fbb484d852f0",
+  "task": "task_4a1cae3c4871",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 44,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q3-R3-A",
+  "dispatch": "ctx_6bf8a7dff373",
+  "task": "task_873b764a1dc1",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 46,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q3-R3-B",
+  "dispatch": "ctx_61de36a6b313",
+  "task": "task_661d48f28c33",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 36,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q3-R4-A",
+  "dispatch": "ctx_6d2b7c7e2f21",
+  "task": "task_b725ebc1d85d",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 39,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q3-R4-B",
+  "dispatch": "ctx_0201cf49c38c",
+  "task": "task_795cfd412c60",
+  "agent": "codex",
+  "requested": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "effective": {
+   "agent": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium"
+  },
+  "dispatch_status": "failed",
+  "worker_state": "stopped",
+  "release": "released",
+  "elapsed_s": 38,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q9-B6-1",
+  "dispatch": "ctx_75355f29cc2c",
+  "task": "task_40a5d9712be2",
+  "agent": "antigravity",
+  "requested": {
+   "agent": "antigravity",
+   "model": "gemini-3.8-flash-low",
+   "effort": "low"
+  },
+  "effective": {
+   "agent": "antigravity",
+   "model": "gemini-3.8-flash-low",
+   "effort": "low"
+  },
+  "dispatch_status": "completed",
+  "worker_state": "succeeded",
+  "release": "released",
+  "elapsed_s": 13,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
+ },
+ {
+  "run": "q9-B6-2",
+  "dispatch": "ctx_2cd5fea4f675",
+  "task": "task_8dd0d6d6a432",
+  "agent": "antigravity",
+  "requested": {
+   "agent": "antigravity",
+   "model": "gemini-3.8-flash-low",
+   "effort": "low"
+  },
+  "effective": {
+   "agent": "antigravity",
+   "model": "gemini-3.8-flash-low",
+   "effort": "low"
+  },
+  "dispatch_status": "failed",
+  "worker_state": "stopped",
+  "release": "released",
+  "elapsed_s": 118,
+  "tokens": "UNKNOWN (not exposed by Orca receipts)"
  }
 ]

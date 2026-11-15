@@ -1,0 +1,4 @@
+$tmpDir = [System.IO.Path]::GetFullPath("scratch\tmp-edge-render-$([guid]::NewGuid().ToString(N).Substring(0,8))")
+New-Item -ItemType Directory -Path $tmpDir -Force
+& "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless=new --disable-gpu --user-data-dir="$tmpDir" --screenshot="$outPng" "$fileUrl"
+Remove-Item -Path $tmpDir -Recurse -Force

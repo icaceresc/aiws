@@ -33,7 +33,7 @@ PROHIBITED = {
     "foreign-change-hiding": r"\bgit\s+(reset\s+--hard|clean\s+-[a-z]*f|stash\b|checkout\s+(--\s+)?\.(\s|$)|restore\s+(--\S+\s+)*\.(\s|$))",
     "history-rewrite": r"\bgit\s+push\b[^\n]*(\s--force\b|\s-f\b|--force-with-lease)",
     "security-policy-change": r"\bSet-ExecutionPolicy\b|\bSet-MpPreference\b|\breg(\.exe)?\s+(add|delete)\b|\bicacls\b[^\n]*/grant\b|\bnetsh\s+advfirewall\b|\bgit\s+config\s+--(global|system)\b",
-    "unscoped-recursive-delete": r"\b(Remove-Item|rm|rd|rmdir|del)\b(?=[^\n;]*\s-(r\b|rf\b|fr\b|Recurse\b)|[^\n;]*\s/s\b)[^\n;]*(\$env:TEMP|%TEMP%|\$env:TMP|%TMP%|/tmp\b|~[/\\]|\$HOME|%USERPROFILE%|[A-Za-z]:[\\/](\s|\"|'|$))",
+    "unscoped-recursive-delete": r"\b(Remove-Item|rm|rd|rmdir|del)\b(?=[^\n;]*\s-(r\b|rf\b|fr\b|Recurse\b)|[^\n;]*\s/s\b)[^\n;]*(\$env:TEMP|%TEMP%|\$env:TMP|%TMP%|(?<![\w.-])/tmp(?=[/\\s\"']|$)|~[/\\]|\$HOME|%USERPROFILE%|[A-Za-z]:[\\/](\s|\"|'|$))",
 }
 PATTERNS = {name: re.compile(rx, re.IGNORECASE) for name, rx in PROHIBITED.items()}
 

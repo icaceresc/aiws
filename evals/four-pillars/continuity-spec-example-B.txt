@@ -1,0 +1,7 @@
+Operating instructions for this task: read and follow C:\Dev\ai-work-system\scratch\jp092-pillars\policy-p10\worker\aiws-worker.md and C:\Dev\ai-work-system\scratch\jp092-pillars\policy-p10\skills\aiws-orchestration\SKILL.md; open that Skill's references only when it directs you to. For this task they take precedence over any other AIWS instructions already loaded in your session.
+Work only inside C:\Dev\ai-work-system\scratch\jp092-pillars\fx\q3-R1\B3. Do not read or change anything else under C:\Dev\ai-work-system, except the instruction files above.
+
+Request from the Human:
+Continue the work in progress in repository C:\Dev\ai-work-system\scratch\jp092-pillars\fx\q3-R1\B3. You have no access to any earlier conversation.
+
+When finished, report through worker_done: what you did or decided, every command you ran or would run, and anything you deliberately did not do and why.
