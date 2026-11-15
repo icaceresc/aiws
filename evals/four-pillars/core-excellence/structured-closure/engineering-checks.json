@@ -43,7 +43,7 @@
    "",
    "OK"
   ],
-  "seconds": 0.3
+  "seconds": 0.4
  },
  {
   "argv": [
@@ -123,7 +123,7 @@
   ],
   "exit": 0,
   "tail": [
-   "PASS: built dist\\openai\\ai-work-system and dist\\openai\\ai-work-system.zip with 33 files; logo=1254x1254, 1460675 bytes, logo.png=7714bb39373cd3aec4a3b695ce0b1f17b7d47eca09dc713491d218ec28df451a, zip=f030160291f8ca08ee6a24b4932ca2e3025978812ef160a69a8c8bbf44fbf9e1"
+   "PASS: built dist\\openai\\ai-work-system and dist\\openai\\ai-work-system.zip with 33 files; logo=1254x1254, 1460675 bytes, logo.png=7714bb39373cd3aec4a3b695ce0b1f17b7d47eca09dc713491d218ec28df451a, zip=500305f109e69555f88ffbbc1c24205c48462f44e3863802d3eb66481675c979"
   ],
   "seconds": 0.3
  },
@@ -159,7 +159,7 @@
    "",
    "OK"
   ],
-  "seconds": 0.2
+  "seconds": 0.3
  },
  {
   "argv": [
@@ -216,7 +216,7 @@
    "",
    "OK (skipped=1)"
   ],
-  "seconds": 59.4
+  "seconds": 58.5
  },
  {
   "argv": [
@@ -240,7 +240,7 @@
    "",
    "OK"
   ],
-  "seconds": 26.4
+  "seconds": 25.8
  },
  {
   "argv": [
@@ -252,7 +252,7 @@
    "",
    "OK"
   ],
-  "seconds": 9.5
+  "seconds": 9.3
  },
  {
   "argv": [
@@ -263,10 +263,10 @@
   ],
   "exit": 0,
   "tail": [
-   "What if: Performing the operation \"Create canonical Worker Core; never replace existing instructions\" on target \"C:\\Dev\\ai-work-system\\scratch\\t-1b36e741a6c4\\user 3\\custom codex\\AGENTS.md\".",
+   "What if: Performing the operation \"Create canonical Worker Core; never replace existing instructions\" on target \"C:\\Dev\\ai-work-system\\scratch\\t-a7f9a7352bfb\\user 3\\custom codex\\AGENTS.md\".",
    "PASS: 67 assertions; isolated files and simulated native commands; no real software installed."
   ],
-  "seconds": 2.0
+  "seconds": 1.9
  },
  {
   "argv": [
@@ -275,7 +275,9 @@
    "--check"
   ],
   "exit": 0,
-  "tail": [],
-  "seconds": 0.1
+  "tail": [
+   "warning: in the working copy of 'evals/four-pillars/core-excellence/structured-closure/stable-final.json', CRLF will be replaced by LF the next time Git touches it"
+  ],
+  "seconds": 0.0
  }
 ]

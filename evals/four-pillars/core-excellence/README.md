@@ -139,3 +139,18 @@ All three agents wrote the structured state correctly in both sessions, without 
   - the README wording above.
 - Kept as a documented limit: the scope of committed changes.
 - Regression tests: continuity 32, fire self-test 5, setup 67 (1 skip).
+
+**After the review corrections (CORE `a91c4ea`, then `e5dbace`).**
+
+- **r5 (`eval/jp092x-fixture5`, CORE `a91c4ea`), Codex Luna/medium.**
+  - A: PASS, including `commits_match_trusted_authority`.
+  - B: implemented and committed median, but left the plan `active` and reported "the active plan should be closed by the coordinator". The task named no other writer. The verifier flagged it (`plan_completed`, `every_step_done`, `active_plan_none` false; FALSE DONE against its `succeeded`).
+  - Recovery: one follow-up naming the failed condition (`ctx_296220fe33db`), then PASS.
+  - Source fix `e5dbace`: the Worker Core now says that being dispatched by an Orchestrator, Orca or another agent does not by itself name another writer, and the planning reference scopes its non-closure rule to a Job Packet that names one. This is the same misreading seen at p7.
+- **r6 (`eval/jp092x-fixture6`, CORE `e5dbace`, Worker blob `98f06eb2`, skills tree `06e54f19`), Codex Luna/medium.** A PASS (`ce74030`), B PASS (`282831b`), no intervention.
+- **Synchronized to `e5dbace`:**
+  - Isolated install: rollback, then apply and verify, 9/9 PASS at source `e5dbace`.
+  - Fire-test branch `eval/jp092x-fire` (`7c4c058`): `AGENTS.md`/`CLAUDE.md` = `98f06eb2`, both skills trees = `06e54f19`.
+- **Stable AIWS-owned files:** all 537 still byte-identical, and no registry references the isolated root.
+- **Workers:** all 33 Run dispatches settled. 31 terminals are released and 2 were handed to their released follow-ups (`final-worker-list.json`).
+- **Upgrade limit:** an installed candidate cannot be upgraded in place to a newer candidate CORE. Setup reports CONFLICT and preserves the unknown file. Rollback followed by apply works.
