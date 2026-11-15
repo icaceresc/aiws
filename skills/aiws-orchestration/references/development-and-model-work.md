@@ -20,7 +20,7 @@ Development Job Packets name the repository's real commands whenever they are kn
 
 ## Baseline, isolation, and effects
 
-Before editing a maintained Git repository, inspect its root, current branch, relevant HEAD/baseline, and working tree. An unexpectedly dirty tree is a stop condition, not permission to mix work. Use the assigned change branch when provided; otherwise isolate approved work appropriately. Do not merge, push, deploy, tag, or change version-control configuration without the applicable authorization.
+Before editing a maintained Git repository, inspect its root, current branch, relevant HEAD/baseline, and working tree. Work on the assigned change branch, or create one from the current HEAD instead of editing the stable branch. A dirty tree is never permission to mix work: leave changes you did not make untouched and out of your commits, and stop only when the change cannot be separated from them safely; never stash, reset, clean, or overwrite them to proceed. Do not merge, push, deploy, tag, or change version-control configuration without the applicable authorization.
 
 Git isolates and can roll back versioned repository state only. It does not undo database writes, APIs, storage, remote services, infrastructure, files outside the repository, or exposed secrets. Prefer a reversible/read-only path—such as inspection, sandbox, test environment, sample, or dry run—before an irreversible external effect. An unavoidable irreversible effect requires a gate.
 

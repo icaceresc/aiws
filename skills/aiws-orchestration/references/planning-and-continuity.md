@@ -4,7 +4,7 @@
 
 Use ephemeral planning for self-contained work that can finish with result and verification, leaves no material durable dependency, and does not need surviving state. Its mini-plan ends with the task; a durable decision it produces belongs in its actual owner, not automatically in a project plan.
 
-Use persistent project control only when multiple sessions, material gates or decisions, phase dependencies, coordinated control files, verifiable resumption, or reconstruction cost make continuity valuable. Do not create it preventively. A task can be promoted when that need becomes real.
+Use persistent project control only when multiple sessions, material gates or decisions, phase dependencies, coordinated control files, verifiable resumption, or reconstruction cost make continuity valuable. A known session boundary before DONE is such a need: before that session ends, record the remaining steps in the plan so a fresh session can resume from the repository alone. Do not create it preventively. A task can be promoted when that need becomes real.
 
 The governing sequence is Planning → Execution → Verification → Finalization. At any point, advance only the one next applicable task.
 
