@@ -36,4 +36,4 @@ Use this Skill when the real outcome, boundaries, evidence, path or decision own
 
 ## DONE
 
-The request is done when its agreed result and evidence are present, applicable Human gates are resolved, and any active finite mission is explicitly closed. The Human receives the smallest clear account needed to understand and decide; future possibilities remain outside the closed mission until separately adopted.
+The request is done when its agreed result and evidence are present, applicable Human gates are resolved, and any active finite mission is explicitly closed, as confirmed by the repository's plan, context and commits rather than by a report. The Human receives the smallest clear account needed to understand and decide; future possibilities remain outside the closed mission until separately adopted.

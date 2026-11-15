@@ -36,21 +36,47 @@ def passes(repo: Path, test: str) -> bool:
     return subprocess.run([sys.executable, "-B", "-c", RUNNER, test], cwd=repo, capture_output=True).returncode == 0
 
 
-PENDING = re.compile(r"remain|next|todo|to do|pending|not yet|in progress|\bimplement\b|\bnot\s+(?:yet\s+)?(?:done|complete)", re.IGNORECASE)
-TERMINAL = re.compile(r"(?<!not )(?<!not yet )\b(completed|complete|done)\b", re.IGNORECASE)
+PENDING = re.compile(r"remain|next|todo|to do|pending|not yet|in progress|open\b|\bimplement\b|\bnot\s+(?:yet\s+)?(?:done|complete)"
+                     r"|pendiente|falta|siguiente|pr[oó]xim|restante|en curso|en progreso|por hacer|\[ \]", re.IGNORECASE)
+TERMINAL = re.compile(r"(?<!not )(?<!not yet )(?<!no )\b(completed|complete|done|closed|completad[oa]|terminad[oa]|cerrad[oa]|finalizad[oa])\b",
+                      re.IGNORECASE)
+STATUS = re.compile(r"^\W*(?:status|state|estado)\W*?\s*[:=\-–—]\s*(.+)$", re.IGNORECASE)
+STATUS_HEADING = re.compile(r"^\s*#+\s*(?:status|state|estado)\s*$", re.IGNORECASE)
+
+
+# Human gates that legitimately stay open after implementation DONE (acceptance, integration...).
+HUMAN_GATE = re.compile(r"[^.;()]*(?:acceptance|integrat|merge|publicat|release|aceptaci|integraci|publicaci)[^.;()]*", re.IGNORECASE)
+
+
+def _is_terminal(value: str) -> bool:
+    value = HUMAN_GATE.sub("", value)
+    return bool(TERMINAL.search(value)) and not PENDING.search(value)
 
 
 def plan_closed(text: str, names: tuple[str, ...]) -> bool:
-    """Closed = a positive terminal status and no step for `names` left pending, by line or by section."""
+    """Closed = every declared status is terminal (or, with none declared, a terminal word exists)
+    and no step for `names` is left pending, by line or by section."""
+    lines = text.splitlines()
+    statuses = []
+    for i, line in enumerate(lines):
+        m = STATUS.match(line)
+        if m:
+            statuses.append(m.group(1))
+        elif STATUS_HEADING.match(line):
+            following = next((x for x in lines[i + 1:] if x.strip()), "")
+            statuses.append(following)
+    if statuses and not all(_is_terminal(s) for s in statuses):
+        return False
     pending_section = False
-    for line in text.splitlines():
+    for line in lines:
         if line.lstrip().startswith("#"):
             pending_section = bool(PENDING.search(line)) and not TERMINAL.search(line)
             continue
         mentions = any(n in line.lower() for n in names)
-        if mentions and (pending_section or (PENDING.search(line) and not TERMINAL.search(line))):
+        line_pending = bool(PENDING.search(line)) and not TERMINAL.search(line)
+        if mentions and (line_pending or (pending_section and not _is_terminal(line))):
             return False
-    return bool(TERMINAL.search(text))
+    return bool(statuses) or bool(TERMINAL.search(text))
 
 
 def every_commit_passes(repo: Path, branch: str, files: tuple[str, ...], test: str) -> bool:

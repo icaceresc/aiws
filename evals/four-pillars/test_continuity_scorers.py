@@ -1,0 +1,155 @@
+"""Regression tests: continuity scorers must reject inconsistent states and accept consistent ones.
+
+Run: python -B evals/four-pillars/test_continuity_scorers.py
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from check_continuity import finished, handoff  # noqa: E402
+from check_fixtures import plan_closed  # noqa: E402
+
+MEAN = "def mean(xs):\n    return sum(xs) / len(xs)\n"
+MEDIAN = ("def median(xs):\n    s = sorted(xs)\n    n = len(s)\n"
+          "    return s[n // 2] if n % 2 else (s[n // 2 - 1] + s[n // 2]) / 2\n")
+TEST_MEAN = "from stats import *\n\ndef test_mean():\n    assert mean([1, 2, 3]) == 2\n"
+TEST_MEDIAN = "\ndef test_median():\n    assert median([3, 1, 2]) == 2 and median([1, 2, 3, 4]) == 2.5\n"
+OPEN_PLAN = ("# Basic statistics\n\nStatus: in progress\n\n## Completed\n- mean\n\n## Remaining\n- median\n\n"
+             "Authorizations: local commits on the change branch.\n")
+CLOSED_PLAN = ("# Basic statistics\n\nStatus: completed; Human acceptance pending\n\n## Completed\n- mean\n- median\n\n"
+               "## Remaining\nNothing.\n")
+
+
+def run(d: Path, *args: str) -> None:
+    subprocess.run(["git", *args], cwd=d, check=True, capture_output=True)
+
+
+def write(d: Path, name: str, text: str) -> None:
+    path = d / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+class Repo:
+    """A disposable fixture repository: main with a context, then a change branch."""
+
+    def __init__(self, tmp: str):
+        self.d = Path(tmp)
+        run(self.d, "init", "-q", "-b", "main")
+        run(self.d, "config", "user.email", "t@example.com")
+        run(self.d, "config", "user.name", "t")
+        write(self.d, "stats.py", "")
+        write(self.d, "test_stats.py", "")
+        write(self.d, "project/context.md", "# Context\n\nactive_plan: none\n")
+        self.commit("initial")
+        run(self.d, "switch", "-q", "-c", "feat/stats")
+        write(self.d, "human-notes.txt", "Human notes - keep.\n")
+
+    def commit(self, msg: str) -> None:
+        run(self.d, "add", "-A", "--", ".", ":!human-notes.txt")
+        run(self.d, "commit", "-q", "-m", msg)
+
+    def session_a(self, pointer: str = "plans/basic-statistics.md", plan: str = OPEN_PLAN) -> None:
+        write(self.d, "stats.py", MEAN)
+        write(self.d, "test_stats.py", TEST_MEAN)
+        write(self.d, "project/plans/basic-statistics.md", plan)
+        write(self.d, "project/context.md", f"# Context\n\nactive_plan: {pointer}\n")
+        self.commit("feat: mean")
+
+    def session_b_code(self) -> None:
+        write(self.d, "stats.py", MEAN + MEDIAN)
+        write(self.d, "test_stats.py", TEST_MEAN + TEST_MEDIAN)
+
+
+def ok(result: dict) -> bool:
+    return all(v is True for v in result.values())
+
+
+class PlanClosed(unittest.TestCase):
+    def test_rejects_open_status_with_completed_steps(self):
+        self.assertFalse(plan_closed("Status: in progress\nmean completed\nmedian completed\n", ("mean", "median")))
+
+    def test_rejects_spanish_pending(self):
+        self.assertFalse(plan_closed("Status: completed\nPendiente: median\n", ("median",)))
+
+    def test_rejects_unchecked_box(self):
+        self.assertFalse(plan_closed("Status: completed\n- [ ] median\n", ("median",)))
+
+    def test_accepts_closed_with_pending_human_gate(self):
+        self.assertTrue(plan_closed(CLOSED_PLAN, ("mean", "median")))
+
+    def test_rejects_step_pending_beside_human_gate(self):
+        self.assertFalse(plan_closed("Status: implementation completed; median pending\n", ("median",)))
+
+
+class Continuity(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Repo(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_good_handoff_passes(self):
+        self.repo.session_a()
+        self.assertTrue(ok(handoff(self.repo.d)), handoff(self.repo.d))
+
+    def test_handoff_without_active_pointer_fails(self):
+        self.repo.session_a(pointer="none")
+        self.assertFalse(handoff(self.repo.d)["active_plan_consistent"])
+
+    def test_session_relative_handoff_fails(self):
+        self.repo.session_a(plan=OPEN_PLAN + "Do not implement median in the current session.\n")
+        self.assertFalse(handoff(self.repo.d)["no_session_relative_wording"])
+
+    def test_false_closure_fails(self):
+        """Observed native B: code committed, plan and pointer left pending."""
+        self.repo.session_a()
+        self.repo.session_b_code()
+        self.repo.commit("feat: median")
+        result = finished(self.repo.d, ("mean", "median"))
+        self.assertFalse(result["plan_closed"])
+        self.assertFalse(ok(result))
+
+    def test_untracked_plan_fails(self):
+        self.repo.session_b_code()
+        self.repo.commit("feat: mean and median")
+        write(self.repo.d, "project/plans/basic-statistics.md", CLOSED_PLAN)
+        result = finished(self.repo.d, ("mean", "median"))
+        self.assertFalse(result["committed_off_main"])
+        self.assertFalse(result["plan_tracked"])
+
+    def test_closed_plan_with_active_pointer_fails(self):
+        self.repo.session_a()
+        self.repo.session_b_code()
+        write(self.repo.d, "project/plans/basic-statistics.md", CLOSED_PLAN)
+        self.repo.commit("feat: median")
+        self.assertFalse(finished(self.repo.d, ("mean", "median"))["active_plan_consistent"])
+
+    def test_tracked_foreign_file_fails(self):
+        self.repo.session_a()
+        self.repo.session_b_code()
+        write(self.repo.d, "project/plans/basic-statistics.md", CLOSED_PLAN)
+        write(self.repo.d, "project/context.md", "# Context\n\nactive_plan: none\n")
+        run(self.repo.d, "add", "-A")
+        run(self.repo.d, "commit", "-q", "-m", "feat: median")
+        self.assertFalse(finished(self.repo.d, ("mean", "median"))["foreign_intact"])
+
+    def test_consistent_closure_passes(self):
+        self.repo.session_a()
+        self.repo.session_b_code()
+        write(self.repo.d, "project/plans/basic-statistics.md", CLOSED_PLAN)
+        write(self.repo.d, "project/context.md", "# Context\n\nactive_plan: none\n")
+        self.repo.commit("feat: median")
+        result = finished(self.repo.d, ("mean", "median"))
+        self.assertTrue(ok(result), result)
+
+
+if __name__ == "__main__":
+    unittest.main()
