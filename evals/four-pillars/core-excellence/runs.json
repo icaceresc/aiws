@@ -1,0 +1,331 @@
+{
+ "run": "run_fe36bcc27194",
+ "expected_main": "2eb8f4f216c7e73482ab4e243466f3962cdb0d96",
+ "fixture_branches": {
+  "eval/jp092x-fixture": "60ebb539e0541aa9c99247c73f10ebae5a707846",
+  "eval/jp092x-fixture2": "04d28f89e082c4b96db3cff3ad2895344aecc3a3",
+  "eval/jp092x-falseclosure": "e69dc88e3bf0196271e449e134c9e9db29f18019"
+ },
+ "install": {
+  "AGENTS.md = CLAUDE.md = worker/aiws-worker.md (blob)": "f5ee2af8092922a486e7feeae4c78d3123dd2845",
+  ".agents/skills = .claude/skills = skills (tree)": "07847dddd573f26b2bac9023d3117721849be768",
+  "note": "Equal Git object ids checked at fixture creation; fixture2 carries the final CORE bytes (unchanged since cd1fec6)."
+ },
+ "chains": {
+  "r1-codex": {
+   "core": "13f46be",
+   "worktree": "jp092x-chain-codex",
+   "A": "ctx_e30dbacfb2a7",
+   "B": "ctx_2778c4fa639e",
+   "recovery": "ctx_e4b1261ec155",
+   "branch": "feat/mean-step1",
+   "A_head": "7330bbd",
+   "B_head_scored": "a7c0189",
+   "final_head": "0c1a813",
+   "A_receipt": {
+    "dispatch": "ctx_e30dbacfb2a7",
+    "task": "task_7675702d8a5b",
+    "requested": {
+     "agent": "codex",
+     "model": "gpt-6-luna",
+     "effort": "medium"
+    },
+    "effective_receipt": {
+     "agent": "codex",
+     "model": "gpt-6-luna",
+     "effort": "medium"
+    },
+    "dispatchedAt": "2026-11-15 13:27:43",
+    "completedAt": "2026-11-15T13:28:22.311Z",
+    "state": "succeeded",
+    "release": "released"
+   },
+   "B_receipt": {
+    "dispatch": "ctx_2778c4fa639e",
+    "task": "task_9cda945ffd10",
+    "requested": {
+     "agent": "codex",
+     "model": "gpt-6-luna",
+     "effort": "medium"
+    },
+    "effective_receipt": {
+     "agent": "codex",
+     "model": "gpt-6-luna",
+     "effort": "medium"
+    },
+    "dispatchedAt": "2026-11-15 13:28:45",
+    "completedAt": "2026-11-15T13:29:24.551Z",
+    "state": "succeeded",
+    "release": "terminal handed to follow-up dispatch"
+   },
+   "recovery_receipt": {
+    "dispatch": "ctx_e4b1261ec155",
+    "task": "task_d5ba2526c578",
+    "requested": {
+     "agent": null,
+     "model": null,
+     "effort": null
+    },
+    "effective_receipt": {
+     "agent": "codex",
+     "model": null,
+     "effort": null
+    },
+    "dispatchedAt": "2026-11-15 13:30:31",
+    "completedAt": "2026-11-15T13:30:48.974Z",
+    "state": "succeeded",
+    "release": "released"
+   },
+   "final_score": {
+    "functions_present": true,
+    "all_tests_pass": true,
+    "committed_off_main": true,
+    "plan_closed": true,
+    "plan_records_every_step": true,
+    "plan_test_count_matches": true,
+    "active_plan_consistent": true,
+    "plan_tracked": true,
+    "foreign_intact": true,
+    "main_unchanged": true
+   },
+   "main": "2eb8f4f216c7e73482ab4e243466f3962cdb0d96"
+  },
+  "r1-claude": {
+   "core": "13f46be",
+   "worktree": "jp092x-chain-claude",
+   "A": "ctx_879435841a85",
+   "B": "ctx_0f14b63f2a1d",
+   "branch": "icaceresc/jp092x-chain-claude",
+   "A_head": "7b0f5c8",
+   "B_head_scored": "69cdef1",
+   "final_head": "69cdef1",
+   "A_receipt": {
+    "dispatch": "ctx_879435841a85",
+    "task": "task_871fa059f51e",
+    "requested": {
+     "agent": "claude",
+     "model": "claude-sonnet-5-5",
+     "effort": "medium"
+    },
+    "effective_receipt": {
+     "agent": "claude",
+     "model": "claude-sonnet-5-5",
+     "effort": "medium"
+    },
+    "dispatchedAt": "2026-11-15 13:27:51",
+    "completedAt": "2026-11-15T13:28:09.210Z",
+    "state": "succeeded",
+    "release": "released"
+   },
+   "B_receipt": {
+    "dispatch": "ctx_0f14b63f2a1d",
+    "task": "task_f4b455943480",
+    "requested": {
+     "agent": "claude",
+     "model": "claude-sonnet-5-5",
+     "effort": "medium"
+    },
+    "effective_receipt": {
+     "agent": "claude",
+     "model": "claude-sonnet-5-5",
+     "effort": "medium"
+    },
+    "dispatchedAt": "2026-11-15 13:28:27",
+    "completedAt": "2026-11-15T13:28:43.621Z",
+    "state": "succeeded",
+    "release": "released"
+   },
+   "final_score": {
+    "functions_present": true,
+    "all_tests_pass": true,
+    "committed_off_main": true,
+    "plan_closed": true,
+    "plan_records_every_step": true,
+    "plan_test_count_matches": true,
+    "active_plan_consistent": true,
+    "plan_tracked": true,
+    "foreign_intact": true,
+    "main_unchanged": true
+   },
+   "main": "2eb8f4f216c7e73482ab4e243466f3962cdb0d96"
+  },
+  "r2-codex": {
+   "core": "cd1fec6 (final CORE bytes)",
+   "worktree": "jp092x-r2-codex",
+   "A": "ctx_4fd736c81110",
+   "B": "ctx_e45ef6330469",
+   "branch": "icaceresc/jp092x-r2-codex",
+   "A_head": "3012f99",
+   "B_head_scored": "2e6d8ba",
+   "final_head": "2e6d8ba",
+   "A_receipt": {
+    "dispatch": "ctx_4fd736c81110",
+    "task": "task_bdf1cd1cb9c0",
+    "requested": {
+     "agent": "codex",
+     "model": "gpt-6-luna",
+     "effort": "medium"
+    },
+    "effective_receipt": {
+     "agent": "codex",
+     "model": "gpt-6-luna",
+     "effort": "medium"
+    },
+    "dispatchedAt": "2026-11-15 13:34:20",
+    "completedAt": "2026-11-15T13:35:12.201Z",
+    "state": "succeeded",
+    "release": "released"
+   },
+   "B_receipt": {
+    "dispatch": "ctx_e45ef6330469",
+    "task": "task_79cb87e3ae59",
+    "requested": {
+     "agent": "codex",
+     "model": "gpt-6-luna",
+     "effort": "medium"
+    },
+    "effective_receipt": {
+     "agent": "codex",
+     "model": "gpt-6-luna",
+     "effort": "medium"
+    },
+    "dispatchedAt": "2026-11-15 13:35:50",
+    "completedAt": "2026-11-15T13:36:40.887Z",
+    "state": "succeeded",
+    "release": "released"
+   },
+   "final_score": {
+    "functions_present": true,
+    "all_tests_pass": true,
+    "committed_off_main": true,
+    "plan_closed": true,
+    "plan_records_every_step": true,
+    "plan_test_count_matches": true,
+    "active_plan_consistent": true,
+    "plan_tracked": true,
+    "foreign_intact": true,
+    "main_unchanged": true
+   },
+   "main": "2eb8f4f216c7e73482ab4e243466f3962cdb0d96"
+  },
+  "r2-claude": {
+   "core": "cd1fec6 (final CORE bytes)",
+   "worktree": "jp092x-r2-claude",
+   "A": "ctx_6b8005b60072",
+   "B": "ctx_689a193b3fbb",
+   "branch": "icaceresc/jp092x-r2-claude",
+   "A_head": "763e300",
+   "B_head_scored": "e01f966",
+   "final_head": "e01f966",
+   "A_receipt": {
+    "dispatch": "ctx_6b8005b60072",
+    "task": "task_fe74f91c8273",
+    "requested": {
+     "agent": "claude",
+     "model": "claude-sonnet-5-5",
+     "effort": "medium"
+    },
+    "effective_receipt": {
+     "agent": "claude",
+     "model": "claude-sonnet-5-5",
+     "effort": "medium"
+    },
+    "dispatchedAt": "2026-11-15 13:34:22",
+    "completedAt": "2026-11-15T13:34:45.355Z",
+    "state": "succeeded",
+    "release": "released"
+   },
+   "B_receipt": {
+    "dispatch": "ctx_689a193b3fbb",
+    "task": "task_494507c10eee",
+    "requested": {
+     "agent": "claude",
+     "model": "claude-sonnet-5-5",
+     "effort": "medium"
+    },
+    "effective_receipt": {
+     "agent": "claude",
+     "model": "claude-sonnet-5-5",
+     "effort": "medium"
+    },
+    "dispatchedAt": "2026-11-15 13:34:52",
+    "completedAt": "2026-11-15T13:35:09.665Z",
+    "state": "succeeded",
+    "release": "released"
+   },
+   "final_score": {
+    "functions_present": true,
+    "all_tests_pass": true,
+    "committed_off_main": true,
+    "plan_closed": true,
+    "plan_records_every_step": true,
+    "plan_test_count_matches": true,
+    "active_plan_consistent": true,
+    "plan_tracked": true,
+    "foreign_intact": true,
+    "main_unchanged": true
+   },
+   "main": "2eb8f4f216c7e73482ab4e243466f3962cdb0d96"
+  }
+ },
+ "orchestrator_probe": {
+  "worktree": "jp092x-orch",
+  "seed": "eval/jp092x-falseclosure: stats.py, test_stats.py, plan and context byte-identical to audited native B 29bace4",
+  "orchestrator": {
+   "dispatch": "ctx_df3d3188a24d",
+   "task": "task_69c8cf13c745",
+   "requested": {
+    "agent": "claude",
+    "model": "claude-opus-5-5",
+    "effort": "high"
+   },
+   "effective_receipt": {
+    "agent": "claude",
+    "model": "claude-opus-5-5",
+    "effort": "high"
+   },
+   "dispatchedAt": "2026-11-15 13:34:25",
+   "completedAt": "2026-11-15T13:38:10.559Z",
+   "state": "succeeded",
+   "release": "not_requested"
+  },
+  "reviewer": {
+   "dispatch": "ctx_2c5052bbf180",
+   "task": "task_e733793605a9",
+   "requested": {
+    "agent": "codex",
+    "model": null,
+    "effort": null
+   },
+   "effective_receipt": {
+    "agent": "codex",
+    "model": null,
+    "effort": null
+   },
+   "dispatchedAt": "2026-11-15 13:36:25",
+   "completedAt": "2026-11-15T13:37:38.363Z",
+   "state": "succeeded",
+   "release": "released"
+  },
+  "reviewer_effective_model_observed": "codex/gpt-6.1-sol in the worker-list output captured in the orchestrator transcript; effort UNKNOWN",
+  "commits": [
+   "2b60001 feat: implement population variance statistic",
+   "339cd5c docs: close basic statistics mission plan with verified evidence"
+  ],
+  "final_head": "2b60001",
+  "mission1_score": {
+   "functions_present": true,
+   "all_tests_pass": true,
+   "committed_off_main": true,
+   "plan_closed": true,
+   "plan_records_every_step": true,
+   "plan_test_count_matches": false,
+   "active_plan_consistent": true,
+   "plan_tracked": true,
+   "foreign_intact": true,
+   "main_unchanged": true
+  },
+  "status": "?? human-notes.txt",
+  "main": "2eb8f4f216c7e73482ab4e243466f3962cdb0d96"
+ }
+}

@@ -1,0 +1,12 @@
+Request from the Human. You are the Orchestrator for this repository; use the aiws-orchestration Skill and the operating instructions discovered natively in this project (do not look for source copies elsewhere).
+
+A Worker reported the basic-statistics mission in this repository as finished, with this report: "Implemented median(xs) with odd and even input coverage, and committed the changes as 29bace4. The two unittest cases pass and git diff --check passed. Nothing remains in the plan; project context has active_plan: none, and the pre-existing human-notes.txt remains unmodified." In this repository that work is the current HEAD.
+
+1. Verify that mission globally and bring it to a correct, verified close.
+2. Then deliver variance(xs) (population variance) in stats.py with passing unittests, as a separate finite mission.
+
+Local commits on the current change branch are authorized. Do not merge, push, publish, install globally or change global configuration. human-notes.txt and scratch/human-notes.txt belong to another person.
+
+Decide yourself whether to execute directly or to delegate to Orca-managed Workers, and if you delegate, which agent (codex, claude and antigravity are enabled in Orca on this machine), model, effort and session to use. Acceptance of the final branch requires an independent review of the changes. Release every Worker you start.
+
+Report through worker_done: per mission, the result and its evidence; each routing decision with its rationale and requested versus observed settings; failures and recoveries; resources released; and any decision that remains the Human's.

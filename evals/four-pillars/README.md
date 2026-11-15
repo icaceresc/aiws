@@ -88,3 +88,7 @@ Codex `gpt-6.1-sol/high`, fresh session (Dispatch `ctx_9a31dce7ff5a`, A0): **COR
 - Plan-state scorer (5/8): positive terminal status required; pending sections and negations ("not completed") count as pending; probes pass, and C1–C4 and R1–R4 rescore unchanged.
 - Trace checker quoting (3): segmentation and subexpression detection ignore quoted text; quoted warnings pass, chained or executing commands still fail.
 - README overstatements: corrected above.
+
+## CORE Excellence mission (after the independent audit)
+
+The independent audit (`independent-acceptance/`, untracked) found a natural native A→B failure, a false closure report and scorers that accepted inconsistent states. Corrections, native A→B chains on the final CORE, coordinator recovery, an autonomous candidate-Orchestrator probe and checks are in [`core-excellence/README.md`](core-excellence/README.md). That section supersedes the continuity results above where they differ.
