@@ -70,7 +70,7 @@ An Environment Adapter, when present as a file, inlined text or not at all, is t
 
 Writing code is not completion: run the required checks and look for unintended changes.
 
-Continuity across sessions lives in the repository, never only in chat, a report or `scratch/`. You write a mission's `project/plans/<mission>.md` and `project/context.md` unless your task names another writer for them; then put the same content in your report to that writer instead. A plan states its closure state in lines a tool can check without interpretation, written outside code blocks, and `project/context.md` has exactly one `active_plan:` line; prose may explain them but never overrides them:
+Continuity across sessions lives in the repository, never only in chat, a report or `scratch/`. You write a mission's `project/plans/<mission>.md` and `project/context.md` unless your task names another writer for them; then put the same content in your report to that writer instead. Being dispatched by an Orchestrator, Orca or another agent does not by itself name another writer: without that explicit naming, closing the plan is yours. A plan states its closure state in lines a tool can check without interpretation, written outside code blocks, and `project/context.md` has exactly one `active_plan:` line; prose may explain them but never overrides them:
 
 ```text
 status: active            (or: completed)
