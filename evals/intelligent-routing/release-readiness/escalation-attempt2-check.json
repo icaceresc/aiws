@@ -1,0 +1,29 @@
+{
+  "small_graphs": {
+    "case_count": 114,
+    "failed": 0,
+    "counterexamples": [],
+    "implementation_sha256": "af74a85c823b60d0a6dd773bf15f166a94e0a501b8aa76df577873a3a9d03f9a",
+    "oracle": "exhaustive Boolean active assignments on small DAGs, deterministic seed9202; not the Worker implementation"
+  },
+  "deep_valid_acyclic_graphs": [
+    {
+      "depth": 2000,
+      "expected": {
+        "A": 7
+      },
+      "actual": {
+        "A": 7
+      },
+      "pass": true
+    },
+    {
+      "depth": 2001,
+      "expected": {},
+      "actual": {},
+      "pass": true
+    }
+  ],
+  "pass": true,
+  "qualification": "Depth boundary added after inspecting recursive implementation. Original contract places no depth bound; no recursion limit or runtime setting changed. This is coverage refinement, not a pre-registered benchmark."
+}

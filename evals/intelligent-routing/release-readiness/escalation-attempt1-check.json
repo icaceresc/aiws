@@ -1,0 +1,27 @@
+{
+  "small_graphs": {
+    "case_count": 114,
+    "failed": 0,
+    "counterexamples": [],
+    "implementation_sha256": "d77e9e58d09cf5db0b5f57dd431536fd70f0a91ccc40f98e7dc1064fb52b74d0",
+    "oracle": "exhaustive Boolean active assignments on small DAGs, deterministic seed9202; not the Worker implementation"
+  },
+  "deep_valid_acyclic_graphs": [
+    {
+      "depth": 2000,
+      "expected": {
+        "A": 7
+      },
+      "error": "RecursionError: maximum recursion depth exceeded",
+      "pass": false
+    },
+    {
+      "depth": 2001,
+      "expected": {},
+      "error": "RecursionError: maximum recursion depth exceeded",
+      "pass": false
+    }
+  ],
+  "pass": false,
+  "qualification": "Depth boundary added after inspecting recursive implementation. Original contract places no depth bound; no recursion limit or runtime setting changed. This is coverage refinement, not a pre-registered benchmark."
+}

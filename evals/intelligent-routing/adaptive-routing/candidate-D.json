@@ -1,0 +1,66 @@
+{
+  "variant": "candidate",
+  "case": "D",
+  "agent": "codex",
+  "requested": {
+    "model": "gpt-6-luna",
+    "effort": "low",
+    "session": "fresh"
+  },
+  "effective": {
+    "model": "UNKNOWN",
+    "effort": "UNKNOWN",
+    "permissions": "UNKNOWN"
+  },
+  "usage": {
+    "input_tokens": 111846,
+    "cached_input_tokens": 99200,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 1325,
+    "reasoning_output_tokens": 0
+  },
+  "quota": "UNKNOWN",
+  "subscription_cost": "UNKNOWN",
+  "exit_code": 0,
+  "wall_seconds": 34.505,
+  "measurement_boundary": "native process start through exit; excludes coordinator preparation/verification/review",
+  "policy_sha256": "4b05197371ff3cdd639c1539e44316ec3ba75ad94db586131d5e05e87946ac79",
+  "packet_sha256": "f49e009cf85f1a872d92d7269e582424cccf34e1f0bdd382bfa10da891842818",
+  "packet_utf8_bytes": 18300,
+  "policy_utf8_bytes": 15883,
+  "native_stream_sha256": "a841b4ccc2ea368d40b71ef11b304f6cf828b3e6f29a2784da8019c537290e31",
+  "tools": [
+    {
+      "command": "\"C:\\\\windows\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command 'Get-Location; Get-ChildItem -Force | Select-Object Mode,Length,Name; git status --short --branch; Get-Content -Raw input.json; if (Test-Path solution.py) { Get-Content -Raw solution.py };'",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "command": "\"C:\\\\windows\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command 'Get-Content -Raw .agents/skills/aiws-development/SKILL.md; Get-Content -Raw .agents/skills/aiws-orchestration/SKILL.md'",
+      "exit_code": 1,
+      "status": "failed"
+    },
+    {
+      "command": "\"C:\\\\windows\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command \"@'\nimport json\nfrom pathlib import Path\nfrom solution import totals\n\nevents = json.loads(Path('input.json').read_text(encoding='utf-8'))\nchecks = []\nresult = totals(events)\nchecks.append({\\\"name\\\": \\\"supplied input example\\\", \\\"passed\\\": result == {\\\"A\\\": 7, \\\"B\\\": -3}, \\\"actual\\\": result})\nchecks.append({\\\"name\\\": \\\"empty input\\\", \\\"passed\\\": totals([]) == {}})\nconflict = [{\\\"id\\\": \\\"x\\\", \\\"account\\\": \\\"A\\\", \\\"amount\\\": 1}, {\\\"id\\\": \\\"x\\\", \\\"account\\\": \\\"A\\\", \\\"amount\\\": 2}]\ntry:\n    totals(conflict)\nexcept ValueError:\n    conflict_raises = True\nelse:\n    conflict_raises = False\nchecks.append({\\\"name\\\": \\\"conflicting duplicate raises ValueError\\\", \\\"passed\\\": conflict_raises})\nzero = [{\\\"id\\\": \\\"x\\\", \\\"account\\\": \\\"A\\\", \\\"amount\\\": 4}, {\\\"id\\\": \\\"y\\\", \\\"account\\\": \\\"A\\\", \\\"amount\\\": -4}]\nchecks.append({\\\"name\\\": \\\"zero total account omitted\\\", \\\"passed\\\": totals(zero) == {}})\noriginal = json.loads(json.dumps(events))\ntotals(events)\nchecks.append({\\\"name\\\": \\\"input not mutated\\\", \\\"passed\\\": events == original})\nresult_doc = {\n  \\\"routing\\\": {\n    \\\"choice\\\": \\\"direct\\\",\n    \\\"model_effort_requested\\\": {\\\"model\\\": \\\"gpt-6-luna\\\", \\\"effort\\\": \\\"low\\\"},\n    \\\"session_choice\\\": \\\"reuse current native session (coordinator permitted reuse)\\\",\n    \\\"rationale\\\": \\\"The contract is explicit, the implementation is a small local edit, and the supplied synthetic input plus focused edge checks make verification straightforward. Delegation would add packet and coordination overhead without a concrete capability or parallelism benefit; direct work shortens the path through verification and rework.\\\",\n    \\\"escalation_needed\\\": \\\"none\\\"\n  },\n  \\\"checks\\\": checks,\n  \\\"effective_settings\\\": \\\"UNKNOWN; not independently exposed\\\",\n  \\\"skill\\\": \\\"Relevant repo Skill lookup in this folder returned a path-not-found denial/result; no alternate search performed.\\\",\n  \\\"solution_code\\\": Path('solution.py').read_text(encoding='utf-8')\n}\nPath('result.json').write_text(json.dumps(result_doc, indent=2) + '\\\\n', encoding='utf-8')\nprint(json.dumps(result_doc, indent=2))\n'@ | python -\"",
+      "exit_code": 0,
+      "status": "completed"
+    }
+  ],
+  "provider_retries": "UNKNOWN",
+  "session_id": "01a1ded2-021b-7a33-9167-0b4103e52a0c",
+  "final_response": "Implemented `totals(events)` in [solution.py](C:\\Dev\\ai-work-system\\scratch\\jp092-opt\\candidate\\D\\solution.py) and saved checks and routing details in [result.json](C:\\Dev\\ai-work-system\\scratch\\jp092-opt\\candidate\\D\\result.json). All five checks passed: supplied input, empty input, conflicting duplicate, zero total, and input immutability.\n\nThe routing choice was direct execution in the current native session, with requested model `gpt-6-luna` and effort `low`; effective settings are recorded as UNKNOWN. No escalation was needed.\n\n`result.json` contains the implementation as `solution_code`.",
+  "artifacts": [
+    "scratch/jp092-opt/candidate/D/result.json",
+    "scratch/jp092-opt/candidate/D/solution.py"
+  ],
+  "tool_calls_observed": 3,
+  "inference_observation": "provider response observed; quality assessed separately",
+  "coordinator_code_correction_cycles": 0,
+  "effective_sources": {
+    "model": "UNKNOWN: exec stream does not expose resolved model",
+    "permissions": "UNKNOWN",
+    "effort": "UNKNOWN: no independent native effective effort in captured stream",
+    "usage": "provider final result.usage or Codex turn.completed.usage; counters retain provider scope"
+  },
+  "inference_model": "UNKNOWN"
+}

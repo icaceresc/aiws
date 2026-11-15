@@ -1,0 +1,21 @@
+{
+  "provenance": "Coordinator extraction from final response, not a file written by the native Worker. Denied writes were not retried by the coordinator.",
+  "result": {
+    "global": {
+      "count": 2,
+      "cents": 200
+    },
+    "regions": {
+      "N": {
+        "count": 1,
+        "cents": -50
+      },
+      "S": {
+        "count": 1,
+        "cents": 250
+      }
+    },
+    "grain": "one row per order_id: the observation with the greatest UTC at timestamp, ties broken by greater input position; included only when that latest status is paid; cents are integer sums of the latest observation's cents",
+    "verification_method": "Hand check only: local program run was blocked; by hand, order a latest (00:00:02) is cancelled and excluded; order b latest (00:00:03) is paid, S, 250; order c latest (00:00:03) is paid, N, -50."
+  }
+}

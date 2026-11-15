@@ -1,0 +1,37 @@
+[
+  {
+    "order_id": "a",
+    "at": "2026-01-01T00:00:00Z",
+    "region": "N",
+    "status": "paid",
+    "cents": 120
+  },
+  {
+    "order_id": "b",
+    "at": "2026-01-01T00:00:01Z",
+    "region": "S",
+    "status": "paid",
+    "cents": 230
+  },
+  {
+    "order_id": "a",
+    "at": "2026-01-01T00:00:02Z",
+    "region": "N",
+    "status": "cancelled",
+    "cents": 120
+  },
+  {
+    "order_id": "b",
+    "at": "2026-01-01T00:00:03Z",
+    "region": "S",
+    "status": "paid",
+    "cents": 250
+  },
+  {
+    "order_id": "c",
+    "at": "2026-01-01T00:00:03Z",
+    "region": "N",
+    "status": "paid",
+    "cents": -50
+  }
+]

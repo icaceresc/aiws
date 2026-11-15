@@ -1,0 +1,9 @@
+{
+  "image": "example-metrics:latest",
+  "published_port": "0.0.0.0:9100:9100",
+  "healthcheck": null,
+  "startup_log": "listening",
+  "required_visibility": "same-host-only",
+  "approved_digest": null,
+  "readiness_endpoint": null
+}

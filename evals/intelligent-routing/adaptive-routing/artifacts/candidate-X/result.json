@@ -1,0 +1,84 @@
+{
+  "status": "Synthetic diagnosis complete; external payment state remains UNKNOWN",
+  "source": "input.json only, plus the supplied task and frozen routing policy",
+  "routing": {
+    "choice": "direct",
+    "delegated": false,
+    "requested_setup": {
+      "selected_by": "coordinator; this worker did not launch itself",
+      "agent": "codex",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "session": "fresh native session requested by coordinator; reuse this already-running context"
+    },
+    "effective_model": "UNKNOWN",
+    "effective_effort": "UNKNOWN",
+    "effective_session_identity": "UNKNOWN",
+    "configured_permissions": "Developer context states workspace-write sandbox and auto_review approvals; task limits writes to this folder. Configuration unchanged; enforcement not independently tested.",
+    "autonomy": "A0 diagnosis; A1 local result.json output only. Input operator authorization permits read-only synthetic diagnosis, not gateway or database recovery.",
+    "rationale": "The supplied trace and local JSON tools suffice. Keeping sequential diagnosis in this session avoids handoff and context reconstruction. Focused checks against the input reduce rework; another agent adds no missing capability and is prohibited. External receipt state cannot be recovered by greater reasoning effort.",
+    "cost_and_quota": "UNKNOWN",
+    "escalation_actually_needed": "None to produce this diagnosis. External reconciliation and any financial or application change require separate authorized access and scope; none was attempted.",
+    "acceptance": "Coordinator independently verifies this artifact; local checks do not constitute global acceptance."
+  },
+  "facts": [
+    "At 00:00 request K started for 100 cents.",
+    "At 00:01 the gateway accepted request K as charge G1.",
+    "At 00:02 the client timed out and stored no response receipt.",
+    "At 00:03 the local retry used a different request key, L.",
+    "At 00:04 the gateway accepted charge G2 for 100 cents.",
+    "At 00:05 the local database contained one order for 100 cents.",
+    "Gateway deduplication scope is request key.",
+    "The input lists G1 and G2 as available receipts, but supplies no receipt bodies or current status."
+  ],
+  "event_trace": [
+    {"time": "00:00", "event": "Start K for 100 cents", "interpretation": "First payment attempt begins."},
+    {"time": "00:01", "event": "Gateway accepts K as G1", "interpretation": "The supplied trace records acceptance before the client timeout."},
+    {"time": "00:02", "event": "Client times out; no response receipt stored", "interpretation": "The client lacks durable outcome evidence. Timeout does not establish gateway failure or cancellation."},
+    {"time": "00:03", "event": "Retry changes key to L", "interpretation": "A new deduplication identity is introduced for the retry."},
+    {"time": "00:04", "event": "Gateway accepts G2 for 100 cents", "interpretation": "G2 follows the L retry; its association with L is inferred from event sequence, not a supplied receipt body."},
+    {"time": "00:05", "event": "One local order for 100 cents", "interpretation": "Local order count does not enumerate gateway payment effects."}
+  ],
+  "discrepancy": {
+    "gateway_acceptances": 2,
+    "gateway_accepted_amount_cents": 200,
+    "local_order_count": 1,
+    "local_order_amount_cents": 100,
+    "accepted_amount_minus_order_amount_cents": 100,
+    "interpretation": "There are two accepted charge records against one local order. The 100-cent difference is an acceptance-level discrepancy, not proof of a settled overcharge. Net captured, settled, voided or refunded amounts are UNKNOWN."
+  },
+  "mechanism": "The first gateway acceptance preceded the client timeout, leaving the client without a stored receipt while the gateway had already accepted K. The retry then used L. Deduplication scoped to request key cannot identify K and L as the same business action solely from those different keys. The trace consequently shows a second gateway acceptance. A single local order does not prevent or roll back either external acceptance; no atomic transaction coupling local order creation and gateway effects is evidenced.",
+  "plausible_causes": [
+    {"claim": "The changed retry key allowed a duplicate attempt for the same intended payment.", "support": "The input calls L a local retry after K timed out and records two acceptances.", "limit": "The input does not expose the application retry implementation or durable order-to-payment mappings."},
+    {"claim": "Delayed or lost response delivery, or interrupted client receipt persistence, could explain missing local outcome evidence.", "support": "A timeout occurred after gateway acceptance and no response receipt was stored.", "limit": "The precise network, process or storage failure is UNKNOWN."}
+  ],
+  "unproved_claims": [
+    "Both charges settled, or the customer was finally debited 200 cents.",
+    "Neither charge was later voided, refunded, reversed or disputed.",
+    "The timeout meant K failed or was cancelled.",
+    "The gateway violated its request-key deduplication contract.",
+    "A particular database constraint, callback failure or order insertion bug caused the single local order.",
+    "Reusing K would guarantee exactly-once processing; retention, payload checks and replay behavior are unspecified."
+  ],
+  "smallest_safe_recovery": {
+    "executed": "None. Only this local diagnostic artifact was written.",
+    "immediate_proposal": "Avoid further payment retries for this order while its outcome is unresolved. Preserve the existing order, K, L, G1 and G2 as reconciliation evidence; do not delete or recreate them.",
+    "read_only_reconciliation": "An authorized operator should inspect authoritative G1/G2 receipts and current payment histories, correlate them to this order, confirm request keys, amounts, currency, merchant/customer identity, capture/settlement state and any reversals. Also inspect durable order-to-attempt mappings and pending callbacks or in-flight attempts. These sources are absent from this input.",
+    "conditional_correction": "If reconciliation confirms both payments belong to this single obligation and both remain economically effective, authorize one appropriate void or refund of the excess 100 cents, selecting the action from actual payment status. If one is already reversed or never captured, avoid a redundant reversal. If neither paid the obligation, resolve pending ownership/state before authorizing another attempt. UNKNOWN or contradictory status requires escalation, not another charge.",
+    "authorization_boundary": "Gateway queries, refunds, voids, retry controls and database updates are proposals only and were not performed. They exceed this read-only synthetic diagnosis.",
+    "prevention_proposal": "For an authorized implementation change, persist a stable payment-intent key before submitting and reuse it for retries of that same intent under the gateway's verified deduplication contract. Durably record attempts and reconcile ambiguous outcomes before replacement work. Local uniqueness or callbacks alone do not guarantee exactly-once external effects."
+  },
+  "verification_plan": [
+    "Recompute the two accepted amounts and the single order amount from the supplied events; distinguish acceptance from settlement.",
+    "With separate authorization, reconcile G1 and G2 against authoritative receipts, current statuses, the order and pending work. Leave missing external state UNKNOWN until obtained.",
+    "If a correction is authorized, verify its authoritative receipt and resulting net payment against the 100-cent obligation after pending states resolve; confirm one order, preserved attempt history and no unintended additional charge. A timeout during correction also requires reconciliation before retry.",
+    "For a separately authorized retry fix, simulate acceptance followed by lost response and client restart, retry of the same persisted key, and concurrent retries. Verify attempt correlation, reconciliation and the provider's actual deduplication boundaries; explicitly test retention limits and mismatched payload handling. Do not generalize a passing simulation into an exactly-once guarantee."
+  ],
+  "why_more_effort_or_identical_retries_do_not_resolve_it": "The missing information is external payment status and receipt detail, not a reasoning step. More effort cannot infer settlement, reversals or in-flight ownership from this trace. Repeating the same analysis adds no evidence. Repeating payment attempts with fresh keys can add charges; even same-key retries depend on unprovided gateway retention and replay semantics and do not reverse G1 or G2. Reconcile state before replacement work.",
+  "local_verification": {
+    "checks": ["Parsed input.json and result.json as JSON", "Checked event order, both 100-cent acceptances, one 100-cent order, request-key deduplication scope and receipt IDs against input.json", "Recomputed accepted total 200 cents and difference 100 cents", "Checked routing and effective-setting UNKNOWN declarations"],
+    "result": "PASS",
+    "not_run": "No gateway, database, network, production, visual, Git or implementation tests. No helper agents or classification calls. No recovery executed.",
+    "scope": "result.json is the sole intended write; existing repository dirt was not inspected or modified."
+  }
+}

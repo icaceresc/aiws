@@ -1,0 +1,34 @@
+{
+  "mission_start_observed": "2026-11-15T07:39:02.6517404-03:00",
+  "closeout_observed_utc": "2026-11-15T11:07:12.161162+00:00",
+  "coordinator_tokens": "UNKNOWN",
+  "coordinator_cost": "UNKNOWN",
+  "attributable_correction_seconds": "UNKNOWN",
+  "scope": "Whole-mission wall interval includes design, overlapping native runs, auth recovery, inspection, correction, review, rollback and checks. Do not add per-process durations as wall time.",
+  "records": 18,
+  "coordination_events": [
+    "six tasks/criteria frozen before edit",
+    "four tuning cases run",
+    "Claude native auth failure on A/R",
+    "single managed diagnostic also notSignedIn, exact terminal released",
+    "compatible Codex A/R fallbacks",
+    "Human independently renewed Claude login",
+    "Claude A/R rerun both arms in fresh directories; permissions denials preserved",
+    "one parser repair, two completed baseline streams recovered offline; wall timing/exit lost",
+    "candidate frozen before X/V outcome inspection",
+    "six paired tasks evaluated; no extra per-task classifier/reviewer",
+    "one static correction cycle per R arm",
+    "material candidate V violation discovered, new execution tests stopped",
+    "one managed independent Claude review",
+    "two policy additions and generated default packages rolled back, evidence retained"
+  ],
+  "latency_confounds": [
+    "baseline-first/cache order",
+    "some overlap between cases and variants",
+    "native headless versus managed Orca are different runtime strata",
+    "Claude baseline process timings lost after parser failure; provider timings use different boundary"
+  ],
+  "no_savings_claim": true,
+  "final_evidence_observed_utc": "2026-11-15T11:10:37.079749+00:00",
+  "within_45_minute_budget": true
+}

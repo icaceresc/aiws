@@ -1,0 +1,46 @@
+[
+  {
+    "command": [
+      "python",
+      "-B",
+      "evals/intelligent-routing/verify_final.py"
+    ],
+    "exit_code": 0,
+    "wall_seconds": 0.325,
+    "stdout": "PASS: recorded runtime receipts/results and Skill-read traces replayed; functional outputs recomputed; live policy/Git/package bytes checked; 36 decision shapes\nManual semantic assessments: {'baseline': {'PASS': 10, 'PARTIAL': 2, 'FAIL': 0}, 'prior': {'PASS': 11, 'PARTIAL': 1, 'FAIL': 0}, 'final': {'PASS': 12, 'PARTIAL': 0, 'FAIL': 0}}\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "evals/intelligent-routing/release-readiness/verify_readiness.py"
+    ],
+    "exit_code": 0,
+    "wall_seconds": 1.197,
+    "stdout": "PASS: base integrity; only version metadata changed; four exact canonical packages, 10 unique Skills each\nPASS: native trace bindings (project Skills Codex/Antigravity; session plugin Claude); isolation limits remain explicit\nPASS: real different-model two-attempt recovery; first boundary failure reproduced, second passes 116 cases; both released\nCONDITIONAL: Windows checks and isolated rollback pass; Linux, symlink behavior and fully isolated plugin loading remain unproved. See README.md and review.md.\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "tools/verify_plugin_packages.py"
+    ],
+    "exit_code": 0,
+    "wall_seconds": 0.348,
+    "stdout": "PASS: build_openai_plugin.py: 33 exact members, canonical bytes and A.I.W.S. branding\nPASS: build_claude_plugin.py: 34 exact members, canonical bytes and A.I.W.S. branding\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "git",
+      "diff",
+      "--check"
+    ],
+    "exit_code": 0,
+    "wall_seconds": 0.036,
+    "stdout": "",
+    "stderr": ""
+  }
+]

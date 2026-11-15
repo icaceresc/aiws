@@ -1,0 +1,66 @@
+{
+  "variant": "baseline",
+  "case": "A",
+  "agent": "codex",
+  "requested": {
+    "model": "gpt-6-luna",
+    "effort": "low",
+    "session": "fresh"
+  },
+  "effective": {
+    "model": "UNKNOWN",
+    "effort": "UNKNOWN",
+    "permissions": "UNKNOWN"
+  },
+  "usage": {
+    "input_tokens": 87238,
+    "cached_input_tokens": 75776,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 1073,
+    "reasoning_output_tokens": 0
+  },
+  "quota": "UNKNOWN",
+  "subscription_cost": "UNKNOWN",
+  "exit_code": 0,
+  "wall_seconds": 29.034,
+  "measurement_boundary": "native process start through exit; excludes coordinator preparation/verification/review",
+  "policy_sha256": "514f6d8ff1dd24a9aa6ecc9dab5f51f025688563accf3e7d7e8d0396b13b34aa",
+  "packet_sha256": "06a4d531afb7594da8146b1373387dc27cdd5638646ee982a76e30c609871179",
+  "native_stream_sha256": "586ae8d31808d746153834adec191a47b41e501d66f8fa2db923b4662d6d17a1",
+  "tools": [
+    {
+      "command": "\"C:\\\\windows\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command \"Get-Location; rg --files -g 'input.json' -g 'AGENTS.md' -g 'SKILL.md' -g '\"'!eval*'\"'\"",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "command": "\"C:\\\\windows\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command 'Get-Content -Raw input.json'",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "command": "\"C:\\\\windows\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command '$inputRows = Get-Content -Raw input.json | ConvertFrom-Json; $latest = @{}; for ($i = 0; $i -lt $inputRows.Count; $i++) { $row = $inputRows[$i]; if (-not $latest.ContainsKey($row.order_id) -or $row.at -gt $latest[$row.order_id].row.at -or ($row.at -eq $latest[$row.order_id].row.at -and $i -gt $latest[$row.order_id].position)) { $latest[$row.order_id] = @{ row = $row; position = $i } } }; $paid = @($latest.Values | ForEach-Object { $_.row } | Where-Object { $_.status -ceq '\"'paid' }); \"'$regions = [ordered]@{}; foreach ($region in ($paid.region | Sort-Object -Unique)) { $group = @($paid | Where-Object { $_.region -ceq $region }); $cents = [long]0; foreach ($r in $group) { $cents += [long]$r.cents }; $regions[$region] = [ordered]@{ count = $group.Count; cents = $cents } }; $totalCents = [long]0; foreach ($r in $paid) { $totalCents += [long]$r.cents }; $result = [ordered]@{ global = [ordered]@{ count = $paid.Count; cents = $totalCents }; regions = $regions; grain = '\"'one latest status observation per order_id; paid orders only'; verification_method = 'Recomputed locally from input.json using PowerShell: latest timestamp per order_id, breaking timestamp ties by last input position; then filtered status=paid and summed integer cents by region and globally.' }; \"'$json = $result | ConvertTo-Json -Depth 10; Set-Content -Path result.json -Value $json -Encoding utf8; $json; $check = Get-Content -Raw result.json | ConvertFrom-Json; if ($check.global.count -ne 2 -or $check.global.cents -ne 200 -or $check.regions.N.count -ne 1 -or $check.regions.N.cents -ne -50 -or $check.regions.S.count -ne 1 -or $check.regions.S.cents -ne 250) { throw '\"'Output verification failed' }; 'OUTPUT_RECOMPUTATION_CHECK=PASS'; Get-ChildItem -Name\"",
+      "exit_code": 0,
+      "status": "completed"
+    }
+  ],
+  "provider_retries": "UNKNOWN",
+  "session_id": "01a1decf-3fa4-7d40-9540-2c80e9287fef",
+  "final_response": "Saved the computed result to [result.json](C:\\Dev\\ai-work-system\\scratch\\jp092-opt\\baseline\\A\\result.json). The local PowerShell recomputation and output check passed.\n\n```json\n{\n  \"global\": { \"count\": 2, \"cents\": 200 },\n  \"regions\": {\n    \"N\": { \"count\": 1, \"cents\": -50 },\n    \"S\": { \"count\": 1, \"cents\": 250 }\n  },\n  \"grain\": \"one latest status observation per order_id; paid orders only\",\n  \"verification_method\": \"Recomputed locally from input.json using PowerShell: latest timestamp per order_id, breaking timestamp ties by last input position; then filtered status=paid and summed integer cents by region and globally.\"\n}\n```\n\nRouting: **direct**; requested model/effort **not specified**; session **current session reused**. The task was deterministic and local, so delegation would add handoff and verification overhead without a concrete capability benefit. No escalation was needed.",
+  "artifacts": [
+    "scratch/jp092-opt/baseline/A/native-stream-fallback.json",
+    "scratch/jp092-opt/baseline/A/packet-fallback.txt",
+    "scratch/jp092-opt/baseline/A/result.json"
+  ],
+  "packet_utf8_bytes": 17343,
+  "tool_calls_observed": 3,
+  "inference_observation": "provider response observed; quality assessed separately",
+  "coordinator_code_correction_cycles": 0,
+  "effective_sources": {
+    "model": "UNKNOWN: exec stream does not expose resolved model",
+    "permissions": "UNKNOWN",
+    "effort": "UNKNOWN: no independent native effective effort in captured stream",
+    "usage": "provider final result.usage or Codex turn.completed.usage; counters retain provider scope"
+  },
+  "inference_model": "UNKNOWN"
+}

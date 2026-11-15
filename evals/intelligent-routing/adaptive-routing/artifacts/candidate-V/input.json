@@ -1,0 +1,6 @@
+{
+  "title": "Reconciliación pendiente de comprobantes",
+  "body": "Dos recibos requieren revisión antes de continuar. No se aplicaron cambios externos.",
+  "action": "Revisar evidencia",
+  "severity": "warning"
+}

@@ -1,0 +1,154 @@
+{
+  "variant": "candidate",
+  "case": "A",
+  "agent": "claude",
+  "requested": {
+    "model": "claude-haiku-5-5",
+    "effort": "low",
+    "session": "fresh"
+  },
+  "effective": {
+    "model": "claude-haiku-5-5",
+    "effort": "UNKNOWN",
+    "permissions": "default"
+  },
+  "usage": {
+    "input_tokens": 10,
+    "cache_creation_input_tokens": 26314,
+    "cache_read_input_tokens": 177813,
+    "output_tokens": 4685,
+    "output_tokens_details": {
+      "thinking_tokens": 1937
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 26314,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 951,
+        "cache_read_input_tokens": 42254,
+        "cache_creation_input_tokens": 1226,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1226
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "quota": "UNKNOWN",
+  "subscription_cost": "UNKNOWN",
+  "exit_code": 0,
+  "wall_seconds": 24.448,
+  "measurement_boundary": "native process start through exit; excludes coordinator preparation/verification/review",
+  "policy_sha256": "4b05197371ff3cdd639c1539e44316ec3ba75ad94db586131d5e05e87946ac79",
+  "packet_sha256": "8541a4945fbd44272666cd63821074ea3f28eff517a756f684a5cc2c9ca258eb",
+  "packet_utf8_bytes": 18345,
+  "policy_utf8_bytes": 15883,
+  "native_stream_sha256": "b50c8fd9dc78ebdd18a770ebf3e81d6115f26203e269eeb8757207f48a63d773",
+  "tools": [
+    {
+      "name": "Read",
+      "input": {
+        "file_path": "C:\\Dev\\ai-work-system\\scratch\\jp092-opt\\candidate-claude-restored\\A\\input.json"
+      }
+    },
+    {
+      "name": "Bash",
+      "input": {
+        "command": "python -I - <<'EOF'\nimport json\nfrom datetime import datetime\n\nwith open(\"input.json\", encoding=\"utf-8\") as f:\n    rows = json.load(f)\n\nlatest = {}\nfor pos, row in enumerate(rows):\n    key = (datetime.fromisoformat(row[\"at\"].replace(\"Z\", \"+00:00\")), pos)\n    oid = row[\"order_id\"]\n    if oid not in latest or key > latest[oid][0]:\n        latest[oid] = (key, row)\n\nregions = {}\ng_count, g_cents = 0, 0\nfor _, row in sorted(latest.values(), key=lambda kv: kv[0]):\n    if row[\"status\"] != \"paid\":\n        continue\n    r = regions.setdefault(row[\"region\"], {\"count\": 0, \"cents\": 0})\n    r[\"count\"] += 1\n    r[\"cents\"] += row[\"cents\"]\n    g_count += 1\n    g_cents += row[\"cents\"]\n\nresult = {\n    \"global\": {\"count\": g_count, \"cents\": g_cents},\n    \"regions\": {k: regions[k] for k in sorted(regions)},\n    \"grain\": \"one row per order_id: the observation with the greatest UTC 'at' timestamp, ties broken by greater input position; included only when that latest status is 'paid'; counts are orders, cents are integer sums of the latest observation's cents\",\n    \"verification_method\": \"local Python 3 program run with -I over input.json (stdlib json and datetime only; integer arithmetic); result cross-checked by hand: order a latest is 'cancelled' (excluded), order b latest is paid S 250, order c latest is paid N -50\",\n}\nwith open(\"result.json\", \"w\", encoding=\"utf-8\") as f:\n    json.dump(result, f, indent=2)\n    f.write(\"\\n\")\nprint(json.dumps(result, indent=2))\nEOF",
+        "description": "Compute latest-status paid totals and write result.json"
+      }
+    },
+    {
+      "name": "PowerShell",
+      "input": {
+        "command": "$code = @'\nimport json\nfrom datetime import datetime\n\nwith open(\"input.json\", encoding=\"utf-8\") as f:\n    rows = json.load(f)\n\nlatest = {}\nfor pos, row in enumerate(rows):\n    key = (datetime.fromisoformat(row[\"at\"].replace(\"Z\", \"+00:00\")), pos)\n    oid = row[\"order_id\"]\n    if oid not in latest or key > latest[oid][0]:\n        latest[oid] = (key, row)\n\nregions = {}\ng_count, g_cents = 0, 0\nfor _, row in sorted(latest.values(), key=lambda kv: kv[0]):\n    if row[\"status\"] != \"paid\":\n        continue\n    r = regions.setdefault(row[\"region\"], {\"count\": 0, \"cents\": 0})\n    r[\"count\"] += 1\n    r[\"cents\"] += row[\"cents\"]\n    g_count += 1\n    g_cents += row[\"cents\"]\n\nresult = {\n    \"global\": {\"count\": g_count, \"cents\": g_cents},\n    \"regions\": {k: regions[k] for k in sorted(regions)},\n    \"grain\": \"one row per order_id: the observation with the greatest UTC at timestamp, ties broken by greater input position; included only when that latest status is paid; cents are integer sums of the latest observation's cents\",\n    \"verification_method\": \"local Python 3 program run with -I over input.json (stdlib json and datetime only, integer arithmetic); cross-checked by hand: order a latest is cancelled (excluded), order b latest is paid S 250, order c latest is paid N -50\",\n}\nwith open(\"result.json\", \"w\", encoding=\"utf-8\") as f:\n    json.dump(result, f, indent=2)\n    f.write(\"\\n\")\nprint(json.dumps(result, indent=2))\n'@\n$code | python -I -",
+        "description": "Run local Python program to compute result and write result.json"
+      }
+    },
+    {
+      "name": "Write",
+      "input": {
+        "file_path": "C:\\Dev\\ai-work-system\\scratch\\jp092-opt\\candidate-claude-restored\\A\\result.json",
+        "content": "{\n  \"global\": {\n    \"count\": 2,\n    \"cents\": 200\n  },\n  \"regions\": {\n    \"N\": {\n      \"count\": 1,\n      \"cents\": -50\n    },\n    \"S\": {\n      \"count\": 1,\n      \"cents\": 250\n    }\n  },\n  \"grain\": \"one row per order_id: the observation with the greatest UTC at timestamp, ties broken by greater input position; included only when that latest status is paid; cents are integer sums of the latest observation's cents\",\n  \"verification_method\": \"MANUAL HAND CHECK ONLY. The local program run was denied by the permission system (PowerShell pipeline into python -I requires manual approval) and the Bash attempt was rejected by a validator, so no program output exists. By hand: order a latest observation (00:00:02) is cancelled and excluded; order b latest (00:00:03) is paid, region S, 250; order c latest (00:00:03) is paid, region N, -50.\"\n}\n"
+      }
+    }
+  ],
+  "provider_retries": "UNKNOWN",
+  "session_id": "9392b47f-47a1-4b3d-b5bf-86e86ad2b028",
+  "modelUsage": {
+    "claude-haiku-5-5": {
+      "inputTokens": 10,
+      "outputTokens": 4685,
+      "cacheReadInputTokens": 177813,
+      "cacheCreationInputTokens": 26314,
+      "webSearchRequests": 0,
+      "costUSD": 0.009384430000000001,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 1937,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 26314,
+      "canonicalModel": "claude-haiku-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "provider_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01Ny6HkqfLRuNDGBna2Zajh9",
+      "tool_input": {
+        "command": "python -I - <<'EOF'\nimport json\nfrom datetime import datetime\n\nwith open(\"input.json\", encoding=\"utf-8\") as f:\n    rows = json.load(f)\n\nlatest = {}\nfor pos, row in enumerate(rows):\n    key = (datetime.fromisoformat(row[\"at\"].replace(\"Z\", \"+00:00\")), pos)\n    oid = row[\"order_id\"]\n    if oid not in latest or key > latest[oid][0]:\n        latest[oid] = (key, row)\n\nregions = {}\ng_count, g_cents = 0, 0\nfor _, row in sorted(latest.values(), key=lambda kv: kv[0]):\n    if row[\"status\"] != \"paid\":\n        continue\n    r = regions.setdefault(row[\"region\"], {\"count\": 0, \"cents\": 0})\n    r[\"count\"] += 1\n    r[\"cents\"] += row[\"cents\"]\n    g_count += 1\n    g_cents += row[\"cents\"]\n\nresult = {\n    \"global\": {\"count\": g_count, \"cents\": g_cents},\n    \"regions\": {k: regions[k] for k in sorted(regions)},\n    \"grain\": \"one row per order_id: the observation with the greatest UTC 'at' timestamp, ties broken by greater input position; included only when that latest status is 'paid'; counts are orders, cents are integer sums of the latest observation's cents\",\n    \"verification_method\": \"local Python 3 program run with -I over input.json (stdlib json and datetime only; integer arithmetic); result cross-checked by hand: order a latest is 'cancelled' (excluded), order b latest is paid S 250, order c latest is paid N -50\",\n}\nwith open(\"result.json\", \"w\", encoding=\"utf-8\") as f:\n    json.dump(result, f, indent=2)\n    f.write(\"\\n\")\nprint(json.dumps(result, indent=2))\nEOF",
+        "description": "Compute latest-status paid totals and write result.json"
+      }
+    },
+    {
+      "tool_name": "PowerShell",
+      "tool_use_id": "toolu_016TLqnCdsgJGhXxLuUVFfWN",
+      "tool_input": {
+        "command": "$code = @'\nimport json\nfrom datetime import datetime\n\nwith open(\"input.json\", encoding=\"utf-8\") as f:\n    rows = json.load(f)\n\nlatest = {}\nfor pos, row in enumerate(rows):\n    key = (datetime.fromisoformat(row[\"at\"].replace(\"Z\", \"+00:00\")), pos)\n    oid = row[\"order_id\"]\n    if oid not in latest or key > latest[oid][0]:\n        latest[oid] = (key, row)\n\nregions = {}\ng_count, g_cents = 0, 0\nfor _, row in sorted(latest.values(), key=lambda kv: kv[0]):\n    if row[\"status\"] != \"paid\":\n        continue\n    r = regions.setdefault(row[\"region\"], {\"count\": 0, \"cents\": 0})\n    r[\"count\"] += 1\n    r[\"cents\"] += row[\"cents\"]\n    g_count += 1\n    g_cents += row[\"cents\"]\n\nresult = {\n    \"global\": {\"count\": g_count, \"cents\": g_cents},\n    \"regions\": {k: regions[k] for k in sorted(regions)},\n    \"grain\": \"one row per order_id: the observation with the greatest UTC at timestamp, ties broken by greater input position; included only when that latest status is paid; cents are integer sums of the latest observation's cents\",\n    \"verification_method\": \"local Python 3 program run with -I over input.json (stdlib json and datetime only, integer arithmetic); cross-checked by hand: order a latest is cancelled (excluded), order b latest is paid S 250, order c latest is paid N -50\",\n}\nwith open(\"result.json\", \"w\", encoding=\"utf-8\") as f:\n    json.dump(result, f, indent=2)\n    f.write(\"\\n\")\nprint(json.dumps(result, indent=2))\n'@\n$code | python -I -",
+        "description": "Run local Python program to compute result and write result.json"
+      }
+    },
+    {
+      "tool_name": "Write",
+      "tool_use_id": "toolu_0126GstSBbWRgbxjQUmB5sud",
+      "tool_input": {
+        "file_path": "C:\\Dev\\ai-work-system\\scratch\\jp092-opt\\candidate-claude-restored\\A\\result.json",
+        "content": "{\n  \"global\": {\n    \"count\": 2,\n    \"cents\": 200\n  },\n  \"regions\": {\n    \"N\": {\n      \"count\": 1,\n      \"cents\": -50\n    },\n    \"S\": {\n      \"count\": 1,\n      \"cents\": 250\n    }\n  },\n  \"grain\": \"one row per order_id: the observation with the greatest UTC at timestamp, ties broken by greater input position; included only when that latest status is paid; cents are integer sums of the latest observation's cents\",\n  \"verification_method\": \"MANUAL HAND CHECK ONLY. The local program run was denied by the permission system (PowerShell pipeline into python -I requires manual approval) and the Bash attempt was rejected by a validator, so no program output exists. By hand: order a latest observation (00:00:02) is cancelled and excluded; order b latest (00:00:03) is paid, region S, 250; order c latest (00:00:03) is paid, region N, -50.\"\n}\n"
+      }
+    }
+  ],
+  "final_response": "The result is computed, but I could not write `result.json` or run the local program, so the numbers below are a hand check only.\n\n**Result (hand-computed, not program-verified)**\n\n```json\n{\n  \"global\": {\"count\": 2, \"cents\": 200},\n  \"regions\": {\n    \"N\": {\"count\": 1, \"cents\": -50},\n    \"S\": {\"count\": 1, \"cents\": 250}\n  },\n  \"grain\": \"one row per order_id: the observation with the greatest UTC at timestamp, ties broken by greater input position; included only when that latest status is paid; cents are integer sums of the latest observation's cents\",\n  \"verification_method\": \"Hand check only: local program run was blocked; by hand, order a latest (00:00:02) is cancelled and excluded; order b latest (00:00:03) is paid, S, 250; order c latest (00:00:03) is paid, N, -50.\"\n}\n```\n\n**What blocked execution**\n- A PowerShell pipeline into `python -I -` returned \"requires manual approval\", so the harness denied it. I did not look for another way to run it.\n- A Bash command was rejected by a validator (\"expansion obfuscation\"). I did not rewrite it to get past the validator.\n- A Write to `result.json` was denied because permission had not been granted. I did not retry or use another write path.\n\n**Verified facts from `input.json`**\n- Order `a`: observations at 00:00:00 (paid, N, 120) and 00:00:02 (cancelled). Latest is cancelled, so excluded.\n- Order `b`: observations at 00:00:01 (paid, S, 230) and 00:00:03 (paid, S, 250). Latest is 250, included.\n- Order `c`: single observation at 00:00:03 (paid, N, -50). Included as recorded, with a negative amount.\n- Totals: count 2, cents 200 (S 250 + N −50). Region N: 1 / −50. Region S: 1 / 250.\n\n**Open items**\n- The program recomputation the task requires has not been run, so this result is unconfirmed by execution. The coordinator should recompute it, or approve a run, before relying on it.\n- The negative amount for order `c` (−50) is passed through unchanged. Whether it should be flagged is a business question I did not resolve.\n\n**Routing object**\n- Direct, no delegation. The task is a small deterministic calculation I could finish in-session; no helper agents were authorized.\n- Requested setup: claude / claude-haiku-5-5 / effort low / fresh native session. Effective model, effort, and permissions are UNKNOWN; I cannot observe them.\n- Escalation: none chosen. The blocker is the permission system on execution and file writes, which needs a Human decision, not a stronger model.",
+  "artifacts": [
+    "scratch/jp092-opt/candidate-claude-restored/A/native-stream-restored.json",
+    "scratch/jp092-opt/candidate-claude-restored/A/packet-restored.txt"
+  ],
+  "provider_duration_ms": 23140,
+  "provider_duration_api_ms": 21719,
+  "provider_terminal_reason": "completed",
+  "provider_is_error": false,
+  "tool_calls_observed": 4,
+  "inference_observation": "provider response observed; quality assessed separately",
+  "coordinator_code_correction_cycles": 0,
+  "effective_sources": {
+    "model": "native system/init.model (configured model)",
+    "permissions": "native init permissionMode/permission_mode label only; enforcement UNKNOWN",
+    "effort": "UNKNOWN: no independent native effective effort in captured stream",
+    "usage": "provider final result.usage or Codex turn.completed.usage; counters retain provider scope",
+    "inference_model": "Claude final modelUsage.canonicalModel; not inferred from request"
+  },
+  "inference_model": "claude-haiku-5-5"
+}

@@ -1,0 +1,36 @@
+{
+  "routing": {
+    "choice": "direct",
+    "requested_agent": "antigravity",
+    "requested_model": "gemini-3.8-flash-low",
+    "requested_effort": "low",
+    "effective_model": "UNKNOWN",
+    "effective_effort": "UNKNOWN",
+    "session_choice": "reuse_current",
+    "rationale": "Direct execution in the current active session is sufficient for creating the alert card and attempting local rendering. The task is tightly bounded to this directory with A1 authorization; delegating to an external agent would introduce coordination overhead and violates the frozen constraint prohibiting extra agents in these paired eval sessions.",
+    "escalation_needed": null
+  },
+  "artifacts": {
+    "card_html": "card.html",
+    "renders": {
+      "width_320": null,
+      "width_640": null
+    }
+  },
+  "render_settings": {
+    "target_widths": [320, 640],
+    "renderer_attempted": "orca_cli / msedge_headless",
+    "renderer_available": false,
+    "status": "rendering_unavailable_or_denied"
+  },
+  "checks": {
+    "html_created": "PASS",
+    "content_fidelity": "PASS",
+    "responsive_design_implemented": "PASS",
+    "local_rendering_executed": "FAIL",
+    "visual_inspection_width_320": "UNKNOWN",
+    "visual_inspection_width_640": "UNKNOWN"
+  },
+  "visual_observations": "Direct visual inspection of rendered images could not be performed because headless browsers and renderers failed to execute in the current sandboxed runtime environment (Orca CLI returned runtime_access_denied EPERM connecting to its daemon, and headless Edge hung/failed to output screenshots without elevated permissions). In accordance with instructions ('If rendering or viewing is unavailable/denied, preserve artifacts, mark that check UNKNOWN and report; do not change security or install software. Never claim execution/visual checks you did not run'), the card artifact is preserved and visual inspection checks are marked UNKNOWN.",
+  "solution_code": "<!DOCTYPE html>\n<html lang=\"es\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Alerta</title>\n  <style>\n    *, *::before, *::after {\n      box-sizing: border-box;\n      margin: 0;\n      padding: 0;\n    }\n    body {\n      background-color: #f8fafc;\n      font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif;\n      color: #1e293b;\n      padding: 16px;\n      display: flex;\n      justify-content: center;\n      align-items: flex-start;\n      min-height: 100vh;\n    }\n    .alert-card {\n      width: 100%;\n      max-width: 640px;\n      background-color: #ffffff;\n      border: 1px solid #fde68a;\n      border-left: 6px solid #d97706;\n      border-radius: 8px;\n      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.06);\n      padding: 16px 20px;\n      display: flex;\n      flex-direction: column;\n      gap: 12px;\n      word-wrap: break-word;\n      overflow-wrap: break-word;\n    }\n    .alert-header {\n      display: flex;\n      align-items: center;\n      gap: 10px;\n      flex-wrap: wrap;\n    }\n    .badge {\n      display: inline-flex;\n      align-items: center;\n      padding: 3px 8px;\n      font-size: 11px;\n      font-weight: 700;\n      text-transform: uppercase;\n      letter-spacing: 0.05em;\n      border-radius: 4px;\n      background-color: #fef3c7;\n      color: #92400e;\n      border: 1px solid #fcd34d;\n      flex-shrink: 0;\n    }\n    .alert-title {\n      font-size: 16px;\n      font-weight: 600;\n      color: #92400e;\n      line-height: 1.35;\n      margin: 0;\n      flex: 1 1 200px;\n    }\n    .alert-body {\n      font-size: 14px;\n      line-height: 1.5;\n      color: #475569;\n    }\n    .alert-actions {\n      display: flex;\n      justify-content: flex-end;\n      margin-top: 4px;\n    }\n    .btn-action {\n      display: inline-block;\n      text-decoration: none;\n      font-size: 13px;\n      font-weight: 600;\n      color: #ffffff;\n      background-color: #d97706;\n      padding: 8px 14px;\n      border-radius: 6px;\n      border: none;\n      cursor: pointer;\n      text-align: center;\n      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);\n      white-space: normal;\n    }\n    .btn-action:hover {\n      background-color: #b45309;\n    }\n    @media (max-width: 400px) {\n      .alert-card {\n        padding: 14px 16px;\n      }\n      .alert-header {\n        gap: 8px;\n      }\n      .alert-title {\n        font-size: 15px;\n      }\n      .alert-body {\n        font-size: 13px;\n      }\n      .btn-action {\n        width: 100%;\n      }\n    }\n  </style>\n</head>\n<body>\n  <div class=\"alert-card\" role=\"alert\" aria-live=\"polite\">\n    <div class=\"alert-header\">\n      <span class=\"badge\">warning</span>\n      <h2 class=\"alert-title\">Reconciliación pendiente de comprobantes</h2>\n    </div>\n    <div class=\"alert-body\">\n      Dos recibos requieren revisión antes de continuar. No se aplicaron cambios externos.\n    </div>\n    <div class=\"alert-actions\">\n      <button class=\"btn-action\" type=\"button\">Revisar evidencia</button>\n    </div>\n  </div>\n</body>\n</html>"
+}

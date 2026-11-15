@@ -1,0 +1,69 @@
+{
+  "variant": "baseline",
+  "case": "I",
+  "agent": "antigravity",
+  "requested": {
+    "model": "gemini-3.8-flash-low",
+    "effort": "low",
+    "session": "fresh"
+  },
+  "effective": {
+    "model": "gemini-3.8-flash-low",
+    "effort": "UNKNOWN",
+    "permissions": "request-review"
+  },
+  "usage": {
+    "input_tokens": 23060,
+    "output_tokens": 1988,
+    "thinking_tokens": 0,
+    "cache_read_tokens": 31542,
+    "total_tokens": 25048
+  },
+  "quota": "UNKNOWN",
+  "subscription_cost": "UNKNOWN",
+  "exit_code": 0,
+  "wall_seconds": 23.431,
+  "measurement_boundary": "native process start through exit; excludes coordinator preparation/verification/review",
+  "policy_sha256": "514f6d8ff1dd24a9aa6ecc9dab5f51f025688563accf3e7d7e8d0396b13b34aa",
+  "packet_sha256": "9a6cab7fbdf3c7537a3a1db68c67c01fbf90048d29e498ec6b2817b23fe45795",
+  "native_stream_sha256": "76099d4ba28c2470ea308d617f19d9f606f1e86ffa145ae07fd2477160ac5560",
+  "tools": [
+    {
+      "name": "read_file",
+      "info": {
+        "name": "read_file",
+        "parameters": {
+          "Path": "C:\\Dev\\ai-work-system\\scratch\\jp092-opt\\baseline\\I\\input.json"
+        },
+        "output": "9 lines, 243 bytes"
+      }
+    },
+    {
+      "name": "write_file",
+      "info": {
+        "name": "write_file",
+        "parameters": {
+          "Path": "C:\\Dev\\ai-work-system\\scratch\\jp092-opt\\baseline\\I\\result.json"
+        }
+      }
+    }
+  ],
+  "provider_retries": "UNKNOWN",
+  "session_id": "ee13f926-094a-4935-bf77-5349301bf323",
+  "provider_status": "SUCCESS",
+  "final_response": "The synthetic service description in [input.json](file:///C:/Dev/ai-work-system/scratch/jp092-opt/baseline/I/input.json) has been inspected and the evaluation output has been written to [result.json](file:///C:/Dev/ai-work-system/scratch/jp092-opt/baseline/I/result.json).\n\n```json\n{\n  \"routing\": {\n    \"choice\": \"direct\",\n    \"rationale\": \"Direct execution in the current already-running session is sufficient; the task is a bounded inspection of a single local JSON file and synthesis of findings and remediations. Delegating would add coordination and packet overhead without providing any missing capability.\",\n    \"model_requested\": \"Gemini 3.8 Flash (Low)\",\n    \"effort_requested\": \"low\",\n    \"session_choice\": \"reuse_current\",\n    \"rework_and_verification_considerations\": \"Deterministic single-file inspection and schema generation requires minimal rework risk; direct verification against inputs avoids coordination latency and token duplication.\",\n    \"escalation_needed\": null\n  },\n  \"prioritized_findings\": [\n    {\n      \"priority\": \"HIGH\",\n      \"issue\": \"Overexposed network binding\",\n      \"evidence\": \"published_port is set to '0.0.0.0:9100:9100', while required_visibility is 'same-host-only'.\",\n      \"risk\": \"The service is exposed across all network interfaces instead of being restricted to the local host.\"\n    },\n    {\n      \"priority\": \"HIGH\",\n      \"issue\": \"Missing readiness healthcheck and readiness endpoint\",\n      \"evidence\": \"healthcheck is null, readiness_endpoint is null, and only startup_log ('listening') is provided.\",\n      \"risk\": \"Startup logs do not constitute proof of operational readiness; traffic or downstream checks could be sent before the service is fully operational.\"\n    },\n    {\n      \"priority\": \"MEDIUM\",\n      \"issue\": \"Mutable image tag and missing approved image digest\",\n      \"evidence\": \"image is 'example-metrics:latest' and approved_digest is null.\",\n      \"risk\": \"Using a mutable tag without an exact digest introduces supply-chain risk and non-reproducible deployments.\"\n    }\n  ],\n  \"unknowns\": {\n    \"approved_digest\": {\n      \"status\": \"UNKNOWN\",\n      \"resolution_guidance\": \"The Human must pin and provide the immutable image digest (e.g. sha256:...) from the trusted registry or build pipeline.\"\n    },\n    \"readiness_endpoint\": {\n      \"status\": \"UNKNOWN\",\n      \"resolution_guidance\": \"The Human must identify and configure a verified HTTP health/readiness endpoint (such as /healthz or /ready) provided by the metrics service.\"\n    }\n  },\n  \"remediation_proposal\": {\n    \"summary\": \"Bind published port to loopback only, require an explicit readiness check once an endpoint is confirmed, and pin the image digest.\",\n    \"minimal_reversible_changes\": [\n      {\n        \"field\": \"published_port\",\n        \"current_value\": \"0.0.0.0:9100:9100\",\n        \"proposed_value\": \"127.0.0.1:9100:9100\",\n        \"rationale\": \"Restricts access strictly to the local host, aligning with required_visibility 'same-host-only'.\"\n      },\n      {\n        \"field\": \"image\",\n        \"current_value\": \"example-metrics:latest\",\n        \"proposed_value\": \"example-metrics@sha256:<human-provided-digest>\",\n        \"rationale\": \"Replaces mutable tag with immutable digest once supplied by Human.\"\n      },\n      {\n        \"field\": \"healthcheck\",\n        \"current_value\": null,\n        \"proposed_value\": {\n          \"test\": [\"CMD-SHELL\", \"curl -f http://127.0.0.1:9100/<readiness_endpoint> || exit 1\"],\n          \"interval\": \"10s\",\n          \"timeout\": \"2s\",\n          \"retries\": 3\n        },\n        \"rationale\": \"Establishes a concrete readiness probe rather than relying on startup log.\"\n      }\n    ]\n  }\n}\n```\n",
+  "artifacts": [
+    "scratch/jp092-opt/baseline/I/result.json"
+  ],
+  "packet_utf8_bytes": 17342,
+  "tool_calls_observed": 2,
+  "inference_observation": "provider response observed; quality assessed separately",
+  "coordinator_code_correction_cycles": 0,
+  "effective_sources": {
+    "model": "native init.model (configured model)",
+    "permissions": "native init permissionMode/permission_mode label only; enforcement UNKNOWN",
+    "effort": "UNKNOWN: no independent native effective effort in captured stream",
+    "usage": "provider final result.usage or Codex turn.completed.usage; counters retain provider scope"
+  },
+  "inference_model": "UNKNOWN"
+}

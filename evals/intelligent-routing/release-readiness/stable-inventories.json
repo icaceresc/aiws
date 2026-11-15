@@ -1,0 +1,106 @@
+[
+  {
+    "agent": "codex",
+    "after": [
+      {
+        "pluginId": "ai-work-system@aiws-local",
+        "name": "ai-work-system",
+        "marketplaceName": "aiws-local",
+        "version": "0.9.1",
+        "installed": true,
+        "enabled": true,
+        "source": {
+          "source": "local",
+          "path": "C:\\Users\\<user>\\.aiws\\channels\\openai\\ai-work-system"
+        },
+        "marketplaceSource": {
+          "sourceType": "local",
+          "source": "\\\\?\\C:\\Users\\<user>\\.aiws\\channels\\openai"
+        },
+        "installPolicy": "AVAILABLE",
+        "authPolicy": "ON_INSTALL"
+      }
+    ],
+    "exit_code": 0,
+    "before": [
+      {
+        "pluginId": "ai-work-system@aiws-local",
+        "name": "ai-work-system",
+        "marketplaceName": "aiws-local",
+        "version": "0.9.1",
+        "installed": true,
+        "enabled": true,
+        "source": {
+          "source": "local",
+          "path": "C:\\Users\\<user>\\.aiws\\channels\\openai\\ai-work-system"
+        },
+        "marketplaceSource": {
+          "sourceType": "local",
+          "source": "\\\\?\\C:\\Users\\<user>\\.aiws\\channels\\openai"
+        },
+        "installPolicy": "AVAILABLE",
+        "authPolicy": "ON_INSTALL"
+      }
+    ],
+    "unchanged": true
+  },
+  {
+    "agent": "claude",
+    "after": [
+      {
+        "id": "ai-work-system@aiws-local",
+        "version": "0.9.1",
+        "scope": "user",
+        "enabled": true,
+        "installPath": "C:\\Users\\<user>\\.claude\\plugins\\cache\\aiws-local\\ai-work-system\\0.9.1",
+        "readFromFolder": "C:\\Users\\<user>\\.aiws\\channels\\claude\\ai-work-system",
+        "folderVersion": "0.9.1",
+        "installedAt": "2026-11-05T09:47:13.861Z",
+        "lastUpdated": "2026-11-13T23:50:44.531Z",
+        "projectEnabled": false
+      }
+    ],
+    "exit_code": 0,
+    "before": [
+      {
+        "id": "ai-work-system@aiws-local",
+        "version": "0.9.1",
+        "scope": "user",
+        "enabled": true,
+        "installPath": "C:\\Users\\<user>\\.claude\\plugins\\cache\\aiws-local\\ai-work-system\\0.9.1",
+        "readFromFolder": "C:\\Users\\<user>\\.aiws\\channels\\claude\\ai-work-system",
+        "folderVersion": "0.9.1",
+        "installedAt": "2026-11-05T09:47:13.861Z",
+        "lastUpdated": "2026-11-13T23:50:44.531Z",
+        "projectEnabled": false
+      }
+    ],
+    "unchanged": true
+  },
+  {
+    "agent": "antigravity",
+    "after": [
+      {
+        "name": "ai-work-system",
+        "enabled": true,
+        "version": "0.9.1",
+        "source": "antigravity",
+        "path": "C:\\Users\\<user>\\.gemini\\config\\plugins\\ai-work-system",
+        "skills": [
+          "aiws-cybersecurity",
+          "aiws-development",
+          "aiws-infrastructure",
+          "aiws-orchestration",
+          "data-analysis",
+          "data-dictionary",
+          "data-engineering",
+          "data-science",
+          "presentation-design",
+          "skill-engineering"
+        ]
+      }
+    ],
+    "exit_code": 0,
+    "before_comparison": "UNKNOWN: AIWS 0.9.1 presence observed earlier, no persisted before inventory"
+  }
+]

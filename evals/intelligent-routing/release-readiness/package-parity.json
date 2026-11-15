@@ -1,0 +1,82 @@
+[
+  {
+    "provider": "openai",
+    "path": "dist\\0.9.2\\ai-work-system-openai-0.9.2.zip",
+    "sha256": "3fd784e8360d3a26a9bb8e8f998560f2629382d84201dfd44422769f06919f1f",
+    "canonical_files": 31,
+    "skill_ids": [
+      "aiws-cybersecurity",
+      "aiws-development",
+      "aiws-infrastructure",
+      "aiws-orchestration",
+      "data-analysis",
+      "data-dictionary",
+      "data-engineering",
+      "data-science",
+      "presentation-design",
+      "skill-engineering"
+    ],
+    "exact_canonical_bytes": true,
+    "unique_zip_members": true
+  },
+  {
+    "provider": "claude",
+    "path": "dist\\0.9.2\\ai-work-system-claude-0.9.2.zip",
+    "sha256": "d3f57eea25c4a9b30ba8d759b2b44196510e9cdd81fbbfc64e67892762cceb43",
+    "canonical_files": 31,
+    "skill_ids": [
+      "aiws-cybersecurity",
+      "aiws-development",
+      "aiws-infrastructure",
+      "aiws-orchestration",
+      "data-analysis",
+      "data-dictionary",
+      "data-engineering",
+      "data-science",
+      "presentation-design",
+      "skill-engineering"
+    ],
+    "exact_canonical_bytes": true,
+    "unique_zip_members": true
+  },
+  {
+    "provider": "opencode",
+    "path": "dist\\0.9.2\\ai-work-system-opencode-0.9.2.zip",
+    "sha256": "cdf8a228076d492176b662f4ea6ce6f9816c6d8de3a4d83371313a8e3d70bace",
+    "canonical_files": 31,
+    "skill_ids": [
+      "aiws-cybersecurity",
+      "aiws-development",
+      "aiws-infrastructure",
+      "aiws-orchestration",
+      "data-analysis",
+      "data-dictionary",
+      "data-engineering",
+      "data-science",
+      "presentation-design",
+      "skill-engineering"
+    ],
+    "exact_canonical_bytes": true,
+    "unique_zip_members": true
+  },
+  {
+    "provider": "antigravity",
+    "path": "dist\\0.9.2\\ai-work-system-antigravity-0.9.2.zip",
+    "sha256": "a5310bf1b0b8e8ed72cfb948adbd07c48ebd14ecdd42d0e383d99a976b60a377",
+    "canonical_files": 31,
+    "skill_ids": [
+      "aiws-cybersecurity",
+      "aiws-development",
+      "aiws-infrastructure",
+      "aiws-orchestration",
+      "data-analysis",
+      "data-dictionary",
+      "data-engineering",
+      "data-science",
+      "presentation-design",
+      "skill-engineering"
+    ],
+    "exact_canonical_bytes": true,
+    "unique_zip_members": true
+  }
+]

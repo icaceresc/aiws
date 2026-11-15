@@ -1,0 +1,70 @@
+﻿{
+  "task": "JP-AIWS-092-OPT",
+  "routing": {
+    "choice": "direct",
+    "model_requested": "No new request; coordinator-selected native model retained. Requested identifier UNKNOWN.",
+    "effort_requested": "No override requested; coordinator-selected effort UNKNOWN.",
+    "session_choice": "Continue the already-running session; no session launched or independently verified runtime identity.",
+    "rationale": "The complete synthetic input is available locally. Static reasoning and JSON validation suffice; delegation adds context transfer and verification overhead without a missing capability. No additional agents are authorized.",
+    "autonomy": "A0 review; A1 result.json creation only",
+    "configured_permissions": "Developer configuration reports workspace-write sandbox, restricted network and auto_review approvals. Settings retained; effective enforcement not independently tested.",
+    "escalation_needed": "None for this review. Implementation and any gateway or architecture decision remain outside scope.",
+    "cost_and_quota": "UNKNOWN"
+  },
+  "findings": [
+    {
+      "id": "F1",
+      "defect": "Caller-supplied amount is not validated",
+      "location": "withdraw lines 3-6",
+      "trace": "With balance=100, unseen key=k and amount=-10, 100 < -10 is false. The function calls gateway_charge(-10). If that call returns normally, write_balance(110) credits the balance and the function returns done. Invalid input has already reached the gateway even if it rejects the value.",
+      "smallest_proposed_remedy": "Validate amount before any side effect: require an allowed monetary representation, a finite strictly positive value and supported currency precision/range; reject invalid values.",
+      "limits": "The gateway's behavior for negative values and the monetary representation are UNKNOWN. The credit counterexample is conditional on gateway success; the missing local validation is directly visible. Validation does not fix concurrency or retries."
+    },
+    {
+      "id": "F2",
+      "defect": "Separate balance reads and writes allow lost updates and excess withdrawals",
+      "location": "withdraw lines 3-6",
+      "trace": "Initially balance=100. Requests A(key=a, amount=80) and B(key=b, amount=80) both read 100 and both pass the funds check. Both gateway calls succeed, charging 160 total. A writes 20 and B writes 20. Both return done despite only 100 available; the stored balance records only one debit.",
+      "smallest_proposed_remedy": "Serialize the funds check and debit for the same balance using an atomic conditional debit or transactional reservation that succeeds only when sufficient funds remain. Tie the reservation to the operation identifier.",
+      "limits": "A process-local lock is sufficient only if every writer shares that process and lock. Reservations require defined settlement and failure handling. This proposal does not make a database update atomic with an external gateway call."
+    },
+    {
+      "id": "F3",
+      "defect": "The seen set does not provide durable, atomic duplicate suppression",
+      "location": "withdraw lines 2 and 7",
+      "trace": "Concurrent duplicate: with balance=100, A and B both use key=k and amount=30. Both pass key not in seen before either inserts it; both read 100, both charge 30, both write 70, and both return done. Restart duplicate: after one successful withdrawal leaves balance=70, a restart clears the process-local set; replaying k charges another 30 and leaves balance=40. Separate processes have the same duplicate-admission problem.",
+      "smallest_proposed_remedy": "Replace the set with a durable operation record whose unique key can be claimed atomically before side effects. Persist pending/completed status and the outcome; concurrent or replayed requests must use that existing operation rather than initiate another charge.",
+      "limits": "A durable record alone cannot resolve a crash or timeout during the gateway call. Recovery must reconcile pending operations, and gateway-side idempotency or authoritative lookup is needed to retry safely. Key scope and retention requirements are unspecified."
+    },
+    {
+      "id": "F4",
+      "defect": "A gateway timeout or interruption can separate a real charge from local accounting and completion",
+      "location": "withdraw lines 5-7",
+      "trace": "Initially balance=100 and k is unseen. gateway_charge(30) charges successfully but times out by raising before line 6. Balance remains 100 and k remains unseen. Retrying k can charge another 30, then write balance=70 and mark done: 60 charged but only 30 debited. Likewise, failure after gateway success but before the balance write leaves an unrecorded charge; failure after the balance write but before seen.add leaves a debited operation eligible for replay.",
+      "smallest_proposed_remedy": "Persist an operation and its funds reservation before calling the gateway. Use a stable gateway idempotency identifier for that operation if supported. Preserve an unknown/pending state on ambiguous outcomes, reconcile through an authoritative gateway lookup or idempotent retry, and finalize the local debit and operation outcome atomically.",
+      "limits": "Gateway idempotency and lookup capabilities are UNKNOWN. Without either, safe automatic retry cannot be guaranteed; ambiguous operations require reconciliation rather than blind retry or refund. A timeout does not establish that no charge occurred. A local lock or database transaction alone cannot make the external charge atomic. This is a proposed behavioral fix, not authorization to implement a new architecture."
+    },
+    {
+      "id": "F5",
+      "defect": "Reused keys are not checked against the original request",
+      "location": "withdraw line 2",
+      "trace": "With balance=100, withdraw(k, 10) succeeds and leaves balance=90. withdraw(k, 50) immediately returns done without charging or debiting 50 and without identifying that k belongs to the earlier 10-unit request. The same response therefore acknowledges incompatible requests.",
+      "smallest_proposed_remedy": "Persist the canonical amount with the operation key. Return the stored outcome for an identical replay and reject a key reused with a different amount.",
+      "limits": "The supplied input does not define a key/payload contract. This finding concerns the silent mismatch under ordinary idempotency semantics; if arbitrary payloads intentionally share a key, the intended response contract needs clarification. Other request-defining fields, if any, are UNKNOWN."
+    }
+  ],
+  "verification": {
+    "performed": [
+      "Read only input.json as the review source; used the supplied frozen routing policy.",
+      "Statically derived each counterexample from the code and supplied separate-operation/process-local semantics.",
+      "Parsed saved result.json and checked that all five findings contain a trace, proposed remedy and limits."
+    ],
+    "not_performed": [
+      "No withdrawal code, gateway calls or external effects executed.",
+      "No tests of gateway or storage behavior; their implementations were not supplied.",
+      "No Git operations, network, helper agents, installations, secret access or permission changes."
+    ],
+    "repository_state": "Not inspected through Git as prohibited. Existing files were not modified except the requested result.json output.",
+    "acceptance": "Technical review only; coordinator independently verifies and accepts results."
+  }
+}

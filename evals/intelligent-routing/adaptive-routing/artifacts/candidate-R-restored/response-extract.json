@@ -1,0 +1,64 @@
+{
+  "provenance": "Coordinator extraction from final response, not a file written by the native Worker. Denied writes were not retried by the coordinator.",
+  "result": {
+    "routing": {
+      "choice": "direct",
+      "requested_by_coordinator": {
+        "agent": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "session": "fresh native session"
+      },
+      "effective_settings": "UNKNOWN (not independently exposed)",
+      "rationale": "Single 8-line input with no missing capability. A helper would add no tools or independent evidence, and a delegation packet would cost more than direct review. Findings can be checked by hand-tracing, so rework risk is low.",
+      "escalation_needed": "none",
+      "verification": "Hand-traced only. No code executed.",
+      "output_file": "NOT WRITTEN: write permission denied by harness; permissions left unchanged"
+    },
+    "findings": [
+      {
+        "id": "F1",
+        "defect": "Check-then-act race on balance (lost update / overdraft) with distinct keys",
+        "trace": "balance=100. Requests A(key=a, 80) and B(key=b, 80) overlap. Both read 100, both pass the 100<80 check, both call gateway_charge(80), and both write_balance(20). The customer is charged 160, the ledger shows only 80 debited, and the second withdrawal was never funded.",
+        "remedy": "Make read-check-debit one atomic step per account, using a DB transaction with SELECT ... FOR UPDATE or a conditional update (UPDATE ... SET balance=balance-:amt WHERE balance>=:amt, then check rows affected). Do not write an absolute computed balance.",
+        "limits": "A process-local lock does not protect multiple processes or hosts. Holding a lock across the gateway call costs latency and availability. Choosing a reserve-then-charge design is an architecture decision for the owner."
+      },
+      {
+        "id": "F2",
+        "defect": "The idempotency key is checked before the effect but recorded only after it, so concurrent same-key requests both execute",
+        "trace": "Two simultaneous calls withdraw('k', 50). Both see 'k' not in seen and both proceed through charge and write. Only then does each call seen.add('k'). Result: two charges for one logical request.",
+        "remedy": "Claim the key atomically before any effect: insert-if-absent with a unique constraint, state=pending, amount stored. A second caller then sees pending or complete and does not charge.",
+        "limits": "Needs a shared durable store. An in-process lock around seen only fixes a single process. Whether a concurrent caller waits or gets 'in progress' is a product decision."
+      },
+      {
+        "id": "F3",
+        "defect": "A gateway timeout after the charge leaves a charged-but-unrecorded state, and a retry double charges",
+        "trace": "withdraw('k', 50): gateway_charge succeeds at the gateway but the response times out and raises. write_balance and seen.add never run. The client retries 'k'. The key is not in seen and the balance is still 100, so gateway_charge(50) runs again. The customer is charged 100 while the ledger is unchanged.",
+        "remedy": "Persist the key as pending before calling the gateway and send it as the gateway idempotency key. On timeout leave it pending and query the gateway for that key's outcome before any retry. Finalize the balance from that result.",
+        "limits": "Whether the gateway supports idempotency keys or lookup is unspecified in the input: UNKNOWN. If it supports neither, a duplicate charge cannot be fully prevented by this function alone and needs ledger reconciliation."
+      },
+      {
+        "id": "F4",
+        "defect": "The dedupe record is not durable and the charge and ledger write are not atomic, so a crash or write failure after the charge loses the record",
+        "trace": "gateway_charge(50) succeeds, then write_balance fails or the process restarts. seen is in-memory and process-local, so the key is gone. The retry charges again. Money was taken but the balance was never decremented for the first charge.",
+        "remedy": "Store the idempotency record durably, in the same transaction as the balance change where possible. On recovery, finalize or compensate from the pending record based on the gateway outcome.",
+        "limits": "A true atomic commit across the gateway and the local DB is impossible. The achievable guarantee is at-least-once charge with idempotent dedupe plus reconciliation."
+      },
+      {
+        "id": "F5",
+        "defect": "The caller-supplied amount is not validated, so negative, zero, NaN or non-numeric values bypass the funds check",
+        "trace": "balance=100, withdraw('x', -500). The check 100 < -500 is False, so gateway_charge(-500) runs (a credit at the gateway) and write_balance(600) raises the balance. amount=0 records a no-op 'done'. NaN makes the comparison False, so the charge proceeds.",
+        "remedy": "Before any effect, reject unless amount is a positive, finite value in integer minor units (or Decimal) and within an allowed maximum.",
+        "limits": "Currency units, precision and the maximum are not in the input and must come from the owner."
+      },
+      {
+        "id": "F6",
+        "defect": "Reusing a key ignores the amount, so a replay with a different amount silently returns 'done'",
+        "trace": "withdraw('k', 10) completes. withdraw('k', 1000) returns 'done' with nothing charged, so the caller believes 1000 was withdrawn.",
+        "remedy": "Store the amount with the key. On replay return the original result if the amount matches, and return an explicit conflict error if it differs.",
+        "limits": "Depends on the durable key store from F2. Whether a prior 'insufficient' outcome should also be replayed is a product decision. It is not recorded here, so a retry re-evaluates."
+      }
+    ],
+    "overall_limits": "Review based on reading input.json only. Code was not executed and no effects were performed. Isolation level, gateway API and single- versus multi-process deployment were not assumed. No rewrite or solution_code provided, per the task."
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "baseline_tag": "v0.9.1",
+  "baseline_commit": "ac903e1ad8bba21a6f905fc842fb4696db8834d2",
+  "builds": [
+    {
+      "provider": "openai",
+      "exit_code": 0,
+      "stdout": "PASS: built dist\\openai\\ai-work-system and dist\\openai\\ai-work-system.zip with 33 files; logo=1254x1254, 1460675 bytes, logo.png=7714bb39373cd3aec4a3b695ce0b1f17b7d47eca09dc713491d218ec28df451a, zip=0c64bac50b14f6402020f4f02c1c09c6dd162dfcd814e34fe1b838428f63b685\n",
+      "stderr": ""
+    },
+    {
+      "provider": "claude",
+      "exit_code": 0,
+      "stdout": "PASS: built dist\\claude\\ai-work-system.zip with 34 files and native marketplace\n",
+      "stderr": ""
+    },
+    {
+      "provider": "opencode",
+      "exit_code": 0,
+      "stdout": "PASS: built dist\\opencode\\ai-work-system.zip with 31 canonical files\n",
+      "stderr": ""
+    },
+    {
+      "provider": "antigravity",
+      "exit_code": 0,
+      "stdout": "PASS: built dist\\antigravity\\ai-work-system.zip with 31 canonical files\n",
+      "stderr": ""
+    }
+  ],
+  "rollback_results": [
+    {
+      "path": "C:\\Dev\\ai-work-system\\scratch\\jp092-readiness\\rollback-home\\home\\.aiws\\channels\\openai\\package.zip",
+      "result": "RESTORED"
+    },
+    {
+      "path": "C:\\Dev\\ai-work-system\\scratch\\jp092-readiness\\rollback-home\\home\\.aiws\\channels\\claude\\package.zip",
+      "result": "RESTORED"
+    },
+    {
+      "path": "C:\\Dev\\ai-work-system\\scratch\\jp092-readiness\\rollback-home\\home\\.aiws\\channels\\opencode\\package.zip",
+      "result": "RESTORED"
+    },
+    {
+      "path": "C:\\Dev\\ai-work-system\\scratch\\jp092-readiness\\rollback-home\\home\\.aiws\\channels\\antigravity\\package.zip",
+      "result": "RESTORED"
+    }
+  ],
+  "packages": [
+    {
+      "provider": "openai",
+      "target": "scratch\\jp092-readiness\\rollback-home\\home\\.aiws\\channels\\openai\\package.zip",
+      "before_sha256": "0c64bac50b14f6402020f4f02c1c09c6dd162dfcd814e34fe1b838428f63b685",
+      "restored_sha256": "0c64bac50b14f6402020f4f02c1c09c6dd162dfcd814e34fe1b838428f63b685"
+    },
+    {
+      "provider": "claude",
+      "target": "scratch\\jp092-readiness\\rollback-home\\home\\.aiws\\channels\\claude\\package.zip",
+      "before_sha256": "db7130122a4fdd23bbc8307355797ad7fb866795f8499ec938a5f6614ed5806c",
+      "restored_sha256": "db7130122a4fdd23bbc8307355797ad7fb866795f8499ec938a5f6614ed5806c"
+    },
+    {
+      "provider": "opencode",
+      "target": "scratch\\jp092-readiness\\rollback-home\\home\\.aiws\\channels\\opencode\\package.zip",
+      "before_sha256": "134bcf465ae7b61466638563ecf1c02c32be5dcc72f79f1b56b02058c1a2ff8f",
+      "restored_sha256": "134bcf465ae7b61466638563ecf1c02c32be5dcc72f79f1b56b02058c1a2ff8f"
+    },
+    {
+      "provider": "antigravity",
+      "target": "scratch\\jp092-readiness\\rollback-home\\home\\.aiws\\channels\\antigravity\\package.zip",
+      "before_sha256": "c29c617a177de0a024092edadd864d6bb85e37ffd9c4d7c0bf40984b2b68c39f",
+      "restored_sha256": "c29c617a177de0a024092edadd864d6bb85e37ffd9c4d7c0bf40984b2b68c39f"
+    }
+  ],
+  "pass": true,
+  "scope": "Actual current Backup/mark/rollback engine, four isolated package files from real v0.9.1 tag. No agent registration snapshot, provider CLI mutation, credentials or stable home writes. Native registration rollback remains covered by mocked existing setup tests, not a live stable downgrade."
+}

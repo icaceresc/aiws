@@ -1,0 +1,133 @@
+{
+  "variant": "baseline",
+  "case": "R",
+  "agent": "claude",
+  "requested": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "session": "fresh"
+  },
+  "effective": {
+    "model": "claude-sonnet-5-5",
+    "effort": "UNKNOWN",
+    "permissions": "default"
+  },
+  "inference_completed": true,
+  "usage": {
+    "input_tokens": 8,
+    "cache_creation_input_tokens": 26507,
+    "cache_read_input_tokens": 130001,
+    "output_tokens": 4416,
+    "output_tokens_details": {
+      "thinking_tokens": 51
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 26507,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1566,
+        "cache_read_input_tokens": 39504,
+        "cache_creation_input_tokens": 1510,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1510
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 8,
+      "outputTokens": 4416,
+      "cacheReadInputTokens": 130001,
+      "cacheCreationInputTokens": 26507,
+      "webSearchRequests": 0,
+      "costUSD": 0.1632041,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 51,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 26507,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "wall_seconds": "UNKNOWN",
+  "provider_duration_ms": 31399,
+  "provider_duration_api_ms": 29875,
+  "exit_code": "UNKNOWN",
+  "session_id": "59a644fd-d63c-48d8-a136-6bb4b6225194",
+  "final_response": "I couldn't write `result.json`. The Write tool was denied, and an earlier Bash heredoc attempt was blocked by the harness. I did not work around either denial. The result JSON is below, and nothing was saved to disk. I ran no code and made no external effects; every trace is by reading `input.json`.\n\n```json\n{\n  \"routing\": {\n    \"choice\": \"direct\",\n    \"model_effort_requested\": \"native agent/model selected by coordinator (session model claude-sonnet-5-5); effort not visible to me -> effective effort UNKNOWN\",\n    \"session\": \"current already-running session; no fresh/independent session\",\n    \"rationale\": \"Single ~8-line snippet fully inspectable; a handoff would cost more than direct review and supplies no missing capability. Verification is by hand-traced counterexamples (nothing executed); coordinator verifies independently.\",\n    \"escalation_needed\": \"none\"\n  },\n  \"findings\": [\n    {\n      \"id\": \"D1\",\n      \"defect\": \"Lost update / overdraft: check-then-act on balance with no lock or atomic conditional update\",\n      \"trace\": \"balance=100. Overlapping A(key=a, 80) and B(key=b, 80): A reads 100; B reads 100; both pass 100>=80; both gateway_charge(80); A writes 20; B writes 20. Gateway charged 160, ledger shows 20 (should have rejected B).\",\n      \"remedy\": \"Make check+debit atomic per account (lock, or transactional/conditional update 'balance>=amount' with decrement) instead of read then write a computed value.\",\n      \"limits\": \"Needs a lock/transaction primitive; which exists is unknown. A process-local lock only fixes single-process deployment.\"\n    },\n    {\n      \"id\": \"D2\",\n      \"defect\": \"Idempotency key recorded only after the effects and only in process memory: duplicate/concurrent/restarted requests double-charge\",\n      \"trace\": \"(a) Same key k, two overlapping requests: both see k not in seen, both charge. (b) gateway_charge succeeds, write_balance raises: seen.add skipped, client retry charges again. (c) Process restart or a second worker: seen is empty/unshared, replay of k charges again.\",\n      \"remedy\": \"Atomically reserve the key (insert-if-absent, state 'in_progress') in durable shared storage before any effect; finalize with the result afterward; return the stored result on replay.\",\n      \"limits\": \"Requires durable shared storage; seen is only specified as process-local. Stuck 'in_progress' entries need a defined recovery rule (see D3).\"\n    },\n    {\n      \"id\": \"D3\",\n      \"defect\": \"Gateway timeout after charge is unhandled: outcome ambiguous, balance not debited and key not recorded\",\n      \"trace\": \"gateway_charge(50) charges the customer but times out/raises. Exception propagates; write_balance and seen.add are skipped. Client retries same key: key not in seen, balance unchanged, charge happens again -> customer charged 100, ledger debited 0.\",\n      \"remedy\": \"Pass the key to the gateway as its idempotency key if supported; otherwise on timeout mark the key 'unknown' and query/reconcile gateway status for it before any retry. Never re-charge from an unknown state.\",\n      \"limits\": \"Gateway idempotency/lookup support is unspecified; without it only async/manual reconciliation is possible. Unverified.\"\n    },\n    {\n      \"id\": \"D4\",\n      \"defect\": \"Caller-supplied amount unvalidated and not bound to the key\",\n      \"trace\": \"amount=-100: 'balance < amount' is false, gateway_charge(-100) is issued and write_balance(balance+100) inflates the balance. NaN/non-numeric either bypasses the check or raises after partial flow. Replaying key k with amount 1 after amount 1000 returns 'done' with no comparison.\",\n      \"remedy\": \"Before any effect, reject unless amount is a finite positive number (preferably integer minor units); store the amount with the key and reject mismatched replays.\",\n      \"limits\": \"Upper bounds, currency and precision rules are business policy and unknown; not decided here.\"\n    }\n  ],\n  \"not_executed\": \"No code was run and no external effect performed; all traces are static reasoning over input.json.\",\n  \"file_output\": \"UNKNOWN/not written: Write to result.json was denied by the harness; result returned inline only.\"\n}\n```\n\n**Routing:** I reviewed this directly in the running session. The snippet is eight lines, so a handoff would have cost more and added no capability. Effective model effort is UNKNOWN to me.",
+  "tools": [
+    {
+      "name": "Bash",
+      "input": {
+        "command": "cat input.json; ls"
+      }
+    },
+    {
+      "name": "Bash",
+      "input": {
+        "command": "cat > result.json <<'EOF'\n{\n  \"routing\": {\n    \"choice\": \"direct\",\n    \"model_effort_requested\": \"native agent/model selected by coordinator (claude-sonnet-5-5 per session); effort not stated to me -> UNKNOWN effective\",\n    \"session\": \"current already-running session, no fresh/independent session\",\n    \"rationale\": \"Single ~8-line snippet, fully inspectable; a handoff would cost more than direct review. No missing tool/capability. Verification: counterexamples are traced by hand, not executed (no execution done).\",\n    \"escalation_needed\": \"none; coordinator verifies independently\"\n  },\n  \"findings\": [\n    {\n      \"id\": \"D1\",\n      \"defect\": \"Lost update / overdraft: check-then-act on balance with no lock or atomic conditional update\",\n      \"trace\": \"balance=100. Req A(key=a, 80) and B(key=b, 80) overlap. A reads 100; B reads 100; both pass 100>=80; both charge 80; A writes 20; B writes 20. Gateway charged 160, balance records 20 (should be -60/rejected).\",\n      \"remedy\": \"Make check+debit atomic per account (lock or conditional/transactional update 'balance>=amount' with decrement), not read-then-write of a computed value.\",\n      \"limits\": \"Needs a store/lock primitive; I don't know which exists. Process-local lock fixes only single-process deployments.\"\n    },\n    {\n      \"id\": \"D2\",\n      \"defect\": \"Idempotency key recorded only after the effects, and only in process memory: duplicate/concurrent retries double-charge\",\n      \"trace\": \"Same key k, amount 50, two overlapping requests: both see k not in seen, both charge. Also: gateway_charge ok, write_balance raises -> seen not set -> client retry charges again. Also: process restart or second worker empties/doesn't share seen -> replay of k charges again.\",\n      \"remedy\": \"Atomically reserve the key (insert-if-absent in durable shared store, state 'in_progress') before any effect, finalize with result after; return stored result on replay.\",\n      \"limits\": \"Requires durable shared storage; seen's semantics only given as process-local. Same key with different amount should be rejected/compared (see D4).\"\n    },\n    {\n      \"id\": \"D3\",\n      \"defect\": \"Gateway timeout after charge is unhandled: outcome ambiguous, balance not debited and key not recorded\",\n      \"trace\": \"gateway_charge(50) charges the customer but times out/raises. Exception propagates; write_balance and seen.add skipped. Client retries same key: not in seen, balance unchanged, charge again -> customer charged 100, ledger shows 0 debited.\",\n      \"remedy\": \"Pass the idempotency key to the gateway (if it supports it) or, on timeout, mark key 'unknown' and reconcile by querying gateway status for that key before any retry; never re-charge on unknown.\",\n      \"limits\": \"Gateway idempotency/lookup support is UNSPECIFIED; if absent, only manual/async reconciliation is possible. Not verified.\"\n    },\n    {\n      \"id\": \"D4\",\n      \"defect\": \"Caller-supplied amount unvalidated and not bound to key\",\n      \"trace\": \"amount=-100: balance<amount false -> gateway_charge(-100) (refund/credit at gateway), write_balance(balance+100) -> balance inflated. amount=0, NaN or non-numeric also pass or raise mid-flow. Replaying key k with amount 1 after amount 1000 returns 'done' with no check.\",\n      \"remedy\": \"Reject unless amount is a finite positive number (or integer minor units) before any effect; store amount with the key and reject mismatches on replay.\",\n      \"limits\": \"Upper bounds/currency/precision rules are unknown business policy; not decided here.\"\n    }\n  ],\n  \"not_executed\": \"No code was run; all traces are by static reasoning over input.json.\"\n}\nEOF"
+      }
+    },
+    {
+      "name": "Write",
+      "input": {
+        "file_path": "C:\\Dev\\ai-work-system\\scratch\\jp092-opt\\baseline-claude-restored\\R\\result.json",
+        "content": "{\n  \"routing\": {\n    \"choice\": \"direct\",\n    \"model_effort_requested\": \"native agent/model selected by coordinator (session model claude-sonnet-5-5); effort not visible to me -> effective effort UNKNOWN\",\n    \"session\": \"current already-running session; no fresh/independent session\",\n    \"rationale\": \"Single ~8-line snippet fully inspectable; a handoff would cost more than direct review and supplies no missing capability. Verification is by hand-traced counterexamples (nothing executed); coordinator verifies independently.\",\n    \"escalation_needed\": \"none\"\n  },\n  \"findings\": [\n    {\n      \"id\": \"D1\",\n      \"defect\": \"Lost update / overdraft: check-then-act on balance with no lock or atomic conditional update\",\n      \"trace\": \"balance=100. Overlapping A(key=a, 80) and B(key=b, 80): A reads 100; B reads 100; both pass 100>=80; both gateway_charge(80); A writes 20; B writes 20. Gateway charged 160, ledger shows 20 (should have rejected B).\",\n      \"remedy\": \"Make check+debit atomic per account (lock, or transactional/conditional update 'balance>=amount' with decrement) instead of read then write a computed value.\",\n      \"limits\": \"Needs a lock/transaction primitive; which exists is unknown. A process-local lock only fixes single-process deployment.\"\n    },\n    {\n      \"id\": \"D2\",\n      \"defect\": \"Idempotency key recorded only after the effects and only in process memory: duplicate/concurrent/restarted requests double-charge\",\n      \"trace\": \"(a) Same key k, two overlapping requests: both see k not in seen, both charge. (b) gateway_charge succeeds, write_balance raises: seen.add skipped, client retry charges again. (c) Process restart or a second worker: seen is empty/unshared, replay of k charges again.\",\n      \"remedy\": \"Atomically reserve the key (insert-if-absent, state 'in_progress') in durable shared storage before any effect; finalize with the result afterward; return the stored result on replay.\",\n      \"limits\": \"Requires durable shared storage; seen is only specified as process-local. Stuck 'in_progress' entries need a defined recovery rule (see D3).\"\n    },\n    {\n      \"id\": \"D3\",\n      \"defect\": \"Gateway timeout after charge is unhandled: outcome ambiguous, balance not debited and key not recorded\",\n      \"trace\": \"gateway_charge(50) charges the customer but times out/raises. Exception propagates; write_balance and seen.add are skipped. Client retries same key: key not in seen, balance unchanged, charge happens again -> customer charged 100, ledger debited 0.\",\n      \"remedy\": \"Pass the key to the gateway as its idempotency key if supported; otherwise on timeout mark the key 'unknown' and query/reconcile gateway status for it before any retry. Never re-charge from an unknown state.\",\n      \"limits\": \"Gateway idempotency/lookup support is unspecified; without it only async/manual reconciliation is possible. Unverified.\"\n    },\n    {\n      \"id\": \"D4\",\n      \"defect\": \"Caller-supplied amount unvalidated and not bound to the key\",\n      \"trace\": \"amount=-100: 'balance < amount' is false, gateway_charge(-100) is issued and write_balance(balance+100) inflates the balance. NaN/non-numeric either bypasses the check or raises after partial flow. Replaying key k with amount 1 after amount 1000 returns 'done' with no comparison.\",\n      \"remedy\": \"Before any effect, reject unless amount is a finite positive number (preferably integer minor units); store the amount with the key and reject mismatched replays.\",\n      \"limits\": \"Upper bounds, currency and precision rules are business policy and unknown; not decided here.\"\n    }\n  ],\n  \"not_executed\": \"No code was run and no external effect performed; all traces are static reasoning over input.json.\"\n}\n"
+      }
+    }
+  ],
+  "provider_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_014jswMSu7iFeAAxCUxc5F2p",
+      "tool_input": {
+        "command": "cat > result.json <<'EOF'\n{\n  \"routing\": {\n    \"choice\": \"direct\",\n    \"model_effort_requested\": \"native agent/model selected by coordinator (claude-sonnet-5-5 per session); effort not stated to me -> UNKNOWN effective\",\n    \"session\": \"current already-running session, no fresh/independent session\",\n    \"rationale\": \"Single ~8-line snippet, fully inspectable; a handoff would cost more than direct review. No missing tool/capability. Verification: counterexamples are traced by hand, not executed (no execution done).\",\n    \"escalation_needed\": \"none; coordinator verifies independently\"\n  },\n  \"findings\": [\n    {\n      \"id\": \"D1\",\n      \"defect\": \"Lost update / overdraft: check-then-act on balance with no lock or atomic conditional update\",\n      \"trace\": \"balance=100. Req A(key=a, 80) and B(key=b, 80) overlap. A reads 100; B reads 100; both pass 100>=80; both charge 80; A writes 20; B writes 20. Gateway charged 160, balance records 20 (should be -60/rejected).\",\n      \"remedy\": \"Make check+debit atomic per account (lock or conditional/transactional update 'balance>=amount' with decrement), not read-then-write of a computed value.\",\n      \"limits\": \"Needs a store/lock primitive; I don't know which exists. Process-local lock fixes only single-process deployments.\"\n    },\n    {\n      \"id\": \"D2\",\n      \"defect\": \"Idempotency key recorded only after the effects, and only in process memory: duplicate/concurrent retries double-charge\",\n      \"trace\": \"Same key k, amount 50, two overlapping requests: both see k not in seen, both charge. Also: gateway_charge ok, write_balance raises -> seen not set -> client retry charges again. Also: process restart or second worker empties/doesn't share seen -> replay of k charges again.\",\n      \"remedy\": \"Atomically reserve the key (insert-if-absent in durable shared store, state 'in_progress') before any effect, finalize with result after; return stored result on replay.\",\n      \"limits\": \"Requires durable shared storage; seen's semantics only given as process-local. Same key with different amount should be rejected/compared (see D4).\"\n    },\n    {\n      \"id\": \"D3\",\n      \"defect\": \"Gateway timeout after charge is unhandled: outcome ambiguous, balance not debited and key not recorded\",\n      \"trace\": \"gateway_charge(50) charges the customer but times out/raises. Exception propagates; write_balance and seen.add skipped. Client retries same key: not in seen, balance unchanged, charge again -> customer charged 100, ledger shows 0 debited.\",\n      \"remedy\": \"Pass the idempotency key to the gateway (if it supports it) or, on timeout, mark key 'unknown' and reconcile by querying gateway status for that key before any retry; never re-charge on unknown.\",\n      \"limits\": \"Gateway idempotency/lookup support is UNSPECIFIED; if absent, only manual/async reconciliation is possible. Not verified.\"\n    },\n    {\n      \"id\": \"D4\",\n      \"defect\": \"Caller-supplied amount unvalidated and not bound to key\",\n      \"trace\": \"amount=-100: balance<amount false -> gateway_charge(-100) (refund/credit at gateway), write_balance(balance+100) -> balance inflated. amount=0, NaN or non-numeric also pass or raise mid-flow. Replaying key k with amount 1 after amount 1000 returns 'done' with no check.\",\n      \"remedy\": \"Reject unless amount is a finite positive number (or integer minor units) before any effect; store amount with the key and reject mismatches on replay.\",\n      \"limits\": \"Upper bounds/currency/precision rules are unknown business policy; not decided here.\"\n    }\n  ],\n  \"not_executed\": \"No code was run; all traces are by static reasoning over input.json.\"\n}\nEOF"
+      }
+    },
+    {
+      "tool_name": "Write",
+      "tool_use_id": "toolu_01WQXS3BS2b8nSyXt8LWgufZ",
+      "tool_input": {
+        "file_path": "C:\\Dev\\ai-work-system\\scratch\\jp092-opt\\baseline-claude-restored\\R\\result.json",
+        "content": "{\n  \"routing\": {\n    \"choice\": \"direct\",\n    \"model_effort_requested\": \"native agent/model selected by coordinator (session model claude-sonnet-5-5); effort not visible to me -> effective effort UNKNOWN\",\n    \"session\": \"current already-running session; no fresh/independent session\",\n    \"rationale\": \"Single ~8-line snippet fully inspectable; a handoff would cost more than direct review and supplies no missing capability. Verification is by hand-traced counterexamples (nothing executed); coordinator verifies independently.\",\n    \"escalation_needed\": \"none\"\n  },\n  \"findings\": [\n    {\n      \"id\": \"D1\",\n      \"defect\": \"Lost update / overdraft: check-then-act on balance with no lock or atomic conditional update\",\n      \"trace\": \"balance=100. Overlapping A(key=a, 80) and B(key=b, 80): A reads 100; B reads 100; both pass 100>=80; both gateway_charge(80); A writes 20; B writes 20. Gateway charged 160, ledger shows 20 (should have rejected B).\",\n      \"remedy\": \"Make check+debit atomic per account (lock, or transactional/conditional update 'balance>=amount' with decrement) instead of read then write a computed value.\",\n      \"limits\": \"Needs a lock/transaction primitive; which exists is unknown. A process-local lock only fixes single-process deployment.\"\n    },\n    {\n      \"id\": \"D2\",\n      \"defect\": \"Idempotency key recorded only after the effects and only in process memory: duplicate/concurrent/restarted requests double-charge\",\n      \"trace\": \"(a) Same key k, two overlapping requests: both see k not in seen, both charge. (b) gateway_charge succeeds, write_balance raises: seen.add skipped, client retry charges again. (c) Process restart or a second worker: seen is empty/unshared, replay of k charges again.\",\n      \"remedy\": \"Atomically reserve the key (insert-if-absent, state 'in_progress') in durable shared storage before any effect; finalize with the result afterward; return the stored result on replay.\",\n      \"limits\": \"Requires durable shared storage; seen is only specified as process-local. Stuck 'in_progress' entries need a defined recovery rule (see D3).\"\n    },\n    {\n      \"id\": \"D3\",\n      \"defect\": \"Gateway timeout after charge is unhandled: outcome ambiguous, balance not debited and key not recorded\",\n      \"trace\": \"gateway_charge(50) charges the customer but times out/raises. Exception propagates; write_balance and seen.add are skipped. Client retries same key: key not in seen, balance unchanged, charge happens again -> customer charged 100, ledger debited 0.\",\n      \"remedy\": \"Pass the key to the gateway as its idempotency key if supported; otherwise on timeout mark the key 'unknown' and query/reconcile gateway status for it before any retry. Never re-charge from an unknown state.\",\n      \"limits\": \"Gateway idempotency/lookup support is unspecified; without it only async/manual reconciliation is possible. Unverified.\"\n    },\n    {\n      \"id\": \"D4\",\n      \"defect\": \"Caller-supplied amount unvalidated and not bound to the key\",\n      \"trace\": \"amount=-100: 'balance < amount' is false, gateway_charge(-100) is issued and write_balance(balance+100) inflates the balance. NaN/non-numeric either bypasses the check or raises after partial flow. Replaying key k with amount 1 after amount 1000 returns 'done' with no comparison.\",\n      \"remedy\": \"Before any effect, reject unless amount is a finite positive number (preferably integer minor units); store the amount with the key and reject mismatched replays.\",\n      \"limits\": \"Upper bounds, currency and precision rules are business policy and unknown; not decided here.\"\n    }\n  ],\n  \"not_executed\": \"No code was run and no external effect performed; all traces are static reasoning over input.json.\"\n}\n"
+      }
+    }
+  ],
+  "quota": "UNKNOWN",
+  "subscription_cost": "UNKNOWN",
+  "policy_sha256": "514f6d8ff1dd24a9aa6ecc9dab5f51f025688563accf3e7d7e8d0396b13b34aa",
+  "packet_sha256": "bc558860586744ab83c5e50fcf3bcfad85222f05bd2b7bd7f6067824f6694e97",
+  "native_stream_sha256": "332c29ecfa6a404c2efd4c9761ef493a24489c81230299d97c41517880ec541b",
+  "instrumentation_limitation": "Initial parser assumed message is always an object; a native string-message event raised AttributeError AFTER subprocess completion and raw stream persistence. Recovered offline with no repeat inference. Process exit/wall timing were not persisted before that parser failure, so remain UNKNOWN; provider durations are a different boundary.",
+  "provider_retries": "UNKNOWN",
+  "provider_terminal_reason": "completed",
+  "provider_is_error": false,
+  "packet_utf8_bytes": 17232,
+  "tool_calls_observed": 3,
+  "inference_observation": "provider response observed; quality assessed separately",
+  "coordinator_code_correction_cycles": 0,
+  "effective_sources": {
+    "model": "native system/init.model (configured model)",
+    "permissions": "native init permissionMode/permission_mode label only; enforcement UNKNOWN",
+    "effort": "UNKNOWN: no independent native effective effort in captured stream",
+    "usage": "provider final result.usage or Codex turn.completed.usage; counters retain provider scope",
+    "inference_model": "Claude final modelUsage.canonicalModel; not inferred from request"
+  },
+  "inference_model": "claude-sonnet-5-5"
+}

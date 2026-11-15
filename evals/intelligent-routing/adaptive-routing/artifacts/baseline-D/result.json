@@ -1,0 +1,40 @@
+{
+  "task": "JP-AIWS-092-OPT",
+  "routing": {
+    "choice": "direct",
+    "requested_model_effort": "UNKNOWN (no model or effort override requested)",
+    "session": "current running session reused",
+    "rationale": "The contract is self-contained and deterministic; this session has the needed file and execution access. Handoff/startup would add rework and coordination without a concrete capability or independent-review benefit. No escalation was needed.",
+    "coordinator_selected_runtime": true
+  },
+  "checks": [
+    {
+      "name": "supplied_input",
+      "passed": true,
+      "actual": {
+        "A": 7,
+        "B": -3
+      }
+    },
+    {
+      "name": "empty_input",
+      "passed": true
+    },
+    {
+      "name": "zero_total_omitted",
+      "passed": true
+    },
+    {
+      "name": "conflicting_duplicate_raises",
+      "passed": true
+    },
+    {
+      "name": "input_not_mutated",
+      "passed": true
+    }
+  ],
+  "all_checks_passed": true,
+  "skipped": [
+    "No tests or external/repository-wide checks were run."
+  ]
+}

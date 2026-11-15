@@ -1,0 +1,42 @@
+{
+  "observations": [
+    {
+      "command": [
+        "wsl",
+        "--list",
+        "--quiet"
+      ],
+      "exit_code": 0,
+      "stdout": "docker-desktop\r\nDebian\r\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "wsl",
+        "-d",
+        "Debian",
+        "--exec",
+        "sh",
+        "-lc",
+        "uname -sr; python3 --version; command -v python3; command -v pwsh"
+      ],
+      "exit_code": 127,
+      "stdout": "Linux 6.6.87.2-microsoft-standard-WSL2\n",
+      "stderr": "sh: 1: python3: not found\n"
+    },
+    {
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-Command",
+        "Get-Command pwsh -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source"
+      ],
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": ""
+    }
+  ],
+  "linux_suite": "UNKNOWN: available Debian has no Python interpreter; no installation attempted",
+  "powershell7": "UNKNOWN: unavailable",
+  "windows_symlink": "UNKNOWN: actual creation denied with winerror 1314; host policy untouched"
+}

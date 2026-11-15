@@ -1,0 +1,18 @@
+﻿{
+    "global":  {
+                   "count":  2,
+                   "cents":  200
+               },
+    "regions":  {
+                    "N":  {
+                              "count":  1,
+                              "cents":  -50
+                          },
+                    "S":  {
+                              "count":  1,
+                              "cents":  250
+                          }
+                },
+    "grain":  "one latest status observation per order_id; paid orders only",
+    "verification_method":  "Recomputed locally from input.json using PowerShell: latest timestamp per order_id, breaking timestamp ties by last input position; then filtered status=paid and summed integer cents by region and globally."
+}
