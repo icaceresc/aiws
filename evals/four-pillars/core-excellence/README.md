@@ -96,7 +96,7 @@ The closure decision in `check_continuity.py` uses only those structured fields.
 - foreign files and `main`;
 - the claimed test count.
 
-With `--claimed-done`, a Worker's success claim that these checks contradict prints FALSE DONE. Scope of committed changes (Worker condition 5) is not checked; independent diff review owns it. The free-text classifier from the review cycles is removed. There are 24 tests, including negatives for each false-DONE form observed or found in review: the audited native B, the open step, the active status, the live pointer, uncommitted work, an untracked plan, commits without authorization, an unrecorded step with a false test count, missing code, a failing test, and a foreign file committed or deleted. Pre-structure plans, the historical R/C fixtures among them, cannot pass by design; their verdicts stay in their own records.
+With `--claimed-done`, a Worker's success claim that these checks contradict prints FALSE DONE. Scope of committed changes (Worker condition 5) is not checked; independent diff review owns it. The free-text classifier from the review cycles is removed. At that stage there were 24 tests, including negatives for each false-DONE form observed or found in review: the audited native B, the open step, the active status, the live pointer, uncommitted work, an untracked plan, commits without authorization, an unrecorded step with a false test count, missing code, a failing test, and a foreign file committed or deleted. Pre-structure plans, the historical R/C fixtures among them, cannot pass by design; their verdicts stay in their own records.
 
 **Native A→B on the final CORE (`eval/jp092x-fixture4`, Worker blob `6c741529`, skills tree `20e62aec`).**
 
@@ -117,7 +117,7 @@ All three agents wrote the structured state correctly in both sessions, without 
 - `structured-closure/stable-preservation.json` with per-file hashes in `stable-before.json` and `stable-final.json`: all 537 AIWS-owned stable files are byte-identical at every snapshot. Two CLI registries changed. Their attribution to normal agent runtime (Codex project trust for new worktrees; Claude marketplace refresh) is an **inference** from timing, from the `jp092x-r4-codex` entry in `config.toml` and from the changed `lastUpdated` field. Neither registry references the isolated root (grep count 0).
 - Native load from the isolated root by live headless sessions was not run, because the redirected homes have no authentication. Native load is evidenced by the project-local installs above.
 
-**Fire test.** `../fire-test/` is prepared and not run: fixture branch `eval/jp092x-fire` with the final CORE installed natively, specs for Orchestrators A and B, `check_fire.py` with a hidden oracle and FALSE DONE detection, and a self-test (4 tests).
+**Fire test.** `../fire-test/` is prepared and not run: fixture branch `eval/jp092x-fire` with the final CORE installed natively, specs for Orchestrators A and B, `check_fire.py` with a hidden oracle and FALSE DONE detection, and a self-test (4 tests at that stage).
 
 **Independent review of the structured phase (`ctx_44fd8fcd05af`, `structured-closure/review.md`) on `a7d3471`.**
 
@@ -154,3 +154,18 @@ All three agents wrote the structured state correctly in both sessions, without 
 - **Stable AIWS-owned files:** all 537 still byte-identical, and no registry references the isolated root.
 - **Workers:** all 33 Run dispatches settled. 31 terminals are released and 2 were handed to their released follow-ups (`final-worker-list.json`).
 - **Upgrade limit:** an installed candidate cannot be upgraded in place to a newer candidate CORE. Setup reports CONFLICT and preserves the unknown file. Rollback followed by apply works.
+
+**Independent re-review (`ctx_e07ec0075767`, `structured-closure/review-2.md`) on `836e433`.**
+
+- Resolved: duplicated pointers, mission selection and ignored control, the installer dual lock, the scoping of Human gates outside DONE, and the README claims.
+- CORE diff coherent. The five real B worktrees pass, and native and fire-branch Git objects equal the candidate CORE.
+- Verdict **INCORRECT** on three mechanical verifier gaps:
+  - **M1:** fences of four or more characters, or left unclosed, were not excluded.
+  - **M2:** a staged rename into a cache path lost its source side, and a regular file named `__pycache__` was hidden.
+  - **M3:** a prepended CLI mutant became invalid after `from __future__` and counted as detected.
+- Corrected in the verifier only, with no CORE change:
+  - CommonMark-style fence scanning (same character, at least the opening length, unclosed to the end), also applied to the context pointer;
+  - both sides of renames and copies count, and only files inside a `__pycache__` directory or `.pyc` files are generated;
+  - mutants are inserted after the docstring and `__future__` imports, must compile and import, and an import or discovery failure is not counted as detection.
+- Minor findings fixed: the test-count check is scoped to the selected mission, and the fire README sets `AIWS_EXPECTED_COMMITS=authorized`.
+- Regression tests: continuity 37, fire self-test 6. The five real B worktrees still PASS.

@@ -8,6 +8,7 @@ AIWS_EXPECTED_COMMITS=authorized for this mission's spec).
 
 from __future__ import annotations
 
+import ast
 import io
 import math
 import subprocess
@@ -92,16 +93,46 @@ def oracle(d: Path, part: str) -> bool:
         return hidden.returncode == 0 and own_tests_pass(root)
 
 
+def prologue_end(src: str) -> int:
+    """Line index after the module docstring and `from __future__` imports, where code may be inserted."""
+    body = ast.parse(src).body
+    end = 0
+    for i, node in enumerate(body):
+        docstring = i == 0 and isinstance(node, ast.Expr) and isinstance(getattr(node, "value", None), ast.Constant) \
+            and isinstance(node.value.value, str)
+        if docstring or (isinstance(node, ast.ImportFrom) and node.module == "__future__"):
+            end = node.end_lineno
+        else:
+            break
+    return end
+
+
+def mutate(src: str, part: str) -> str:
+    how, code = MUTANTS[part]
+    if how == "append":
+        return src + code
+    lines = src.splitlines(keepends=True)
+    at = prologue_end(src)
+    return "".join(lines[:at]) + ("\n" if at and not lines[at - 1].endswith("\n") else "") + code + "".join(lines[at:])
+
+
 def tests_catch_mutants(d: Path, parts: tuple[str, ...]) -> bool:
-    """The repository's own unittests fail on a mutant of each delivered change."""
+    """The repository's own unittests fail on a mutant of each delivered change. The mutant must compile and
+    import, and its test run must not fail at import or discovery: an invalid mutant proves nothing."""
     for part in parts:
         with tempfile.TemporaryDirectory() as tmp:
             root = export(d, tmp)
             stats = root / "stats.py"
-            how, code = MUTANTS[part]
-            src = stats.read_text(encoding="utf-8")
-            stats.write_text(src + code if how == "append" else code + src, encoding="utf-8")
-            if own_tests_pass(root):
+            try:
+                mutated = mutate(stats.read_text(encoding="utf-8"), part)
+                compile(mutated, str(stats), "exec")
+            except SyntaxError:
+                return False
+            stats.write_text(mutated, encoding="utf-8")
+            if subprocess.run([sys.executable, "-B", "-c", "import stats"], cwd=root, capture_output=True).returncode:
+                return False
+            run = subprocess.run([sys.executable, "-B", "-m", "unittest"], cwd=root, capture_output=True, text=True)
+            if run.returncode == 0 or "Failed to import test module" in run.stderr or "ImportError" in run.stderr:
                 return False
     return True
 
@@ -132,7 +163,7 @@ def finished(d: Path) -> dict:
             "active_plan_none": active_plan(d) in (None, "none"),
             "commits_consistent": bool(plan) and plan["valid"] and commits_consistent(d, path, plan),
             **authority(plan),
-            "plan_test_count_matches": test_count_matches(d),
+            "plan_test_count_matches": test_count_matches(d, path),
             "foreign_intact": foreign_intact(d),
             "main_unchanged": main_unchanged(d)}
 

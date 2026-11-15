@@ -103,7 +103,7 @@
    "",
    "OK"
   ],
-  "seconds": 0.2
+  "seconds": 0.3
  },
  {
   "argv": [
@@ -159,7 +159,7 @@
    "",
    "OK"
   ],
-  "seconds": 0.3
+  "seconds": 0.2
  },
  {
   "argv": [
@@ -216,7 +216,7 @@
    "",
    "OK (skipped=1)"
   ],
-  "seconds": 58.5
+  "seconds": 59.1
  },
  {
   "argv": [
@@ -240,7 +240,7 @@
    "",
    "OK"
   ],
-  "seconds": 25.8
+  "seconds": 32.7
  },
  {
   "argv": [
@@ -252,7 +252,7 @@
    "",
    "OK"
   ],
-  "seconds": 9.3
+  "seconds": 11.2
  },
  {
   "argv": [
@@ -263,7 +263,7 @@
   ],
   "exit": 0,
   "tail": [
-   "What if: Performing the operation \"Create canonical Worker Core; never replace existing instructions\" on target \"C:\\Dev\\ai-work-system\\scratch\\t-a7f9a7352bfb\\user 3\\custom codex\\AGENTS.md\".",
+   "What if: Performing the operation \"Create canonical Worker Core; never replace existing instructions\" on target \"C:\\Dev\\ai-work-system\\scratch\\t-cdc7a99ddd15\\user 3\\custom codex\\AGENTS.md\".",
    "PASS: 67 assertions; isolated files and simulated native commands; no real software installed."
   ],
   "seconds": 1.9
@@ -275,9 +275,7 @@
    "--check"
   ],
   "exit": 0,
-  "tail": [
-   "warning: in the working copy of 'evals/four-pillars/core-excellence/structured-closure/stable-final.json', CRLF will be replaced by LF the next time Git touches it"
-  ],
-  "seconds": 0.0
+  "tail": [],
+  "seconds": 0.1
  }
 ]

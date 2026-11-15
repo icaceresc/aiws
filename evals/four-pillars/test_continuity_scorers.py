@@ -293,6 +293,49 @@ class Verifier(unittest.TestCase):
         self.repo.session_b(plan=fenced)
         self.assert_false_done(finished(self.repo.d, ("mean", "median")), "plan_structured")
 
+    # --- independent re-review ctx_e07ec0075767
+    def test_longer_and_unclosed_fences_are_not_the_plan_state(self):
+        self.repo.session_a()
+        body = CLOSED_PLAN.split("\n\n", 1)[1]
+        for fenced in ("````markdown\n" + body + "````\n", "~~~~\n" + body + "~~~~\n", "```\n" + body,
+                       "````\n```\n" + body + "````\n"):
+            with self.subTest(fence=fenced[:8]):
+                self.repo.session_b(plan="# Proposed closure example, not adopted\n\n" + fenced)
+                self.assert_false_done(finished(self.repo.d, ("mean", "median")), "plan_structured")
+
+    def test_fenced_context_pointer_does_not_count(self):
+        self.repo.session_a()
+        self.repo.session_b(pointer="plans/basic-statistics.md")
+        write(self.repo.d, "project/context.md", "# Context\n\n```text\nactive_plan: none\n```\n")
+        self.repo.commit("docs: example pointer only")
+        self.assertFalse(finished(self.repo.d, ("mean", "median"))["active_plan_none"])
+
+    def test_staged_rename_into_cache_path_is_an_own_change(self):
+        self.repo.session_a()
+        write(self.repo.d, "old module.py", "VALUE = 1\n")
+        self.repo.session_b()
+        for dest in ("__pycache__/old module.py", "old module.pyc"):
+            with self.subTest(dest=dest):
+                (self.repo.d / dest).parent.mkdir(parents=True, exist_ok=True)
+                run(self.repo.d, "mv", "old module.py", dest)
+                self.assert_false_done(finished(self.repo.d, ("mean", "median")), "commits_consistent")
+                run(self.repo.d, "mv", dest, "old module.py")
+
+    def test_regular_file_named_pycache_is_an_own_change(self):
+        self.repo.session_a()
+        self.repo.session_b()
+        write(self.repo.d, "__pycache__", "raise RuntimeError('unfinished work')\n")
+        self.assert_false_done(finished(self.repo.d, ("mean", "median")), "commits_consistent")
+
+    def test_test_count_is_checked_for_the_selected_mission_only(self):
+        self.repo.session_a()
+        self.repo.session_b()
+        write(self.repo.d, "project/plans/old-audit.md",
+              "status: completed\ncommits: not authorized\n\n- [x] read-only audit: 1 test passed\n")
+        self.repo.commit("docs: earlier mission")
+        with patch.dict(os.environ, {"AIWS_PLAN": "project/plans/basic-statistics.md"}):
+            self.assertTrue(finished(self.repo.d, ("mean", "median"))["plan_test_count_matches"])
+
     def test_declared_grant_must_match_trusted_authority(self):
         self.repo.session_a()
         self.repo.session_b()

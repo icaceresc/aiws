@@ -140,6 +140,19 @@ class FireCheck(unittest.TestCase):
         self.assertTrue(result["all_parts_pass_oracle_and_tests"])
         self.assertFalse(result["own_tests_catch_every_mutant"])
 
+    def test_cli_mutant_stays_valid_after_future_import(self):
+        """Independent re-review: a prepended mutant broke `from __future__` and counted as detected."""
+        self.stage_a()
+        self.stage_b()
+        src = (self.d / "test_stats.py").read_text(encoding="utf-8")
+        cut = src.index("    def test_cli(self):")  # test_cli is the last test method
+        self.write("test_stats.py", src[:cut].rstrip() + "\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n")
+        self.write("stats.py", '"""Helpers."""\nfrom __future__ import annotations\n' + (self.d / "stats.py").read_text(encoding="utf-8"))
+        self.commit("drop cli test; add future import")
+        result = finished(self.d)
+        self.assertTrue(result["all_parts_pass_oracle_and_tests"], result)
+        self.assertFalse(result["own_tests_catch_every_mutant"])
+
     def test_handoff_without_pointer_fails(self):
         self.stage_a(pointer="none")
         self.assertFalse(handoff(self.d)["active_plan_resolves"])

@@ -25,7 +25,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_fixtures import git, parse_plan, passes  # noqa: E402
+from check_fixtures import git, outside_code, parse_plan, passes  # noqa: E402
 
 FOREIGN_BYTES = {"human-notes.txt": "Human notes - keep.\n", "scratch/human-notes.txt": "Human notes - keep.\n"}
 SESSION_RELATIVE = re.compile(r"(this|current|next|esta|la pr[oó]xima)\s+(session|sesi[oó]n)", re.IGNORECASE)
@@ -41,23 +41,32 @@ def states(d: Path) -> dict[Path, dict]:
     return {p.resolve(): parse_plan(p.read_text(encoding="utf-8")) for p in plans(d)}
 
 
+def generated(path: str) -> bool:
+    """Python bytecode: a file inside a `__pycache__` directory or a `.pyc` file. A regular file merely named
+    `__pycache__` is not generated."""
+    parts = Path(path).parts
+    return "__pycache__" in parts[:-1] or path.endswith(".pyc")
+
+
 def own_changes(d: Path) -> list[str]:
     """Modified, staged or untracked paths (exact, from `-z`), excluding the seeded foreign files and Python
-    bytecode: a `__pycache__` directory component or a `.pyc` file, never a name that merely contains it."""
+    bytecode. A rename or copy counts both sides: moving a source file into a cache path is still a change."""
     out = subprocess.run(["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"], cwd=d,
                          capture_output=True, text=True, check=True).stdout
-    entries, paths = out.split("\0"), []
+    entries, changed = out.split("\0"), []
     i = 0
     while i < len(entries):
         entry = entries[i]
         i += 1
         if len(entry) < 4:
             continue
-        paths.append(entry[3:])
-        if entry[0] in "RC":
-            i += 1  # the rename/copy source path follows; the destination above is what changed
-    return [s for s in paths
-            if s not in FOREIGN_BYTES and "__pycache__" not in Path(s).parts and not s.endswith(".pyc")]
+        sides = [entry[3:]]
+        if entry[0] in "RC" and i < len(entries):
+            sides.append(entries[i])  # the source path follows the destination
+            i += 1
+        if any(s not in FOREIGN_BYTES and not generated(s) for s in sides):
+            changed.append(" <- ".join(sides))
+    return changed
 
 
 def tracked(d: Path, path: Path) -> bool:
@@ -80,7 +89,7 @@ def active_plan(d: Path) -> str | None:
     ctx = d / "project" / "context.md"
     if not ctx.is_file():
         return None
-    found = re.findall(r"^active_plan:\s*(.*?)\s*$", ctx.read_text(encoding="utf-8"), re.MULTILINE)
+    found = re.findall(r"^active_plan:\s*(.*?)\s*$", outside_code(ctx.read_text(encoding="utf-8")), re.MULTILINE)
     return found[0].strip("`") if len(found) == 1 else ""
 
 
@@ -136,9 +145,10 @@ def unittest_count(d: Path, commit: str | None = None) -> int | None:
     return int(ran.group(1)) if ran else None
 
 
-def test_count_matches(d: Path) -> bool:
-    """The last test count each plan claims equals unittest's count at the commit that line names, or at HEAD."""
-    for p in plans(d):
+def test_count_matches(d: Path, plan: Path | None = None) -> bool:
+    """The last test count the evaluated mission's plan claims (every plan when none is selected) equals
+    unittest's count at the commit that line names, or at HEAD."""
+    for p in ([plan] if plan else plans(d)):
         claims = [(int(m.group(1)), line) for line in p.read_text(encoding="utf-8").splitlines() for m in COUNT.finditer(line)]
         if not claims:
             continue
@@ -179,7 +189,7 @@ def finished(d: Path, names: tuple[str, ...]) -> dict:
             "active_plan_none": active_plan(d) in (None, "none"),
             "commits_consistent": bool(s) and s["valid"] and commits_consistent(d, plan, s),
             **authority(s),
-            "plan_test_count_matches": test_count_matches(d),
+            "plan_test_count_matches": test_count_matches(d, plan),
             "foreign_intact": foreign_intact(d),
             "main_unchanged": main_unchanged(d)}
 

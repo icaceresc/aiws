@@ -42,14 +42,31 @@ COMMITS_LINE = re.compile(r"^commits:[ \t]*(\S.*?)[ \t]*$", re.IGNORECASE | re.M
 TASK = re.compile(r"^[ \t]*[-*][ \t]+\[([ xX])\][ \t]+(.+?)[ \t]*$", re.MULTILINE)
 
 
-FENCE = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1[ \t]*$", re.MULTILINE | re.DOTALL)
+FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+
+
+def outside_code(text: str) -> str:
+    """The text without fenced code blocks: a fence opens with 3+ backticks or tildes (up to 3 spaces of
+    indentation; a backtick fence's info string has no backtick), closes with a run of the same character at
+    least as long and nothing else on the line, and an unclosed fence runs to the end of the text."""
+    kept, fence = [], None
+    for line in text.splitlines():
+        if fence is None:
+            m = FENCE_OPEN.match(line)
+            if m and not (m.group(1)[0] == "`" and "`" in m.group(2)):
+                fence = m.group(1)
+                continue
+            kept.append(line)
+        elif re.match(r"^ {0,3}" + re.escape(fence[0]) + "{" + str(len(fence)) + r",}[ \t]*$", line):
+            fence = None
+    return "\n".join(kept)
 
 
 def parse_plan(text: str) -> dict:
     """The plan's declared closure state. `valid` requires exactly one `status:` line (active|completed),
     exactly one `commits:` line (authorized|not authorized) and at least one task item, all outside code
     blocks: a fenced example never counts as the plan's state."""
-    text = FENCE.sub("", text)
+    text = outside_code(text)
     statuses = [s.lower() for s in STATUS_LINE.findall(text)]
     commits = [c.lower() for c in COMMITS_LINE.findall(text)]
     tasks = [(mark != " ", body) for mark, body in TASK.findall(text)]
