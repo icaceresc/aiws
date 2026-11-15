@@ -195,3 +195,9 @@ Known fail-safe cost: a completed plan that quotes an open checkbox in prose or 
 - Minor finding fixed: the same HTML rule applies to `context.md`, where HTML makes `active_plan` ambiguous.
 - Documented limit: claimed test counts inside list containers are still read. This is fail-safe toward FAIL and has not been observed in real plans.
 - Tests: continuity 45, fire self-test 14. The five real B worktrees still PASS.
+
+**Narrow re-review (`ctx_e9e8b1703951`, `structured-closure/review-8.md`) on `68fa0b2`.** Material finding: standalone self-closing unknown tags and incomplete openers (`<example/>`, a line starting `<pre` or `<div class="x"` without closing) still supplied steps. The name list is replaced by the CommonMark start condition, outside code blocks:
+- any line starting (after up to 3 spaces) with `<` followed by a letter, `/`, `!` or `?` starts possible HTML and invalidates state;
+- inline, every `<` followed by such a character must be a simple lowercase prose placeholder that is not an HTML element name, such as `<file>` or `<v>`.
+
+Comparisons such as `a < b` are unaffected. Tests: continuity 45 (more variants), fire self-test 14. The five real B worktrees still PASS.

@@ -336,6 +336,7 @@ class Verifier(unittest.TestCase):
                 text = "status: completed\ncommits: authorized\n\n" + wrap.format("- [x] mean(xs)\n- [x] median(xs)\n")
                 self.assertFalse(parse_plan(text)["valid"])
         self.assertTrue(parse_plan(CLOSED_PLAN + "Run: python -m stats <file>\n")["valid"])  # ordinary angle brackets
+        self.assertTrue(parse_plan(CLOSED_PLAN + "Compare a < b and print `mean: <v>`\n")["valid"])
 
     def test_any_html_element_makes_state_invalid(self):
         """Narrow re-review ctx_a974bb1d2c61: hidden div, generic blocks, tables, iframes, CDATA, PIs."""
@@ -343,7 +344,8 @@ class Verifier(unittest.TestCase):
         for wrap in ("<div hidden>\n{}</div>\n", '<div class="syntax-example">\n{}</div>\n',
                      "<table><tr><td>\n{}</td></tr></table>\n", "<iframe>\n{}</iframe>\n",
                      "<![CDATA[\n{}]]>\n", "<?example\n{}?>\n", "<my-example>\n{}</my-example>\n",
-                     "<span hidden>x</span>\n{}", "<example>\n{}</example>\n", "<foo>\n{}</foo>\n"):
+                     "<span hidden>x</span>\n{}", "<example>\n{}</example>\n", "<foo>\n{}</foo>\n",
+                     "<example/>\n{}", "<pre\n{}", '<div class="x"\n{}', "Note <x-y/> here\n{}", "Note <pre here\n{}"):
             with self.subTest(wrap=wrap[:12]):
                 self.assertFalse(parse_plan("status: completed\ncommits: authorized\n\n" + wrap.format(steps))["valid"])
         self.repo.session_a()

@@ -58,12 +58,23 @@ HTML_TAG = re.compile(r"<\s*/?\s*([A-Za-z][A-Za-z0-9-]*)([^<>]*)>")
 HTML_SPECIAL = re.compile(r"<!--|<!\[CDATA\[|<\?|<![A-Za-z]")
 
 
+PLACEHOLDER = re.compile(r"<([a-z_][a-z0-9_]*)>")
+MARKUP_START = re.compile(r"<[A-Za-z/!?]")
+
+
 def has_html(text: str) -> bool:
-    if HTML_SPECIAL.search(text):
+    """Any possible markup, outside code blocks: a line starting (up to 3 spaces) with `<` and a letter, `/`,
+    `!` or `?` starts an HTML block, complete or not; inline, every such `<` must be a simple lowercase prose
+    placeholder like `<file>` that is not an HTML element name. Names, closing or self-closing forms and
+    incomplete openers are therefore all rejected without a list of tags to keep current."""
+    text = outside_code(text)
+    if re.search(r"^ {0,3}<[A-Za-z/!?]", text, re.MULTILINE) or HTML_SPECIAL.search(text):
         return True
-    # Any closing tag pairs markup (prose placeholders such as `<file>` never close), whatever its name.
-    return bool(re.search(r"<\s*/\s*[A-Za-z]", text)) or any(
-        name.lower() in HTML_ELEMENTS or "-" in name or rest.strip(" /") for name, rest in HTML_TAG.findall(text))
+    for m in MARKUP_START.finditer(text):
+        p = PLACEHOLDER.match(text, m.start())
+        if not p or p.group(1) in HTML_ELEMENTS:
+            return True
+    return False
 
 
 FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
