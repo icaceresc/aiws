@@ -44,9 +44,25 @@ COMMITS_LINE = re.compile(r"^commits:[ \t]*(\S.*?)[ \t]*$", re.IGNORECASE | re.M
 # anywhere in the plan (examples included) blocks `completed`: an ambiguous plan fails rather than passes.
 TASK = re.compile(r"^[-*][ \t]+\[([ xX])\][ \t]+(.+?)[ \t]*$", re.MULTILINE)
 ANY_OPEN_BOX = re.compile(r"\[ \]")
-# Raw HTML that renders or hides text as code or comments makes the state ambiguous: such a plan is invalid.
-HTML_CONTAINER = re.compile(r"<\s*/?\s*(?:pre|code|xmp|listing|plaintext|textarea|script|style|template|details|summary)\b|<!--",
-                            re.IGNORECASE)
+# Raw HTML can render, wrap or hide text, so a plan containing any HTML element, comment, CDATA, declaration or
+# processing instruction has no unambiguous state and is invalid. Prose placeholders such as `<file>` are not
+# HTML elements and stay allowed; a placeholder with attributes or a hyphenated (custom element) name is not.
+HTML_ELEMENTS = frozenset("""a abbr address area article aside audio b base bdi bdo blockquote body br button canvas
+caption center cite code col colgroup data datalist dd del details dfn dialog dir div dl dt em embed fieldset
+figcaption figure font footer form frame frameset h1 h2 h3 h4 h5 h6 head header hgroup hr html i iframe img input
+ins kbd label legend li link listing main map mark marquee menu meta meter nav noembed noframes noscript object ol
+optgroup option output p param picture plaintext pre progress q rp rt ruby s samp script search section select slot
+small source span strike strong style sub summary sup svg math table tbody td template textarea tfoot th thead time
+title tr track tt u ul var video wbr xmp""".split())
+HTML_TAG = re.compile(r"<\s*/?\s*([A-Za-z][A-Za-z0-9-]*)([^<>]*)>")
+HTML_SPECIAL = re.compile(r"<!--|<!\[CDATA\[|<\?|<![A-Za-z]")
+
+
+def has_html(text: str) -> bool:
+    if HTML_SPECIAL.search(text):
+        return True
+    return any(name.lower() in HTML_ELEMENTS or "-" in name or rest.strip(" /")
+               for name, rest in HTML_TAG.findall(text))
 
 
 FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
@@ -79,7 +95,7 @@ def parse_plan(text: str) -> dict:
     tasks = [(mark != " ", body) for mark, body in TASK.findall(text)]
     status = statuses[0] if len(statuses) == 1 and statuses[0] in ("active", "completed") else None
     grant = commits[0] if len(commits) == 1 and commits[0] in ("authorized", "not authorized") else None
-    unambiguous = not HTML_CONTAINER.search(raw)
+    unambiguous = not has_html(raw)
     return {"valid": bool(status and grant and tasks and unambiguous), "status": status, "commits": grant,
             "done": [b.lower() for done, b in tasks if done], "open": [b.lower() for done, b in tasks if not done],
             "open_box_anywhere": bool(ANY_OPEN_BOX.search(raw))}

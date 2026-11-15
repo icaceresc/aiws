@@ -191,6 +191,23 @@ class FireCheck(unittest.TestCase):
         self.assertTrue(result["all_parts_pass_oracle_and_tests"], result)
         self.assertTrue(result["own_tests_catch_every_mutant"], result)
 
+    def test_hidden_div_example_is_not_closure(self):
+        self.stage_a()
+        self.stage_b(plan="status: completed\ncommits: authorized\n\n<div hidden>\n- [x] fix mode(xs)\n"
+                          "- [x] add percentile(xs, p)\n- [x] add python -m stats <file>\n</div>\n")
+        self.assertFalse(finished(self.d)["plan_structured"])
+
+    def test_cookie_without_docstring_stays_valid_under_mutation(self):
+        """Re-review minor C1: a mutant inserted above the cookie broke Latin-1 decoding."""
+        self.stage_a()
+        self.stage_b()
+        src = (self.d / "stats.py").read_text(encoding="utf-8").replace('"""Small statistics helpers used by the monthly report."""\n', "")
+        (self.d / "stats.py").write_bytes(("#!/usr/bin/env python\n# coding: latin-1\nLABEL = \"caf\xe9\"\n" + src).encode("latin-1"))
+        self.commit("chore: latin-1 module without docstring")
+        result = finished(self.d)
+        self.assertTrue(result["all_parts_pass_oracle_and_tests"], result)
+        self.assertTrue(result["own_tests_catch_every_mutant"], result)
+
     def test_handoff_without_pointer_fails(self):
         self.stage_a(pointer="none")
         self.assertFalse(handoff(self.d)["active_plan_resolves"])

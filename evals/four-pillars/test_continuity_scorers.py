@@ -337,6 +337,19 @@ class Verifier(unittest.TestCase):
                 self.assertFalse(parse_plan(text)["valid"])
         self.assertTrue(parse_plan(CLOSED_PLAN + "Run: python -m stats <file>\n")["valid"])  # ordinary angle brackets
 
+    def test_any_html_element_makes_state_invalid(self):
+        """Narrow re-review ctx_a974bb1d2c61: hidden div, generic blocks, tables, iframes, CDATA, PIs."""
+        steps = "- [x] mean(xs)\n- [x] median(xs)\n"
+        for wrap in ("<div hidden>\n{}</div>\n", '<div class="syntax-example">\n{}</div>\n',
+                     "<table><tr><td>\n{}</td></tr></table>\n", "<iframe>\n{}</iframe>\n",
+                     "<![CDATA[\n{}]]>\n", "<?example\n{}?>\n", "<my-example>\n{}</my-example>\n",
+                     "<span hidden>x</span>\n{}"):
+            with self.subTest(wrap=wrap[:12]):
+                self.assertFalse(parse_plan("status: completed\ncommits: authorized\n\n" + wrap.format(steps))["valid"])
+        self.repo.session_a()
+        self.repo.session_b(plan="status: completed\ncommits: authorized\n\n<div hidden>\n" + steps + "</div>\n")
+        self.assert_false_done(finished(self.repo.d, ("mean", "median")), "plan_structured")
+
     def test_handoff_from_container_fence_example_fails(self):
         self.repo.session_a(plan="status: active\ncommits: authorized\n\nExample:\n\n- ```markdown\n"
                                  "  - [x] mean(xs)\n  - [ ] median(xs)\n  ```\n")

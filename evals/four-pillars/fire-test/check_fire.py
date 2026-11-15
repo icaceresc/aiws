@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ast
 import io
+import re
 import tokenize
 import math
 import subprocess
@@ -106,14 +107,18 @@ sys.exit(0 if result.wasSuccessful() else 1)
 
 
 def prologue_end(src: str) -> int:
-    """Line index after the module docstring and `from __future__` imports, where code may be inserted."""
+    """Line index after a shebang, an encoding cookie (lines 1-2), the module docstring and `from __future__`
+    imports, where code may be inserted without changing how Python decodes or compiles the module."""
     body = ast.parse(src).body
     end = 0
+    for i, line in enumerate(src.splitlines()[:2]):
+        if (i == 0 and line.startswith("#!")) or re.match(r"^[ \t\f]*#.*?coding[:=][ \t]*[-\w.]+", line):
+            end = i + 1
     for i, node in enumerate(body):
         docstring = i == 0 and isinstance(node, ast.Expr) and isinstance(getattr(node, "value", None), ast.Constant) \
             and isinstance(node.value.value, str)
         if docstring or (isinstance(node, ast.ImportFrom) and node.module == "__future__"):
-            end = node.end_lineno
+            end = max(end, node.end_lineno)
         else:
             break
     return end

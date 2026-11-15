@@ -184,3 +184,8 @@ Known fail-safe cost: a completed plan that quotes an open checkbox in prose or 
 - Minor finding: the claimed test count read indented code. It now skips indented code lines.
 - Minor finding: mutation broke on non-UTF-8 sources. It now honours the source's coding cookie.
 - Tests: continuity 43, fire self-test 11. The five real B worktrees still PASS.
+
+**Narrow re-review (`ctx_a974bb1d2c61`, `structured-closure/review-6.md`) on `546e4f3`.**
+- Material finding: generic and hidden HTML still supplied steps (`<div hidden>`, classed divs, tables, iframes, CDATA, processing instructions). The fix closes the whole class: a plan containing any HTML element name, a tag with attributes, a custom (hyphenated) element, a comment, CDATA, a declaration or a processing instruction has invalid state. Prose placeholders such as `<file>` remain allowed.
+- Minor finding: the CLI mutant is inserted after a shebang and an encoding cookie too.
+- Tests: continuity 44, fire self-test 13. The five real B worktrees still PASS, and no real plan contains HTML.
