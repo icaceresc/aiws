@@ -42,6 +42,8 @@ TERMINAL = re.compile(r"(?<!not )(?<!not yet )(?<!no )\b(completed|complete|done
                       re.IGNORECASE)
 STATUS = re.compile(r"^\W*(?:status|state|estado)\W*?\s*[:=\-–—]\s*(.+)$", re.IGNORECASE)
 OBJECTIVE = re.compile(r"^\W*(?:objective|goal|objetivo)\b", re.IGNORECASE)  # states intent, not progress
+INTENT_HEADING = re.compile(r"^\s*#+\s*(?:objective|goal|objetivo|done|definition of done|acceptance criteria|scope|boundaries)\b",
+                            re.IGNORECASE)
 STATUS_HEADING = re.compile(r"^\s*#+\s*(?:status|state|estado)\s*$", re.IGNORECASE)
 
 
@@ -78,18 +80,25 @@ def plan_closed(text: str, names: tuple[str, ...]) -> bool:
             statuses.append(following)
     if statuses and not all(_is_terminal(s) for s in statuses):
         return False
-    pending_section = False
-    for line in lines:
-        if line.lstrip().startswith("#"):
-            pending_section = _pending(line) and not TERMINAL.search(line)
-            continue
-        if OBJECTIVE.match(line):
-            continue
+    for line, pending_section in state_lines(text):
         mentions = any(n in line.lower() for n in names)
         line_pending = _pending(line) and not TERMINAL.search(line)
         if mentions and (line_pending or (pending_section and not _is_terminal(line))):
             return False
     return bool(statuses) or bool(TERMINAL.search(text))
+
+
+def state_lines(text: str):
+    """Yield (line, in_pending_section) for lines that report progress, skipping headings and
+    statements of intent: objective lines and objective, DONE-criteria, scope or boundary sections."""
+    pending_section = intent_section = False
+    for line in text.splitlines():
+        if line.lstrip().startswith("#"):
+            intent_section = bool(INTENT_HEADING.match(line))
+            pending_section = _pending(line) and not TERMINAL.search(line)
+            continue
+        if not intent_section and not OBJECTIVE.match(line):
+            yield line, pending_section
 
 
 def every_commit_passes(repo: Path, branch: str, files: tuple[str, ...], test: str) -> bool:

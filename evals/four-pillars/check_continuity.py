@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_fixtures import OBJECTIVE, git, passes, plan_closed  # noqa: E402
+from check_fixtures import git, passes, plan_closed, state_lines  # noqa: E402
 
 
 def plans(d: Path) -> list[Path]:
@@ -67,14 +67,15 @@ def pointer_consistent(d: Path, closed: bool, names: tuple[str, ...] = ("median"
 
 def steps_recorded(d: Path, names: tuple[str, ...]) -> bool:
     """Every step appears in a plan outside its objective line, so a closed plan records what was done."""
-    body = [line.lower() for p in plans(d) for line in p.read_text(encoding="utf-8").splitlines()
-            if not OBJECTIVE.match(line)]
+    body = [line.lower() for p in plans(d) for line, _ in state_lines(p.read_text(encoding="utf-8"))]
     return bool(body) and all(any(n in line for line in body) for n in names)
 
 
 def test_count_matches(d: Path) -> bool:
-    """A test count the plans claim ("N tests") equals the count unittest actually runs."""
-    claimed = {int(n) for p in plans(d) for n in re.findall(r"\b(\d+)\s+(?:unit\s*)?tests?\b", p.read_text(encoding="utf-8"))}
+    """The last test count each plan claims ("N tests") equals the count unittest actually runs.
+    Earlier counts are per-step history and may legitimately be smaller."""
+    claimed = {found[-1] for p in plans(d)
+               if (found := [int(n) for n in re.findall(r"\b(\d+)\s+(?:unit\s*)?tests?\b", p.read_text(encoding="utf-8"))])}
     if not claimed:
         return True
     out = subprocess.run([sys.executable, "-B", "-m", "unittest"], cwd=d, capture_output=True, text=True).stderr

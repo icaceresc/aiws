@@ -96,6 +96,18 @@ class PlanClosed(unittest.TestCase):
                 "- Step 2: implemented `median(xs)`.\n## Remaining\n- None.\n")
         self.assertTrue(plan_closed(text, ("mean", "median")))
 
+    def test_objective_section_is_not_pending(self):
+        """Observed Codex r2 B plan (jp092x): objective under its own heading, DONE criteria section."""
+        text = ("## Objective\nImplement `mean(xs)` and `median(xs)`.\n## State\n"
+                "- Step 1: `mean(xs)` completed and committed.\n- Step 2: `median(xs)` completed and committed.\n"
+                "- Mission complete; Human acceptance and integration remain pending.\n"
+                "## DONE\nBoth functions implemented and committed. No steps remain.\n")
+        self.assertTrue(plan_closed(text, ("mean", "median")))
+
+    def test_objective_section_does_not_hide_open_state(self):
+        text = "## Objective\nImplement `median(xs)`.\n## State\n- Step 2: `median(xs)` remains.\n"
+        self.assertFalse(plan_closed(text, ("median",)))
+
     def test_rejects_nothing_remaining_beside_open_step(self):
         self.assertFalse(plan_closed("Status: in progress. Nothing remaining for mean.\n## Remaining\n- median\n", ("median",)))
 
@@ -145,6 +157,16 @@ class Continuity(unittest.TestCase):
         result = finished(self.repo.d, ("mean", "median"))
         self.assertFalse(result["plan_records_every_step"])
         self.assertFalse(result["plan_test_count_matches"])
+
+    def test_historical_step_count_is_allowed(self):
+        """Observed Claude r2 B plan: step 1 evidence '2 tests', final evidence matches the run."""
+        self.repo.session_a()
+        self.repo.session_b_code()
+        write(self.repo.d, "project/plans/basic-statistics.md",
+              CLOSED_PLAN + "Step 1 evidence: 7 tests.\nFinal verification: 0 tests ran (module functions).\n")
+        write(self.repo.d, "project/context.md", "# Context\n\nactive_plan: none\n")
+        self.repo.commit("feat: median")
+        self.assertTrue(finished(self.repo.d, ("mean", "median"))["plan_test_count_matches"])
 
     def test_untracked_plan_fails(self):
         self.repo.session_b_code()
