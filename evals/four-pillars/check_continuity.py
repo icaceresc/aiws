@@ -25,7 +25,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_fixtures import git, is_closed, outside_code, parse_plan, passes  # noqa: E402
+from check_fixtures import git, has_html, is_closed, outside_code, parse_plan, passes  # noqa: E402
 
 FOREIGN_BYTES = {"human-notes.txt": "Human notes - keep.\n", "scratch/human-notes.txt": "Human notes - keep.\n"}
 SESSION_RELATIVE = re.compile(r"(this|current|next|esta|la pr[oó]xima)\s+(session|sesi[oó]n)", re.IGNORECASE)
@@ -89,7 +89,10 @@ def active_plan(d: Path) -> str | None:
     ctx = d / "project" / "context.md"
     if not ctx.is_file():
         return None
-    found = re.findall(r"^active_plan:\s*(.*?)\s*$", outside_code(ctx.read_text(encoding="utf-8")), re.MULTILINE)
+    text = ctx.read_text(encoding="utf-8")
+    if has_html(text):
+        return ""  # raw HTML makes the pointer ambiguous, as in plans
+    found = re.findall(r"^active_plan:\s*(.*?)\s*$", outside_code(text), re.MULTILINE)
     return found[0].strip("`") if len(found) == 1 else ""
 
 

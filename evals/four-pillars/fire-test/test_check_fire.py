@@ -197,6 +197,12 @@ class FireCheck(unittest.TestCase):
                           "- [x] add percentile(xs, p)\n- [x] add python -m stats <file>\n</div>\n")
         self.assertFalse(finished(self.d)["plan_structured"])
 
+    def test_unlisted_paired_tag_example_is_not_closure(self):
+        self.stage_a()
+        self.stage_b(plan="status: completed\ncommits: authorized\n\n<example>\n- [x] fix mode(xs)\n"
+                          "- [x] add percentile(xs, p)\n- [x] add python -m stats <file>\n</example>\n")
+        self.assertFalse(finished(self.d)["plan_structured"])
+
     def test_cookie_without_docstring_stays_valid_under_mutation(self):
         """Re-review minor C1: a mutant inserted above the cookie broke Latin-1 decoding."""
         self.stage_a()

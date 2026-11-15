@@ -189,3 +189,9 @@ Known fail-safe cost: a completed plan that quotes an open checkbox in prose or 
 - Material finding: generic and hidden HTML still supplied steps (`<div hidden>`, classed divs, tables, iframes, CDATA, processing instructions). The fix closes the whole class: a plan containing any HTML element name, a tag with attributes, a custom (hyphenated) element, a comment, CDATA, a declaration or a processing instruction has invalid state. Prose placeholders such as `<file>` remain allowed.
 - Minor finding: the CLI mutant is inserted after a shebang and an encoding cookie too.
 - Tests: continuity 44, fire self-test 13. The five real B worktrees still PASS, and no real plan contains HTML.
+
+**Narrow re-review (`ctx_535d524c6f9c`, `structured-closure/review-7.md`) on `419930b`.**
+- Material finding: paired tags with unlisted names (`<example>…</example>`) still supplied steps. Fix: any closing tag invalidates plan state, because prose placeholders never close.
+- Minor finding fixed: the same HTML rule applies to `context.md`, where HTML makes `active_plan` ambiguous.
+- Documented limit: claimed test counts inside list containers are still read. This is fail-safe toward FAIL and has not been observed in real plans.
+- Tests: continuity 45, fire self-test 14. The five real B worktrees still PASS.

@@ -343,7 +343,7 @@ class Verifier(unittest.TestCase):
         for wrap in ("<div hidden>\n{}</div>\n", '<div class="syntax-example">\n{}</div>\n',
                      "<table><tr><td>\n{}</td></tr></table>\n", "<iframe>\n{}</iframe>\n",
                      "<![CDATA[\n{}]]>\n", "<?example\n{}?>\n", "<my-example>\n{}</my-example>\n",
-                     "<span hidden>x</span>\n{}"):
+                     "<span hidden>x</span>\n{}", "<example>\n{}</example>\n", "<foo>\n{}</foo>\n"):
             with self.subTest(wrap=wrap[:12]):
                 self.assertFalse(parse_plan("status: completed\ncommits: authorized\n\n" + wrap.format(steps))["valid"])
         self.repo.session_a()
@@ -364,6 +364,13 @@ class Verifier(unittest.TestCase):
         self.repo.session_a()
         self.repo.session_b(plan=CLOSED_PLAN + "\n```text\nExample: 9 tests passed\n```\n")
         self.assertTrue(finished(self.repo.d, ("mean", "median"))["plan_test_count_matches"])
+
+    def test_html_in_context_makes_pointer_ambiguous(self):
+        self.repo.session_a()
+        self.repo.session_b()
+        write(self.repo.d, "project/context.md", "# Context\n\n<div hidden>\nactive_plan: none\n</div>\n")
+        self.repo.commit("docs: hidden pointer")
+        self.assertFalse(finished(self.repo.d, ("mean", "median"))["active_plan_none"])
 
     def test_fenced_context_pointer_does_not_count(self):
         self.repo.session_a()

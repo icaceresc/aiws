@@ -61,8 +61,9 @@ HTML_SPECIAL = re.compile(r"<!--|<!\[CDATA\[|<\?|<![A-Za-z]")
 def has_html(text: str) -> bool:
     if HTML_SPECIAL.search(text):
         return True
-    return any(name.lower() in HTML_ELEMENTS or "-" in name or rest.strip(" /")
-               for name, rest in HTML_TAG.findall(text))
+    # Any closing tag pairs markup (prose placeholders such as `<file>` never close), whatever its name.
+    return bool(re.search(r"<\s*/\s*[A-Za-z]", text)) or any(
+        name.lower() in HTML_ELEMENTS or "-" in name or rest.strip(" /") for name, rest in HTML_TAG.findall(text))
 
 
 FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
