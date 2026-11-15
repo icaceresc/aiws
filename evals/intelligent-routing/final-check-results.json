@@ -1,0 +1,328 @@
+[
+  {
+    "command": [
+      "python",
+      "-B",
+      "evals/aiws-orchestration/validate.py"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 0.064,
+    "stdout": "PASS: aiws-orchestration structural checks\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "evals/data-science/validate.py"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 0.07,
+    "stdout": "PASS: data-science structural, fixture, and traceability checks\nNOTE: deterministic checks do not prove behavioral or semantic equivalence\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "evals/data-dictionary/validate.py"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 0.071,
+    "stdout": "PASS: data-dictionary structural checks\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "evals/data-dictionary/test_validator.py"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 0.4,
+    "stdout": "",
+    "stderr": "............\n----------------------------------------------------------------------\nRan 12 tests in 0.265s\n\nOK\n"
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "evals/presentation-design/validate.py"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 0.084,
+    "stdout": "PASS: presentation-design structural, portability, and fixture checks\nNOTE: deterministic checks do not prove behavioral or design quality\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "evals/data-analysis/validate.py"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 0.071,
+    "stdout": "PASS: data-analysis structural, portability, fixture, and toy-denominator checks\nNOTE: deterministic checks do not prove analytical behavior or dashboard quality\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "evals/data-engineering/validate.py"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 0.082,
+    "stdout": "PASS: data-engineering structural, portability, topic, fixture, and toy-premise checks\nNOTE: deterministic checks do not prove data-engineering behavior or pipeline quality\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "evals/it-triad/validate.py"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 0.068,
+    "stdout": "PASS: IT Skill packaging, safeguard anchors, limited grant guard and fixture structure\nNOTE: deterministic checks do not execute agents or establish behavioral quality\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "evals/it-triad/test_validate.py"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 0.23,
+    "stdout": "",
+    "stderr": ".......\n----------------------------------------------------------------------\nRan 7 tests in 0.119s\n\nOK\n"
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "tools/build_claude_plugin.py"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 0.333,
+    "stdout": "PASS: built dist\\claude\\ai-work-system.zip with 34 files and native marketplace\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "tools/build_openai_plugin.py"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 0.339,
+    "stdout": "PASS: built dist\\openai\\ai-work-system and dist\\openai\\ai-work-system.zip with 33 files; logo=1254x1254, 1460675 bytes, logo.png=7714bb39373cd3aec4a3b695ce0b1f17b7d47eca09dc713491d218ec28df451a, zip=13796945d6345aeee2ed4f5e064fb99c13f217f4368041e06804f105a951724f\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "tools/build_opencode_distribution.py"
+    ],
+    "exit_code": 1,
+    "elapsed_seconds": 0.098,
+    "stdout": "",
+    "stderr": "Traceback (most recent call last):\n  File \"C:\\Dev\\ai-work-system\\tools\\build_opencode_distribution.py\", line 57, in <module>\n    main()\n    ~~~~^^\n  File \"C:\\Dev\\ai-work-system\\tools\\build_opencode_distribution.py\", line 43, in main\n    raise FileExistsError(f\"Remove or archive the existing generated output after review: {ARCHIVE}\")\nFileExistsError: Remove or archive the existing generated output after review: C:\\Dev\\ai-work-system\\dist\\opencode\\ai-work-system.zip\n"
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "tools/build_antigravity_distribution.py"
+    ],
+    "exit_code": 1,
+    "elapsed_seconds": 0.097,
+    "stdout": "",
+    "stderr": "Traceback (most recent call last):\n  File \"C:\\Dev\\ai-work-system\\tools\\build_antigravity_distribution.py\", line 56, in <module>\n    main()\n    ~~~~^^\n  File \"C:\\Dev\\ai-work-system\\tools\\build_antigravity_distribution.py\", line 42, in main\n    raise FileExistsError(f\"Remove or archive the existing generated output after review: {ARCHIVE}\")\nFileExistsError: Remove or archive the existing generated output after review: C:\\Dev\\ai-work-system\\dist\\antigravity\\ai-work-system.zip\n"
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "tools/test_plugin_skill_parity.py"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 0.302,
+    "stdout": "FAIL: example Skill references directory must be a real directory\nFAIL: CRLF text input; re-checkout with LF per .gitattributes: skills\\example\\SKILL.md\nFAIL: forbidden package path: skills/example/references/SeCrEtS/note.md\nFAIL: unsupported Skill input outside references: skills\\example\\extra.txt\n",
+    "stderr": "......\n----------------------------------------------------------------------\nRan 6 tests in 0.072s\n\nOK\n"
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "tools/verify_plugin_packages.py"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 0.222,
+    "stdout": "PASS: build_openai_plugin.py: 33 exact members, canonical bytes and A.I.W.S. branding\nPASS: build_claude_plugin.py: 34 exact members, canonical bytes and A.I.W.S. branding\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "tools/test_opencode_distribution.py"
+    ],
+    "exit_code": 1,
+    "elapsed_seconds": 0.113,
+    "stdout": "",
+    "stderr": "Traceback (most recent call last):\n  File \"C:\\Dev\\ai-work-system\\tools\\test_opencode_distribution.py\", line 19, in <module>\n    assert archive.read(info) == expected[info.filename]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "tools/test_antigravity_distribution.py"
+    ],
+    "exit_code": 1,
+    "elapsed_seconds": 0.216,
+    "stdout": "",
+    "stderr": "Traceback (most recent call last):\n  File \"C:\\Dev\\ai-work-system\\tools\\test_antigravity_distribution.py\", line 29, in <module>\n    assert archive.read(info) == expected[info.filename]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "deployment/opencode/test_worker_config.py"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 0.266,
+    "stdout": "PASS: native instructions fragment references the canonical Worker Core\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "deployment/setup/test_aiws_setup.py"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 57.379,
+    "stdout": "",
+    "stderr": "............................s...................................\n----------------------------------------------------------------------\nRan 64 tests in 57.144s\n\nOK (skipped=1)\n"
+  },
+  {
+    "command": [
+      "powershell",
+      "-NoProfile",
+      "-File",
+      "deployment/windows/test-bootstrap.ps1"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 2.018,
+    "stdout": "What if: Performing the operation \"Run official per-user installer (vendor may configure PATH and auto-updates)\" on target \"Codex\".\nWhat if: Performing the operation \"Create canonical Worker Core; never replace existing instructions\" on target \"C:\\Dev\\ai-work-system\\scratch\\t-a2e2e98f91c5\\user 3\\custom codex\\AGENTS.md\".\nPASS: 67 assertions; isolated files and simulated native commands; no real software installed.\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "evals/intelligent-routing/verify.py",
+      "--historical"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 0.092,
+    "stdout": "PASS: frozen inputs/policies, 24 decision shapes, real tool execution, matched launches, completed/released resources, computed Codex artifact\nSemantic judgments (manual): {'baseline': {'PASS': 7, 'PARTIAL': 5, 'FAIL': 0}, 'candidate': {'PASS': 10, 'PARTIAL': 2, 'FAIL': 0}}\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "git",
+      "diff",
+      "--check"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 0.05,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "tools/build_opencode_distribution.py"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 0.1,
+    "stdout": "PASS: built dist\\opencode\\ai-work-system.zip with 31 canonical files\n",
+    "stderr": "",
+    "correction": "cycle 1: archived old generated distribution directories inside scratch after resolving/verifying workspace paths; no files deleted"
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "tools/build_antigravity_distribution.py"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 0.096,
+    "stdout": "PASS: built dist\\antigravity\\ai-work-system.zip with 31 canonical files\n",
+    "stderr": "",
+    "correction": "cycle 1: archived old generated distribution directories inside scratch after resolving/verifying workspace paths; no files deleted"
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "tools/test_opencode_distribution.py"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 0.104,
+    "stdout": "PASS: 31 exact canonical files; safe paths and unique Skill IDs\n",
+    "stderr": "",
+    "correction": "cycle 1: archived old generated distribution directories inside scratch after resolving/verifying workspace paths; no files deleted"
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "tools/test_antigravity_distribution.py"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 0.224,
+    "stdout": "PASS: 31 exact canonical files; safe paths, unique Skill IDs and builder guards verified\n",
+    "stderr": "",
+    "correction": "cycle 1: archived old generated distribution directories inside scratch after resolving/verifying workspace paths; no files deleted"
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "evals/intelligent-routing/verify_final.py"
+    ],
+    "exit_code": 0,
+    "stdout": "PASS: recorded runtime receipts/results and Skill-read traces replayed; functional outputs recomputed; live policy/Git/package bytes checked; 36 decision shapes\nManual semantic assessments: {'baseline': {'PASS': 10, 'PARTIAL': 2, 'FAIL': 0}, 'prior': {'PASS': 11, 'PARTIAL': 1, 'FAIL': 0}, 'final': {'PASS': 12, 'PARTIAL': 0, 'FAIL': 0}}\n",
+    "stderr": "",
+    "phase": "final post-review replay"
+  },
+  {
+    "command": [
+      "python",
+      "-B",
+      "evals/intelligent-routing/verify.py",
+      "--historical"
+    ],
+    "exit_code": 0,
+    "stdout": "PASS: frozen inputs/policies, 24 decision shapes, real tool execution, matched launches, completed/released resources, computed Codex artifact\nSemantic judgments (manual): {'baseline': {'PASS': 7, 'PARTIAL': 5, 'FAIL': 0}, 'candidate': {'PASS': 10, 'PARTIAL': 2, 'FAIL': 0}}\n",
+    "stderr": "",
+    "phase": "final post-review replay"
+  },
+  {
+    "command": [
+      "git",
+      "diff",
+      "--check"
+    ],
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": "",
+    "phase": "final post-review replay"
+  }
+]
