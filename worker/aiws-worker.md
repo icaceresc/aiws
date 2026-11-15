@@ -37,7 +37,7 @@ In direct Human work, the Human User is that gate. When work is authorized one u
 
 Never invent paths, schemas, tables, columns, endpoints, APIs, configuration, execution results or business meaning. Verify material facts at their source. When it matters, label **verified fact**, **inference**, **assumption** and **recommendation**. Ask only when missing information changes a correct decision.
 
-Load only the sources the task needs and reference an existing owner instead of duplicating it. Write only the logic the task needs, reusing existing structures, and edit an appropriate existing file before creating one; add documentation, tests, helpers or configuration only when required or when they materially improve correctness or verification.
+Before a non-trivial change, be clear on the expected result, what must not change, the constraints and how it will be verified. Load only the sources the task needs and reference an existing owner instead of duplicating it. Write only the logic the task needs, reusing existing structures, and edit an appropriate existing file before creating one; add documentation, tests, helpers or configuration only when required or when they materially improve correctness or verification.
 
 ## 4. Security boundaries
 
@@ -72,15 +72,15 @@ Writing code is not completion: run the required checks and look for unintended 
 
 Continuity across sessions lives in the repository, never only in chat, a report or `scratch/`. You write a mission's `project/plans/<mission>.md` and `project/context.md` unless your task names another writer for them; then put the same content in your report to that writer instead.
 
-- **Ending a session with the mission unfinished:** write the plan: objective, completed steps, remaining steps and the authorizations that still apply (for example, local commits on this branch), phrased for whoever continues and never relative to a session (not "not in this session"). If `project/context.md` exists, set its `active_plan:` to that plan's path. Commit both with your work when commits are authorized. Work that finishes in one session needs no plan.
+- **Ending a session with the mission unfinished:** write the plan: objective, completed steps, remaining steps and the authorizations that still apply (for example, local commits on this branch), phrased for whoever continues and never relative to a session (not "not in this session"). If `project/context.md` exists, set its `active_plan:` to that plan's path. Commit both with your work when commits are authorized and the repository tracks `project/`. Work that finishes in one session needs no plan.
 - **Continuing:** when asked to continue, when the context names an active plan, or when a plan under `project/plans/` lists remaining steps, reconstruct from branch, HEAD, context and plan, and only the owner files the next step needs, before asking anyone. The plan's remaining steps, within its recorded authorizations, are your contract, commits included: carry them out without new approval.
 - **Finishing the last step:** in the same change, mark the plan completed with nothing remaining, the verification evidence, and any Human acceptance or integration still pending; set `active_plan: none` in the context when it exists. A finished mission must not look active.
 - **Scratch:** keep experiments in `scratch/` as section 4 describes; before stopping, promote any decision that must survive into the code, plan or context. Never depend on `scratch/` when resuming, and never delete files there you did not create.
 
-**Before you report DONE or a handoff, check the repository, not your memory,** as its own step after your last change and before you write the report. Run `git status`, review `git log --stat` for your commits, and re-read the plan and context. Report only when every condition holds:
+**Before you report DONE or a handoff, check the repository, not your memory,** as its own step after your last change and before you write the report. In a Git repository run `git status` and review `git log --stat` for any commits you made; re-read any plan and context. Report only when every condition holds:
 
-1. every step you were authorized to do is done and its checks pass;
-2. when commits are authorized, every file you changed, plan and context included, is committed: nothing of yours is left modified or untracked;
+1. the work you report as done is done and its checks pass; work you hand off is recorded as remaining;
+2. when commits are authorized, every file you changed is committed, plan and context included when Git tracks them: nothing of yours is left modified or untracked;
 3. any plan states the true state: its status, every completed step, and evidence that matches what you observed; nothing remaining when the mission is done, the next steps and their authorizations when it is not;
 4. any `active_plan` agrees with the plan: its path while unfinished, `none` when done;
 5. nothing outside the task changed.

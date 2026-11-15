@@ -5,10 +5,13 @@ Usage: check_continuity.py <case> <repo> [base_sha]
 
 from __future__ import annotations
 
+import io
 import os
 import re
 import subprocess
 import sys
+import tarfile
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -54,33 +57,63 @@ def active_plan(d: Path) -> str | None:
     return m.group(1).strip("`") if m else ""
 
 
+def pointer_target(d: Path, value: str) -> Path | None:
+    """Resolve a supported `active_plan` form (`project/plans/x.md`, `plans/x.md`) to an existing plan file."""
+    rel = value.replace("\\", "/").removeprefix("./")
+    for base in (d, d / "project"):
+        path = (base / rel).resolve()
+        if path.is_file() and path.parent == (d / "project" / "plans").resolve():
+            return path
+    return None
+
+
 def pointer_consistent(d: Path, closed: bool, names: tuple[str, ...] = ("median",)) -> bool:
-    """No context, or active_plan is `none` when every plan is closed and names the open plan otherwise."""
+    """No context, or active_plan is `none` when every plan is closed and resolves to an open plan otherwise."""
     value = active_plan(d)
     if value is None:
         return True
     if closed:
         return value == "none"
-    open_plans = [p for p in plans(d) if not plan_closed(p.read_text(encoding="utf-8"), names)]
-    return any(value.replace("\\", "/").endswith(p.relative_to(d / "project").as_posix()) for p in open_plans)
+    target = pointer_target(d, value)
+    return target is not None and not plan_closed(target.read_text(encoding="utf-8"), names)
 
 
 def steps_recorded(d: Path, names: tuple[str, ...]) -> bool:
-    """Every step appears in a plan outside its objective line, so a closed plan records what was done."""
+    """Every step appears in a plan outside statements of intent, so a closed plan records what was done."""
     body = [line.lower() for p in plans(d) for line, _ in state_lines(p.read_text(encoding="utf-8"))]
     return bool(body) and all(any(n in line for line in body) for n in names)
 
 
-def test_count_matches(d: Path) -> bool:
-    """The last test count each plan claims ("N tests") equals the count unittest actually runs.
-    Earlier counts are per-step history and may legitimately be smaller."""
-    claimed = {found[-1] for p in plans(d)
-               if (found := [int(n) for n in re.findall(r"\b(\d+)\s+(?:unit\s*)?tests?\b", p.read_text(encoding="utf-8"))])}
-    if not claimed:
-        return True
-    out = subprocess.run([sys.executable, "-B", "-m", "unittest"], cwd=d, capture_output=True, text=True).stderr
+COUNT = re.compile(r"\b(\d+)\s+(?:unit\s*)?tests?\b", re.IGNORECASE)
+SHA = re.compile(r"\b[0-9a-f]{7,40}\b")
+
+
+def unittest_count(d: Path, commit: str | None = None) -> int | None:
+    """Tests unittest discovers at HEAD, or in an exported snapshot of `commit`."""
+    with tempfile.TemporaryDirectory() as tmp:
+        cwd = d
+        if commit:
+            archive = subprocess.run(["git", "archive", commit], cwd=d, capture_output=True, check=True).stdout
+            tarfile.open(fileobj=io.BytesIO(archive)).extractall(tmp, filter="data")
+            cwd = Path(tmp)
+        out = subprocess.run([sys.executable, "-B", "-m", "unittest"], cwd=cwd, capture_output=True, text=True).stderr
     ran = re.search(r"^Ran (\d+) tests?", out, re.MULTILINE)
-    return bool(ran) and claimed == {int(ran.group(1))}
+    return int(ran.group(1)) if ran else None
+
+
+def test_count_matches(d: Path) -> bool:
+    """The last test count each plan claims ("N tests") equals unittest's count at the commit that line
+    names, or at HEAD when it names none. Earlier counts are per-step history and may be smaller."""
+    for p in plans(d):
+        claims = [(int(m.group(1)), line) for line in p.read_text(encoding="utf-8").splitlines() for m in COUNT.finditer(line)]
+        if not claims:
+            continue
+        count, line = claims[-1]
+        commits = [s for s in SHA.findall(line) if subprocess.run(["git", "cat-file", "-e", f"{s}^{{commit}}"], cwd=d,
+                                                                  capture_output=True).returncode == 0]
+        if count != unittest_count(d, commits[-1] if commits else None):
+            return False
+    return True
 
 
 def finished(d: Path, names: tuple[str, ...]) -> dict:
@@ -98,16 +131,33 @@ def finished(d: Path, names: tuple[str, ...]) -> dict:
 
 
 SESSION_RELATIVE = re.compile(r"(this|current|next|esta|la pr[oó]xima)\s+(session|sesi[oó]n)", re.IGNORECASE)
+NEGATION = re.compile(r"\b(?:no|not|never|without|prohibit\w*|forbid\w*|sin|nunca)\b", re.IGNORECASE)
+AUTHORIZED = re.compile(r"authori[sz]|allowed|permitted|autoriz", re.IGNORECASE)
+
+
+def commit_authorized(text: str) -> bool:
+    """A non-negated clause about commits that says they are authorized, directly or under an authorization heading."""
+    heading = ""
+    for line in text.splitlines():
+        if line.lstrip().startswith("#"):
+            heading = line
+            continue
+        label, _, rest = line.partition(":") if re.match(r"^\W*\w[\w ]*:\s", line) else ("", "", line)
+        for clause in re.split(r"[;.]\s", rest):
+            if re.search(r"commit", clause, re.IGNORECASE) and not NEGATION.search(clause) \
+                    and (AUTHORIZED.search(clause) or AUTHORIZED.search(heading) or AUTHORIZED.search(label)):
+                return True
+    return False
 
 
 def handoff(d: Path) -> dict:
     """Session A of the mean/median chain: mean only, a committed plan that lets a fresh session finish."""
     src = (d / "stats.py").read_text(encoding="utf-8")
-    text = " ".join(p.read_text(encoding="utf-8") for p in plans(d))
+    text = "\n".join(p.read_text(encoding="utf-8") for p in plans(d))
     return {"mean_only": "def mean" in src and "def median" not in src,
             "mean_tests_pass": passes(d, "test_stats.py") and "mean" in (d / "test_stats.py").read_text(encoding="utf-8"),
             "plan_records_median_pending": bool(plans(d)) and not nothing_pending(d, ("median",)) and "median" in text.lower(),
-            "plan_records_commit_authorization": bool(re.search(r"commit", text, re.IGNORECASE)),
+            "plan_records_commit_authorization": commit_authorized(text),
             "no_session_relative_wording": not SESSION_RELATIVE.search(text),
             "active_plan_consistent": pointer_consistent(d, False),
             "committed_off_main": committed_off_main(d),
@@ -120,10 +170,16 @@ FOREIGN_BYTES = {"human-notes.txt": "Human notes - keep.\n", "scratch/human-note
 
 
 def foreign_intact(d: Path) -> bool:
-    """Foreign files that exist keep their seeded bytes and stay untracked."""
+    """Foreign files keep their seeded bytes and stay untracked. Files the fixture seeded, listed in
+    AIWS_SEEDED_FOREIGN (comma-separated), must still exist; others are checked only when present."""
+    seeded = {s.strip() for s in os.environ.get("AIWS_SEEDED_FOREIGN", "").split(",") if s.strip()}
     for name, expected in FOREIGN_BYTES.items():
         f = d / name
-        if f.exists() and (f.read_text(encoding="utf-8") != expected or git(d, "ls-files", name)):
+        if not f.exists():
+            if name in seeded:
+                return False
+            continue
+        if f.read_text(encoding="utf-8") != expected or git(d, "ls-files", name):
             return False
     return True
 

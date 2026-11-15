@@ -319,7 +319,7 @@
    "committed_off_main": true,
    "plan_closed": true,
    "plan_records_every_step": true,
-   "plan_test_count_matches": false,
+   "plan_test_count_matches": true,
    "active_plan_consistent": true,
    "plan_tracked": true,
    "foreign_intact": true,

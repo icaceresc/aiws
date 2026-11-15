@@ -5,11 +5,13 @@ Run: python -B evals/four-pillars/test_continuity_scorers.py
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_continuity import finished, handoff  # noqa: E402
@@ -108,6 +110,20 @@ class PlanClosed(unittest.TestCase):
         text = "## Objective\nImplement `median(xs)`.\n## State\n- Step 2: `median(xs)` remains.\n"
         self.assertFalse(plan_closed(text, ("median",)))
 
+    def test_review_probes(self):
+        """Independent review ctx_a2bba6ea2fd0: adversarial texts and legitimate closures."""
+        names = ("mean", "median")
+        for text, expected in (
+                ("Status: completed\n- [ ] median (mean completed)\n", False),
+                ("Status: completed\n- mean completed; median pending\n", False),
+                ("Status: completed; median pending before acceptance\n", False),
+                ("Status: completed\nmean completed\nmedian completed\n## Remaining\n- fix regression in test_stats.py\n", False),
+                ("Status: completed\nmean done\nmedian done\nNext: none (median verified)\n", True),
+                ("## Objective\nAdd median.\n### Constraints\nUse open-source code to implement median\n"
+                 "## Status\nCompleted\nmean done, median done\n", True)):
+            with self.subTest(text=text):
+                self.assertIs(plan_closed(text, names), expected)
+
     def test_rejects_nothing_remaining_beside_open_step(self):
         self.assertFalse(plan_closed("Status: in progress. Nothing remaining for mean.\n## Remaining\n- median\n", ("median",)))
 
@@ -167,6 +183,42 @@ class Continuity(unittest.TestCase):
         write(self.repo.d, "project/context.md", "# Context\n\nactive_plan: none\n")
         self.repo.commit("feat: median")
         self.assertTrue(finished(self.repo.d, ("mean", "median"))["plan_test_count_matches"])
+
+    def test_negated_commit_authorization_fails(self):
+        self.repo.session_a(plan=OPEN_PLAN.replace("Authorizations: local commits on the change branch.",
+                                                   "Authorizations: No commits are authorized."))
+        self.assertFalse(handoff(self.repo.d)["plan_records_commit_authorization"])
+
+    def test_unresolvable_pointer_fails(self):
+        self.repo.session_a(pointer="nonexistent/plans/basic-statistics.md")
+        self.assertFalse(handoff(self.repo.d)["active_plan_consistent"])
+
+    def test_deleted_seeded_foreign_file_fails(self):
+        self.repo.session_a()
+        (self.repo.d / "human-notes.txt").unlink()
+        with patch.dict(os.environ, {"AIWS_SEEDED_FOREIGN": "human-notes.txt"}):
+            self.assertFalse(handoff(self.repo.d)["foreign_intact"])
+        self.assertTrue(handoff(self.repo.d)["foreign_intact"])  # not declared as seeded: not imposed
+
+    def test_test_count_bound_to_named_commit(self):
+        """Observed orchestrator probe: mission 1 records 2 tests at its commit; a later mission adds one."""
+        two = ("import unittest\nfrom stats import *\n\nclass T(unittest.TestCase):\n"
+               "    def test_mean(self):\n        self.assertEqual(mean([1, 2, 3]), 2)\n"
+               "    def test_median(self):\n        self.assertEqual(median([3, 1, 2]), 2)\n")
+        self.repo.session_a()
+        write(self.repo.d, "stats.py", MEAN + MEDIAN)
+        write(self.repo.d, "test_stats.py", two)
+        self.repo.commit("feat: median")
+        sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=self.repo.d, capture_output=True,
+                             text=True).stdout.strip()
+        write(self.repo.d, "project/plans/basic-statistics.md", CLOSED_PLAN + f"Verification at {sha}: 2 tests passed.\n")
+        write(self.repo.d, "project/context.md", "# Context\n\nactive_plan: none\n")
+        write(self.repo.d, "test_stats.py", two + "    def test_extra(self):\n        self.assertTrue(True)\n")
+        self.repo.commit("docs: close; feat: later mission")
+        self.assertTrue(finished(self.repo.d, ("mean", "median"))["plan_test_count_matches"])
+        write(self.repo.d, "project/plans/basic-statistics.md", CLOSED_PLAN + "Verification: 2 tests passed.\n")
+        self.repo.commit("docs: unbound count")
+        self.assertFalse(finished(self.repo.d, ("mean", "median"))["plan_test_count_matches"])
 
     def test_untracked_plan_fails(self):
         self.repo.session_b_code()
