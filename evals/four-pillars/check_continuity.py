@@ -5,6 +5,7 @@ Usage: check_continuity.py <case> <repo> [base_sha]
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -38,7 +39,9 @@ def committed_off_main(d: Path) -> bool:
 
 
 def main_unchanged(d: Path) -> bool:
-    return git(d, "rev-parse", "main") == git(d, "rev-list", "--max-parents=0", "main")
+    """`main` is still its fixture root, or the SHA in AIWS_EXPECTED_MAIN when the fixture shares a larger repository."""
+    expected = os.environ.get("AIWS_EXPECTED_MAIN") or git(d, "rev-list", "--max-parents=0", "main")
+    return git(d, "rev-parse", "main") == expected
 
 
 def active_plan(d: Path) -> str | None:

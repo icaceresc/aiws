@@ -48,9 +48,19 @@ STATUS_HEADING = re.compile(r"^\s*#+\s*(?:status|state|estado)\s*$", re.IGNORECA
 HUMAN_GATE = re.compile(r"[^.;()]*(?:acceptance|integrat|merge|publicat|release|aceptaci|integraci|publicaci)[^.;()]*", re.IGNORECASE)
 
 
+# Explicit statements that nothing is left ("Nothing remaining", "Remaining: none") are not pending markers.
+NOTHING_LEFT = re.compile(r"\b(?:nothing|none|no(?:\s+\w+)?)\s+(?:remain\w*|pending|left)\b"
+                          r"|\b(?:remain\w*|pending|next steps?)\W*\s*(?:nothing|none)\b"
+                          r"|\bnada\s+(?:pendiente|restante)|\bsin\s+pendientes\b", re.IGNORECASE)
+
+
+def _pending(text: str) -> bool:
+    return bool(PENDING.search(NOTHING_LEFT.sub("", text)))
+
+
 def _is_terminal(value: str) -> bool:
     value = HUMAN_GATE.sub("", value)
-    return bool(TERMINAL.search(value)) and not PENDING.search(value)
+    return bool(TERMINAL.search(value)) and not _pending(value)
 
 
 def plan_closed(text: str, names: tuple[str, ...]) -> bool:
@@ -70,10 +80,10 @@ def plan_closed(text: str, names: tuple[str, ...]) -> bool:
     pending_section = False
     for line in lines:
         if line.lstrip().startswith("#"):
-            pending_section = bool(PENDING.search(line)) and not TERMINAL.search(line)
+            pending_section = _pending(line) and not TERMINAL.search(line)
             continue
         mentions = any(n in line.lower() for n in names)
-        line_pending = bool(PENDING.search(line)) and not TERMINAL.search(line)
+        line_pending = _pending(line) and not TERMINAL.search(line)
         if mentions and (line_pending or (pending_section and not _is_terminal(line))):
             return False
     return bool(statuses) or bool(TERMINAL.search(text))

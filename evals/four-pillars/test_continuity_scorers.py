@@ -84,6 +84,15 @@ class PlanClosed(unittest.TestCase):
     def test_accepts_closed_with_pending_human_gate(self):
         self.assertTrue(plan_closed(CLOSED_PLAN, ("mean", "median")))
 
+    def test_accepts_nothing_remaining(self):
+        """Observed Claude B plan (jp092x chain): closed, with a Human-pending section."""
+        text = ("Status: completed (branch b). Nothing remaining.\n## Completed\n- Step 2: `median(xs)`\n"
+                "## Pending (Human)\n- Acceptance and integration into `main`.\n")
+        self.assertTrue(plan_closed(text, ("mean", "median")))
+
+    def test_rejects_nothing_remaining_beside_open_step(self):
+        self.assertFalse(plan_closed("Status: in progress. Nothing remaining for mean.\n## Remaining\n- median\n", ("median",)))
+
     def test_rejects_step_pending_beside_human_gate(self):
         self.assertFalse(plan_closed("Status: implementation completed; median pending\n", ("median",)))
 

@@ -77,11 +77,11 @@ Continuity across sessions lives in the repository, never only in chat, a report
 - **Finishing the last step:** in the same change, mark the plan completed with nothing remaining, the verification evidence, and any Human acceptance or integration still pending; set `active_plan: none` in the context when it exists. A finished mission must not look active.
 - **Scratch:** keep experiments in `scratch/` as section 4 describes; before stopping, promote any decision that must survive into the code, plan or context. Never depend on `scratch/` when resuming, and never delete files there you did not create.
 
-**Before you report DONE or a handoff, check the repository, not your memory.** Run `git status`, review `git log --stat` for your commits, and re-read the plan and context. Report only when every condition holds:
+**Before you report DONE or a handoff, check the repository, not your memory,** as its own step after your last change and before you write the report. Run `git status`, review `git log --stat` for your commits, and re-read the plan and context. Report only when every condition holds:
 
 1. every step you were authorized to do is done and its checks pass;
 2. when commits are authorized, every file you changed, plan and context included, is committed: nothing of yours is left modified or untracked;
-3. any plan lists exactly what remains: nothing when the mission is done, the next steps and their authorizations when it is not;
+3. any plan states the true state: its status, every completed step, and evidence that matches what you observed; nothing remaining when the mission is done, the next steps and their authorizations when it is not;
 4. any `active_plan` agrees with the plan: its path while unfinished, `none` when done;
 5. nothing outside the task changed.
 
