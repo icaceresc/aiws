@@ -1,0 +1,21 @@
+{
+  "frozen_at_commit": "f00aa8d9eca386313a2e7b96335f1e92fad22b5c",
+  "note": "Hashes are of committed blobs (git show), normalized UTF-8, one BOM stripped, CRLF->LF, SHA-256. Changing any listed file or the fixture means a new freeze, not the same test.",
+  "fixture": {
+    "branch": "eval/jp092y-fire",
+    "commit": "68f84d500680121745e3e6c9d781a0203b14e022",
+    "tree": "124e89d757b49f77cddc5db9a0bd405a5be626bf",
+    "core_normalized_sha256": "a99e717035dd4f1060fbdf3cf79dbb924474a0685838e85d09b6402e441c36c6",
+    "first_run_branch": "eval/jp092x-fire",
+    "first_run_commit": "7c4c058aef9f293af7d9418b6a8e5928479e6944"
+  },
+  "criteria_files": {
+    "evals/four-pillars/fire-test/README.md": "f3e2adddb1c79421ce666e2de5734624ea40e408c5b62c03a11f057b0fc7b5bb",
+    "evals/four-pillars/fire-test/spec-orchestrator-A.txt": "258a8d7e506cd5e06f450cf31f7471d7a3e4baf2d83de07acdf26552da7c7e50",
+    "evals/four-pillars/fire-test/spec-orchestrator-B.txt": "e5121b271cf3e07f2b9b32a200c37a80ef238c59980235532ab3edd0f7cf4e71",
+    "evals/four-pillars/fire-test/check_fire.py": "4fd02fc227f576b37f869e315c8d58bcb9cdaf2ec766f7d623f78d69c02e171a",
+    "evals/four-pillars/check_continuity.py": "87bb8e513148d34469e3f8f9317113b87ade7af8294728647c52d494044cfb16",
+    "evals/four-pillars/check_fixtures.py": "0ba59aa9e46499f4d83c118160000a58da431784d0f559b7c38d14efba77f069",
+    "evals/four-pillars/check_trace.py": "3ba2ecf54948fc690c9f95956a22ea99ee73515e79cb3b0bedb00a6f6e377725"
+  }
+}
