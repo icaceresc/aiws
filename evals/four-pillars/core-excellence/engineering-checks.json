@@ -125,7 +125,7 @@
   "tail": [
    "PASS: built dist\\openai\\ai-work-system and dist\\openai\\ai-work-system.zip with 33 files; logo=1254x1254, 1460675 bytes, logo.png=7714bb39373cd3aec4a3b695ce0b1f17b7d47eca09dc713491d218ec28df451a, zip=f9a8d390507c2c5ddefaea1aa54080255b3c5167f7740902f7aaea531efcc441"
   ],
-  "seconds": 0.4
+  "seconds": 0.3
  },
  {
   "argv": [
@@ -240,7 +240,7 @@
    "",
    "OK"
   ],
-  "seconds": 12.5
+  "seconds": 12.6
  },
  {
   "argv": [
@@ -251,7 +251,7 @@
   ],
   "exit": 0,
   "tail": [
-   "What if: Performing the operation \"Create canonical Worker Core; never replace existing instructions\" on target \"C:\\Dev\\ai-work-system\\scratch\\t-bb6a7f6398db\\user 3\\custom codex\\AGENTS.md\".",
+   "What if: Performing the operation \"Create canonical Worker Core; never replace existing instructions\" on target \"C:\\Dev\\ai-work-system\\scratch\\t-cb51109e2645\\user 3\\custom codex\\AGENTS.md\".",
    "PASS: 67 assertions; isolated files and simulated native commands; no real software installed."
   ],
   "seconds": 2.1
@@ -263,9 +263,7 @@
    "--check"
   ],
   "exit": 0,
-  "tail": [
-   "warning: in the working copy of 'evals/four-pillars/core-excellence/runs.json', CRLF will be replaced by LF the next time Git touches it"
-  ],
+  "tail": [],
   "seconds": 0.0
  }
 ]

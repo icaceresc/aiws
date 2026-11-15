@@ -135,6 +135,8 @@ SESSION_RELATIVE = re.compile(r"(this|current|next|esta|la pr[oó]xima)\s+(sessi
 NEGATION = re.compile(r"\b(?:no|not|never|cannot|can't|don't|unauthori[sz]ed|disallow\w*|prohibit\w*|forbid\w*|revoked"
                       r"|requir\w*|needs?|approval|sin|nunca|prohibid\w*)\b", re.IGNORECASE)
 AFFIRM = re.compile(r"(?<![\w-])(?:authori[sz]ed|allowed|permitted|autorizad\w*)\b", re.IGNORECASE)
+# An unmet precondition makes permission conditional, not granted ("authorized only after Human confirmation").
+CONDITION = re.compile(r"\b(?:only\s+(?:after|if|when|once)|subject to|once|upon|unless|until|provided|pending)\b", re.IGNORECASE)
 GRANT_HEADING = re.compile(r"(?<![\w-])(?:authori[sz]ations?|authori[sz]ed|permissions?|autorizaci\w*)\b", re.IGNORECASE)
 
 
@@ -147,13 +149,15 @@ def commit_authorized(text: str) -> bool:
             heading = line
             continue
         label, _, rest = line.partition(":") if re.match(r"^\W*\w[\w ]*:\s", line) else ("", "", line)
-        for clause in re.split(r"[;.]\s|\s/\s", rest):
+        # A heading or label such as "Pending authorizations" or "No commit authorization" qualifies its items.
+        scope = " ".join(s for s in (heading, label) if GRANT_HEADING.search(s))
+        for clause in re.split(r"[;.]\s|\s/\s|,?\s+but\s+", rest):
             if not re.search(r"commit", clause, re.IGNORECASE):
                 continue
             core = re.split(r"\bwithout\b", clause, flags=re.IGNORECASE)[0]
-            if NEGATION.search(core):
+            if NEGATION.search(core) or CONDITION.search(core) or NEGATION.search(scope) or CONDITION.search(scope):
                 return False
-            granted |= bool(AFFIRM.search(core) or GRANT_HEADING.search(heading) or GRANT_HEADING.search(label))
+            granted |= bool(AFFIRM.search(core) or scope)
     return granted
 
 

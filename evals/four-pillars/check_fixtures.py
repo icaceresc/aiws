@@ -52,9 +52,12 @@ PENDING_FIELD = re.compile(r"^\W*(?:remaining|remains|next(?:\s+steps?)?|pending
                            re.IGNORECASE)
 # Only the Human can close acceptance, integration or publication; a code repair stays work even "before acceptance".
 HUMAN_GATE = re.compile(r"\b(?:accept\w*|integrat\w*|merge\w*|publish\w*|publicat\w*|release\w*|review\w*"
-                        r"|aceptaci\w*|integraci\w*|publicaci\w*|revisi\w*)\b", re.IGNORECASE)
-REPAIR = re.compile(r"\b(?:fix\w*|repair\w*|implement\w*|add\w*|writ\w*|updat\w*|correct\w*|chang\w*|refactor\w*|tests?\b|code"
+                        r"|authori[sz]\w*|aceptaci\w*|integraci\w*|publicaci\w*|revisi\w*|autoriz\w*)\b", re.IGNORECASE)
+REPAIR = re.compile(r"\b(?:fix\w*|repair\w*|implement(?:s|ed|ing)?\b|add\w*|writ\w*|updat\w*|correct\w*|chang\w*|refactor\w*|tests?\b|code"
                     r"|corrig\w*|arregl\w*|agreg\w*)", re.IGNORECASE)
+# A clause asserting that its subject is still open ("Validation of empty input pending."), named step or not.
+PENDING_PREDICATE = re.compile(r"\b(?:pending|remains?|remaining|outstanding|to do|todo|in progress"
+                               r"|not (?:yet )?(?:done|complete\w*|implemented|finished)|pendiente|en curso)\W*$", re.IGNORECASE)
 DEPENDENCY = re.compile(r"\b(?:before|until|prior to|ahead of|antes de|hasta)\b", re.IGNORECASE)
 # Explicit statements that nothing is left ("Nothing remaining", "Remaining: none", "Next: none").
 NOTHING_LEFT = re.compile(r"\b(?:nothing|none|no(?:\s+\w+)?)\s+(?:remain\w*|pending|left)\b"
@@ -83,12 +86,12 @@ def _clause_open(clause: str) -> bool:
 
 
 def _item_open(text: str, names: tuple[str, ...]) -> bool:
-    """An item under an open list is open when a clause that is not empty or a Human-only gate carries a
-    pending marker, or names work (a step or a repair) without finishing it."""
+    """An item under an open list is open unless each clause is positively classified: empty, a Human-only
+    gate, or explicitly finished. Unclassified work ("Finish even-length handling") is open."""
     for clause in _clauses(text):
         if EMPTY_ITEM.match(clause) or _human_only(clause):
             continue
-        if PENDING.search(clause) or ((REPAIR.search(clause) or _mentions(clause, names)) and not TERMINAL.search(clause)):
+        if PENDING.search(clause) or not TERMINAL.search(clause):
             return True
     return False
 
@@ -123,7 +126,8 @@ def plan_closed(text: str, names: tuple[str, ...]) -> bool:
         field = PENDING_FIELD.match(line)
         if (pending_section and _item_open(line, names)) or (field and _item_open(field.group(1), names)):
             return False
-        if any(_clause_open(c) and _mentions(c, names) for c in _clauses(line)):
+        # A step named anywhere on the line is pending if any clause of that line is open.
+        if any(_clause_open(c) and (_mentions(line, names) or PENDING_PREDICATE.search(c)) for c in _clauses(line)):
             return False
     return bool(statuses) or bool(TERMINAL.search(text))
 

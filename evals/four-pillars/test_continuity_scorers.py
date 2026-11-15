@@ -141,6 +141,21 @@ class PlanClosed(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertIs(plan_closed(text, names), expected)
 
+    def test_review_cycle3_probes(self):
+        """Independent re-review ctx_2a56f0c2d655: unclassified remaining work and generic pending assertions."""
+        names, done = ("mean", "median"), "Status: completed\nmean done\nmedian done\n"
+        for text, expected in (
+                (done + "## Remaining\n- Finish even-length handling in stats.py.\n", False),
+                (done + "## Remaining\n- Handle empty input in stats.py.\n", False),
+                (done + "## Remaining\n- Document empty-input behavior in README.md.\n", False),
+                (done + "Validation of empty-input behavior pending.\n", False),
+                (done + "## Remaining\n- Human acceptance of the median implementation pending\n", True),
+                # Observed r2 Codex A plan (3012f99): step name and pending marker in different clauses.
+                ("## State\n- Step 1: implement `mean(xs)` and its unittest; completed and committed.\n"
+                 "- Step 2: implement `median(xs)` and its unittest; remains for a fresh session.\n", False)):
+            with self.subTest(text=text):
+                self.assertIs(plan_closed(text, names), expected)
+
     def test_commit_authorization_probes(self):
         for text, expected in (
                 ("Authorizations: No commits are authorized.", False),
@@ -151,7 +166,11 @@ class PlanClosed(unittest.TestCase):
                 ("Local commits are authorized without pushing.", True),
                 ("## Authorizations that still apply\n- Local commits on this change branch.", True),
                 ("Authorizations that still apply: local commits on this change branch.", True),
-                ("Commit each completed step on this branch.", False)):
+                ("Commit each completed step on this branch.", False),
+                ("Local commits are authorized only after Human confirmation.", False),
+                ("## Pending authorizations\n- Local commits on the change branch.", False),
+                ("No commit authorization: local commits on the change branch.", False),
+                ("Local commits are authorized, but do not push.", True)):
             with self.subTest(text=text):
                 self.assertIs(commit_authorized(text), expected)
 
