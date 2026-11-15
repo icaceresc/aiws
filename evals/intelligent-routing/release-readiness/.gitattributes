@@ -1,0 +1,2 @@
+# Frozen evidence: store exact bytes (hashes and replays depend on them); not packaged.
+* -text
