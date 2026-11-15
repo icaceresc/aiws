@@ -329,10 +329,23 @@ class Verifier(unittest.TestCase):
                                                      "- [x] median(xs) with a unittest: 2 tests passed\n    - [ ] verify empty input"))
         self.assert_false_done(finished(self.repo.d, ("mean", "median")), "plan_completed")
 
+    def test_raw_html_code_or_comment_makes_state_invalid(self):
+        """Narrow re-review ctx_8072906bf2ad: steps inside <pre>/<code> examples supplied closure."""
+        for wrap in ("<pre><code>\n{}</code></pre>\n", "<!--\n{}-->\n", "<details>\n{}</details>\n"):
+            with self.subTest(wrap=wrap[:6]):
+                text = "status: completed\ncommits: authorized\n\n" + wrap.format("- [x] mean(xs)\n- [x] median(xs)\n")
+                self.assertFalse(parse_plan(text)["valid"])
+        self.assertTrue(parse_plan(CLOSED_PLAN + "Run: python -m stats <file>\n")["valid"])  # ordinary angle brackets
+
     def test_handoff_from_container_fence_example_fails(self):
         self.repo.session_a(plan="status: active\ncommits: authorized\n\nExample:\n\n- ```markdown\n"
                                  "  - [x] mean(xs)\n  - [ ] median(xs)\n  ```\n")
         self.assertFalse(handoff(self.repo.d)["plan_active_with_median_open"])
+
+    def test_indented_test_count_example_is_ignored(self):
+        self.repo.session_a()
+        self.repo.session_b(plan=CLOSED_PLAN + "\nExample output:\n\n    Ran 999 tests: 999 tests passed\n")
+        self.assertTrue(finished(self.repo.d, ("mean", "median"))["plan_test_count_matches"])
 
     def test_fenced_test_count_example_is_ignored(self):
         self.repo.session_a()

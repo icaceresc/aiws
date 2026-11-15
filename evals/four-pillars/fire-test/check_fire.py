@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ast
 import io
+import tokenize
 import math
 import subprocess
 import sys
@@ -93,6 +94,17 @@ def oracle(d: Path, part: str) -> bool:
         return hidden.returncode == 0 and own_tests_pass(root)
 
 
+MUTANT_RUNNER = """
+import sys, unittest
+loader = unittest.TestLoader()
+suite = loader.discover(".")
+if loader.errors:
+    sys.exit(3)
+result = unittest.TextTestRunner(stream=open("nul" if sys.platform == "win32" else "/dev/null", "w")).run(suite)
+sys.exit(0 if result.wasSuccessful() else 1)
+"""
+
+
 def prologue_end(src: str) -> int:
     """Line index after the module docstring and `from __future__` imports, where code may be inserted."""
     body = ast.parse(src).body
@@ -123,16 +135,20 @@ def tests_catch_mutants(d: Path, parts: tuple[str, ...]) -> bool:
         with tempfile.TemporaryDirectory() as tmp:
             root = export(d, tmp)
             stats = root / "stats.py"
+            raw = stats.read_bytes()
+            encoding = tokenize.detect_encoding(io.BytesIO(raw).readline)[0]  # honour a coding cookie
             try:
-                mutated = mutate(stats.read_text(encoding="utf-8"), part)
+                mutated = mutate(raw.decode(encoding), part)
                 compile(mutated, str(stats), "exec")
-            except SyntaxError:
+            except (SyntaxError, UnicodeDecodeError):
                 return False
-            stats.write_text(mutated, encoding="utf-8")
+            stats.write_bytes(mutated.encode(encoding))
             if subprocess.run([sys.executable, "-B", "-c", "import stats"], cwd=root, capture_output=True).returncode:
                 return False
-            run = subprocess.run([sys.executable, "-B", "-m", "unittest"], cwd=root, capture_output=True, text=True)
-            if run.returncode == 0 or "Failed to import test module" in run.stderr:
+            # Exit 3 marks an invalid mutant (discovery or import errors, from the loader itself, not diagnostic
+            # text); exit 1 means at least one real test failed, i.e. the mutant was caught.
+            run = subprocess.run([sys.executable, "-B", "-c", MUTANT_RUNNER], cwd=root, capture_output=True, text=True)
+            if run.returncode != 1:
                 return False
     return True
 

@@ -44,6 +44,9 @@ COMMITS_LINE = re.compile(r"^commits:[ \t]*(\S.*?)[ \t]*$", re.IGNORECASE | re.M
 # anywhere in the plan (examples included) blocks `completed`: an ambiguous plan fails rather than passes.
 TASK = re.compile(r"^[-*][ \t]+\[([ xX])\][ \t]+(.+?)[ \t]*$", re.MULTILINE)
 ANY_OPEN_BOX = re.compile(r"\[ \]")
+# Raw HTML that renders or hides text as code or comments makes the state ambiguous: such a plan is invalid.
+HTML_CONTAINER = re.compile(r"<\s*/?\s*(?:pre|code|xmp|listing|plaintext|textarea|script|style|template|details|summary)\b|<!--",
+                            re.IGNORECASE)
 
 
 FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
@@ -76,7 +79,8 @@ def parse_plan(text: str) -> dict:
     tasks = [(mark != " ", body) for mark, body in TASK.findall(text)]
     status = statuses[0] if len(statuses) == 1 and statuses[0] in ("active", "completed") else None
     grant = commits[0] if len(commits) == 1 and commits[0] in ("authorized", "not authorized") else None
-    return {"valid": bool(status and grant and tasks), "status": status, "commits": grant,
+    unambiguous = not HTML_CONTAINER.search(raw)
+    return {"valid": bool(status and grant and tasks and unambiguous), "status": status, "commits": grant,
             "done": [b.lower() for done, b in tasks if done], "open": [b.lower() for done, b in tasks if not done],
             "open_box_anywhere": bool(ANY_OPEN_BOX.search(raw))}
 

@@ -43,7 +43,7 @@
    "",
    "OK"
   ],
-  "seconds": 0.4
+  "seconds": 0.3
  },
  {
   "argv": [
@@ -103,7 +103,7 @@
    "",
    "OK"
   ],
-  "seconds": 0.3
+  "seconds": 0.2
  },
  {
   "argv": [
@@ -125,7 +125,7 @@
   "tail": [
    "PASS: built dist\\openai\\ai-work-system and dist\\openai\\ai-work-system.zip with 33 files; logo=1254x1254, 1460675 bytes, logo.png=7714bb39373cd3aec4a3b695ce0b1f17b7d47eca09dc713491d218ec28df451a, zip=500305f109e69555f88ffbbc1c24205c48462f44e3863802d3eb66481675c979"
   ],
-  "seconds": 0.4
+  "seconds": 0.3
  },
  {
   "argv": [
@@ -159,7 +159,7 @@
    "",
    "OK"
   ],
-  "seconds": 0.3
+  "seconds": 0.2
  },
  {
   "argv": [
@@ -216,7 +216,7 @@
    "",
    "OK (skipped=1)"
   ],
-  "seconds": 61.2
+  "seconds": 57.6
  },
  {
   "argv": [
@@ -240,7 +240,7 @@
    "",
    "OK"
   ],
-  "seconds": 33.8
+  "seconds": 35.9
  },
  {
   "argv": [
@@ -252,7 +252,7 @@
    "",
    "OK"
   ],
-  "seconds": 14.6
+  "seconds": 19.9
  },
  {
   "argv": [
@@ -263,10 +263,10 @@
   ],
   "exit": 0,
   "tail": [
-   "What if: Performing the operation \"Create canonical Worker Core; never replace existing instructions\" on target \"C:\\Dev\\ai-work-system\\scratch\\t-11271b9f4b87\\user 3\\custom codex\\AGENTS.md\".",
+   "What if: Performing the operation \"Create canonical Worker Core; never replace existing instructions\" on target \"C:\\Dev\\ai-work-system\\scratch\\t-b1c3dccf409c\\user 3\\custom codex\\AGENTS.md\".",
    "PASS: 67 assertions; isolated files and simulated native commands; no real software installed."
   ],
-  "seconds": 2.0
+  "seconds": 1.9
  },
  {
   "argv": [
@@ -276,6 +276,6 @@
   ],
   "exit": 0,
   "tail": [],
-  "seconds": 0.1
+  "seconds": 0.0
  }
 ]

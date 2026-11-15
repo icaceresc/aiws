@@ -177,3 +177,10 @@ All three agents wrote the structured state correctly in both sessions, without 
 - any open box `[ ]` anywhere in the plan, whether nested, indented, inside an example or in prose, blocks `completed`.
 
 Known fail-safe cost: a completed plan that quotes an open checkbox in prose or an example scores FAIL and needs inspection. Tests: continuity 41, fire self-test 8; the five real B worktrees still PASS.
+
+**Narrow re-review (`ctx_8072906bf2ad`, `structured-closure/review-5.md`) on `eb0de2d`.**
+- Material finding: raw HTML `<pre>`/`<code>` examples supplied steps. Fix: a plan with HTML code, comment or hidden-content containers (`<pre>`, `<code>`, `<!--`, `<details>`, …) has invalid state; ordinary angle brackets such as `<file>` are unaffected.
+- Minor finding: mutant validity relied on diagnostic text. It is now classified by `unittest.TestLoader.errors` and the run's result, not by text.
+- Minor finding: the claimed test count read indented code. It now skips indented code lines.
+- Minor finding: mutation broke on non-UTF-8 sources. It now honours the source's coding cookie.
+- Tests: continuity 43, fire self-test 11. The five real B worktrees still PASS.

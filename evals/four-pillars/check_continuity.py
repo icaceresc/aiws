@@ -150,7 +150,7 @@ def test_count_matches(d: Path, plan: Path | None = None) -> bool:
     unittest's count at the commit that line names, or at HEAD."""
     for p in ([plan] if plan else plans(d)):
         claims = [(int(m.group(1)), line) for line in outside_code(p.read_text(encoding="utf-8")).splitlines()
-                  for m in COUNT.finditer(line)]
+                  if not re.match(r"^( {4}|\t)", line) for m in COUNT.finditer(line)]  # skip indented code
         if not claims:
             continue
         count, line = claims[-1]

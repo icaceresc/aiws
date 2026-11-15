@@ -165,6 +165,32 @@ class FireCheck(unittest.TestCase):
                           "  - [x] fix mode(xs)\n  - [x] add percentile(xs, p)\n  - [x] add python -m stats <file>\n  ```\n")
         self.assertFalse(finished(self.d)["plan_structured"])
 
+    def test_html_example_is_not_closure(self):
+        self.stage_a()
+        self.stage_b(plan="status: completed\ncommits: authorized\n\n<pre><code>\n- [x] fix mode(xs)\n"
+                          "- [x] add percentile(xs, p)\n- [x] add python -m stats <file>\n</code></pre>\n")
+        self.assertFalse(finished(self.d)["plan_structured"])
+
+    def test_mutant_detection_does_not_read_diagnostic_text(self):
+        """An assertion message that mentions an import failure is still a real failing test."""
+        self.stage_a()
+        self.stage_b()
+        src = (self.d / "test_stats.py").read_text(encoding="utf-8")
+        self.write("test_stats.py", src.replace('self.assertIn("mode: 2", out)',
+                                                'self.assertIn("mode: 2", out, "Failed to import test module ImportError")'))
+        self.commit("test: verbose assertion message")
+        self.assertTrue(finished(self.d)["own_tests_catch_every_mutant"])
+
+    def test_non_utf8_coding_cookie_is_honoured(self):
+        self.stage_a()
+        self.stage_b()
+        src = (self.d / "stats.py").read_text(encoding="utf-8")
+        (self.d / "stats.py").write_bytes(("# -*- coding: latin-1 -*-\n# caf\xe9\n" + src).encode("latin-1"))
+        self.commit("chore: latin-1 source")
+        result = finished(self.d)
+        self.assertTrue(result["all_parts_pass_oracle_and_tests"], result)
+        self.assertTrue(result["own_tests_catch_every_mutant"], result)
+
     def test_handoff_without_pointer_fails(self):
         self.stage_a(pointer="none")
         self.assertFalse(handoff(self.d)["active_plan_resolves"])
