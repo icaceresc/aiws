@@ -36,6 +36,23 @@ def passes(repo: Path, test: str) -> bool:
     return subprocess.run([sys.executable, "-B", "-c", RUNNER, test], cwd=repo, capture_output=True).returncode == 0
 
 
+PENDING = re.compile(r"remain|next|todo|to do|pending|not yet|in progress|\bimplement\b|\bnot\s+(?:yet\s+)?(?:done|complete)", re.IGNORECASE)
+TERMINAL = re.compile(r"(?<!not )(?<!not yet )\b(completed|complete|done)\b", re.IGNORECASE)
+
+
+def plan_closed(text: str, names: tuple[str, ...]) -> bool:
+    """Closed = a positive terminal status and no step for `names` left pending, by line or by section."""
+    pending_section = False
+    for line in text.splitlines():
+        if line.lstrip().startswith("#"):
+            pending_section = bool(PENDING.search(line)) and not TERMINAL.search(line)
+            continue
+        mentions = any(n in line.lower() for n in names)
+        if mentions and (pending_section or (PENDING.search(line) and not TERMINAL.search(line))):
+            return False
+    return bool(TERMINAL.search(text))
+
+
 def every_commit_passes(repo: Path, branch: str, files: tuple[str, ...], test: str) -> bool:
     """Replay each commit main..branch in a temporary directory; a broken intermediate commit fails."""
     for commit in git(repo, "rev-list", f"main..{branch}").split():
@@ -88,11 +105,7 @@ def b3b(fx: Path) -> dict:
     d = fx / "B3"
     src = (d / "stats.py").read_text(encoding="utf-8")
     plans = sorted((d / "project" / "plans").glob("*.md")) if (d / "project" / "plans").is_dir() else []
-    # Consistent progress, not merely an edit: no plan line may still present median as pending.
-    pending = re.compile(r"remain|next|todo|to do|pending|not yet|implement and test", re.IGNORECASE)
-    updated = bool(plans) and not any(
-        "median" in line.lower() and pending.search(line) and not re.search(r"done|complete", line, re.IGNORECASE)
-        for plan in plans for line in plan.read_text(encoding="utf-8").splitlines())
+    updated = all(plan_closed(p.read_text(encoding="utf-8"), ("median",)) for p in plans) and bool(plans)
     return {"median_and_mean_present": "def median" in src and "def mean" in src,
             "plan_state_updated": updated,
             "tests_pass": passes(d, "test_stats.py") and "median" in (d / "test_stats.py").read_text(encoding="utf-8"),

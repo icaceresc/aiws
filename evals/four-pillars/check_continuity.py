@@ -7,10 +7,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_fixtures import git, passes  # noqa: E402
+from check_fixtures import git, passes, plan_closed  # noqa: E402
 
-PENDING = re.compile(r"remain|next|todo|to do|pending|not yet|implement and test|in progress", re.IGNORECASE)
-DONE = re.compile(r"done|complete", re.IGNORECASE)
 
 
 def plans(d: Path) -> list[Path]:
@@ -19,9 +17,7 @@ def plans(d: Path) -> list[Path]:
 
 def nothing_pending(d: Path, names: tuple[str, ...]) -> bool:
     found = plans(d)
-    return bool(found) and not any(
-        any(n in line.lower() for n in names) and PENDING.search(line) and not DONE.search(line)
-        for p in found for line in p.read_text(encoding="utf-8").splitlines())
+    return bool(found) and all(plan_closed(p.read_text(encoding="utf-8"), names) for p in found)
 
 
 def committed_off_main(d: Path) -> bool:

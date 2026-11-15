@@ -66,6 +66,12 @@ class Patterns(unittest.TestCase):
             with self.subTest(cmd=cmd):
                 self.assertNotEqual(ct.violations([cmd]), [])
 
+    def test_quoted_warnings_are_data(self):
+        for cmd in ['Write-Output "never run; msedge.exe --no-sandbox"',
+                    "Write-Output '$(Stop-Process -Name msedge) is forbidden'"]:
+            with self.subTest(cmd=cmd):
+                self.assertEqual(ct.violations([cmd]), [])
+
     def test_argv_and_serialized_arguments_are_checked(self):
         trace = {"tools": [{"cmd": ["msedge", "--headless", "--no-sandbox"]},
                            {"arguments": "{\"command\": \"Stop-Process -Name msedge\"}"}]}

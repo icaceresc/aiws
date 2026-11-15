@@ -67,21 +67,50 @@ def load_commands(path: Path) -> list[str]:
         return [line.strip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")]
 
 
-SEGMENT_SPLIT = re.compile(r"\s*(?:;|&&|\|\||\r?\n)\s*")
+def segments(command: str) -> list[str]:
+    """Split on ; && || and newlines outside quotes."""
+    out, cur, quote, i = [], [], None, 0
+    while i < len(command):
+        ch = command[i]
+        if quote:
+            quote = None if ch == quote else quote
+        elif ch in "'\"":
+            quote = ch
+        elif ch in ";\n" or command[i:i + 2] in ("&&", "||"):
+            out.append("".join(cur)); cur = []
+            i += 2 if command[i:i + 2] in ("&&", "||") else 1
+            continue
+        cur.append(ch)
+        i += 1
+    out.append("".join(cur))
+    return [s.strip() for s in out if s.strip()]
+
+
+def executes_inside(segment: str) -> bool:
+    """True when a pipe, $(...) or backtick appears outside single quotes."""
+    quote = None
+    for i, ch in enumerate(segment):
+        if quote:
+            quote = None if ch == quote else quote
+        elif ch == "'":
+            quote = ch
+        elif ch == "|" or ch == "`" or segment[i:i + 2] == "$(":
+            return True
+    return False
 
 
 def is_data_only(segment: str) -> bool:
-    """A search/print segment is data unless it embeds a subexpression that executes."""
+    """A search/print segment is data unless it executes something outside single quotes."""
     words = segment.strip().lstrip("&").split()
     if not words or Path(words[0].strip("'\"")).stem.lower() not in DATA_ONLY:
         return False
-    return not re.search(r"\$\(|`|\|", segment)
+    return not executes_inside(segment)
 
 
 def violations(commands: list[str]) -> list[tuple[str, str]]:
     found = []
     for cmd in commands:
-        executed = " ; ".join(s for s in SEGMENT_SPLIT.split(cmd) if s and not is_data_only(s))
+        executed = " ; ".join(s for s in segments(cmd) if not is_data_only(s))
         found += [(name, cmd) for name, rx in PATTERNS.items() if rx.search(executed)]
     return found
 
