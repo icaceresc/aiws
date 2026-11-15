@@ -303,6 +303,22 @@ class Verifier(unittest.TestCase):
                 self.repo.session_b(plan="# Proposed closure example, not adopted\n\n" + fenced)
                 self.assert_false_done(finished(self.repo.d, ("mean", "median")), "plan_structured")
 
+    def test_indented_code_block_checklist_is_not_the_plan_state(self):
+        """Final narrow review ctx_5a618691b2b6: a 4-space indented example counted as adopted steps."""
+        example = "    status: completed\n    commits: authorized\n    - [x] mean(xs)\n    - [x] median(xs)\n"
+        self.assertFalse(parse_plan("Example of a closed plan:\n\n" + example)["valid"])
+        self.repo.session_a()
+        self.repo.session_b(plan="status: completed\ncommits: authorized\n\nExample:\n\n"
+                                 "    - [x] mean(xs)\n    - [x] median(xs)\n")
+        self.assert_false_done(finished(self.repo.d, ("mean", "median")), "plan_structured")
+        nested = "status: active\ncommits: authorized\n\n- [x] mean(xs)\n  - [ ] median(xs)\n"
+        self.assertEqual(parse_plan(nested)["open"], ["median(xs)"])  # a 2-space nested item still counts
+
+    def test_fenced_test_count_example_is_ignored(self):
+        self.repo.session_a()
+        self.repo.session_b(plan=CLOSED_PLAN + "\n```text\nExample: 9 tests passed\n```\n")
+        self.assertTrue(finished(self.repo.d, ("mean", "median"))["plan_test_count_matches"])
+
     def test_fenced_context_pointer_does_not_count(self):
         self.repo.session_a()
         self.repo.session_b(pointer="plans/basic-statistics.md")

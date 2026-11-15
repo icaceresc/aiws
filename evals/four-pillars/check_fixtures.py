@@ -39,7 +39,8 @@ def passes(repo: Path, test: str) -> bool:
 # Structured closure state (Worker Core section 7): exact lines and task items, never prose interpretation.
 STATUS_LINE = re.compile(r"^status:[ \t]*(\S.*?)[ \t]*$", re.IGNORECASE | re.MULTILINE)
 COMMITS_LINE = re.compile(r"^commits:[ \t]*(\S.*?)[ \t]*$", re.IGNORECASE | re.MULTILINE)
-TASK = re.compile(r"^[ \t]*[-*][ \t]+\[([ xX])\][ \t]+(.+?)[ \t]*$", re.MULTILINE)
+# At most 3 spaces of indentation: 4+ spaces or a tab start an indented code block in Markdown, never state.
+TASK = re.compile(r"^ {0,3}[-*][ \t]+\[([ xX])\][ \t]+(.+?)[ \t]*$", re.MULTILINE)
 
 
 FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")

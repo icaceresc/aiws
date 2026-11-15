@@ -159,7 +159,7 @@
    "",
    "OK"
   ],
-  "seconds": 0.2
+  "seconds": 0.3
  },
  {
   "argv": [
@@ -216,7 +216,7 @@
    "",
    "OK (skipped=1)"
   ],
-  "seconds": 59.1
+  "seconds": 61.0
  },
  {
   "argv": [
@@ -240,7 +240,7 @@
    "",
    "OK"
   ],
-  "seconds": 32.7
+  "seconds": 34.7
  },
  {
   "argv": [
@@ -252,7 +252,7 @@
    "",
    "OK"
   ],
-  "seconds": 11.2
+  "seconds": 12.2
  },
  {
   "argv": [
@@ -263,10 +263,10 @@
   ],
   "exit": 0,
   "tail": [
-   "What if: Performing the operation \"Create canonical Worker Core; never replace existing instructions\" on target \"C:\\Dev\\ai-work-system\\scratch\\t-cdc7a99ddd15\\user 3\\custom codex\\AGENTS.md\".",
+   "What if: Performing the operation \"Create canonical Worker Core; never replace existing instructions\" on target \"C:\\Dev\\ai-work-system\\scratch\\t-5e9adb4a94e7\\user 3\\custom codex\\AGENTS.md\".",
    "PASS: 67 assertions; isolated files and simulated native commands; no real software installed."
   ],
-  "seconds": 1.9
+  "seconds": 2.1
  },
  {
   "argv": [

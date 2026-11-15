@@ -169,3 +169,5 @@ All three agents wrote the structured state correctly in both sessions, without 
   - mutants are inserted after the docstring and `__future__` imports, must compile and import, and an import or discovery failure is not counted as detection.
 - Minor findings fixed: the test-count check is scoped to the selected mission, and the fire README sets `AIWS_EXPECTED_COMMITS=authorized`.
 - Regression tests: continuity 37, fire self-test 6. The five real B worktrees still PASS.
+
+**Narrow re-review (`ctx_5a618691b2b6`, `structured-closure/review-3.md`) on `1225e62`.** M1–M3 RESOLVED, with no `worker`/`skills`/`deployment` change and the five real B worktrees passing. Verdict **INCORRECT** on one new material form: a checklist in a 4-space indented code block counted as adopted steps. Corrected: task items count only with at most 3 spaces of indentation (2-space nested items still count). Minor findings fixed: claimed test counts inside fences are ignored, and the fire mutant check no longer treats any `ImportError` text as an invalid mutant; the import pre-check and the "Failed to import test module" check remain. Tests: continuity 39, fire self-test 6.

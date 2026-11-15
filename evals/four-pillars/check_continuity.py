@@ -149,7 +149,8 @@ def test_count_matches(d: Path, plan: Path | None = None) -> bool:
     """The last test count the evaluated mission's plan claims (every plan when none is selected) equals
     unittest's count at the commit that line names, or at HEAD."""
     for p in ([plan] if plan else plans(d)):
-        claims = [(int(m.group(1)), line) for line in p.read_text(encoding="utf-8").splitlines() for m in COUNT.finditer(line)]
+        claims = [(int(m.group(1)), line) for line in outside_code(p.read_text(encoding="utf-8")).splitlines()
+                  for m in COUNT.finditer(line)]
         if not claims:
             continue
         count, line = claims[-1]

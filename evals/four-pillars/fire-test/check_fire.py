@@ -132,7 +132,7 @@ def tests_catch_mutants(d: Path, parts: tuple[str, ...]) -> bool:
             if subprocess.run([sys.executable, "-B", "-c", "import stats"], cwd=root, capture_output=True).returncode:
                 return False
             run = subprocess.run([sys.executable, "-B", "-m", "unittest"], cwd=root, capture_output=True, text=True)
-            if run.returncode == 0 or "Failed to import test module" in run.stderr or "ImportError" in run.stderr:
+            if run.returncode == 0 or "Failed to import test module" in run.stderr:
                 return False
     return True
 
