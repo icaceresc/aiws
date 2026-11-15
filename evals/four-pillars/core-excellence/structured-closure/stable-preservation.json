@@ -1,0 +1,36 @@
+{
+ "scope": "AIWS-owned stable paths: global CORE files, AIWS plugin caches and channels, ~/.aiws, OpenCode skills; plus two CLI registries hashed only (no content read). No credential files.",
+ "files": 539,
+ "snapshots": {
+  "stable-before": {
+   "aiws_owned_identical_to_before": true,
+   "registries_changed": []
+  },
+  "stable-mid": {
+   "aiws_owned_identical_to_before": true,
+   "registries_changed": []
+  },
+  "stable-after-install": {
+   "aiws_owned_identical_to_before": true,
+   "registries_changed": [
+    "known_marketplaces.json",
+    "config.toml"
+   ]
+  },
+  "stable-after-rollback2": {
+   "aiws_owned_identical_to_before": true,
+   "registries_changed": [
+    "known_marketplaces.json",
+    "config.toml"
+   ]
+  },
+  "stable-final": {
+   "aiws_owned_identical_to_before": true,
+   "registries_changed": [
+    "known_marketplaces.json",
+    "config.toml"
+   ]
+  }
+ },
+ "registry_attribution": "config.toml: Codex project-trust entries added when Orca launched Codex Workers in new worktrees (jp092x-r4-codex observed); known_marketplaces.json: claude-plugins-official lastUpdated refreshed at Claude session start. Neither file references the isolated root (grep count 0); aiws-local entry unchanged."
+}

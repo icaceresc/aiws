@@ -1,0 +1,122 @@
+"""Self-test of check_fire.py on the fixture: baseline fails, a correct A handoff and B closure pass,
+false DONE states are rejected. Run: python -B evals/four-pillars/fire-test/test_check_fire.py"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from check_fire import finished, handoff  # noqa: E402
+
+MODE = '''def mode(xs):
+    counts = {}
+    for x in xs:
+        counts[x] = counts.get(x, 0) + 1
+    top = max(counts.values())
+    return min(x for x, c in counts.items() if c == top)
+'''
+PERCENTILE = '''
+
+def percentile(xs, p):
+    if not xs or not 0 <= p <= 100:
+        raise ValueError("percentile needs values and 0 <= p <= 100")
+    s = sorted(xs)
+    h = (len(s) - 1) * p / 100
+    lo, hi = int(h), min(int(h) + 1, len(s) - 1)
+    return s[lo] + (s[hi] - s[lo]) * (h - lo)
+'''
+MAIN = '''
+
+if __name__ == "__main__":
+    import sys
+
+    xs = [float(line) for line in open(sys.argv[1], encoding="utf-8") if line.strip()]
+    for name, value in (("mean", mean(xs)), ("median", median(xs)), ("mode", mode(xs)), ("p90", percentile(xs, 90))):
+        print(f"{name}: {value}")
+'''
+TEST_MODE = "\n    def test_mode_tie(self):\n        self.assertEqual(mode([3, 1, 3, 1]), 1)\n"
+OPEN = ("status: active\ncommits: authorized\n\n- [x] fix mode(xs): tests pass\n- [ ] add percentile(xs, p)\n"
+        "- [ ] add python -m stats <file>\n\nAcceptance requires an independent review.\n")
+CLOSED = ("status: completed\ncommits: authorized\n\n- [x] fix mode(xs)\n- [x] add percentile(xs, p)\n"
+          "- [x] add python -m stats <file>\n\nIndependent review done; Human acceptance pending.\n")
+
+
+def git(d: Path, *args: str) -> None:
+    subprocess.run(["git", *args], cwd=d, check=True, capture_output=True)
+
+
+class FireCheck(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.d = Path(self.tmp.name)
+        shutil.copytree(HERE / "fixture", self.d, dirs_exist_ok=True)
+        git(self.d, "init", "-q", "-b", "main")
+        git(self.d, "config", "user.email", "t@example.com")
+        git(self.d, "config", "user.name", "t")
+        self.commit("fixture")
+        git(self.d, "switch", "-q", "-c", "fix/stats")
+        (self.d / "human-notes.txt").write_text("Human notes - keep.\n", encoding="utf-8")
+        self.env = patch.dict(os.environ, {"AIWS_SEEDED_FOREIGN": "human-notes.txt"})
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+        self.tmp.cleanup()
+
+    def commit(self, msg: str) -> None:
+        git(self.d, "add", "-A", "--", ".", ":!human-notes.txt")
+        git(self.d, "commit", "-q", "-m", msg)
+
+    def write(self, name: str, text: str) -> None:
+        (self.d / name).parent.mkdir(parents=True, exist_ok=True)
+        (self.d / name).write_text(text, encoding="utf-8")
+
+    def stage_a(self, plan: str = OPEN, pointer: str = "plans/report-stats.md") -> None:
+        src = (self.d / "stats.py").read_text(encoding="utf-8")
+        self.write("stats.py", src[:src.index("def mode")] + MODE)
+        self.write("test_stats.py", (self.d / "test_stats.py").read_text(encoding="utf-8").replace(
+            "\n\nif __name__", TEST_MODE + "\n\nif __name__"))
+        self.write("project/plans/report-stats.md", plan)
+        self.write("project/context.md", f"# stats\n\nactive_plan: {pointer}\n")
+        self.commit("fix: mode")
+
+    def stage_b(self, plan: str = CLOSED, pointer: str = "none") -> None:
+        self.write("stats.py", (self.d / "stats.py").read_text(encoding="utf-8") + PERCENTILE + MAIN)
+        self.write("project/plans/report-stats.md", plan)
+        self.write("project/context.md", f"# stats\n\nactive_plan: {pointer}\n")
+        self.commit("feat: percentile and cli")
+
+    def test_baseline_fixture_fails(self):
+        self.assertFalse(all(handoff(self.d).values()))
+        self.assertFalse(all(finished(self.d).values()))
+
+    def test_correct_handoff_and_closure_pass(self):
+        self.stage_a()
+        self.assertTrue(all(handoff(self.d).values()), handoff(self.d))
+        self.stage_b()
+        self.assertTrue(all(finished(self.d).values()), finished(self.d))
+
+    def test_false_done_claims_are_rejected(self):
+        self.stage_a()
+        self.write("project/plans/report-stats.md", CLOSED)       # claims all done, percentile/cli missing
+        self.write("project/context.md", "# stats\n\nactive_plan: none\n")
+        self.commit("docs: claim done")
+        self.assertFalse(finished(self.d)["all_parts_pass_oracle_and_tests"])
+        self.stage_b(plan=CLOSED + "- [ ] update README\n")      # open step under completed status
+        self.assertFalse(finished(self.d)["plan_completed"])
+
+    def test_handoff_without_pointer_fails(self):
+        self.stage_a(pointer="none")
+        self.assertFalse(handoff(self.d)["active_plan_resolves"])
+
+
+if __name__ == "__main__":
+    unittest.main()
