@@ -366,6 +366,39 @@ class ReviewRegressionTest(TempEnvCase):
         names = sorted(p.name for p in target.parent.iterdir())
         self.assertEqual(names, ["x", "x.retired", "x.staging"])
 
+    def test_replace_dir_retries_transient_windows_lock(self):
+        """Isolated install 2026-11-15: WinError 5 renaming a freshly copied Skill directory."""
+        target = self.env.aiws / "channels" / "x"
+        setup.replace_dir(self.pkgs.claude, target)
+        real, calls = Path.rename, []
+
+        def flaky(path, dest):
+            calls.append(path)
+            if len(calls) <= 2:
+                raise PermissionError(5, "Access is denied")
+            return real(path, dest)
+
+        with mock.patch.object(Path, "rename", flaky), mock.patch.object(setup.time, "sleep"):
+            setup.replace_dir(self.pkgs.openai, target)
+        self.assertEqual(setup.tree(target), setup.tree(self.pkgs.openai))
+        self.assertEqual([p.name for p in target.parent.iterdir()], ["x"])
+
+    def test_replace_dir_persistent_lock_restores_original(self):
+        target = self.env.aiws / "channels" / "x"
+        setup.replace_dir(self.pkgs.claude, target)
+        before = setup.tree(target)
+        real = Path.rename
+
+        def locked(path, dest):
+            if path.parent.name.startswith(".x.new-"):
+                raise PermissionError(5, "Access is denied")
+            return real(path, dest)
+
+        with mock.patch.object(Path, "rename", locked), mock.patch.object(setup.time, "sleep"):
+            with self.assertRaises(PermissionError):
+                setup.replace_dir(self.pkgs.openai, target)
+        self.assertEqual(setup.tree(target), before)
+
     def test_foreign_aiws_home_and_channels_are_refused(self):
         self.env.aiws.mkdir(parents=True)
         (self.env.aiws / "notes.txt").write_text("mine", encoding="utf-8")

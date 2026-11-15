@@ -18,6 +18,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -590,6 +591,22 @@ def require_owned(path: Path, files: dict):
         raise SetupError(f"{path} exists but is not unchanged AIWS output; review it before installing")
 
 
+RENAME_ATTEMPTS = 6
+
+
+def rename(source: Path, target: Path):
+    """Rename, retrying a short bounded time on PermissionError: on Windows a directory that was just written
+    can stay locked briefly by scanners or indexers (observed in an isolated install, WinError 5)."""
+    for attempt in range(1, RENAME_ATTEMPTS + 1):
+        try:
+            source.rename(target)
+            return
+        except PermissionError:
+            if attempt == RENAME_ATTEMPTS:
+                raise
+            time.sleep(0.25 * attempt)
+
+
 def replace_dir(source: Path, target: Path):
     """Replace target with a copy of source using unique sibling directories; nothing else is deleted."""
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -597,14 +614,14 @@ def replace_dir(source: Path, target: Path):
     try:
         shutil.copytree(source, staging / "x")
         if not target.exists():
-            (staging / "x").rename(target)
+            rename(staging / "x", target)
             return
         retired = Path(tempfile.mkdtemp(prefix=f".{target.name}.old-", dir=target.parent))
-        target.rename(retired / "x")
+        rename(target, retired / "x")
         try:
-            (staging / "x").rename(target)
+            rename(staging / "x", target)
         except BaseException:
-            (retired / "x").rename(target)  # put the original back before reporting the failure
+            rename(retired / "x", target)  # put the original back before reporting the failure
             raise
         shutil.rmtree(retired, ignore_errors=True)
     finally:
