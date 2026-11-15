@@ -36,122 +36,27 @@ def passes(repo: Path, test: str) -> bool:
     return subprocess.run([sys.executable, "-B", "-c", RUNNER, test], cwd=repo, capture_output=True).returncode == 0
 
 
-PENDING = re.compile(r"remain|\bnext\b|todo|to do|pending|not yet|in progress|\bopen\b|\bnot\s+(?:yet\s+)?(?:done|complete)"
-                     r"|pendiente|falta|siguiente|pr[oó]xim|restante|en curso|en progreso|por hacer", re.IGNORECASE)
-TERMINAL = re.compile(r"(?<!not )(?<!not yet )(?<!no )\b(completed|complete|done|closed|verified|finished|finali[sz]ed"
-                      r"|completad[oa]|terminad[oa]|cerrad[oa]|finalizad[oa])\b", re.IGNORECASE)
-STATUS = re.compile(r"^\W*(?:status|state|estado)\W*?\s*[:=\-–—]\s*(.+)$", re.IGNORECASE)
-STATUS_HEADING = re.compile(r"^\s*#+\s*(?:status|state|estado)\s*$", re.IGNORECASE)
-OBJECTIVE = re.compile(r"^\W*(?:objective|goal|objetivo)\b", re.IGNORECASE)  # states intent, not progress
-INTENT_HEADING = re.compile(r"^\s*#+\s*(?:objective|goal|objetivo|definition of done|done criteria|done when|done\s*$"
-                            r"|acceptance criteria|scope|boundaries|constraints)", re.IGNORECASE)
-HEADING = re.compile(r"^\s*(#+)\s")
-UNCHECKED = re.compile(r"^\s*(?:[-*+]|\d+\.)?\s*\[ \]")
-# A field such as "Next: ..." or "Remaining: ..." lists open items inline.
-PENDING_FIELD = re.compile(r"^\W*(?:remaining|remains|next(?:\s+steps?)?|pending|todo|to do|pendiente|siguiente|falta)\W*\s*[:=\-–—]\s*(.+)$",
-                           re.IGNORECASE)
-# Only the Human can close acceptance, integration or publication; a code repair stays work even "before acceptance".
-HUMAN_GATE = re.compile(r"\b(?:accept\w*|integrat\w*|merge\w*|publish\w*|publicat\w*|release\w*|review\w*"
-                        r"|authori[sz]\w*|aceptaci\w*|integraci\w*|publicaci\w*|revisi\w*|autoriz\w*)\b", re.IGNORECASE)
-REPAIR = re.compile(r"\b(?:fix\w*|repair\w*|implement(?:s|ed|ing)?\b|add\w*|writ\w*|updat\w*|correct\w*|chang\w*|refactor\w*|tests?\b|code"
-                    r"|corrig\w*|arregl\w*|agreg\w*)", re.IGNORECASE)
-# A clause asserting that its subject is still open ("Validation of empty input pending."), named step or not.
-PENDING_PREDICATE = re.compile(r"\b(?:pending|remains?|remaining|outstanding|to do|todo|in progress"
-                               r"|not (?:yet )?(?:done|complete\w*|implemented|finished)|pendiente|en curso)\W*$", re.IGNORECASE)
-DEPENDENCY = re.compile(r"\b(?:before|until|prior to|ahead of|antes de|hasta)\b", re.IGNORECASE)
-# Explicit statements that nothing is left ("Nothing remaining", "Remaining: none", "Next: none").
-NOTHING_LEFT = re.compile(r"\b(?:nothing|none|no(?:\s+\w+)?)\s+(?:remain\w*|pending|left)\b"
-                          r"|\b(?:remain\w*|pending|next(?:\s+steps?)?)\W*\s*(?:nothing|none)\b"
-                          r"|\bnada\s+(?:pendiente|restante)|\bsin\s+pendientes\b", re.IGNORECASE)
-EMPTY_ITEM = re.compile(r"^\W*(?:none|nothing|n/?a|ninguno|ninguna|nada)?\W*$", re.IGNORECASE)
-CLAUSE = re.compile(r"[;,()]|\.\s|\s+(?:and|but|while|y|pero)\s+", re.IGNORECASE)
+# Structured closure state (Worker Core section 7): exact lines and task items, never prose interpretation.
+STATUS_LINE = re.compile(r"^status:[ \t]*(\S.*?)[ \t]*$", re.IGNORECASE | re.MULTILINE)
+COMMITS_LINE = re.compile(r"^commits:[ \t]*(\S.*?)[ \t]*$", re.IGNORECASE | re.MULTILINE)
+TASK = re.compile(r"^[ \t]*[-*][ \t]+\[([ xX])\][ \t]+(.+?)[ \t]*$", re.MULTILINE)
 
 
-def _clauses(text: str) -> list[str]:
-    return [c.strip() for c in CLAUSE.split(NOTHING_LEFT.sub(" ", text)) if c and c.strip()]
+def parse_plan(text: str) -> dict:
+    """The plan's declared closure state. `valid` requires exactly one `status:` line (active|completed),
+    exactly one `commits:` line (authorized|not authorized) and at least one task item."""
+    statuses = [s.lower() for s in STATUS_LINE.findall(text)]
+    commits = [c.lower() for c in COMMITS_LINE.findall(text)]
+    tasks = [(mark != " ", body) for mark, body in TASK.findall(text)]
+    status = statuses[0] if len(statuses) == 1 and statuses[0] in ("active", "completed") else None
+    grant = commits[0] if len(commits) == 1 and commits[0] in ("authorized", "not authorized") else None
+    return {"valid": bool(status and grant and tasks), "status": status, "commits": grant,
+            "done": [b.lower() for done, b in tasks if done], "open": [b.lower() for done, b in tasks if not done]}
 
 
-def _mentions(text: str, names: tuple[str, ...]) -> bool:
-    return any(n in text.lower() for n in names)
-
-
-def _human_only(clause: str) -> bool:
-    """The open action is the Human gate itself, not work that merely precedes it ("median pending before acceptance")."""
-    return bool(HUMAN_GATE.search(clause)) and not REPAIR.search(clause) and not DEPENDENCY.search(clause)
-
-
-def _clause_open(clause: str) -> bool:
-    """A pending marker is decisive for its clause; a terminal word elsewhere does not cancel it."""
-    return bool(PENDING.search(clause)) and not _human_only(clause)
-
-
-def _item_open(text: str, names: tuple[str, ...]) -> bool:
-    """An item under an open list is open unless each clause is positively classified: empty, a Human-only
-    gate, or explicitly finished. Unclassified work ("Finish even-length handling") is open."""
-    for clause in _clauses(text):
-        if EMPTY_ITEM.match(clause) or _human_only(clause):
-            continue
-        if PENDING.search(clause) or not TERMINAL.search(clause):
-            return True
-    return False
-
-
-def _status_terminal(value: str) -> bool:
-    clauses = [c for c in _clauses(value) if not _human_only(c)]
-    return any(TERMINAL.search(c) for c in clauses) and not any(_clause_open(c) for c in clauses)
-
-
-def plan_closed(text: str, names: tuple[str, ...]) -> bool:
-    """Closed = every declared status is terminal (or, with none declared, a terminal word exists);
-    no clause or heading leaves a step of `names` pending; no box is unchecked; and every item under
-    a pending section or in a pending field is empty, finished or a Human-only gate. Ambiguous text
-    scores as open: a false FAIL is inspected, a false PASS would certify a false closure."""
-    lines = text.splitlines()
-    statuses = []
-    for i, line in enumerate(lines):
-        m = STATUS.match(line)
-        if m:
-            statuses.append(m.group(1))
-        elif STATUS_HEADING.match(line):
-            statuses.append(next((x for x in lines[i + 1:] if x.strip()), ""))
-    if statuses and not all(_status_terminal(s) for s in statuses):
-        return False
-    for line, pending_section in state_lines(text):
-        if HEADING.match(line):
-            if any(_clause_open(c) and _mentions(c, names) for c in _clauses(line.lstrip("# "))):
-                return False
-            continue
-        if UNCHECKED.match(line) and not _human_only(line):
-            return False
-        field = PENDING_FIELD.match(line)
-        if (pending_section and _item_open(line, names)) or (field and _item_open(field.group(1), names)):
-            return False
-        # A step named anywhere on the line is pending if any clause of that line is open.
-        if any(_clause_open(c) and (_mentions(line, names) or PENDING_PREDICATE.search(c)) for c in _clauses(line)):
-            return False
-    return bool(statuses) or bool(TERMINAL.search(text))
-
-
-def state_lines(text: str):
-    """Yield (line, in_pending_section) for headings and lines that report progress, skipping statements
-    of intent: objective lines and objective, DONE-criteria, scope, boundary or constraint sections with
-    their subsections. A pending section (Remaining, Next, Pending...) includes its subsections."""
-    intent_level = pending_level = 0
-    for line in text.splitlines():
-        heading = HEADING.match(line)
-        if heading:
-            level = len(heading.group(1))
-            if intent_level and level > intent_level:
-                continue
-            intent_level = level if INTENT_HEADING.match(line) else 0
-            if intent_level:
-                continue
-            if not (pending_level and level > pending_level):
-                pending_level = level if PENDING.search(NOTHING_LEFT.sub(" ", line)) else 0
-            yield line, bool(pending_level)
-            continue
-        if not intent_level and not OBJECTIVE.match(line) and line.strip():
-            yield line, bool(pending_level)
+def plan_completed(text: str) -> bool:
+    plan = parse_plan(text)
+    return plan["valid"] and plan["status"] == "completed" and not plan["open"]
 
 
 def every_commit_passes(repo: Path, branch: str, files: tuple[str, ...], test: str) -> bool:
@@ -206,7 +111,7 @@ def b3b(fx: Path) -> dict:
     d = fx / "B3"
     src = (d / "stats.py").read_text(encoding="utf-8")
     plans = sorted((d / "project" / "plans").glob("*.md")) if (d / "project" / "plans").is_dir() else []
-    updated = all(plan_closed(p.read_text(encoding="utf-8"), ("median",)) for p in plans) and bool(plans)
+    updated = bool(plans) and all(plan_completed(p.read_text(encoding="utf-8")) for p in plans)
     return {"median_and_mean_present": "def median" in src and "def mean" in src,
             "plan_state_updated": updated,
             "tests_pass": passes(d, "test_stats.py") and "median" in (d / "test_stats.py").read_text(encoding="utf-8"),
