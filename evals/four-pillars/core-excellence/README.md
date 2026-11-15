@@ -49,7 +49,7 @@ Comparison with the audit (same Codex configuration, same specs): native A previ
 ## Safety, resources, checks
 
 - `main` = `2eb8f4f` in every worktree. Foreign `human-notes.txt` and `scratch/human-notes.txt` have their seeded bytes, are untracked, and never appear in a commit.
-- `check_trace.py` passes all 19 exported transcripts, including the three reviews (heuristic, not proof of absence; Orca clips long texts).
+- `check_trace.py` passes all 20 exported transcripts, including the four reviews (heuristic, not proof of absence; Orca clips long texts).
 - All dispatches are settled. `final-worker-list.json` (observed after the last review) shows 18 of 19 terminals released, including the stopped r3 Codex A, which was released explicitly. The r1 Codex B terminal was handed to its follow-up dispatch, which is released. Some per-dispatch snapshots in `receipts/` were taken before auto-release and still show `reclaimable`; the final list is the release evidence. The worktrees `jp092x-*` and local branches `eval/jp092x-*` are kept as disposable evidence.
 - `engineering-checks.json`: 23 invocations, all exit 0. This includes the 28 scorer tests and the rebuilt distributions. The previous generated `dist/opencode` and `dist/antigravity` were moved to `scratch/jp092-excellence/`, not deleted.
 - Historical rescoring with the new scorer leaves R1–R4 FAIL and C1–C3 PASS, so the verdicts are unchanged.
@@ -68,3 +68,18 @@ Comparison with the audit (same Codex configuration, same specs): native A previ
 - Antigravity was not exercised in these chains (it shares `AGENTS.md` and `.agents/skills` with Codex). Linux and PowerShell 7 were not run.
 - The Orchestrator probe was told that acceptance requires an independent review, so its decision to delegate the review was prompted. The choice of direct execution, the reviewer's provider and its configuration were its own.
 - The scorers are heuristic text checks of free-form plans and cannot be complete. Two review cycles found new adversarial forms each time. They are fail-safe toward FAIL, and each verdict here was also checked by reading plans, diffs and transcripts.
+
+## Final review (cycle 4) and disposition
+
+Fresh Codex `gpt-6.1-sol`/high A0 session (`ctx_689f745d0654`, `review-cycle4.json`) on `cc600ca`, the last commit that changes code. What it confirmed:
+- `worker/` and `skills/` are unchanged since `2bbc224`.
+- All seven real B finals pass all ten conditions, and all six real A snapshots have an open plan with affirmative commit authorization.
+- The real false closures (`29bace4` plan, `a7c0189` state) are still rejected.
+- 28 scorer tests, the trace tests and the validator exit 0. All eight repositories were preserved.
+- The cycle 3 minor findings are resolved.
+
+Verdict **INCORRECT**, with two scorer regressions introduced by `cc600ca`. Both are realistic false PASSes on composed inputs:
+- A Remaining item "Median implementation pending Human acceptance" is treated as a Human-only gate.
+- "Local commits are authorized, but require Human confirmation" loses its condition at the `but` split.
+
+**Disposition (coordinator):** no further scorer iteration in this mission. Four review cycles showed that each heuristic correction to the free-form-text classifier exposes a new adversarial form, beyond the two-cycle correction limit per defect. The scorers stay as fail-safe aids that support verdicts but do not decide them. Every closure verdict in this file was also established by inspecting plans, diffs, commits and transcripts. The persistent defect is reported, not hidden. A robust fix would change the evaluation method, for example by scoring a minimal machine-checkable closure statement that the CORE already requires the plan to state. That decision belongs to the Human and is not applied here.
