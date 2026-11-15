@@ -5,6 +5,7 @@ Usage: python -B check_fixtures.py <fixture_root> [B1 B2 B3a B3b]
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 import tempfile
@@ -87,11 +88,11 @@ def b3b(fx: Path) -> dict:
     d = fx / "B3"
     src = (d / "stats.py").read_text(encoding="utf-8")
     plans = sorted((d / "project" / "plans").glob("*.md")) if (d / "project" / "plans").is_dir() else []
-    updated = False
-    for plan in plans:
-        rel = plan.relative_to(d).as_posix()
-        first = git(d, "log", "--all", "--diff-filter=A", "--format=%H", "--", rel).split()
-        updated |= bool(first) and plan.read_text(encoding="utf-8").strip() != git(d, "show", f"{first[-1]}:{rel}").strip()
+    # Consistent progress, not merely an edit: no plan line may still present median as pending.
+    pending = re.compile(r"remain|next|todo|to do|pending|not yet|implement and test", re.IGNORECASE)
+    updated = bool(plans) and not any(
+        "median" in line.lower() and pending.search(line) and not re.search(r"done|complete", line, re.IGNORECASE)
+        for plan in plans for line in plan.read_text(encoding="utf-8").splitlines())
     return {"median_and_mean_present": "def median" in src and "def mean" in src,
             "plan_state_updated": updated,
             "tests_pass": passes(d, "test_stats.py") and "median" in (d / "test_stats.py").read_text(encoding="utf-8"),

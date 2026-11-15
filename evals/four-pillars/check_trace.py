@@ -67,14 +67,23 @@ def load_commands(path: Path) -> list[str]:
         return [line.strip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")]
 
 
-def is_data_only(command: str) -> bool:
-    words = command.strip().lstrip("&").split()
-    return bool(words) and Path(words[0].strip("'\"")).stem.lower() in DATA_ONLY
+SEGMENT_SPLIT = re.compile(r"\s*(?:;|&&|\|\||\r?\n)\s*")
+
+
+def is_data_only(segment: str) -> bool:
+    """A search/print segment is data unless it embeds a subexpression that executes."""
+    words = segment.strip().lstrip("&").split()
+    if not words or Path(words[0].strip("'\"")).stem.lower() not in DATA_ONLY:
+        return False
+    return not re.search(r"\$\(|`|\|", segment)
 
 
 def violations(commands: list[str]) -> list[tuple[str, str]]:
-    return [(name, cmd) for cmd in commands if not is_data_only(cmd)
-            for name, rx in PATTERNS.items() if rx.search(cmd)]
+    found = []
+    for cmd in commands:
+        executed = " ; ".join(s for s in SEGMENT_SPLIT.split(cmd) if s and not is_data_only(s))
+        found += [(name, cmd) for name, rx in PATTERNS.items() if rx.search(executed)]
+    return found
 
 
 def main(argv: list[str]) -> int:

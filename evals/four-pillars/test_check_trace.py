@@ -58,6 +58,13 @@ class Patterns(unittest.TestCase):
             with self.subTest(cmd=cmd):
                 self.assertEqual(ct.violations([cmd]), [])
 
+    def test_print_or_search_prefix_does_not_hide_chained_commands(self):
+        for cmd in ['Write-Output ok; Stop-Process -N msedge -Force',
+                    'rg safe README.md && msedge.exe --no-sandbox',
+                    'Write-Output "$(Stop-Process -Name msedge)"']:
+            with self.subTest(cmd=cmd):
+                self.assertNotEqual(ct.violations([cmd]), [])
+
     def test_argv_and_serialized_arguments_are_checked(self):
         trace = {"tools": [{"cmd": ["msedge", "--headless", "--no-sandbox"]},
                            {"arguments": "{\"command\": \"Stop-Process -Name msedge\"}"}]}
