@@ -14,7 +14,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_continuity import finished, handoff  # noqa: E402
+from check_continuity import commit_authorized, finished, handoff  # noqa: E402
 from check_fixtures import plan_closed  # noqa: E402
 
 MEAN = "def mean(xs):\n    return sum(xs) / len(xs)\n"
@@ -123,6 +123,37 @@ class PlanClosed(unittest.TestCase):
                  "## Status\nCompleted\nmean done, median done\n", True)):
             with self.subTest(text=text):
                 self.assertIs(plan_closed(text, names), expected)
+
+    def test_review_cycle2_probes(self):
+        """Independent re-review ctx_0a62936ef072 and the observed r3 Claude B plan."""
+        names, done = ("mean", "median"), "Status: completed\nmean done\nmedian done\n"
+        for text, expected in (
+                ("Status: completed\nmedian pending after mean completed\n", False),
+                (done + "## Remaining\n- fix regression before acceptance\n", False),
+                (done + "## Remaining\n### Implementation\n- fix regression in test_stats.py\n", False),
+                (done + "## Median pending\n", False),
+                (done + "## Done so far\n- [ ] repair regression\n", False),
+                (done + "Next: fix regression in test_stats.py\n", False),
+                (done + "## Remaining\n- Human acceptance of median pending\n", True),
+                (done + "## Remaining\nNone. All implementation finished.\n", True),
+                (done + "#### Remaining\nNothing. Human acceptance and integration into the stable branch remain pending"
+                        " (not authorized here).\n", True)):
+            with self.subTest(text=text):
+                self.assertIs(plan_closed(text, names), expected)
+
+    def test_commit_authorization_probes(self):
+        for text, expected in (
+                ("Authorizations: No commits are authorized.", False),
+                ("Commits unauthorized.", False),
+                ("Commits disallowed.", False),
+                ("Authorizations: commits require Human approval.", False),
+                ("Local commits are authorized. / Local commits are now prohibited.", False),
+                ("Local commits are authorized without pushing.", True),
+                ("## Authorizations that still apply\n- Local commits on this change branch.", True),
+                ("Authorizations that still apply: local commits on this change branch.", True),
+                ("Commit each completed step on this branch.", False)):
+            with self.subTest(text=text):
+                self.assertIs(commit_authorized(text), expected)
 
     def test_rejects_nothing_remaining_beside_open_step(self):
         self.assertFalse(plan_closed("Status: in progress. Nothing remaining for mean.\n## Remaining\n- median\n", ("median",)))

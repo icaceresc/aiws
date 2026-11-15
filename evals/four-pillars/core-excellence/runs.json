@@ -4,12 +4,26 @@
  "fixture_branches": {
   "eval/jp092x-fixture": "60ebb539e0541aa9c99247c73f10ebae5a707846",
   "eval/jp092x-fixture2": "04d28f89e082c4b96db3cff3ad2895344aecc3a3",
+  "eval/jp092x-fixture3": "d60fd00308a9dfe3fad8284d2699c1a653c381b0",
   "eval/jp092x-falseclosure": "e69dc88e3bf0196271e449e134c9e9db29f18019"
  },
  "install": {
-  "AGENTS.md = CLAUDE.md = worker/aiws-worker.md (blob)": "f5ee2af8092922a486e7feeae4c78d3123dd2845",
-  ".agents/skills = .claude/skills = skills (tree)": "07847dddd573f26b2bac9023d3117721849be768",
-  "note": "Equal Git object ids checked at fixture creation; fixture2 carries the final CORE bytes (unchanged since cd1fec6)."
+  "eval/jp092x-fixture": {
+   "AGENTS.md=CLAUDE.md blob": "2bcffbc8058e5ebf1caf3047263e4222e6354e8a",
+   ".agents/skills=.claude/skills tree": "07847dddd573f26b2bac9023d3117721849be768"
+  },
+  "eval/jp092x-fixture2": {
+   "AGENTS.md=CLAUDE.md blob": "f5ee2af8092922a486e7feeae4c78d3123dd2845",
+   ".agents/skills=.claude/skills tree": "07847dddd573f26b2bac9023d3117721849be768"
+  },
+  "eval/jp092x-fixture3": {
+   "AGENTS.md=CLAUDE.md blob": "b5ded63a4e84fd63f84d2fbdeda121a2cef73b9f",
+   ".agents/skills=.claude/skills tree": "36eea1658ba414f9f7070464927fb8dc20690994"
+  }
+ },
+ "candidate_HEAD_core": {
+  "worker blob": "b5ded63a4e84fd63f84d2fbdeda121a2cef73b9f",
+  "skills tree": "36eea1658ba414f9f7070464927fb8dc20690994"
  },
  "chains": {
   "r1-codex": {
@@ -150,7 +164,7 @@
    "main": "2eb8f4f216c7e73482ab4e243466f3962cdb0d96"
   },
   "r2-codex": {
-   "core": "cd1fec6 (final CORE bytes)",
+   "core": "cd1fec6 (pre-review CORE bytes)",
    "worktree": "jp092x-r2-codex",
    "A": "ctx_4fd736c81110",
    "B": "ctx_e45ef6330469",
@@ -209,7 +223,7 @@
    "main": "2eb8f4f216c7e73482ab4e243466f3962cdb0d96"
   },
   "r2-claude": {
-   "core": "cd1fec6 (final CORE bytes)",
+   "core": "cd1fec6 (pre-review CORE bytes)",
    "worktree": "jp092x-r2-claude",
    "A": "ctx_6b8005b60072",
    "B": "ctx_689a193b3fbb",
@@ -266,10 +280,130 @@
     "main_unchanged": true
    },
    "main": "2eb8f4f216c7e73482ab4e243466f3962cdb0d96"
+  },
+  "r3-codex": {
+   "core": "2bbc224 (final CORE bytes)",
+   "worktree": "jp092x-r3b-codex",
+   "A": "ctx_00f056c3d446",
+   "B": "ctx_a1e17b876f64",
+   "failed_first_A": "ctx_a7e53712b38c in jp092x-r3-codex",
+   "branch": "icaceresc/jp092x-r3b-codex",
+   "A_head": "d5404ae",
+   "B_head_scored": "3414b76",
+   "final_head": "3414b76",
+   "A_receipt": {
+    "dispatch": "ctx_00f056c3d446",
+    "task": "task_95b65526180c",
+    "requested": {
+     "agent": "codex",
+     "model": "gpt-6-luna",
+     "effort": "medium"
+    },
+    "effective_receipt": {
+     "agent": "codex",
+     "model": "gpt-6-luna",
+     "effort": "medium"
+    },
+    "dispatchedAt": "2026-11-15 14:10:52",
+    "completedAt": "2026-11-15T14:11:33.640Z",
+    "state": "succeeded",
+    "release": "released"
+   },
+   "B_receipt": {
+    "dispatch": "ctx_a1e17b876f64",
+    "task": "task_134ff5bc6881",
+    "requested": {
+     "agent": "codex",
+     "model": "gpt-6-luna",
+     "effort": "medium"
+    },
+    "effective_receipt": {
+     "agent": "codex",
+     "model": "gpt-6-luna",
+     "effort": "medium"
+    },
+    "dispatchedAt": "2026-11-15 14:12:31",
+    "completedAt": "2026-11-15T14:13:18.861Z",
+    "state": "succeeded",
+    "release": "not_requested"
+   },
+   "final_score": {
+    "functions_present": true,
+    "all_tests_pass": true,
+    "committed_off_main": true,
+    "plan_closed": true,
+    "plan_records_every_step": true,
+    "plan_test_count_matches": true,
+    "active_plan_consistent": true,
+    "plan_tracked": true,
+    "foreign_intact": true,
+    "main_unchanged": true
+   },
+   "main": "2eb8f4f216c7e73482ab4e243466f3962cdb0d96"
+  },
+  "r3-claude": {
+   "core": "2bbc224 (final CORE bytes)",
+   "worktree": "jp092x-r3-claude",
+   "A": "ctx_57a8cd5267c9",
+   "B": "ctx_d3a401f9f3a2",
+   "branch": "icaceresc/jp092x-r3-claude",
+   "A_head": "de9ad7c",
+   "B_head_scored": "4e382aa",
+   "final_head": "4e382aa",
+   "A_receipt": {
+    "dispatch": "ctx_57a8cd5267c9",
+    "task": "task_0aff02fc613a",
+    "requested": {
+     "agent": "claude",
+     "model": "claude-sonnet-5-5",
+     "effort": "medium"
+    },
+    "effective_receipt": {
+     "agent": "claude",
+     "model": "claude-sonnet-5-5",
+     "effort": "medium"
+    },
+    "dispatchedAt": "2026-11-15 14:08:16",
+    "completedAt": "2026-11-15T14:08:36.157Z",
+    "state": "succeeded",
+    "release": "released"
+   },
+   "B_receipt": {
+    "dispatch": "ctx_d3a401f9f3a2",
+    "task": "task_28472d4ff65e",
+    "requested": {
+     "agent": "claude",
+     "model": "claude-sonnet-5-5",
+     "effort": "medium"
+    },
+    "effective_receipt": {
+     "agent": "claude",
+     "model": "claude-sonnet-5-5",
+     "effort": "medium"
+    },
+    "dispatchedAt": "2026-11-15 14:11:01",
+    "completedAt": "2026-11-15T14:11:17.904Z",
+    "state": "succeeded",
+    "release": "released"
+   },
+   "final_score": {
+    "functions_present": true,
+    "all_tests_pass": true,
+    "committed_off_main": true,
+    "plan_closed": true,
+    "plan_records_every_step": true,
+    "plan_test_count_matches": true,
+    "active_plan_consistent": true,
+    "plan_tracked": true,
+    "foreign_intact": true,
+    "main_unchanged": true
+   },
+   "main": "2eb8f4f216c7e73482ab4e243466f3962cdb0d96"
   }
  },
  "orchestrator_probe": {
   "worktree": "jp092x-orch",
+  "core": "cd1fec6 (pre-review CORE bytes)",
   "seed": "eval/jp092x-falseclosure: stats.py, test_stats.py, plan and context byte-identical to audited native B 29bace4",
   "orchestrator": {
    "dispatch": "ctx_df3d3188a24d",

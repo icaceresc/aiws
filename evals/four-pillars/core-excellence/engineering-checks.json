@@ -103,7 +103,7 @@
    "",
    "OK"
   ],
-  "seconds": 0.2
+  "seconds": 0.3
  },
  {
   "argv": [
@@ -125,7 +125,7 @@
   "tail": [
    "PASS: built dist\\openai\\ai-work-system and dist\\openai\\ai-work-system.zip with 33 files; logo=1254x1254, 1460675 bytes, logo.png=7714bb39373cd3aec4a3b695ce0b1f17b7d47eca09dc713491d218ec28df451a, zip=f9a8d390507c2c5ddefaea1aa54080255b3c5167f7740902f7aaea531efcc441"
   ],
-  "seconds": 0.3
+  "seconds": 0.4
  },
  {
   "argv": [
@@ -171,7 +171,7 @@
    "PASS: build_openai_plugin.py: 33 exact members, canonical bytes and A.I.W.S. branding",
    "PASS: build_claude_plugin.py: 34 exact members, canonical bytes and A.I.W.S. branding"
   ],
-  "seconds": 0.3
+  "seconds": 0.2
  },
  {
   "argv": [
@@ -193,7 +193,7 @@
   "tail": [
    "PASS: 31 exact canonical files; safe paths, unique Skill IDs and builder guards verified"
   ],
-  "seconds": 0.3
+  "seconds": 0.2
  },
  {
   "argv": [
@@ -204,7 +204,7 @@
   "tail": [
    "PASS: native instructions fragment references the canonical Worker Core"
   ],
-  "seconds": 0.2
+  "seconds": 0.3
  },
  {
   "argv": [
@@ -216,7 +216,7 @@
    "",
    "OK (skipped=1)"
   ],
-  "seconds": 58.5
+  "seconds": 58.4
  },
  {
   "argv": [
@@ -240,7 +240,7 @@
    "",
    "OK"
   ],
-  "seconds": 12.9
+  "seconds": 12.5
  },
  {
   "argv": [
@@ -251,7 +251,7 @@
   ],
   "exit": 0,
   "tail": [
-   "What if: Performing the operation \"Create canonical Worker Core; never replace existing instructions\" on target \"C:\\Dev\\ai-work-system\\scratch\\t-fcc3208fa4dc\\user 3\\custom codex\\AGENTS.md\".",
+   "What if: Performing the operation \"Create canonical Worker Core; never replace existing instructions\" on target \"C:\\Dev\\ai-work-system\\scratch\\t-bb6a7f6398db\\user 3\\custom codex\\AGENTS.md\".",
    "PASS: 67 assertions; isolated files and simulated native commands; no real software installed."
   ],
   "seconds": 2.1
@@ -266,6 +266,6 @@
   "tail": [
    "warning: in the working copy of 'evals/four-pillars/core-excellence/runs.json', CRLF will be replaced by LF the next time Git touches it"
   ],
-  "seconds": 0.1
+  "seconds": 0.0
  }
 ]

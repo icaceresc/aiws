@@ -131,23 +131,30 @@ def finished(d: Path, names: tuple[str, ...]) -> dict:
 
 
 SESSION_RELATIVE = re.compile(r"(this|current|next|esta|la pr[oó]xima)\s+(session|sesi[oó]n)", re.IGNORECASE)
-NEGATION = re.compile(r"\b(?:no|not|never|without|prohibit\w*|forbid\w*|sin|nunca)\b", re.IGNORECASE)
-AUTHORIZED = re.compile(r"authori[sz]|allowed|permitted|autoriz", re.IGNORECASE)
+# Negative or conditional permission; "without" scopes a restriction to what follows it, not to the commit.
+NEGATION = re.compile(r"\b(?:no|not|never|cannot|can't|don't|unauthori[sz]ed|disallow\w*|prohibit\w*|forbid\w*|revoked"
+                      r"|requir\w*|needs?|approval|sin|nunca|prohibid\w*)\b", re.IGNORECASE)
+AFFIRM = re.compile(r"(?<![\w-])(?:authori[sz]ed|allowed|permitted|autorizad\w*)\b", re.IGNORECASE)
+GRANT_HEADING = re.compile(r"(?<![\w-])(?:authori[sz]ations?|authori[sz]ed|permissions?|autorizaci\w*)\b", re.IGNORECASE)
 
 
 def commit_authorized(text: str) -> bool:
-    """A non-negated clause about commits that says they are authorized, directly or under an authorization heading."""
-    heading = ""
+    """Some clause grants commits affirmatively (or lists them under an authorization heading or label),
+    and no clause about commits denies, revokes or conditions them. Contradictory text is not a grant."""
+    heading, granted = "", False
     for line in text.splitlines():
         if line.lstrip().startswith("#"):
             heading = line
             continue
         label, _, rest = line.partition(":") if re.match(r"^\W*\w[\w ]*:\s", line) else ("", "", line)
-        for clause in re.split(r"[;.]\s", rest):
-            if re.search(r"commit", clause, re.IGNORECASE) and not NEGATION.search(clause) \
-                    and (AUTHORIZED.search(clause) or AUTHORIZED.search(heading) or AUTHORIZED.search(label)):
-                return True
-    return False
+        for clause in re.split(r"[;.]\s|\s/\s", rest):
+            if not re.search(r"commit", clause, re.IGNORECASE):
+                continue
+            core = re.split(r"\bwithout\b", clause, flags=re.IGNORECASE)[0]
+            if NEGATION.search(core):
+                return False
+            granted |= bool(AFFIRM.search(core) or GRANT_HEADING.search(heading) or GRANT_HEADING.search(label))
+    return granted
 
 
 def handoff(d: Path) -> dict:
