@@ -8,8 +8,15 @@ This optional hook removes that dependency where the runtime offers native hooks
 
 - It writes nothing: no files, caches, bytecode or state. It starts no process and uses no network.
 - It is silent when there is no repository, no `project/context.md`, no `active_plan:` line or `active_plan: none`. Trivial tasks behave exactly as in 0.9.2.
-- It reads only `project/context.md` and one plan resolved inside `project/plans/`. It reports, but never reads, a pointer outside that folder.
-- On inconsistent state it gives a short notice instead of content: a repeated pointer, a missing file, a completed plan, an active plan with no open step or invalid closure lines.
+- It reads only `project/context.md` and one plan inside `project/plans/`.
+  - It accepts only the documented pointer forms `project/plans/<file>` and `plans/<file>`, checked as text before any filesystem access.
+  - It does not follow `project/`, `project/plans/`, `context.md` or a plan through a link or junction.
+  - Pointers that are absolute, drive-qualified, UNC, device or `..` forms are reported and never resolved.
+- On inconsistent or unsafe state it gives a short notice instead of content:
+  - a repeated pointer, a missing file or a linked path;
+  - raw HTML, which `evals/four-pillars/check_fixtures.py` also treats as ambiguous;
+  - a file larger than 256 KiB, which is reported and never parsed partially;
+  - a completed plan, an active plan with no open step or invalid closure lines.
 - It cannot approve, close or edit plans, and it never executes text found in Markdown. The repository files remain the only source of truth; the agent must still verify them against Git before acting.
 - Any error produces no output and exit code 0, so the session continues as in 0.9.2.
 

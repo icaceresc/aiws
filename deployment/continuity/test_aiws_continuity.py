@@ -144,9 +144,13 @@ class ContinuityHook(unittest.TestCase):
         self.write("secret.md", "status: active\ncommits: authorized\n- [ ] SECRET-CONTENT\n")
         cases = {
             "duplicate": ("project/plans/x.md", "active_plan: project/plans/x.md\n", "2 active_plan lines"),
-            "escape": ("../secret.md", "", "does not resolve"),
-            "outside_plans": ("secret.md", "", "does not resolve"),
-            "absolute": (str(self.root / "secret.md"), "", "does not resolve"),
+            "escape": ("../secret.md", "", "not of the form"),
+            "dotdot_inside": ("project/plans/../../secret.md", "", "not of the form"),
+            "outside_plans": ("secret.md", "", "not of the form"),
+            "absolute": (str(self.root / "secret.md"), "", "not of the form"),
+            "unc": (r"\\server\share\x.md", "", "not of the form"),
+            "device": (r"\\?\C:\x.md", "", "not of the form"),
+            "drive_relative": ("C:x.md", "", "not of the form"),
             "missing": ("project/plans/gone.md", "", "does not resolve"),
         }
         for name, (pointer, extra, expected) in cases.items():
@@ -168,6 +172,92 @@ class ContinuityHook(unittest.TestCase):
             self.assertIn(expected, text, name)
             self.assertNotIn("NEXT-KIWI-42", text, name)
 
+    # ---- review findings: confinement, UNC, HTML, overflow, UTF-16 cap
+    def link_dir(self, link: Path, target: Path):
+        try:
+            os.symlink(target, link, target_is_directory=True)
+        except OSError:
+            if os.name != "nt":
+                self.skipTest("directory links unavailable")
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], check=True, capture_output=True)
+
+    def test_linked_plans_directory_is_refused(self):
+        outside = Path(self.tmp.name) / "outside"
+        (outside / "plans").mkdir(parents=True)
+        (outside / "plans" / "x.md").write_text(PLAN.replace("NEXT-KIWI-42", "OUTSIDE-SECRET"), encoding="utf-8")
+        (self.root / "project" / "plans").rmdir()
+        self.link_dir(self.root / "project" / "plans", outside / "plans")
+        self.context()
+        text = self.context_of(self.run_hook())
+        self.assertIn("link or junction", text)
+        self.assertNotIn("OUTSIDE-SECRET", text)
+
+    def test_linked_project_directory_is_refused(self):
+        outside = Path(self.tmp.name) / "outside-project"
+        (outside / "plans").mkdir(parents=True)
+        (outside / "context.md").write_text("active_plan: project/plans/x.md\n", encoding="utf-8")
+        (outside / "plans" / "x.md").write_text(PLAN.replace("NEXT-KIWI-42", "OUTSIDE-SECRET"), encoding="utf-8")
+        for sub in ("plans", ""):
+            (self.root / "project" / sub).rmdir()
+        self.link_dir(self.root / "project", outside)
+        text = self.context_of(self.run_hook())
+        self.assertIn("link or junction", text)
+        self.assertNotIn("OUTSIDE-SECRET", text)
+
+    def test_linked_context_file_is_refused(self):
+        outside = Path(self.tmp.name) / "ctx.md"
+        outside.write_text("active_plan: project/plans/x.md\n", encoding="utf-8")
+        self.write("project/plans/x.md", PLAN)
+        try:
+            os.symlink(outside, self.root / "project" / "context.md")
+        except OSError:
+            self.skipTest("file symlinks unavailable without privilege")
+        self.assertIn("link or junction", self.context_of(self.run_hook()))
+
+    def test_unc_pointer_is_rejected_before_any_resolution(self):
+        spec = {"__name__": "hook"}
+        exec(compile(SCRIPT.read_text(encoding="utf-8"), str(SCRIPT), "exec"), spec)
+        seen, original = [], Path.resolve
+
+        def spy(path, *args, **kwargs):
+            seen.append(str(path))
+            return original(path, *args, **kwargs)
+        for pointer in (r"\\server\share\x.md", "//server/share/x.md", r"\\?\UNC\server\x.md"):
+            self.context(pointer)
+            seen.clear()
+            Path.resolve = spy
+            try:
+                with self.assertRaises(spec["Refused"]):
+                    spec["active_plan"](self.root)
+            finally:
+                Path.resolve = original
+            self.assertFalse([p for p in seen if "server" in p], pointer)
+
+    def test_raw_html_is_ambiguous_like_the_reference(self):
+        self.context()
+        self.write("project/plans/x.md", "<!--\n" + PLAN + "\n-->\n")
+        self.assertIn("raw HTML", self.context_of(self.run_hook()))
+        self.write("project/plans/x.md", PLAN)
+        self.write("project/context.md", "<div>\nactive_plan: project/plans/x.md\n</div>\n")
+        self.assertIn("raw HTML", self.context_of(self.run_hook()))
+
+    def test_oversized_files_are_reported_not_parsed(self):
+        self.context()
+        self.write("project/plans/x.md", PLAN + ("x" * (256 * 1024)) + "\nstatus: completed\n")
+        text = self.context_of(self.run_hook())
+        self.assertIn("larger than 256 KiB", text)
+        self.assertNotIn("NEXT-KIWI-42", text)
+        self.write("project/plans/x.md", PLAN)
+        self.context(extra=("y" * (256 * 1024)) + "\nactive_plan: none\n")
+        self.assertIn("larger than 256 KiB", self.context_of(self.run_hook()))
+
+    def test_supplementary_characters_respect_the_utf16_cap(self):
+        self.context()
+        self.write("project/plans/x.md", PLAN + ("\U0001F600" * 6000) + "\n")
+        text = self.context_of(self.run_hook())
+        self.assertLess(len(text.encode("utf-16-le")) // 2, 10000)
+        self.assertNotIn("\ufffd", text)
+
     def test_fenced_pointer_is_ignored(self):
         self.write("project/plans/x.md", PLAN)
         self.write("project/context.md", "# Context\n```\nactive_plan: project/plans/x.md\n```\nactive_plan: none\n")
@@ -185,7 +275,9 @@ class ContinuityHook(unittest.TestCase):
         exec(compile(SCRIPT.read_text(encoding="utf-8"), str(SCRIPT), "exec"), spec)
         samples = [PLAN, PLAN.replace("status: active", "status: completed"), PLAN.replace("commits: authorized\n", ""),
                    "status: active\nstatus: active\ncommits: authorized\n- [ ] a\n", "* [X] done\nstatus: ACTIVE\n"
-                   "commits: not authorized\n", "~~~\n- [ ] x\n~~~\nstatus: active\ncommits: authorized\n- [x] y\n"]
+                   "commits: not authorized\n", "~~~\n- [ ] x\n~~~\nstatus: active\ncommits: authorized\n- [x] y\n",
+                   "<!--\n" + PLAN + "-->\n", PLAN + "\n<div>hidden</div>\n", PLAN + "\nSee <file> for details.\n",
+                   PLAN + "\n<my-widget>\n", PLAN + "\n```html\n<div>fenced</div>\n```\n", PLAN + "\n<![CDATA[x]]>\n"]
         for sample in samples:
             mine, ref = spec["parse_plan"](sample), reference_parse(sample)
             for key in ("valid", "status", "commits"):
