@@ -214,6 +214,55 @@ class ContinuityHook(unittest.TestCase):
             self.skipTest("file symlinks unavailable without privilege")
         self.assertIn("link or junction", self.context_of(self.run_hook()))
 
+    def test_same_directory_plan_alias_is_refused(self):
+        self.context("project/plans/alias.md")
+        self.write("project/plans/x.md", PLAN)
+        try:
+            os.symlink(self.root / "project" / "plans" / "x.md", self.root / "project" / "plans" / "alias.md")
+        except OSError:
+            self.skipTest("file symlinks unavailable without privilege")
+        text = self.context_of(self.run_hook())
+        self.assertIn("link or junction", text)
+        self.assertNotIn("NEXT-KIWI-42", text)
+
+    def test_links_are_refused_without_being_followed(self):
+        # Models a link (for example to a UNC target) on each component and proves nothing follows it.
+        import stat
+        spec = {"__name__": "hook"}
+        exec(compile(SCRIPT.read_text(encoding="utf-8"), str(SCRIPT), "exec"), spec)
+        self.context()
+        self.write("project/plans/x.md", PLAN)
+        project = self.root / "project"
+        components = {"project": project, "context": project / "context.md", "plans": project / "plans",
+                      "plan": project / "plans" / "x.md"}
+        real_lstat = os.lstat
+        methods = ("resolve", "is_file", "is_dir", "exists", "open", "stat", "read_bytes", "read_text")
+        originals = {m: getattr(Path, m) for m in methods}
+        for name, target in components.items():
+            calls, key = [], os.path.normcase(str(target))
+
+            def fake_lstat(path, *args, **kwargs):
+                if os.path.normcase(str(path)) == key:
+                    return os.stat_result((stat.S_IFLNK | 0o777, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+                return real_lstat(path, *args, **kwargs)
+
+            def recorder(method):
+                def call(path, *args, **kwargs):
+                    calls.append(os.path.normcase(str(path)))
+                    return originals[method](path, *args, **kwargs)
+                return call
+            os.lstat = fake_lstat
+            for m in methods:
+                setattr(Path, m, recorder(m))
+            try:
+                with self.assertRaises(spec["Refused"], msg=name):
+                    spec["active_plan"](self.root)
+            finally:
+                os.lstat = real_lstat
+                for m, original in originals.items():
+                    setattr(Path, m, original)
+            self.assertEqual([c for c in calls if c.startswith(key)], [], name)
+
     def test_unc_pointer_is_rejected_before_any_resolution(self):
         spec = {"__name__": "hook"}
         exec(compile(SCRIPT.read_text(encoding="utf-8"), str(SCRIPT), "exec"), spec)

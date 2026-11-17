@@ -20,9 +20,11 @@ import json
 import os
 import re
 import secrets
+import stat
 import sys
 from pathlib import Path
 
+REPARSE_POINT = 0x400          # FILE_ATTRIBUTE_REPARSE_POINT (Windows junctions and symlinks)
 MAX_READ = 256 * 1024          # bytes; a larger context or plan is reported, never parsed partially
 MAX_OUTPUT = 9000              # UTF-16 code units; Claude Code caps hook context at 10,000 characters
 MAX_STEPS = 1500               # UTF-16 code units of the open-step list
@@ -92,10 +94,6 @@ def parse_plan(text: str) -> dict:
             "done": [b for done, b in tasks if done], "open": [b for done, b in tasks if not done]}
 
 
-def same(a: Path, b: Path) -> bool:
-    return os.path.normcase(str(a)) == os.path.normcase(str(b))
-
-
 def read_bounded(path: Path, label: str) -> bytes:
     """The whole file, or Refused when it is larger than MAX_READ (never a silently truncated prefix)."""
     with path.open("rb") as handle:
@@ -138,15 +136,30 @@ def load_payload() -> dict:
     return payload if isinstance(payload, dict) else {}
 
 
+def plain(path: Path, label: str, kind: str) -> bool:
+    """True for a plain directory/file at this exact path, False when absent or of another kind.
+
+    Uses lstat only, so a symlink or Windows reparse point (junction) is refused without ever being followed:
+    following one could read outside the repository or touch a remote (UNC) target.
+    """
+    try:
+        info = os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & REPARSE_POINT:
+        raise Refused(f"{label} is a link or junction; it was not followed.")
+    return stat.S_ISDIR(info.st_mode) if kind == "dir" else stat.S_ISREG(info.st_mode)
+
+
 def active_plan(root: Path) -> Path | None:
-    """The resolvable active plan, None when there is none, Refused for a state that must not be read."""
+    """The active plan, None when there is none, Refused for a state that must not be read.
+
+    Every component under the repository root is checked with lstat, in order, before anything reads it; the
+    plan path is built lexically from a validated file name, so nothing is resolved or followed.
+    """
     project, plans, context = root / "project", root / "project" / "plans", root / "project" / "context.md"
-    if not context.is_file():
+    if not plain(project, "project/", "dir") or not plain(context, "project/context.md", "file"):
         return None
-    # A linked or junctioned project/, project/plans/ or context.md could redirect reads outside the repository.
-    for path in (project, context):
-        if not same(path.resolve(), path):
-            raise Refused(f"{path.relative_to(root).as_posix()} is a link or junction; it was not read.")
     text = decode(read_bounded(context, "project/context.md"))
     if has_html(text):
         raise Refused("project/context.md contains raw HTML, so its active_plan is ambiguous.")
@@ -163,10 +176,8 @@ def active_plan(root: Path) -> Path | None:
     match = POINTER_FORM.match(rel)  # lexical check first: no absolute, drive, UNC, device or `..` forms
     if not match or match.group(1) in (".", ".."):
         raise Refused(f"active_plan `{value[:200]}` is not of the form project/plans/<file>; it was not read.")
-    if not same(plans.resolve(), plans):
-        raise Refused("project/plans is a link or junction; the plan was not read.")
     plan = plans / match.group(1)
-    if not plan.is_file() or not same(plan.resolve().parent, plans):
+    if not plain(plans, "project/plans/", "dir") or not plain(plan, f"project/plans/{plan.name}", "file"):
         raise Refused(f"active_plan `{value[:200]}` does not resolve to a file in project/plans/; it was not read.")
     return plan
 
