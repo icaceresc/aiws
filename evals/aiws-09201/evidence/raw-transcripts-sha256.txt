@@ -1,0 +1,15 @@
+e9495f008326ba79b71c8fd1154b1713350e5db1cb023e2fb439edfc0bd2c2bf *./attempt1-clixml/codex-cand-notools.jsonl
+11d25cce73bd64166258c89c2f1a417719216acea2a797d60b243dc8b46436fa *./attempt1-shellform/claude-cand-notools.jsonl
+979d0f8729818b233773d7ce449257e928bed16a911e75129447e15ebad31cf5 *./attempt1-shellform/claude-cand-tools.jsonl
+9240fd3ea056dfdd95a1a83f084a950db1b1d0181cdf37f665473ea2ab479ed1 *./attempt1-shellform/claude-noplan-cand.jsonl
+ab46870ae5c6dd88129fcae38ef54cc42b0771996b6e38dd3d90eb5b87d7f048 *./claude-base-notools.jsonl
+d86b47d086b1c1482432f39e589e5e1139ce7836baed317daa8d07e034d5e21c *./claude-base-tools.jsonl
+45181d55065e8b0757836c665d9596d51ad3f49951b65ec3fc77fa13fcda9c22 *./claude-cand-notools.jsonl
+7fdd020966eeff638bd0254e6ee831fb4669cb85a8658e609cabc5113eda02ff *./claude-cand-tools.jsonl
+1b784e70e28185041aefc8173d2d600b7fcae9af0bf99966dfa70cf654502c72 *./claude-noplan-cand.jsonl
+f998cc98586c7160e3a19f7a162f6d764da2a79390d194d62a8a23cef17d54c8 *./claude-stop.jsonl
+ca024bea83fd9a24f8abcb75b6b1b5310d78da4cb7c2c017646837a083a3670e *./codex-base-notools.jsonl
+a5b09e92a6604aca800496192e32314c7a3319e78800ad48801bbafb910f7ff5 *./codex-cand-notools-ww.jsonl
+18e5f8333881a47c45d86c8328a699fc664364a64366c5b9008786ec4f6add04 *./codex-cand-notools.jsonl
+f57c10ce3eab77cfe9605566b547a1f1268eea49dfe25b508318c5eb365f6e48 *./codex-probe-ww.jsonl
+7ddaaf5d05af74c2358e67b1240b5f98a0414844424b65450416c78c4a9de673 *./codex-probe.jsonl

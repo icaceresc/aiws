@@ -78,6 +78,7 @@ jobs:
           python -B tools/test_antigravity_distribution.py
           python -B deployment/opencode/test_worker_config.py
           python -B deployment/setup/test_aiws_setup.py
+          python -B deployment/continuity/test_aiws_continuity.py
 
       - name: Verify checkout remains clean
         run: |

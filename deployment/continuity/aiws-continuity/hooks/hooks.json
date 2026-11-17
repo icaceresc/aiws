@@ -1,0 +1,23 @@
+{
+  "description": "A.I.W.S. continuity for Claude Code: read-only injection of the active project/plans mission",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": [
+              "-B",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/aiws_continuity.py",
+              "session-start"
+            ],
+            "timeout": 10,
+            "statusMessage": "Loading AIWS active plan"
+          }
+        ]
+      }
+    ]
+  }
+}

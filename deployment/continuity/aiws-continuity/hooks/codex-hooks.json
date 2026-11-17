@@ -1,0 +1,19 @@
+{
+  "description": "A.I.W.S. continuity for Codex: read-only injection of the active project/plans mission",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"${PLUGIN_ROOT}/hooks/aiws_continuity.py\" session-start",
+            "commandWindows": "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQA9ACcAUwBpAGwAZQBuAHQAbAB5AEMAbwBuAHQAaQBuAHUAZQAnADsAIAAmACAAcAB5AHQAaABvAG4AIAAtAEIAIAAoAEoAbwBpAG4ALQBQAGEAdABoACAAJABlAG4AdgA6AFAATABVAEcASQBOAF8AUgBPAE8AVAAgACcAaABvAG8AawBzAC8AYQBpAHcAcwBfAGMAbwBuAHQAaQBuAHUAaQB0AHkALgBwAHkAJwApACAAcwBlAHMAcwBpAG8AbgAtAHMAdABhAHIAdAA=",
+            "timeout": 10,
+            "statusMessage": "Loading AIWS active plan"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -142,6 +142,13 @@ points to the other location, inspect ownership; Python reports `REPOINT` and re
 while the Windows plugin installation path refuses a different marketplace root for manual
 reconciliation. A successful Windows plugin-state check alone does not establish that root.
 
+## Optional continuity hook (candidate 0.9.201)
+
+`deployment/continuity/` holds a separate, optional `aiws-continuity` plugin for Claude Code
+and Codex. When a session starts, resumes or compacts, it injects the repository's active
+`project/plans/` mission as read-only data. The setup engine neither installs nor removes it.
+See `deployment/continuity/README.md` to try it, enable it, disable it or remove it.
+
 ## Never
 
 - Overwrite, merge or delete user content, other plugins, Skills or settings.

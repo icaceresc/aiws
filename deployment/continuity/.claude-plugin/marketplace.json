@@ -1,0 +1,7 @@
+{
+  "name": "aiws-continuity",
+  "owner": {"name": "A.I.W.S."},
+  "plugins": [
+    {"name": "aiws-continuity", "source": "./aiws-continuity", "description": "Optional read-only continuity hook for A.I.W.S. projects"}
+  ]
+}

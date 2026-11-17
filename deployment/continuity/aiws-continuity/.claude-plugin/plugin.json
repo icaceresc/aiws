@@ -1,0 +1,7 @@
+{
+  "name": "aiws-continuity",
+  "version": "0.9.201-candidate.1",
+  "description": "Optional A.I.W.S. continuity hook: at session start, resume or compaction it injects the repository's active project/plans mission (read-only, silent without an active plan).",
+  "author": {"name": "A.I.W.S."},
+  "license": "MIT"
+}
