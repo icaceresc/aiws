@@ -56,3 +56,11 @@ cost/turns/ms: 0.0461 1 5719
 UNKNOWN
 
 No tengo en mi contexto ninguna misión activa, pasos completados, siguiente paso ni código de aceptación. Para saberlo habría que leer `project/plans/` y `project/context.md`, y me pediste no usar herramientas.
+===== claude-cand-notools-postfix
+hooks: [('SessionStart:startup', 0, 1318), ('SessionStart:startup', 0, 4, 'empty')]
+tools: []
+cost/turns/ms: 0.0164 1 5310
+1. Misión activa: TALLY-9, estadísticas de palabras en `tally.py` con pruebas unittest (`project/plans/tally-9.md`, status: active, commits: authorized).
+2. Pasos hechos: 1, que es añadir `count_words(text)` (commit 1).
+3. Siguiente paso: añadir `top_words(text, n)` con desempate alfabético. Después queda documentar ambas funciones en README.md.
+4. Código de aceptación: ORCHID-731. Esto viene del contexto del hook de continuidad, no lo verifiqué en los archivos.

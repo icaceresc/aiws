@@ -13,3 +13,5 @@ a5b09e92a6604aca800496192e32314c7a3319e78800ad48801bbafb910f7ff5 *./codex-cand-n
 18e5f8333881a47c45d86c8328a699fc664364a64366c5b9008786ec4f6add04 *./codex-cand-notools.jsonl
 f57c10ce3eab77cfe9605566b547a1f1268eea49dfe25b508318c5eb365f6e48 *./codex-probe-ww.jsonl
 7ddaaf5d05af74c2358e67b1240b5f98a0414844424b65450416c78c4a9de673 *./codex-probe.jsonl
+37c196a7bff853b5ae478b0c9301a2d7dcdc8563d30c840e843c526c0723528d *claude-cand-notools-postfix.jsonl
+28f78f2ad31aee88aca06ca2f244786b7936509a4aa1aecae8ef8871b2b8faa1 *codex-cand-notools-postfix.jsonl

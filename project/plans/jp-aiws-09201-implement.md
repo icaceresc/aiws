@@ -1,6 +1,6 @@
 # JP-AIWS-09201-IMPLEMENT — Project Persistence Automation (candidate 0.9.201)
 
-status: active
+status: completed
 commits: authorized
 
 Human decision: Option C from JP-AIWS-09201 (keep `project/`, add light automation inspired by Planning with Files). Candidate only: no merge to main, push, tag, release, plugin update or global installation. Local commits on `candidate/aiws-09201` are authorized. At most two focused corrections per real-test route.
@@ -24,5 +24,7 @@ Deterministic: no repo/context/pointer/`none` silent; valid plan injected (both 
 - [x] Verify sources: JP-09201 evidence (lab/pwf-09201 ff10bd4); PWF 2362ca3 hooks.json, claude-hook.sh, codex-hooks.json, .codex-plugin, run_sh.py, stop.py, inject-plan.py and MIT license reviewed; official docs confirm SessionStart `hookSpecificOutput.additionalContext` in both runtimes, Codex Stop requires JSON, Claude caps context at 10,000 characters; CI-equivalent baseline on main recorded in `evals/aiws-09201/evidence/ci-baseline-main.txt`.
 - [x] Implement the hook script, plugin manifests, README with provenance and upstream comparison, and deterministic tests: `deployment/continuity/`; 14 tests OK on Python 3.9.13 and 3.13.
 - [x] Real tests: Claude forgetting case baseline UNKNOWN vs candidate full recall (ORCHID-731), no-plan hook output 0 bytes, read-only tools 5 tool calls/US$0.116 vs 0/US$0.057; Codex baseline UNKNOWN vs candidate full recall with 0 commands. Two corrections per route used (Claude: exec form; Codex: CLIXML silenced and workspace-write sandbox). Stop notice fired correctly but duplicated the Worker report: excluded. Isolated official install/uninstall PASS for both CLIs. Codex trust-entry incident recorded in `evals/aiws-09201/REPORT.md`.
-- [ ] Regression suites equal to baseline; independent review of the diff by a non-author Worker; fixes.
-- [ ] Human demo (before/after) and evidence; close plan and context; verify Git, plan and Worker release.
+- [x] Regression suites equal to baseline; independent review of the diff by a non-author Worker; fixes: CI-equivalent battery equals main and all four distribution ZIPs are byte-identical; Python 3.13 setup 67 and continuity scorers 45 OK on both sides (`evals/aiws-09201/evidence/ci-*.txt`). Codex gpt-6.1-sol/high review: CHANGES REQUESTED twice (4 + 1 majors: link/junction confinement, UNC before resolve, HTML ambiguity, oversized prefix, link guards that followed links), fixed in 4e5494e and f184e51, then APPROVE; 23 deterministic tests (2 Windows privilege skips); real Claude and Codex sessions repeated on the final script with the same recall.
+- [x] Human demo (before/after) and evidence; close plan and context; verify Git, plan and Worker release: `evals/aiws-09201/demo.html` and `REPORT.md`; reviewer dispatches ctx_e632ea1a32c9, ctx_4ad8fdd0e913 and ctx_903d8d23eabd released and exited.
+
+Pending outside this mission's DONE: the Human's acceptance, rejection or adjustment of candidate 0.9.201; any merge, release or installation; and the Human decision on removing the three synthetic-directory Codex trust entries recorded in `evals/aiws-09201/REPORT.md`.

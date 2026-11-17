@@ -18,10 +18,14 @@ See `distribution/RELEASE-0.9.2.md` and [the completed final-release plan](plans
 
 ChatGPT requires updating the existing Plugin, preserving its identity, permissions and integrations. Local preparation does not establish account installation. Historical decisions are in `project/plans/` and Git; prior context is preserved in Git at `58fba88:project/context.md`.
 
-active_plan: project/plans/jp-aiws-09201-implement.md
+active_plan: none
 
 ## Optional external DLC — diagram-design (Human authorization: 2026-11-16)
 
 The Human authorizes **read-only use of the methodology** from [cathrynlavery/diagram-design](https://github.com/cathrynlavery/diagram-design) (reviewed commit `f6db0decea96de66b901331a0f79a8d4b147ebae`, Skill v2.6, MIT) as an optional external DLC for comprehensible diagrams, including ExampleCo CHURN Gold lineage, schema and Tableau handoff. It remains external to AIWS's ten canonical Skills and is never an automatic dependency or authority expansion.
 
 For corporate work, generate self-contained offline diagrams with no remote fonts, scripts or data transmission and no personal records. This approval covers consulting the pinned instructions and writing task-authorized local diagram drafts; it does **not** authorize installing plugins, running third-party scripts, changing agent configurations, auto-updating to a new commit, uploading corporate data, or broadening per-mission permissions. Further execution or installation requires a separate source and permission review under Skill Engineering.
+
+## Candidate 0.9.201 — continuity hook (pending Human decision)
+
+Branch `candidate/aiws-09201` adds the optional `aiws-continuity` plugin (`deployment/continuity/`): a read-only Claude Code/Codex SessionStart hook that injects the active `project/plans/` mission, silent without one. `project/` remains the only source of truth; the setup engine, Worker Core and main packages are unchanged; Antigravity keeps the instruction method. The Human decides acceptance, integration and removal of the synthetic Codex trust entries; evidence: `evals/aiws-09201/REPORT.md` and [the completed plan](plans/jp-aiws-09201-implement.md).
