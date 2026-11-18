@@ -1,6 +1,6 @@
 # A.I.W.S. — current context
 
-**Adopted version: 0.9.2 Renaissance**, approved by the Human in JP-AIWS-092-FINAL and officially published at [v0.9.2](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.2), source commit `9d1d2438353d9b4baf7346b94fe80cf0501fabec`. The Renaissance mission is completed. Final control-only closure follows the release commit without changing its packages. Only main remains locally/remotely; experimental history is recoverable from the protected backup.
+**Adopted version: 0.9.201 Project Persistence**, implemented and deployed under Human authorization JP-AIWS-09201-FINAL and published at [v0.9.201](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.201), source commit `945df5c90965d0d2be4f6b0c7df9246d954bd81d` (fast-forward of `main`). It adds automatic Project Persistence to 0.9.2 Renaissance (`v0.9.2`, `9d1d2438353d9b4baf7346b94fe80cf0501fabec`) without changing Worker Core. Control-only closure follows the release commit without changing its packages.
 
 ## Owners and working method
 
@@ -18,7 +18,7 @@ See `distribution/RELEASE-0.9.2.md` and [the completed final-release plan](plans
 
 ChatGPT requires updating the existing Plugin, preserving its identity, permissions and integrations. Local preparation does not establish account installation. Historical decisions are in `project/plans/` and Git; prior context is preserved in Git at `58fba88:project/context.md`.
 
-active_plan: project/plans/jp-aiws-09201-final.md
+active_plan: none
 
 ## Optional external DLC — diagram-design (Human authorization: 2026-11-16)
 
@@ -26,6 +26,6 @@ The Human authorizes **read-only use of the methodology** from [cathrynlavery/di
 
 For corporate work, generate self-contained offline diagrams with no remote fonts, scripts or data transmission and no personal records. This approval covers consulting the pinned instructions and writing task-authorized local diagram drafts; it does **not** authorize installing plugins, running third-party scripts, changing agent configurations, auto-updating to a new commit, uploading corporate data, or broadening per-mission permissions. Further execution or installation requires a separate source and permission review under Skill Engineering.
 
-## Candidate 0.9.201 — continuity hook (pending Human decision)
+## Project Persistence (0.9.201)
 
-Branch `candidate/aiws-09201` adds the optional `aiws-continuity` plugin (`deployment/continuity/`): a read-only Claude Code/Codex SessionStart hook that injects the active `project/plans/` mission, silent without one. `project/` remains the only source of truth; the setup engine, Worker Core and main packages are unchanged; Antigravity keeps the instruction method. The Human decides acceptance, integration and removal of the synthetic Codex trust entries; evidence: `evals/aiws-09201/REPORT.md` and [the completed plan](plans/jp-aiws-09201-implement.md).
+Every AIWS-managed repository has `project/context.md` and `project/plans/`; `deployment/setup/aiws_setup.py init` creates them idempotently. The `aiws-continuity` plugin (`deployment/continuity/`) gives Claude Code, Codex, Antigravity and OpenCode one read-only core: READ at session start, VERIFY at turn end, `check` on demand. Hooks never write, close or approve; the mission's writer keeps that duty. It is installed by the setup engine as `continuity:*` beside the hook-free main plugin. Codex runs its hooks only after the Human trusts them with `/hooks`; OpenCode reports turn-end findings at the next user turn. Evidence: `evals/aiws-09201/evidence/final-acceptance.md` and [the completed plan](plans/jp-aiws-09201-final.md). The three synthetic Codex trust entries recorded in `evals/aiws-09201/REPORT.md` still await the Human's removal decision.
