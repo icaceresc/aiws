@@ -265,16 +265,20 @@ def session_start(root: Path) -> str:
 
 # ---------------------------------------------------------------- VERIFY
 
-def plan_files(root: Path) -> list[tuple[str, bool]]:
-    """(name, linked) for each *.md entry directly in project/plans/, never following links."""
-    found = []
+def plan_files(root: Path, pointer: str | None) -> tuple[list[tuple[str, bool]], int]:
+    """((name, linked) for the first MAX_PLANS *.md entries by name plus the pointed plan, total count).
+
+    Entries directly in project/plans/ only, never following links."""
+    found = {}
     with os.scandir(root / "project" / "plans") as entries:
         for entry in entries:
-            if entry.name.lower().endswith(".md") and len(found) < MAX_PLANS:
+            if entry.name.lower().endswith(".md"):
                 info = entry.stat(follow_symlinks=False)
                 if is_linked(info) or stat.S_ISREG(info.st_mode):
-                    found.append((entry.name, is_linked(info)))
-    return sorted(found)
+                    found[entry.name] = is_linked(info)
+    names = sorted(found)
+    kept = set(names[:MAX_PLANS]) | ({pointer} & set(names))
+    return [(n, found[n]) for n in names if n in kept], len(names)
 
 
 def dirty_project(root: Path) -> set[str] | None:
@@ -315,7 +319,11 @@ def verify(root: Path, git: bool = True) -> list[str]:
     except Refused as notice:
         return findings + [str(notice)]
     states = {}
-    for name, linked in plan_files(root):
+    listed, total = plan_files(root, pointer)
+    if total > MAX_PLANS:
+        findings.append(f"project/plans/ has {total} plans; only the first {MAX_PLANS} by name and the active plan "
+                        "were checked.")
+    for name, linked in listed:
         rel = f"project/plans/{name}"
         if linked:
             findings.append(f"{rel} is a link or junction; it was not followed.")
@@ -354,11 +362,21 @@ def verify(root: Path, git: bool = True) -> list[str]:
 
 
 def transcript_has(payload: dict, marker: str) -> bool:
+    """Whether this session's own transcript (path given by the runtime) already holds the warning.
+
+    The only read outside project/: the tail of a regular file reached without links; any link on its path means
+    "not found", so the warning is repeated rather than a link followed."""
     path = payload.get("transcript_path") or payload.get("transcriptPath")
-    if not isinstance(path, str) or not path:
+    if not isinstance(path, str) or not path or not os.path.isabs(path) or path.startswith(("\\\\", "//")):
         return False
     try:
-        with open(path, "rb") as handle:
+        target = Path(path)
+        for part in (target, *list(target.parents)[:-1]):
+            if is_linked(os.lstat(part)):
+                return False
+        if not stat.S_ISREG(os.lstat(target).st_mode):
+            return False
+        with open(target, "rb") as handle:
             handle.seek(0, os.SEEK_END)
             handle.seek(max(0, handle.tell() - TRANSCRIPT_TAIL))
             return marker.encode("ascii") in handle.read()

@@ -451,6 +451,35 @@ class ContinuityHook(unittest.TestCase):
         self.assertIn("project/plans/l.md is a link or junction", reason)
         self.assertNotIn("OUTSIDE-SECRET", reason)
 
+    def test_plan_cap_still_checks_the_active_plan_and_reports_overflow(self):
+        spec = {"__name__": "hook"}
+        exec(compile(SCRIPT.read_text(encoding="utf-8"), str(SCRIPT), "exec"), spec)
+        spec["MAX_PLANS"] = 1
+        for name in ("a.md", "b.md"):
+            self.write(f"project/plans/{name}", PLAN.replace("status: active", "status: completed").replace("- [ ]", "- [x]"))
+        self.write("project/plans/z.md", PLAN.replace("status: active", "status: completed"))
+        self.context("project/plans/z.md")
+        findings = spec["verify"](self.root, git=False)
+        self.assertTrue(any("has 3 plans; only the first 1" in f for f in findings), findings)
+        self.assertTrue(any("points to project/plans/z.md, which is completed" in f for f in findings), findings)
+
+    def test_transcript_dedupe_reads_only_a_plain_absolute_file(self):
+        self.context()
+        self.write("project/plans/x.md", PLAN.replace("status: active", "status: completed"))
+        marker = re.search(r"AIWS-VERIFY [0-9a-f]{12}", self.stop()["reason"]).group(0)
+        folder = Path(self.tmp.name) / "tdir"
+        folder.mkdir()
+        (folder / "t.jsonl").write_text(marker, encoding="utf-8")
+        self.assertIsNotNone(self.stop({"transcript_path": str(folder)}))        # a directory is not read
+        self.assertIsNotNone(self.stop({"transcript_path": "tdir/t.jsonl"}))      # relative paths are not read
+        self.assertIsNone(self.stop({"transcript_path": str(folder / "t.jsonl")}))
+        link = Path(self.tmp.name) / "tlink.jsonl"
+        try:
+            os.symlink(folder / "t.jsonl", link)
+        except OSError:
+            self.skipTest("file symlinks unavailable without privilege")
+        self.assertIsNotNone(self.stop({"transcript_path": str(link)}))          # a link is never followed
+
     def test_antigravity_session_start_format(self):
         self.context()
         self.write("project/plans/x.md", PLAN)

@@ -864,7 +864,9 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
     pkgs: Packages = report["_pkgs"]
     todo = [c for c in report["components"] if c["state"] in ACTIONABLE]
     blocked = [c for c in todo if c["state"] == REPOINT and not allow_repoint]
-    blocked += [c for c in todo if c.get("requires") in {b["id"] for b in blocked}]
+    # A component that needs its marketplace (re)registered runs only after that prerequisite runs.
+    blocked += [c for c in todo if c.get("requires") and (c["requires"] in {b["id"] for b in blocked}
+                                                           or c["requires"] not in {t["id"] for t in todo})]
     todo = [c for c in todo if c not in blocked]
     if not todo:
         return {"backup": None, "applied": [], "blocked": [c["id"] for c in blocked]}
@@ -998,13 +1000,20 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
                         write_tree(pkgs.continuity, folder)
                     source = pkgs.continuity / "opencode" / OPENCODE_ENTRY
                     if fingerprint(entry) != fingerprint(source):
+                        if is_link(entry) or linked_ancestor(entry, env.home):
+                            raise SetupError(f"{entry} is a link or under one; AIWS never writes through links")
                         require_owned(entry, files)
                         backup.save(entry)
                         try:
                             entry.parent.mkdir(parents=True, exist_ok=True)
-                            staged = entry.with_name(f".{OPENCODE_ENTRY}.new")
-                            shutil.copyfile(source, staged)
-                            os.replace(staged, entry)
+                            handle, staged = tempfile.mkstemp(prefix=f".{OPENCODE_ENTRY}.", suffix=".new", dir=entry.parent)
+                            try:
+                                with os.fdopen(handle, "wb") as out:
+                                    out.write(source.read_bytes())
+                                os.replace(staged, entry)
+                            except BaseException:
+                                Path(staged).unlink(missing_ok=True)
+                                raise
                             files[str(entry)] = fingerprint(entry)
                         finally:
                             backup.mark(entry)
@@ -1255,7 +1264,10 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
             for cmd in converge(cid, record["pre"], env, tools, record.get("previous_copy"), phase,
                                 record.get("market_path")):
                 code, out, err = run(cmd, env)
-                seen[cid] = cli_snapshot(cid, env, tools)
+                # Both plugins of one agent share its marketplace: record every one of them after each command.
+                for other in agents:
+                    if other == cid or other.split(":", 1)[1] == cid.split(":", 1)[1]:
+                        seen[other] = cli_snapshot(other, env, tools)
                 save()
                 if code != 0:
                     results.append({"path": f"{cid}: {' '.join(cmd[1:])}", "result": "FAILED", "reason": first_line(err or out)})

@@ -1170,6 +1170,51 @@ class ProjectPersistenceTest(TempEnvCase):
         self.assertEqual(comp["state"], setup.CONFLICT)
         self.assertIn("disabled by the user", comp["evidence"])
 
+    def test_requirement_that_will_not_run_blocks_the_dependent(self):
+        cont = {"id": "continuity:claude", "state": setup.MISSING, "actions": ["claude_install"],
+                "requires": "plugin:claude", "consent": None, "evidence": ""}
+        main = {"id": "plugin:claude", "state": setup.CONFLICT, "actions": [], "consent": None, "evidence": ""}
+        report = {"facts": {"source_head": "test"}, "_pkgs": self.pkgs, "components": [main, cont]}
+        result = setup.apply(self.env, report, allow_repoint=False)
+        self.assertEqual(result["blocked"], ["continuity:claude"])
+        self.assertIsNone(result["backup"])
+
+    def test_opencode_staging_never_touches_existing_files(self):
+        tools = {"opencode": "opencode"}
+        plugins = setup.opencode_entry(self.env).parent
+        plugins.mkdir(parents=True)
+        foreign = plugins / ".aiws-continuity.js.new"
+        foreign.write_bytes(b"user data\n")
+        comp = setup.detect_continuity_opencode(self.env, tools, self.pkgs, {})
+        report = {"facts": {"source_head": "test"}, "_pkgs": self.pkgs, "components": [comp]}
+        setup.apply(self.env, report, allow_repoint=False)
+        self.assertEqual(foreign.read_bytes(), b"user data\n")
+        self.assertEqual(sorted(p.name for p in plugins.iterdir()), [".aiws-continuity.js.new", setup.OPENCODE_ENTRY])
+
+    def test_rollback_records_every_plugin_sharing_a_marketplace(self):
+        snapshots = []
+        state = {"market": "new", "plugin": "1", "enabled": True, "files": "f"}
+
+        def snap(cid, env, tools):
+            snapshots.append(cid)
+            return dict(state)
+        backups = self.env.aiws / "backups" / "b1"
+        backups.mkdir(parents=True)
+        manifest = {"id": "b1", "entries": [], "references": [], "agents": {
+            "plugin:claude": {"pre": {"market": "old", "plugin": "1", "enabled": True, "files": "f"}, "post": dict(state)},
+            "continuity:claude": {"pre": {"market": "old", "plugin": "1", "enabled": True, "files": "f"}, "post": dict(state)}}}
+        (backups / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+        def fail(cmd, env, **kwargs):
+            state["market"] = None  # the marketplace removal succeeded, the re-add fails
+            return (1, "", "refused")
+        with mock.patch.object(setup, "cli_snapshot", side_effect=snap), mock.patch.object(setup, "run", side_effect=fail), \
+                mock.patch.object(setup, "find_tool", return_value="claude"):
+            setup.rollback(self.env, "b1")
+        seen = json.loads((backups / "manifest.json").read_text(encoding="utf-8"))["rollback_seen"]
+        self.assertEqual(set(seen), {"plugin:claude", "continuity:claude"})
+        self.assertIsNone(seen["continuity:claude"]["market"])
+
     def test_rollback_removes_continuity_before_the_marketplace(self):
         seen = []
         manifest_agents = {"plugin:claude": {"pre": {"market": None}}, "continuity:claude": {"pre": {"market": None}}}
