@@ -1,0 +1,19 @@
+{
+  "aiws-continuity": {
+    "enabled": true,
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python -B hooks/aiws_continuity.py session-start --runtime antigravity",
+        "timeout": 10
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python -B hooks/aiws_continuity.py stop --runtime antigravity",
+        "timeout": 15
+      }
+    ]
+  }
+}

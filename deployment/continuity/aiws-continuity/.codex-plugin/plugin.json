@@ -1,8 +1,10 @@
 {
   "name": "aiws-continuity",
-  "version": "0.9.201-candidate.1",
-  "description": "Optional A.I.W.S. continuity hook: at session start, resume or compaction it injects the repository's active project/plans mission (read-only, silent without an active plan).",
-  "author": {"name": "A.I.W.S."},
+  "version": "0.9.201",
+  "description": "A.I.W.S. Project Persistence: at session start it injects the repository's active project/plans mission; at turn end it warns about inconsistent project control. Read-only; silent without an active plan.",
+  "author": {
+    "name": "A.I.W.S."
+  },
   "license": "MIT",
   "hooks": "./hooks/codex-hooks.json"
 }

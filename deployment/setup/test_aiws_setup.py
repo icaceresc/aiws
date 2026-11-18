@@ -1087,6 +1087,140 @@ class ConvergenceTest(TempEnvCase):
         self.assertEqual(set(Path(tempfile.gettempdir()).glob("aiws-setup-*")), before)
 
 
+class ProjectPersistenceTest(TempEnvCase):
+    """0.9.201: the aiws-continuity hook plugin and repository initialization."""
+
+    def listing(self, agent, market=True, plugin=None):
+        channel = str(self.env.aiws / "channels" / ("claude" if agent == "claude" else "openai"))
+        if agent == "claude":
+            return {("plugin", "marketplace", "list", "--json"): [{"name": setup.MARKETPLACE, "path": channel}] if market else [],
+                    ("plugin", "list", "--json"): [dict(id=setup.CONTINUITY_ID, scope="user", **plugin)] if plugin else []}
+        if agent == "codex":
+            return {("plugin", "marketplace", "list", "--json"): {"marketplaces": [{"name": setup.MARKETPLACE, "root": channel}]
+                                                                  if market else []},
+                    ("plugin", "list", "--json"): {"installed": [dict(pluginId=setup.CONTINUITY_ID, installed=True, **plugin)]
+                                                   if plugin else []}}
+        return {("plugin", "list", "--json"): [dict(name=setup.CONTINUITY, **plugin)] if plugin else []}
+
+    def detect(self, agent, **kwargs):
+        listing = self.listing(agent, **kwargs)
+        with mock.patch.object(setup, "run_json", side_effect=lambda cmd, env: listing[tuple(cmd[1:])]):
+            return setup.detect_continuity(agent, self.env, {agent: agent}, self.pkgs)
+
+    def test_packages_carry_one_identical_continuity_plugin(self):
+        self.assertTrue(self.pkgs.continuity_tree)
+        self.assertIn("hooks/aiws_continuity.py", self.pkgs.continuity_tree)
+        self.assertEqual(self.pkgs.continuity_tree, setup.tree(self.pkgs.claude / setup.CONTINUITY))
+        self.assertNotIn("hooks/aiws_continuity.py", self.pkgs.plugin_tree)  # main plugin and ChatGPT ZIP stay hook-free
+        catalog = setup.CODEX_CATALOG["plugins"]
+        self.assertEqual([c["name"] for c in catalog], [setup.PLUGIN, setup.CONTINUITY])
+
+    def test_detection_states(self):
+        for agent in ("claude", "codex", "antigravity"):
+            missing = self.detect(agent)
+            self.assertEqual(missing["state"], setup.MISSING, agent)
+            self.assertNotIn("requires", missing, agent)
+            disabled = self.detect(agent, plugin={"version": setup.canonical_version(), "enabled": False})
+            self.assertEqual(disabled["state"], setup.CONFLICT, agent)  # a user's disable is respected
+            self.assertIn("disabled by the user", disabled["evidence"])
+        for agent in ("claude", "codex"):
+            dependent = self.detect(agent, market=False)
+            self.assertEqual(dependent["requires"], f"plugin:{agent}")
+        self.assertEqual(setup.detect_continuity("claude", self.env, {}, self.pkgs)["state"], setup.UNAVAILABLE)
+
+    def test_installed_continuity_is_pass(self):
+        channel = self.env.aiws / "channels" / "claude" / setup.CONTINUITY
+        setup.replace_dir(self.pkgs.claude / setup.CONTINUITY, channel)
+        comp = self.detect("claude", plugin={"version": setup.canonical_version(), "enabled": True})
+        self.assertEqual(comp["state"], setup.PASS)
+
+    def test_dependent_component_is_blocked_with_its_marketplace(self):
+        main = {"id": "plugin:codex", "state": setup.REPOINT, "actions": ["stage_channels", "codex_remove", "codex_add",
+                                                                         "codex_install"], "consent": "x", "evidence": ""}
+        cont = {"id": "continuity:codex", "state": setup.MISSING, "actions": ["codex_install"], "requires": "plugin:codex",
+                "consent": None, "evidence": ""}
+        report = {"facts": {"source_head": "test"}, "_pkgs": self.pkgs, "components": [main, cont]}
+        result = setup.apply(self.env, report, allow_repoint=False)
+        self.assertEqual(result["blocked"], ["plugin:codex", "continuity:codex"])
+        self.assertIsNone(result["backup"])
+
+    def test_opencode_install_is_owned_idempotent_and_rolled_back(self):
+        tools = {"opencode": "opencode"}
+        comp = setup.detect_continuity_opencode(self.env, tools, self.pkgs, {})
+        self.assertEqual(comp["state"], setup.MISSING)
+        report = {"facts": {"source_head": "test"}, "_pkgs": self.pkgs, "components": [comp]}
+        done = setup.apply(self.env, report, allow_repoint=False)
+        state = setup.load_state(self.env)
+        entry = setup.opencode_entry(self.env)
+        self.assertEqual(entry.read_bytes(), (self.pkgs.continuity / "opencode" / setup.OPENCODE_ENTRY).read_bytes())
+        self.assertEqual(setup.detect_continuity_opencode(self.env, tools, self.pkgs, state)["state"], setup.PASS)
+        setup.rollback(self.env, done["backup"])
+        self.assertFalse(entry.exists())
+        self.assertFalse((self.env.opencode / setup.CONTINUITY).exists())
+
+    def test_opencode_preserves_foreign_and_disabled_content(self):
+        tools = {"opencode": "opencode"}
+        entry = setup.opencode_entry(self.env)
+        entry.parent.mkdir(parents=True)
+        entry.write_bytes(b"// my own plugin\n")
+        self.assertEqual(setup.detect_continuity_opencode(self.env, tools, self.pkgs, {})["state"], setup.CONFLICT)
+        entry.unlink()
+        entry.with_name(setup.OPENCODE_ENTRY + ".off").write_bytes(b"")
+        comp = setup.detect_continuity_opencode(self.env, tools, self.pkgs, {})
+        self.assertEqual(comp["state"], setup.CONFLICT)
+        self.assertIn("disabled by the user", comp["evidence"])
+
+    def test_rollback_removes_continuity_before_the_marketplace(self):
+        seen = []
+        manifest_agents = {"plugin:claude": {"pre": {"market": None}}, "continuity:claude": {"pre": {"market": None}}}
+        ordered = sorted(manifest_agents.items(), key=lambda item: not item[0].startswith("continuity:"))
+        seen = [cid for cid, _ in ordered]
+        self.assertEqual(seen, ["continuity:claude", "plugin:claude"])
+        fake = {"market": "m", "plugin": "1", "enabled": True, "files": "f"}
+        with mock.patch.object(setup, "cli_snapshot", return_value=fake):
+            cmds = setup.converge("continuity:claude", {"market": None, "plugin": None}, self.env,
+                                  {"claude": "claude"}, None, "registration")
+        self.assertEqual(cmds, [["claude", "plugin", "uninstall", setup.CONTINUITY_ID, "--scope", "user"]])
+
+
+class ProjectInitTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.repo = Path(self.temp.name) / "my-repo"
+        (self.repo / ".git").mkdir(parents=True)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_init_is_idempotent_and_never_overwrites(self):
+        actions = setup.init_project(self.repo)
+        self.assertEqual(len(actions), 4)
+        context = (self.repo / "project" / "context.md").read_text(encoding="utf-8")
+        self.assertIn("active_plan: none", context)
+        self.assertNotIn("\r", context)
+        self.assertTrue((self.repo / "project" / "plans" / ".gitkeep").is_file())
+        self.assertEqual(setup.init_project(self.repo), ["already initialized; nothing changed"])
+        (self.repo / "project" / "context.md").write_text("# Mine\nactive_plan: none\n", encoding="utf-8")
+        (self.repo / "project" / "plans" / ".gitkeep").unlink()
+        (self.repo / "project" / "plans" / "m.md").write_text("status: completed\n", encoding="utf-8")
+        self.assertEqual(setup.init_project(self.repo), ["already initialized; nothing changed"])
+        self.assertEqual((self.repo / "project" / "context.md").read_text(encoding="utf-8"), "# Mine\nactive_plan: none\n")
+        self.assertFalse((self.repo / "project" / "plans" / ".gitkeep").exists())
+
+    def test_init_refuses_non_repository_and_file_in_place(self):
+        with self.assertRaises(setup.SetupError):
+            setup.init_project(Path(self.temp.name))
+        (self.repo / "project").write_text("not a dir", encoding="utf-8")
+        with self.assertRaises(setup.SetupError):
+            setup.init_project(self.repo)
+
+    def test_init_then_check_passes(self):
+        setup.init_project(self.repo)
+        code, text = setup.project_check(self.repo)
+        self.assertEqual(code, 0, text)
+        self.assertIn("PASS", text)
+
+
 class PackagesTest(unittest.TestCase):
     def test_packages_are_built_outside_the_checkout(self):
         pkgs = setup.Packages()

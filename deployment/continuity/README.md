@@ -1,74 +1,51 @@
-# A.I.W.S. continuity hook (optional, candidate 0.9.201)
+# A.I.W.S. Project Persistence (`aiws-continuity`, 0.9.201)
 
-AIWS 0.9.2 keeps mission continuity in the repository: `project/context.md` names the `active_plan`, and the plan in `project/plans/` records `status:`, `commits:` and `- [x]`/`- [ ]` steps (Worker Core section 7). A new session recovers that state only if the agent decides to read those files.
+AIWS keeps mission continuity in each managed repository, and nowhere else:
 
-This optional hook removes that dependency where the runtime offers native hooks. When a Claude Code or Codex session starts, resumes, clears or compacts, it reads the active plan and puts a bounded summary in the agent's context: plan path and SHA-256, status, commits, done/open counts, the next open step and the plan text, framed as project data rather than instructions.
+```text
+project/
+├── context.md          # reconstructive context; exactly one `active_plan:` line (`none` when idle)
+└── plans/
+    └── <mission>.md    # one finite mission: `status:`, `commits:`, `- [x]` / `- [ ]` steps
+```
 
-## What it does not do
+`project/plans/` keeps a `.gitkeep` while it has no plan. `python -B deployment/setup/aiws_setup.py init --repo <path>` creates the missing entries idempotently and never overwrites; `... check --repo <path>` runs the verifier. One authorized writer per mission edits the plan and the context (Worker Core section 7).
 
-- It writes nothing: no files, caches, bytecode or state. It starts no process and uses no network.
-- It is silent when there is no repository, no `project/context.md`, no `active_plan:` line or `active_plan: none`. Trivial tasks behave exactly as in 0.9.2.
-- It reads only `project/context.md` and one plan inside `project/plans/`.
-  - It accepts only the documented pointer forms `project/plans/<file>` and `plans/<file>`, checked as text before any filesystem access.
-  - It does not follow `project/`, `project/plans/`, `context.md` or a plan through a link or junction.
-  - Pointers that are absolute, drive-qualified, UNC, device or `..` forms are reported and never resolved.
-- On inconsistent or unsafe state it gives a short notice instead of content:
-  - a repeated pointer, a missing file or a linked path;
-  - raw HTML, which `evals/four-pillars/check_fixtures.py` also treats as ambiguous;
-  - a file larger than 256 KiB, which is reported and never parsed partially;
-  - a completed plan, an active plan with no open step or invalid closure lines.
-- It cannot approve, close or edit plans, and it never executes text found in Markdown. The repository files remain the only source of truth; the agent must still verify them against Git before acting.
-- Any error produces no output and exit code 0, so the session continues as in 0.9.2.
+This plugin automates the reading and the checking, never the writing.
+
+## Behavior
+
+| Moment | What happens |
+|---|---|
+| Session start, resume, clear, compaction | The core finds the repository (`.git` above the session's directory), reads `project/context.md`, validates `active_plan` and reads only that plan. It gives the agent the plan's path, SHA-256, `status`, `commits`, step counts, the next open step, the open steps and the whole plan and context framed as data. A file that does not fit the budget (9,000 UTF-16 units) is replaced by an explicit warning with its path, size and SHA-256, never cut silently. Without an active plan it prints nothing, unless a plan still says `status: active` (orphaned mission). |
+| Turn end | The core checks project control: missing `project/`, `context.md`, `plans/` or `active_plan` line; a repeated or malformed pointer; a pointer to a missing, linked, invalid or completed plan; an active plan without open steps; a completed plan with open steps; a plan that says `active` while `active_plan` names another or none; repeated status lines; a closed plan left uncommitted under `commits: authorized` (with the DONE requirements: real checks, tests, `git status`, commit). Consistent state, including an active plan with open steps, is silent. A finding reaches the agent once: the runtime's loop guard (`stop_hook_active` / `continuation_active`) and the warning's `AIWS-VERIFY <id>` marker in the session transcript prevent a second forced continuation. |
+| Always | Hooks never write, create, mark, close or approve anything. They follow no link or junction, read files only directly under `project/`, refuse files over 256 KiB, use no network and no model, and fail open (no output, exit 0). The only process they start is one `git --no-optional-locks status -- project` at turn end. |
+
+Orchestrators and Workers receive the same continuity; the core does not guess roles. A Worker that does not own project control reports a warning to the mission's writer, and its Job Packet still governs.
 
 ## Runtimes
 
-| Runtime | Delivery | Notes |
-|---|---|---|
-| Claude Code | plugin hook `hooks/hooks.json` (`SessionStart`, exec form `python -B …`) | Exec form needs no shell, so it also works where Claude cannot find Git Bash. Requires `python` on `PATH`, as AIWS setup already does. |
-| Codex | plugin hook `hooks/codex-hooks.json` (`SessionStart`; `commandWindows` encoded PowerShell with progress output silenced) | Codex runs non-managed hooks only after you review and trust them with `/hooks`. In the lab, Codex did not load project hooks under a `read-only` sandbox. |
-| Antigravity | none | No equivalent hook is used. It keeps the 0.9.2 instruction-based method. |
-| OpenCode | none | Out of scope. |
+| Runtime | Adapter in this folder | Events | Notes |
+|---|---|---|---|
+| Claude Code | `.claude-plugin/`, `hooks/hooks.json` | `SessionStart`, `Stop` (`decision: block` once) | Exec form `python -B …`, no shell needed. |
+| Codex | `.codex-plugin/` → `hooks/codex-hooks.json` | `SessionStart`, `Stop` (`decision: block` once) | Codex runs plugin hooks only after the user reviews and trusts them with `/hooks`. Windows uses an encoded PowerShell command with progress output silenced. |
+| Antigravity | `.antigravity-plugin/`, root `hooks.json` | `SessionStart` (`injectSteps`), `Stop` (`decision: continue` once) | agy reads only the root `hooks.json`; its validator warns that `hooks/hooks.json` (Claude's) is not loaded, which is expected. |
+| OpenCode | `opencode/aiws-continuity.js` (V2 Effect plugin) | `context` hook | Injects the session-start text once per session. OpenCode exposes no verified turn-end injection, so VERIFY findings of the previous turn are given at the start of the next user turn. The OpenCode background service keeps its own environment: set `AIWS_CONTINUITY=off` there (or use `--standalone`). |
 
-A Stop-time reminder was evaluated and excluded: in the real test it repeated what the Worker's final report already said, and it would fire at the end of every turn.
+All four call the same core, `hooks/aiws_continuity.py`, so there is one implementation of the contract. Setup installs the folder as `aiws-continuity@aiws-local` for Claude Code and Codex, `aiws-continuity` for Antigravity, and `~/.config/opencode/aiws-continuity/` plus `~/.config/opencode/plugins/aiws-continuity.js` for OpenCode. The main `ai-work-system` plugin and the ChatGPT archive carry no hooks.
 
-## Try, install, disable, remove
+## Disable, remove, roll back
 
-The setup engine and the main `ai-work-system` plugin are unchanged; this is a separate plugin, `aiws-continuity`, served from this folder by its own marketplace.
-
-```sh
-# Claude Code, one session only (nothing persisted)
-claude --plugin-dir deployment/continuity/aiws-continuity
-
-# Claude Code, persistent opt-in, then disable or remove
-claude plugin marketplace add deployment/continuity --scope user
-claude plugin install aiws-continuity@aiws-continuity --scope user
-claude plugin disable aiws-continuity@aiws-continuity        # pause
-claude plugin uninstall aiws-continuity@aiws-continuity --scope user
-claude plugin marketplace remove aiws-continuity
-
-# Codex, persistent opt-in (then review and trust the hook with /hooks), and removal
-codex plugin marketplace add deployment/continuity
-codex plugin add aiws-continuity@aiws-continuity
-codex plugin remove aiws-continuity@aiws-continuity
-codex plugin marketplace remove aiws-continuity
-```
-
-Set `AIWS_CONTINUITY=off` to silence it in an environment without uninstalling. Set `AIWS_CONTINUITY_DEBUG=1` to see errors on stderr.
+- Pause everywhere: `AIWS_CONTINUITY=off` in the agent's environment. `AIWS_CONTINUITY_DEBUG=1` prints errors to stderr.
+- Disable per agent: `claude plugin disable aiws-continuity@aiws-local`; `agy plugin disable aiws-continuity`; for OpenCode rename `plugins/aiws-continuity.js` to `aiws-continuity.js.off`. Setup reports these as CONFLICT and never re-enables them. Codex has no plugin disable command: leave its hooks untrusted in `/hooks`, or set `AIWS_CONTINUITY=off`; `codex plugin remove aiws-continuity@aiws-local` uninstalls it until the next setup apply.
+- Undo an installation: `python -B deployment/setup/aiws_setup.py rollback --backup <recorded-id>`.
 
 ## Tests and maintenance
 
-- Deterministic suite: `python -B deployment/continuity/test_aiws_continuity.py`. It covers silence, injection, notices, truncation, frame spoofing, a no-write snapshot and manifests. It also checks parse parity with `evals/four-pillars/check_fixtures.py`, so the hook cannot drift from the continuity contract.
-- Maintenance surface: one stdlib script and two hook manifests that must follow Claude Code and Codex hook formats. Formats were checked against official documentation (2026-11-17) and real sessions with Claude Code 2.1.322 and Codex 0.166.0.
+- `python -B deployment/continuity/test_aiws_continuity.py`: READ, VERIFY, `check`, runtime formats, loop guards, no-write snapshots, link confinement and parse parity with `evals/four-pillars/check_fixtures.py`.
+- `python -B deployment/setup/test_aiws_setup.py`: packaging, `continuity:*` install/disable/rollback and `init`.
+- Formats were checked against official documentation and real sessions with Claude Code 2.1.322, Codex 0.166.0, Antigravity (`agy`) 1.5.11 and OpenCode 2.2.5 (evidence in `evals/aiws-09201/`).
 
 ## Provenance
 
-The design adapts ideas from [Planning with Files](https://github.com/OthmanAdi/planning-with-files) v3.28.1, commit `2362ca385ad74f061aa0e7b73f56543a4b7e6df2`, MIT License (Copyright (c) 2026 Ahmad Adi):
-
-- session-start injection through `hookSpecificOutput.additionalContext` with the `startup|resume|clear|compact` matcher;
-- data-only framing with a nonce and SHA-256;
-- a Codex plugin manifest `hooks` pointer and an encoded PowerShell `commandWindows`;
-- fail-open behavior.
-
-No upstream code is copied, and PWF is not a dependency. Its planning files, ledgers, gates, caches and per-tool hooks were deliberately not adopted, because AIWS keeps one source of truth in `project/`.
-
-To see whether upstream changed since that review, run `python -B deployment/continuity/compare_upstream.py PATH_TO_PWF_CHECKOUT`. It compares the watched files pinned in `upstream.json` and never updates anything. Adopting a later upstream idea needs its own review.
+The design adapts ideas from [Planning with Files](https://github.com/OthmanAdi/planning-with-files) v3.28.1, commit `2362ca385ad74f061aa0e7b73f56543a4b7e6df2`, MIT License (Copyright (c) 2026 Ahmad Adi): session-start injection through `additionalContext` with the `startup|resume|clear|compact` matcher, data-only framing with a nonce and SHA-256, a Codex manifest `hooks` pointer with an encoded PowerShell `commandWindows`, and fail-open behavior. No upstream code is copied and PWF is not a dependency; its planning files, ledgers, caches and per-tool hooks were not adopted, because AIWS keeps one source of truth in `project/`. `python -B deployment/continuity/compare_upstream.py PATH_TO_PWF_CHECKOUT` compares the watched files pinned in `upstream.json`; adopting a later idea needs its own review.

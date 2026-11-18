@@ -31,6 +31,14 @@ stash every local change first, because the following discards uncommitted work:
 The [Antigravity distribution](../deployment/antigravity/README.md) uses the native
 `.agents/skills/` layout and the same canonical sources. OpenCode uses `.opencode/skills/`.
 
+## Project Persistence plugin
+
+`python -B tools/build_continuity_plugin.py` builds `dist/continuity/aiws-continuity.zip` from
+`deployment/continuity/aiws-continuity/`. The Claude and OpenAI builders place the same folder beside
+`ai-work-system` in their local marketplaces (`dist/claude/aiws-continuity`, `dist/openai/aiws-continuity`);
+the one-plugin ZIPs, including the ChatGPT upload, contain no hooks. See
+[deployment/continuity/README.md](../deployment/continuity/README.md).
+
 ## OpenCode project-local distribution
 
 The OpenCode archive `dist/opencode/ai-work-system.zip` contains only the ten

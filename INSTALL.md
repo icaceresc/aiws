@@ -142,12 +142,23 @@ points to the other location, inspect ownership; Python reports `REPOINT` and re
 while the Windows plugin installation path refuses a different marketplace root for manual
 reconciliation. A successful Windows plugin-state check alone does not establish that root.
 
-## Optional continuity hook (candidate 0.9.201)
+## Project Persistence (0.9.201)
 
-`deployment/continuity/` holds a separate, optional `aiws-continuity` plugin for Claude Code
-and Codex. When a session starts, resumes or compacts, it injects the repository's active
-`project/plans/` mission as read-only data. The setup engine neither installs nor removes it.
-See `deployment/continuity/README.md` to try it, enable it, disable it or remove it.
+Setup also installs `aiws-continuity`, a separate hook plugin from the same `aiws-local` channels
+(`continuity:*` components). At session start it gives the agent the repository's active
+`project/plans/` mission; at turn end it warns once about inconsistent project control. Its hooks
+only read; they never write, close or approve a plan. Codex runs the hooks only after the user
+reviews and trusts them with `/hooks`; ask the user to do that once after install.
+
+- Initialize a repository (idempotent, never overwrites): `python -B deployment/setup/aiws_setup.py init --repo <path>`.
+  Check one: `python -B deployment/setup/aiws_setup.py check --repo <path>`.
+- Disable without uninstalling: `AIWS_CONTINUITY=off` in the agent's environment, or the agent's own
+  plugin disable (`claude plugin disable aiws-continuity@aiws-local`, `agy plugin disable aiws-continuity`;
+  Codex: leave its hooks untrusted in `/hooks`); for OpenCode rename `~/.config/opencode/plugins/aiws-continuity.js`
+  to `aiws-continuity.js.off`. Setup reports a disabled plugin as CONFLICT and never re-enables it.
+- Remove everything installed by an apply: `rollback --backup <recorded-id>`.
+
+See `deployment/continuity/README.md` for runtime details and limits.
 
 ## Never
 

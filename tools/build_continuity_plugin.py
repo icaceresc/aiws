@@ -1,0 +1,86 @@
+"""Build the A.I.W.S. Project Persistence plugin (`aiws-continuity`) from its single source folder.
+
+The same folder serves Claude Code, Codex, Antigravity and OpenCode through thin native adapters around one
+read-only core. The Claude and OpenAI builders place it beside `ai-work-system` in their local marketplaces;
+this script also writes the standalone release archive `dist/continuity/aiws-continuity.zip`.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "deployment" / "continuity" / "aiws-continuity"
+NAME = "aiws-continuity"
+FILES = (
+    ".claude-plugin/plugin.json",
+    ".codex-plugin/plugin.json",
+    ".antigravity-plugin/plugin.json",
+    "hooks.json",
+    "hooks/hooks.json",
+    "hooks/codex-hooks.json",
+    "hooks/aiws_continuity.py",
+    "opencode/aiws-continuity.js",
+)
+MANIFESTS = (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".antigravity-plugin/plugin.json")
+DIST = ROOT / "dist" / "continuity"
+ARCHIVE = DIST / f"{NAME}.zip"
+
+
+def source_files() -> list[tuple[Path, Path]]:
+    """Exactly the allowlisted files, regular, unlinked and LF-only, with manifests at the shared version."""
+    version = json.loads((ROOT / "distribution" / "plugin.json").read_text(encoding="utf-8"))["version"]
+    actual = {p.relative_to(SOURCE).as_posix() for p in SOURCE.rglob("*") if p.is_file() and "__pycache__" not in p.parts}
+    if actual != set(FILES):
+        raise ValueError(f"{NAME} source differs from allowlist: {sorted(actual ^ set(FILES))}")
+    planned = []
+    for rel in FILES:
+        source = SOURCE / rel
+        if any(p.is_symlink() for p in (source, *source.parents) if p != ROOT and ROOT in p.parents):
+            raise ValueError(f"Linked input: {source}")
+        if b"\r" in source.read_bytes():
+            raise ValueError(f"CRLF text input; re-checkout with LF per .gitattributes: {source}")
+        planned.append((source, Path(rel)))
+    for rel in MANIFESTS:
+        manifest = json.loads((SOURCE / rel).read_text(encoding="utf-8"))
+        if manifest.get("name") != NAME or manifest.get("version") != version:
+            raise ValueError(f"{rel} must declare {NAME} {version}")
+    return planned
+
+
+def copy_into(target: Path) -> int:
+    """Write the plugin folder at `target` (a fresh directory inside a builder's staging/output)."""
+    planned = source_files()
+    if target.exists():
+        shutil.rmtree(target)
+    for source, rel in planned:
+        destination = target / rel
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
+    return len(planned)
+
+
+def write_zip(archive: Path, prefix: str = NAME) -> None:
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as out:
+        for source, rel in sorted(source_files(), key=lambda item: item[1].as_posix()):
+            entry = zipfile.ZipInfo(f"{prefix}/{rel.as_posix()}", date_time=(1980, 1, 1, 0, 0, 0))
+            entry.compress_type = zipfile.ZIP_DEFLATED
+            entry.create_system = 3
+            entry.external_attr = 0o100644 << 16
+            out.writestr(entry, source.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+
+
+def main() -> None:
+    from build_claude_plugin import require_plain_output
+    for path in (DIST / NAME, ARCHIVE):
+        require_plain_output(path)
+    count = copy_into(DIST / NAME)
+    write_zip(ARCHIVE)
+    print(f"PASS: built {ARCHIVE.relative_to(ROOT)} with {count} files")
+
+
+if __name__ == "__main__":
+    main()

@@ -7,6 +7,7 @@ import shutil
 import zipfile
 from pathlib import Path
 
+import build_continuity_plugin
 
 ROOT = Path(__file__).resolve().parents[1]
 METADATA = ROOT / "distribution" / "plugin.json"
@@ -94,7 +95,9 @@ def marketplace(metadata: dict) -> bytes:
         "description": metadata["description"],
         "owner": metadata["author"],
         "plugins": [{"name": metadata["name"], "source": "./ai-work-system",
-                     "displayName": metadata["author"]["name"]}],
+                     "displayName": metadata["author"]["name"]},
+                    {"name": "aiws-continuity", "source": "./aiws-continuity",
+                     "displayName": "A.I.W.S. Project Persistence"}],
     }
     return (json.dumps(catalog, indent=2) + "\n").encode("utf-8")
 
@@ -115,7 +118,8 @@ def main() -> None:
     planned = source_files()
     expected = expected_paths(planned)
     staging = DIST_ROOT / ".ai-work-system.tmp"
-    for path in (PACKAGE, ARCHIVE, staging, DIST_ROOT / ".claude-plugin" / "marketplace.json"):
+    for path in (PACKAGE, ARCHIVE, staging, DIST_ROOT / ".claude-plugin" / "marketplace.json",
+                 DIST_ROOT / "aiws-continuity"):
         require_plain_output(path)
     if staging.exists():
         raise ValueError("Existing staging directory needs review before rebuilding")
@@ -142,13 +146,14 @@ def main() -> None:
                 entry.create_system = 3
                 entry.external_attr = 0o100644 << 16
                 archive.writestr(entry, (PACKAGE / relative).read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+        build_continuity_plugin.copy_into(DIST_ROOT / "aiws-continuity")
         catalog = DIST_ROOT / ".claude-plugin" / "marketplace.json"
         catalog.parent.mkdir(parents=True, exist_ok=True)
         catalog.write_bytes(marketplace(metadata))
     finally:
         if staging.exists():
             shutil.rmtree(staging)
-    print(f"PASS: built {ARCHIVE.relative_to(ROOT)} with {len(expected)} files and native marketplace")
+    print(f"PASS: built {ARCHIVE.relative_to(ROOT)} with {len(expected)} files, aiws-continuity and native marketplace")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 {
-  "description": "A.I.W.S. continuity for Claude Code: read-only injection of the active project/plans mission",
+  "description": "A.I.W.S. Project Persistence for Claude Code: read the active mission at session start, verify project control at turn end (read-only)",
   "hooks": {
     "SessionStart": [
       {
@@ -15,6 +15,23 @@
             ],
             "timeout": 10,
             "statusMessage": "Loading AIWS active plan"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": [
+              "-B",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/aiws_continuity.py",
+              "stop"
+            ],
+            "timeout": 15,
+            "statusMessage": "Verifying AIWS project control"
           }
         ]
       }

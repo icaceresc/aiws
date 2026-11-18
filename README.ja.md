@@ -1,4 +1,4 @@
-# A.I.W.S. 0.9.2 — Renaissance
+# A.I.W.S. 0.9.201 — Project Persistence
 
 **Human Driven. AI Powered.**
 
@@ -36,10 +36,10 @@ Codex、Claude Code、Antigravity、OpenCode は、それぞれの標準の指�
 
 ## インストールと使い始め
 
-Git、Python 3.9 以上、設定済みの対応エージェントが必要です。このリポジトリは現在、非公開アクセスを必要とします。[v0.9.2](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.2) から始めます。
+Git、Python 3.9 以上、設定済みの対応エージェントが必要です。このリポジトリは現在、非公開アクセスを必要とします。[v0.9.201](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.201) から始めます。
 
 ```text
-git clone --branch v0.9.2 https://github.com/icaceresc/ai-work-system.git
+git clone --branch v0.9.201 https://github.com/icaceresc/ai-work-system.git
 cd ai-work-system
 python -B deployment/setup/aiws_setup.py plan
 ```
@@ -51,7 +51,7 @@ python -B deployment/setup/aiws_setup.py plan
 
 過去の総合実地テストの判定は **FAIL** のまま保存します。その後の承認済み修正を採用し、同テストは再実施していません。Routing は状況に依存するヒューリスティックであり、数学的に証明された最適化ではありません。信頼性向上、利用枠や費用の節約は測定していません。トレース検出器には誤検出と見逃しがあり、内容の意味を確認する必要があります。検出がないことは安全の証明ではありません。
 
-[過去の FAIL](evals/four-pillars/jp092-fire-evidence/REPORT.md) · [検出器の指摘](evals/four-pillars/jp092-corrective/review-2.md) · [リリースとロールバック](distribution/RELEASE-0.9.2.md)
+[過去の FAIL](evals/four-pillars/jp092-fire-evidence/REPORT.md) · [検出器の指摘](evals/four-pillars/jp092-corrective/review-2.md) · [リリースとロールバック](distribution/RELEASE-0.9.201.md)
 
 ## 参照先
 

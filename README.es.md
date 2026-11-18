@@ -1,4 +1,4 @@
-# A.I.W.S. 0.9.2 — Renaissance
+# A.I.W.S. 0.9.201 — Project Persistence
 
 **Human Driven. AI Powered.**
 
@@ -11,7 +11,7 @@ Las personas deciden el rumbo y conservan la autoridad. Los agentes convierten i
 1. **AIWS Orchestration** define la misión, coordina el trabajo y verifica el resultado contra el objetivo.
 2. **AIWS Worker Core** guía la ejecución acotada: inspeccionar, implementar, comprobar y reportar evidencia dentro de la autorización.
 3. **Intelligent Routing** elige ejecución directa o Workers, agentes, modelos y esfuerzos según la tarea, las opciones disponibles y los recursos. Distingue configuración solicitada de configuración observada.
-4. **Project & Scratch / Persistence** conserva objetivos, decisiones y avances entre sesiones en `project/`; los experimentos descartables van en `scratch/`, ignorado por Git. Git preserva cambios revisables.
+4. **Project & Scratch / Persistence** conserva objetivos, decisiones y avances entre sesiones en `project/`; los experimentos descartables van en `scratch/`, ignorado por Git. Git preserva cambios revisables. Desde 0.9.201, hooks de solo lectura en Claude Code, Codex, Antigravity y OpenCode entregan a cada sesión nueva el plan activo y advierten cuando `project/` es inconsistente; solo el escritor de la misión lo modifica.
 
 Orchestration y Worker Core son los dos fundamentos. Routing y Persistence permiten aplicarlos entre tareas y sesiones. Las Skills especializadas aportan métodos técnicos cuando hacen falta, sin crear otra capa de coordinación.
 
@@ -36,10 +36,10 @@ Codex, Claude Code, Antigravity y OpenCode pueden coordinar o ejecutar mediante 
 
 ## Instalar y comenzar
 
-Se necesitan Git, Python 3.9+ y un agente compatible configurado. Este repositorio requiere actualmente acceso privado. Partí de [v0.9.2](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.2):
+Se necesitan Git, Python 3.9+ y un agente compatible configurado. Este repositorio requiere actualmente acceso privado. Partí de [v0.9.201](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.201):
 
 ```text
-git clone --branch v0.9.2 https://github.com/icaceresc/ai-work-system.git
+git clone --branch v0.9.201 https://github.com/icaceresc/ai-work-system.git
 cd ai-work-system
 python -B deployment/setup/aiws_setup.py plan
 ```
@@ -51,7 +51,7 @@ Pedile a tu agente instalar o actualizar AIWS siguiendo [INSTALL.md](INSTALL.md)
 
 0.9.2 conserva el **FAIL** integral de la prueba de fuego histórica. Adopta las correcciones autorizadas posteriores sin repetir esa prueba. Routing es heurístico y depende del contexto; no es un optimizador matemáticamente demostrado. No se midieron mejoras de fiabilidad ni ahorros de cuota o dinero. El detector de trazas tiene falsos positivos y negativos: requiere revisión semántica; su silencio no demuestra seguridad.
 
-[FAIL histórico](evals/four-pillars/jp092-fire-evidence/REPORT.md) · [Hallazgos del detector](evals/four-pillars/jp092-corrective/review-2.md) · [Release y rollback](distribution/RELEASE-0.9.2.md)
+[FAIL histórico](evals/four-pillars/jp092-fire-evidence/REPORT.md) · [Hallazgos del detector](evals/four-pillars/jp092-corrective/review-2.md) · [Release y rollback](distribution/RELEASE-0.9.201.md)
 
 ## Fuentes
 

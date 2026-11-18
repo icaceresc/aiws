@@ -32,6 +32,12 @@ LEGACY_SKILLS = V083_SKILLS + CANDIDATE_LEGACY_SKILLS
 MARKETPLACE = "aiws-local"
 PLUGIN = "ai-work-system"
 PLUGIN_ID = f"{PLUGIN}@{MARKETPLACE}"
+# Project Persistence: a separate hook plugin in the same aiws-local channels, so the ChatGPT archive and the main
+# plugin stay hook-free and each agent can disable it on its own (`continuity:*` components).
+CONTINUITY = "aiws-continuity"
+CONTINUITY_ID = f"{CONTINUITY}@{MARKETPLACE}"
+OPENCODE_ENTRY = "aiws-continuity.js"
+CLI_COMPONENTS = {f"{kind}:{agent}" for kind in ("plugin", "continuity") for agent in ("claude", "codex", "antigravity")}
 AGENT_TOOLS = {"codex": "codex", "claude": "claude", "antigravity": "agy", "opencode": "opencode"}
 CLI_TIMEOUT = 180
 LIVE_TIMEOUT = 420
@@ -48,8 +54,18 @@ CODEX_CATALOG = {
     "name": MARKETPLACE, "interface": {"displayName": "AIWS local"},
     "plugins": [{"name": PLUGIN, "source": {"source": "local", "path": f"./{PLUGIN}"},
                  "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+                 "category": "Productivity"},
+                {"name": CONTINUITY, "source": {"source": "local", "path": f"./{CONTINUITY}"},
+                 "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
                  "category": "Productivity"}],
 }
+CONTEXT_TEMPLATE = """# {name} — project context
+
+Reconstructive context for this repository: durable purpose, adopted decisions, owners and boundaries.
+Missions with persistent control live in `project/plans/<mission>.md`.
+
+active_plan: none
+"""
 
 PASS, MISSING, UPDATE, REPOINT = "PASS", "MISSING", "UPDATE", "REPOINT"
 CONFLICT, UNKNOWN, UNAVAILABLE, MANUAL = "CONFLICT", "UNKNOWN", "UNAVAILABLE", "MANUAL"
@@ -135,6 +151,14 @@ def first_line(text: str) -> str:
 def tool_version(tool: str, env: Env) -> str:
     code, out, err = run([tool, "--version"], env, timeout=60)
     return first_line(out or err) if code == 0 else "unknown"
+
+
+def plugin_of(cid: str) -> str:
+    return CONTINUITY if cid.startswith("continuity:") else PLUGIN
+
+
+def plugin_id(cid: str) -> str:
+    return f"{plugin_of(cid)}@{MARKETPLACE}"
 
 
 def same_path(a, b) -> bool:
@@ -282,7 +306,7 @@ class Packages:
             raise
 
     def _build(self, source: Path):
-        for part in ("skills", "assets", "distribution", "tools"):
+        for part in ("skills", "assets", "distribution", "tools", f"deployment/continuity/{CONTINUITY}"):
             shutil.copytree(REPO / part, source / part, ignore=shutil.ignore_patterns("__pycache__"))
         for builder in ("build_claude_plugin.py", "build_openai_plugin.py"):
             done = subprocess.run([sys.executable, "-B", str(source / "tools" / builder)], cwd=source, timeout=CLI_TIMEOUT,
@@ -296,6 +320,10 @@ class Packages:
         catalog.write_text(json.dumps(CODEX_CATALOG, indent=2) + "\n", encoding="utf-8")
         self.plugin_tree = tree(self.openai / PLUGIN)
         self.claude_tree = tree(self.claude / PLUGIN)
+        self.continuity = self.openai / CONTINUITY
+        self.continuity_tree = tree(self.continuity)
+        if self.continuity_tree != tree(self.claude / CONTINUITY):
+            raise SetupError("the Claude and OpenAI channels carry different Project Persistence plugins")
         self.zips = {name: sha((source / "dist" / name / f"{PLUGIN}.zip").read_bytes()) for name in ("claude", "openai")}
 
     def skill_tree(self, name: str) -> dict[str, str]:
@@ -403,6 +431,70 @@ def detect_codex(env: Env, tools: dict, pkgs: Packages) -> dict:
                      ["stage_channels", "codex_install"], version=(plugin or {}).get("version"))
 
 
+def detect_continuity(agent: str, env: Env, tools: dict, pkgs: Packages) -> dict:
+    """The Project Persistence hook plugin in Claude Code, Codex or Antigravity (installed beside AIWS)."""
+    cid, tool = f"continuity:{agent}", tools.get(agent)
+    if not tool:
+        return component(cid, UNAVAILABLE, f"{AGENT_TOOLS[agent]} not found")
+    channel = env.aiws / "channels" / ("claude" if agent == "claude" else "openai")
+    try:
+        if agent == "claude":
+            markets = run_json([tool, "plugin", "marketplace", "list", "--json"], env)
+            plugin = next((p for p in run_json([tool, "plugin", "list", "--json"], env)
+                           if p.get("id") == CONTINUITY_ID and p.get("scope") == "user"), None)
+            market = next((m.get("path") or m.get("installLocation") for m in markets if m.get("name") == MARKETPLACE), None)
+            installed = tree(channel / CONTINUITY)
+        elif agent == "codex":
+            markets = run_json([tool, "plugin", "marketplace", "list", "--json"], env).get("marketplaces", [])
+            plugin = next((p for p in run_json([tool, "plugin", "list", "--json"], env).get("installed", [])
+                           if p.get("pluginId") == CONTINUITY_ID and p.get("installed")), None)
+            market = next((m.get("root") for m in markets if m.get("name") == MARKETPLACE), None)
+            installed = tree(env.codex / "plugins" / "cache" / MARKETPLACE / CONTINUITY / canonical_version())
+            installed = installed if tree(channel / CONTINUITY) == pkgs.continuity_tree else None
+        else:
+            plugin = next((p for p in run_json([tool, "plugin", "list", "--json"], env) if p.get("name") == CONTINUITY), None)
+            market, installed = str(channel), tree(Path((plugin or {}).get("path") or channel / ".missing"))
+    except (SetupError, ValueError, AttributeError) as error:
+        return component(cid, UNKNOWN, f"Project Persistence inventory failed: {error}")
+    if plugin and not plugin.get("enabled", True):
+        return component(cid, CONFLICT, "Project Persistence is disabled by the user; not re-enabled")
+    if plugin and plugin.get("version") == canonical_version() and installed == pkgs.continuity_tree:
+        return component(cid, PASS, f"{CONTINUITY} {plugin['version']}; installed hooks equal the package")
+    actions = {"claude": ["stage_channels", "claude_refresh", "claude_install"], "codex": ["stage_channels", "codex_install"],
+               "antigravity": ["stage_channels", "agy_install"]}[agent]
+    extra = {}
+    if agent != "antigravity" and not same_path(market or "", channel):
+        actions, extra = actions[-1:], {"requires": f"plugin:{agent}"}  # the main component (re)registers aiws-local
+    state = UPDATE if plugin else MISSING
+    return component(cid, state, f"installed {(plugin or {}).get('version')}; hooks differ or plugin missing",
+                     actions, version=(plugin or {}).get("version"), **extra)
+
+
+def opencode_entry(env: Env) -> Path:
+    return env.opencode / "plugins" / OPENCODE_ENTRY
+
+
+def detect_continuity_opencode(env: Env, tools: dict, pkgs: Packages, state: dict) -> dict:
+    """OpenCode loads `plugins/aiws-continuity.js`, which calls the core installed in `aiws-continuity/`."""
+    cid, folder, entry = "continuity:opencode", env.opencode / CONTINUITY, opencode_entry(env)
+    if not tools.get("opencode"):
+        return component(cid, UNAVAILABLE, "opencode not found", path=str(folder))
+    if entry.with_name(OPENCODE_ENTRY + ".off").exists():
+        return component(cid, CONFLICT, "Project Persistence is disabled by the user (aiws-continuity.js.off); not re-enabled",
+                         path=str(folder))
+    want = (pkgs.continuity / "opencode" / OPENCODE_ENTRY).read_bytes()
+    stale = [p for p, ok in ((folder, tree(folder) == pkgs.continuity_tree),
+                             (entry, entry.is_file() and not is_link(entry) and entry.read_bytes() == want)) if not ok]
+    if not stale:
+        return component(cid, PASS, "OpenCode plugin and core equal the package", path=str(folder))
+    owned = state.get("files", {})
+    foreign = [str(p) for p in stale if is_link(p) or (p.exists() and owned.get(str(p)) != fingerprint(p))]
+    if foreign:
+        return component(cid, CONFLICT, f"existing non-AIWS-managed content preserved: {foreign}", path=str(folder))
+    return component(cid, UPDATE if any(p.exists() for p in (folder, entry)) else MISSING,
+                     f"to write: {[p.name for p in stale]}", ["continuity_opencode"], path=str(folder))
+
+
 def detect_antigravity(env: Env, tools: dict, pkgs: Packages) -> dict:
     cid, tool = "plugin:antigravity", tools.get("antigravity")
     if not tool:
@@ -493,12 +585,16 @@ def detect(env: Env, agents: list[str]) -> dict:
         components = [detect_core(agent, env, tools, state) for agent in agents]
         if "claude" in agents:
             components.append(detect_claude(env, tools, pkgs))
+            components.append(detect_continuity("claude", env, tools, pkgs))
         if "codex" in agents:
             components.append(detect_codex(env, tools, pkgs))
+            components.append(detect_continuity("codex", env, tools, pkgs))
         if "antigravity" in agents:
             components.append(detect_antigravity(env, tools, pkgs))
+            components.append(detect_continuity("antigravity", env, tools, pkgs))
         if "opencode" in agents:
             components.append(detect_opencode_skills(env, tools, pkgs, state))
+            components.append(detect_continuity_opencode(env, tools, pkgs, state))
         components.append(detect_orca(env, tools))
         components.append(detect_chatgpt(env, pkgs))
         facts = {
@@ -636,12 +732,13 @@ def replace_dir(source: Path, target: Path):
 
 def settings_files(cid: str, env: Env) -> list[Path]:
     """Agent-owned files the agent CLIs may rewrite; kept only as reference copies."""
+    agent = cid.split(":", 1)[1] if cid in CLI_COMPONENTS else None
     return {
-        "plugin:claude": [env.claude / "settings.json", env.claude / "plugins" / "known_marketplaces.json",
-                          env.claude / "plugins" / "installed_plugins.json"],
-        "plugin:codex": [env.codex / "config.toml"],
-        "plugin:antigravity": [env.gemini / "import_manifest.json", env.gemini / "plugins" / PLUGIN],
-    }.get(cid, [])
+        "claude": [env.claude / "settings.json", env.claude / "plugins" / "known_marketplaces.json",
+                   env.claude / "plugins" / "installed_plugins.json"],
+        "codex": [env.codex / "config.toml"],
+        "antigravity": [env.gemini / "import_manifest.json", env.gemini / "plugins" / plugin_of(cid)],
+    }.get(agent, [])
 
 
 def norm_path(value) -> str | None:
@@ -650,31 +747,32 @@ def norm_path(value) -> str | None:
 
 def cli_snapshot(cid: str, env: Env, tools: dict) -> dict:
     """AIWS-relevant agent CLI state. A failed inventory is {"error": ...} and never proves anything."""
+    name, pid = plugin_of(cid), plugin_id(cid)
     try:
-        if cid == "plugin:claude":
+        if cid.endswith(":claude"):
             market = next((m for m in run_json([tools["claude"], "plugin", "marketplace", "list", "--json"], env)
                            if m.get("name") == MARKETPLACE), {})
             plugin = next((p for p in run_json([tools["claude"], "plugin", "list", "--json"], env)
-                           if p.get("id") == PLUGIN_ID and p.get("scope") == "user"), {})
+                           if p.get("id") == pid and p.get("scope") == "user"), {})
             source = plugin.get("readFromFolder") or plugin.get("installPath")
             if plugin and not real_dir(source):
                 return {"error": "Claude did not report a readable plugin location"}
             return {"market": norm_path(market.get("path") or market.get("installLocation")),
                     "plugin": plugin.get("version"), "enabled": plugin.get("enabled"),
                     "files": fingerprint(Path(source)) if source else None}
-        if cid == "plugin:codex":
+        if cid.endswith(":codex"):
             market = next((m for m in run_json([tools["codex"], "plugin", "marketplace", "list", "--json"], env)
                            .get("marketplaces", []) if m.get("name") == MARKETPLACE), {})
             plugin = next((p for p in run_json([tools["codex"], "plugin", "list", "--json"], env).get("installed", [])
-                           if p.get("pluginId") == PLUGIN_ID and p.get("installed")), {})
-            cache = env.codex / "plugins" / "cache" / MARKETPLACE / PLUGIN / str(plugin.get("version"))
+                           if p.get("pluginId") == pid and p.get("installed")), {})
+            cache = env.codex / "plugins" / "cache" / MARKETPLACE / name / str(plugin.get("version"))
             if plugin and not real_dir(cache):
                 return {"error": f"Codex plugin cache not found at {cache}"}
             return {"market": norm_path(market.get("root")), "plugin": plugin.get("version"), "enabled": plugin.get("enabled"),
                     "files": fingerprint(cache) if plugin else None}
-        if cid == "plugin:antigravity":
+        if cid.endswith(":antigravity"):
             plugin = next((p for p in run_json([tools["antigravity"], "plugin", "list", "--json"], env)
-                           if p.get("name") == PLUGIN), {})
+                           if p.get("name") == name), {})
             if plugin and not real_dir(plugin.get("path")):
                 return {"error": "Antigravity did not report a readable plugin location"}
             return {"plugin": plugin.get("version"), "enabled": plugin.get("enabled"),
@@ -693,20 +791,22 @@ def converge(cid: str, target: dict, env: Env, tools: dict, previous_copy: str |
     now = cli_snapshot(cid, env, tools)
     if "error" in now:
         raise SetupError(f"{cid}: inventory failed: {now['error']}")
-    if cid == "plugin:antigravity":
+    name, pid = plugin_of(cid), plugin_id(cid)
+    if cid.endswith(":antigravity"):
         agy = tools["antigravity"]
         if phase == "registration" and now.get("plugin") and not target.get("plugin"):
-            return [[agy, "plugin", "uninstall", PLUGIN]]
+            return [[agy, "plugin", "uninstall", name]]
         if phase == "refresh" and target.get("plugin") and now.get("files") != target.get("files") and previous_copy:
             return [[agy, "plugin", "install", previous_copy]]
         return []
-    tool = tools["claude" if cid == "plugin:claude" else "codex"]
-    claude = cid == "plugin:claude"
+    claude = cid.endswith(":claude")
+    tool = tools["claude" if claude else "codex"]
     scope = ["--scope", "user"] if claude else []
-    uninstall = [tool, "plugin", "uninstall" if claude else "remove", PLUGIN_ID, *scope]
-    install = [tool, "plugin", "install", PLUGIN_ID, *scope] if claude else [tool, "plugin", "add", PLUGIN_ID]
+    uninstall = [tool, "plugin", "uninstall" if claude else "remove", pid, *scope]
+    install = [tool, "plugin", "install", pid, *scope] if claude else [tool, "plugin", "add", pid]
     if phase == "registration":
-        if now.get("market") != target.get("market"):
+        # The aiws-local marketplace belongs to the main component; Project Persistence only follows it.
+        if now.get("market") != target.get("market") and name == PLUGIN:
             commands = [uninstall] if now.get("plugin") else []
             if now.get("market"):
                 commands.append([tool, "plugin", "marketplace", "remove", MARKETPLACE])
@@ -724,7 +824,7 @@ def converge(cid: str, target: dict, env: Env, tools: dict, previous_copy: str |
         return [install]
     if target.get("plugin") and (now.get("plugin"), now.get("files")) != (target.get("plugin"), target.get("files")):
         if claude:
-            return [[tool, "plugin", "marketplace", "update", MARKETPLACE], [tool, "plugin", "update", PLUGIN_ID, *scope]]
+            return [[tool, "plugin", "marketplace", "update", MARKETPLACE], [tool, "plugin", "update", pid, *scope]]
         return [install]
     return []
 
@@ -741,7 +841,8 @@ def pending_path(env: Env) -> Path:
 
 
 AIWS_ENTRIES = ("state.json", "backups", "reports", "releases", "channels", "PENDING")
-CHANNEL_READERS = {"claude": {"plugin:claude"}, "openai": {"plugin:codex", "plugin:antigravity"}}
+CHANNEL_READERS = {"claude": {"plugin:claude", "continuity:claude"},
+                   "openai": {"plugin:codex", "plugin:antigravity", "continuity:codex", "continuity:antigravity"}}
 
 
 def require_unlinked_aiws(env: Env):
@@ -763,6 +864,7 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
     pkgs: Packages = report["_pkgs"]
     todo = [c for c in report["components"] if c["state"] in ACTIONABLE]
     blocked = [c for c in todo if c["state"] == REPOINT and not allow_repoint]
+    blocked += [c for c in todo if c.get("requires") in {b["id"] for b in blocked}]
     todo = [c for c in todo if c not in blocked]
     if not todo:
         return {"backup": None, "applied": [], "blocked": [c["id"] for c in blocked]}
@@ -801,7 +903,7 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
     # Snapshot every agent before anything changes (Claude reads a plugin in place from its channel).
     for comp in todo:
         cid = comp["id"]
-        if not cid.startswith("plugin:"):
+        if cid not in CLI_COMPONENTS:
             continue
         for path in settings_files(cid, env):
             backup.reference(path)
@@ -811,8 +913,8 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
                 raise SetupError(f"{cid}: inventory failed before changes: {pre['error']}")
             pre = {"market": None, "plugin": None, "broken": pre["error"]}  # an unreadable registration is not restorable
         backup.agents[cid] = {"pre": pre, "market_path": comp.get("current"),  # original spelling for re-adding
-                              "previous_copy": backup.reference(env.gemini / "plugins" / PLUGIN)
-                              if cid == "plugin:antigravity" else None}
+                              "previous_copy": backup.reference(env.gemini / "plugins" / plugin_of(cid))
+                              if cid.endswith(":antigravity") else None}
         backup.write()
     staging = {c["id"] for c in todo if "stage_channels" in c["actions"]}
     if staging:
@@ -880,16 +982,32 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
                 elif action == "claude_refresh":
                     must(run([claude, "plugin", "marketplace", "update", MARKETPLACE], env), "claude marketplace update")
                 elif action == "claude_install":
-                    must(run([claude, "plugin", "install", PLUGIN_ID, "--scope", "user", "--json"], env), "claude plugin install")
-                    must(run([claude, "plugin", "update", PLUGIN_ID, "--scope", "user"], env), "claude plugin update")
+                    must(run([claude, "plugin", "install", plugin_id(cid), "--scope", "user", "--json"], env), "claude plugin install")
+                    must(run([claude, "plugin", "update", plugin_id(cid), "--scope", "user"], env), "claude plugin update")
                 elif action == "codex_remove":
                     must(run([codex, "plugin", "marketplace", "remove", MARKETPLACE, "--json"], env), "codex marketplace remove")
                 elif action == "codex_add":
                     must(run([codex, "plugin", "marketplace", "add", str(openai_channel), "--json"], env), "codex marketplace add")
                 elif action == "codex_install":
-                    must(run([codex, "plugin", "add", PLUGIN_ID, "--json"], env), "codex plugin add")
+                    must(run([codex, "plugin", "add", plugin_id(cid), "--json"], env), "codex plugin add")
                 elif action == "agy_install":
-                    must(run([agy, "plugin", "install", str(openai_channel / PLUGIN)], env), "agy plugin install")
+                    must(run([agy, "plugin", "install", str(openai_channel / plugin_of(cid))], env), "agy plugin install")
+                elif action == "continuity_opencode":
+                    folder, entry = env.opencode / CONTINUITY, opencode_entry(env)
+                    if tree(folder) != pkgs.continuity_tree:
+                        write_tree(pkgs.continuity, folder)
+                    source = pkgs.continuity / "opencode" / OPENCODE_ENTRY
+                    if fingerprint(entry) != fingerprint(source):
+                        require_owned(entry, files)
+                        backup.save(entry)
+                        try:
+                            entry.parent.mkdir(parents=True, exist_ok=True)
+                            staged = entry.with_name(f".{OPENCODE_ENTRY}.new")
+                            shutil.copyfile(source, staged)
+                            os.replace(staged, entry)
+                            files[str(entry)] = fingerprint(entry)
+                        finally:
+                            backup.mark(entry)
                 elif action == "opencode_skills":
                     # Recheck the whole migration before writing any new Skill.
                     for name in LEGACY_SKILLS:
@@ -1132,7 +1250,8 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
                 return refuse(entry["path"], str(error))
 
     def run_phase(phase: str) -> bool:
-        for cid, record in agents.items():
+        # Project Persistence first: its plugin must leave before the main component removes the marketplace.
+        for cid, record in sorted(agents.items(), key=lambda item: not item[0].startswith("continuity:")):
             for cmd in converge(cid, record["pre"], env, tools, record.get("previous_copy"), phase,
                                 record.get("market_path")):
                 code, out, err = run(cmd, env)
@@ -1194,6 +1313,44 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
     return results
 
 
+def init_project(repo: Path) -> list[str]:
+    """Ensure `project/context.md` (with `active_plan: none`) and `project/plans/` exist; never overwrite.
+
+    Git keeps no empty directories, so an empty `plans/` receives a `.gitkeep`. Links are refused."""
+    repo = repo.resolve()
+    if not (repo / ".git").exists():
+        raise SetupError(f"{repo} is not the root of a Git repository")
+    for rel in ("project", "project/plans", "project/context.md", "project/plans/.gitkeep"):
+        if is_link(repo / rel):
+            raise SetupError(f"{repo / rel} is a link; AIWS never writes through links")
+    actions = []
+    for rel in ("project", "project/plans"):
+        path = repo / rel
+        if path.exists() and not path.is_dir():
+            raise SetupError(f"{path} exists and is not a directory; review it manually")
+        if not path.exists():
+            path.mkdir()
+            actions.append(f"created {rel}/")
+    context = repo / "project" / "context.md"
+    if not context.exists():
+        with context.open("xb") as handle:
+            handle.write(CONTEXT_TEMPLATE.format(name=repo.name).encode("utf-8"))
+        actions.append("created project/context.md (active_plan: none)")
+    plans = repo / "project" / "plans"
+    if not any(plans.iterdir()):
+        (plans / ".gitkeep").open("xb").close()
+        actions.append("created project/plans/.gitkeep")
+    return actions or ["already initialized; nothing changed"]
+
+
+def project_check(repo: Path) -> tuple[int, str]:
+    """The shared read-only verifier of the Project Persistence core."""
+    core = REPO / "deployment" / "continuity" / CONTINUITY / "hooks" / "aiws_continuity.py"
+    done = subprocess.run([sys.executable, "-B", str(core), "check", str(repo)], capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", timeout=60, stdin=subprocess.DEVNULL)
+    return done.returncode, (done.stdout + done.stderr).strip()
+
+
 def markdown(report: dict, extra: dict) -> str:
     facts = report["facts"]
     lines = [f"# A.I.W.S. {facts['aiws_version']} installation report", "",
@@ -1228,7 +1385,8 @@ def public(report: dict) -> dict:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=("detect", "plan", "apply", "verify", "rollback"))
+    parser.add_argument("command", choices=("detect", "plan", "apply", "verify", "rollback", "init", "check"))
+    parser.add_argument("--repo", type=Path, default=Path.cwd(), help="init/check: repository root (default: cwd)")
     parser.add_argument("--root", type=Path, help="redirect setup-owned paths; native CLI state may remain outside this root")
     parser.add_argument("--agents", default=",".join(AGENT_TOOLS), help="comma-separated subset of " + ",".join(AGENT_TOOLS))
     parser.add_argument("--yes", action="store_true", help="required by apply: the plan was reviewed")
@@ -1240,6 +1398,16 @@ def main(argv=None) -> int:
     agents = [a for a in args.agents.split(",") if a]
     if any(a not in AGENT_TOOLS for a in agents):
         parser.error(f"unknown agent in --agents; choose from {', '.join(AGENT_TOOLS)}")
+    if args.command in ("init", "check"):
+        try:
+            if args.command == "init":
+                print("\n".join(init_project(args.repo)))
+        except (SetupError, OSError) as error:
+            print(f"ERROR: {error}", file=sys.stderr)
+            return 1
+        code, text = project_check(args.repo)
+        print(text)
+        return code
     env = Env(args.root)
     try:
         if args.command == "rollback":

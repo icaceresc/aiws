@@ -1,5 +1,5 @@
 {
-  "description": "A.I.W.S. continuity for Codex: read-only injection of the active project/plans mission",
+  "description": "A.I.W.S. Project Persistence for Codex: read the active mission at session start, verify project control at turn end (read-only)",
   "hooks": {
     "SessionStart": [
       {
@@ -11,6 +11,19 @@
             "commandWindows": "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQA9ACcAUwBpAGwAZQBuAHQAbAB5AEMAbwBuAHQAaQBuAHUAZQAnADsAIAAmACAAcAB5AHQAaABvAG4AIAAtAEIAIAAoAEoAbwBpAG4ALQBQAGEAdABoACAAJABlAG4AdgA6AFAATABVAEcASQBOAF8AUgBPAE8AVAAgACcAaABvAG8AawBzAC8AYQBpAHcAcwBfAGMAbwBuAHQAaQBuAHUAaQB0AHkALgBwAHkAJwApACAAcwBlAHMAcwBpAG8AbgAtAHMAdABhAHIAdAA=",
             "timeout": 10,
             "statusMessage": "Loading AIWS active plan"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"${PLUGIN_ROOT}/hooks/aiws_continuity.py\" stop",
+            "commandWindows": "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQA9ACcAUwBpAGwAZQBuAHQAbAB5AEMAbwBuAHQAaQBuAHUAZQAnADsAIAAmACAAcAB5AHQAaABvAG4AIAAtAEIAIAAoAEoAbwBpAG4ALQBQAGEAdABoACAAJABlAG4AdgA6AFAATABVAEcASQBOAF8AUgBPAE8AVAAgACcAaABvAG8AawBzAC8AYQBpAHcAcwBfAGMAbwBuAHQAaQBuAHUAaQB0AHkALgBwAHkAJwApACAAcwB0AG8AcAA=",
+            "timeout": 15,
+            "statusMessage": "Verifying AIWS project control"
           }
         ]
       }

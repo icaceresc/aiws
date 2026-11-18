@@ -1,8 +1,0 @@
-{
-  "name": "aiws-continuity",
-  "interface": {"displayName": "AIWS continuity (optional)"},
-  "plugins": [
-    {"name": "aiws-continuity", "source": {"source": "local", "path": "./aiws-continuity"},
-     "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"}, "category": "Productivity"}
-  ]
-}

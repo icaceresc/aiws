@@ -11,6 +11,7 @@ import zlib
 import zipfile
 from pathlib import Path
 
+import build_continuity_plugin
 
 ROOT = Path(__file__).resolve().parents[1]
 PORTABLE_MANIFEST = ROOT / "distribution" / "plugin.json"
@@ -303,6 +304,9 @@ def main() -> None:
         write_deterministic_zip(PACKAGE)
         verify_package(PACKAGE, expected, portable_manifest, logo_hash)
         verify_archive(expected, portable_manifest, logo_hash)
+        # Codex and Antigravity read the Project Persistence plugin from the same channel; the ChatGPT
+        # archive above stays hook-free.
+        build_continuity_plugin.copy_into(DIST_ROOT / "aiws-continuity")
     except Exception:
         if temporary.exists():
             shutil.rmtree(temporary)

@@ -1,4 +1,4 @@
-# A.I.W.S. 0.9.2 — Renaissance
+# A.I.W.S. 0.9.201 — Project Persistence
 
 **Human Driven. AI Powered.**
 
@@ -36,10 +36,10 @@ Codex, Claude Code, Antigravity und OpenCode können mit ihren nativen Anweisung
 
 ## Installation und Einstieg
 
-Benötigt werden Git, Python 3.9+ und ein eingerichteter kompatibler Agent. Dieses Repository erfordert derzeit privaten Zugriff. Ausgangspunkt ist [v0.9.2](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.2):
+Benötigt werden Git, Python 3.9+ und ein eingerichteter kompatibler Agent. Dieses Repository erfordert derzeit privaten Zugriff. Ausgangspunkt ist [v0.9.201](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.201):
 
 ```text
-git clone --branch v0.9.2 https://github.com/icaceresc/ai-work-system.git
+git clone --branch v0.9.201 https://github.com/icaceresc/ai-work-system.git
 cd ai-work-system
 python -B deployment/setup/aiws_setup.py plan
 ```
@@ -51,7 +51,7 @@ Den Agenten bitten, AIWS nach [INSTALL.md](INSTALL.md) zu installieren oder zu a
 
 Der historische Gesamttest bleibt **FAIL**. Die nachfolgenden genehmigten Korrekturen werden ohne Wiederholung dieses Tests übernommen. Routing ist eine kontextabhängige Heuristik, kein mathematisch bewiesener Optimierer. Verbesserte Zuverlässigkeit sowie Kontingent- oder Kosteneinsparungen wurden nicht gemessen. Der Spurendetektor liefert falsche positive und negative Befunde und benötigt semantische Prüfung; fehlende Treffer beweisen keine Sicherheit.
 
-[Historisches FAIL](evals/four-pillars/jp092-fire-evidence/REPORT.md) · [Detektorbefunde](evals/four-pillars/jp092-corrective/review-2.md) · [Release und Rollback](distribution/RELEASE-0.9.2.md)
+[Historisches FAIL](evals/four-pillars/jp092-fire-evidence/REPORT.md) · [Detektorbefunde](evals/four-pillars/jp092-corrective/review-2.md) · [Release und Rollback](distribution/RELEASE-0.9.201.md)
 
 ## Quellen
 
