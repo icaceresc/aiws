@@ -15,10 +15,10 @@ Human authorization (2026-11-18): implementation on `candidate/aiws-09201`, loca
 
 ## Steps
 
-- [ ] Core: READ budget and whole-or-reference delivery, VERIFY (`check`/`stop`), `init`; deterministic tests.
-- [ ] Adapters: Claude, Codex, Antigravity and OpenCode manifests/plugin in the single plugin folder; Project Persistence contract in the orchestration reference; version 0.9.201.
-- [ ] Builders and setup engine: package `aiws-continuity` in Claude/OpenAI channels, install/verify/rollback `continuity:*` components; regression suites.
-- [ ] Acceptance in isolated homes and real sessions: init of a new repository, automatic recovery, inconsistent-plan detection, no writes by hooks, one real activation per agent, package/install/disable/rollback.
+- [x] Core: READ budget and whole-or-reference delivery, VERIFY (`check`/`stop`), `init`; deterministic tests: `aiws_continuity.py` plus `aiws_setup.py init/check`; continuity suite 33 OK (4 Windows symlink-privilege skips), commits 4a604fa and 1f6352a.
+- [x] Adapters: Claude, Codex, Antigravity and OpenCode manifests/plugin in the single plugin folder; Project Persistence contract in the orchestration reference; version 0.9.201: `deployment/continuity/aiws-continuity/`, `claude plugin validate --strict` and `agy plugin validate` PASS, orchestration validator PASS.
+- [x] Builders and setup engine: package `aiws-continuity` in Claude/OpenAI channels, install/verify/rollback `continuity:*` components; regression suites: `tools/build_continuity_plugin.py`, setup suite 77 OK, CI-equivalent battery PASS on Python 3.13.
+- [x] Acceptance in isolated homes and real sessions: init of a new repository, automatic recovery, inconsistent-plan detection, no writes by hooks, one real activation per agent, package/install/disable/rollback: `evals/aiws-09201/evidence/final-acceptance.md`; real install backup `20261118T143013742212Z`; Codex activation needs the Human's `/hooks` trust.
 - [ ] Independent review and at most two correction cycles.
 - [ ] Release: PR into `main`, CI, tag and GitHub release `v0.9.201` with assets; local installation update with backup; post-install verification.
 - [ ] Human report; close plan and context; release Workers.
