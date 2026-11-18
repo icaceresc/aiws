@@ -480,6 +480,34 @@ class ContinuityHook(unittest.TestCase):
             self.skipTest("file symlinks unavailable without privilege")
         self.assertIsNotNone(self.stop({"transcript_path": str(link)}))          # a link is never followed
 
+    def test_transcript_intermediate_link_is_refused_before_any_descendant_lookup(self):
+        import stat as stat_module
+        spec = {"__name__": "hook"}
+        exec(compile(SCRIPT.read_text(encoding="utf-8"), str(SCRIPT), "exec"), spec)
+        junction = Path(self.tmp.name) / "junction"
+        leaf = junction / "deep" / "session.jsonl"
+        calls, real_lstat, real_open = [], os.lstat, spec["open"] if "open" in spec else open
+        key = os.path.normcase(str(junction))
+
+        def fake_lstat(path, *args, **kwargs):
+            calls.append(os.path.normcase(str(path)))
+            if os.path.normcase(str(path)) == key:
+                return os.stat_result((stat_module.S_IFLNK | 0o777, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+            return real_lstat(path, *args, **kwargs)
+
+        def fake_open(path, *args, **kwargs):
+            calls.append("open:" + os.path.normcase(str(path)))
+            return real_open(path, *args, **kwargs)
+        os.lstat = fake_lstat
+        spec["open"] = fake_open
+        try:
+            self.assertFalse(spec["transcript_has"]({"transcript_path": str(leaf)}, "AIWS-VERIFY 000000000000"))
+        finally:
+            os.lstat = real_lstat
+        self.assertIn(key, calls)
+        self.assertEqual([c for c in calls if c.startswith(key) and c != key], [])
+        self.assertFalse([c for c in calls if c.startswith("open:")])
+
     def test_antigravity_session_start_format(self):
         self.context()
         self.write("project/plans/x.md", PLAN)

@@ -371,7 +371,8 @@ def transcript_has(payload: dict, marker: str) -> bool:
         return False
     try:
         target = Path(path)
-        for part in (target, *list(target.parents)[:-1]):
+        # From the anchor toward the leaf, so nothing beneath a link or junction is ever looked up.
+        for part in (*reversed(list(target.parents)[:-1]), target):
             if is_linked(os.lstat(part)):
                 return False
         if not stat.S_ISREG(os.lstat(target).st_mode):
