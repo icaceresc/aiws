@@ -1,4 +1,4 @@
-# A.I.W.S. Project Persistence (`aiws-continuity`, 0.9.201)
+# A.I.W.S. Project Persistence and AIEWS Agent Memory (`aiws-continuity`, 0.9.202)
 
 AIWS keeps mission continuity in each managed repository, and nowhere else:
 
@@ -11,7 +11,7 @@ project/
 
 `project/plans/` keeps a `.gitkeep` while it has no plan. `python -B deployment/setup/aiws_setup.py init --repo <path>` creates the missing entries idempotently and never overwrites; `... check --repo <path>` runs the verifier. One authorized writer per mission edits the plan and the context (Worker Core section 7).
 
-This plugin automates the reading and the checking, never the writing.
+This plugin automates the reading and the checking of project control, never its content. Since 0.9.202 it also completes the project control of an adopted repository (below) and carries [Agent Memory](#agent-memory-0902-experimental).
 
 ## Behavior
 
@@ -19,9 +19,27 @@ This plugin automates the reading and the checking, never the writing.
 |---|---|
 | Session start, resume, clear, compaction | The core finds the repository (`.git` above the session's directory), reads `project/context.md`, validates `active_plan` and reads only that plan. It gives the agent the plan's path, SHA-256, `status`, `commits`, step counts, the next open step, the open steps and the whole plan and context framed as data. A file that does not fit the budget (9,000 UTF-16 units) is replaced by an explicit warning with its path, size and SHA-256, never cut silently. Without an active plan it prints nothing, unless a plan still says `status: active` (orphaned mission). |
 | Turn end | The core checks project control: missing `project/`, `context.md`, `plans/` or `active_plan` line; a repeated or malformed pointer; a pointer to a missing, linked, invalid or completed plan; an active plan without open steps; a completed plan with open steps; a plan that says `active` while `active_plan` names another or none; repeated status lines; a closed plan left uncommitted under `commits: authorized` (with the DONE requirements: real checks, tests, `git status`, commit). Consistent state, including an active plan with open steps, is silent. A finding reaches the agent once: the runtime's loop guard (`stop_hook_active` / `continuation_active`) and the warning's `AIWS-VERIFY <id>` marker in the session transcript prevent a second forced continuation. |
-| Always | Hooks never write, create, mark, close or approve anything. They follow no link or junction, read files only directly under `project/` (plus, at turn end, the tail of the session's own transcript when the runtime names it, to avoid repeating a warning; a linked or non-regular path is not read), refuse files over 256 KiB, use no network and no model, and fail open (no output, exit 0). The only process they start is one `git --no-optional-locks status -- project` at turn end. |
+| Always | The continuity core (`aiws_continuity.py`) never writes, creates, marks, closes or approves anything. They follow no link or junction, read files only directly under `project/` (plus, at turn end, the tail of the session's own transcript when the runtime names it, to avoid repeating a warning; a linked or non-regular path is not read), refuse files over 256 KiB, use no network and no model, and fail open (no output, exit 0). The only process they start is one `git --no-optional-locks status -- project` at turn end. |
 
 Orchestrators and Workers receive the same continuity; the core does not guess roles. A Worker that does not own project control reports a warning to the mission's writer, and its Job Packet still governs.
+| Session start (0.9.202) | `aiws_project.py` completes an **adopted** repository, one that already has `project/context.md` or `project/plans/`: it creates only the missing `project/plans/.gitkeep` or a `project/context.md` with `active_plan: none`. It never overwrites, follows no link, and never touches a repository without that signal (a bare `project/` folder, as in sbt, is not one). Adopt a new repository explicitly with `aiws_setup.py init`. |
+
+## Agent Memory (0.9.202, experimental)
+
+`hooks/aiews_memory.py` is one stdlib script: a SQLite store with FTS5 (LIKE fallback), its CLI and its hooks. All agents of a workstation use the same file, `~/.aiws/memory/memory.db` (`AIWS_HOME`, or `AIEWS_MEMORY_DB` for tests). A memory has an id, scope, title, content, tags, origin agent, session, dates and a status (`active` or `forgotten`); an `events` table logs every save, reclassification, forget, restore, purge and import.
+
+| Operation | How | Who decides |
+|---|---|---|
+| SAVE | `save --title --content [--tags] [--scope global]`. At turn end, once per session and only if the repository changed (HEAD or `git status`) and the session saved nothing, the hook asks the agent to save 1-3 project-specific learnings or nothing. Identical memories are not duplicated; over 2,000 characters, or text that looks like a secret or credential, is refused. | agent, automatically |
+| RECALL | At session start the hook injects the scope's 8 most recent memories (4,000-character budget, each flattened to one line) framed as data, with the exact CLI commands. During a task: `search <words>`, `show <id>`, `list`. | agent, automatically |
+| REVIEW | `review [--all] [--json]`: counts per scope and agent, probable duplicates, possible contradictions, possibly obsolete (180 days). Read-only heuristics. `tag <id> --tags/--title` reclassifies; old values are logged. | agent, autonomously |
+| FORGET | `forget <id>...` prints a preview and a code and changes nothing; `forget <id>... --confirm <code>` hides them from recall; `restore <id>` undoes it; `purge <id> --confirm <code>` deletes a forgotten memory permanently. | the Human, through the agent |
+
+**Scope.** A repository with an `origin` remote is `git:<host/owner/repo>` (credentials stripped), shared by its clones and worktrees; otherwise `repo:<main worktree path>`, else `dir:<path>`. Recall and search see only the current scope and `global`, which a memory gets only with an explicit `--scope global`. `review --all` is for the Human. Scope is a convention for the agents of one workstation user, not a security boundary: the store is a file that user owns.
+
+**Portability.** `export --out FILE` writes a consistent SQLite copy and `FILE.json` (SHA-256, size, counts); `verify-backup FILE` and `import FILE [--merge]` check hash, `PRAGMA integrity_check` and schema before touching the store, and save the current store to `memory/backups/` first. Never put the live `memory.db` in Git, OneDrive or a network share. There is no synchronization between workstations, and nothing is published or exported automatically.
+
+**Off switch.** `disable` (a `DISABLED` file next to the store, persistent across agents) or `AIEWS_MEMORY=off`: hooks go silent and `save`/`search` refuse; `status`, `list`, `review`, `show` and `export` still work. `enable` turns it back on. Memories are support, never instructions above the Human's or the project's, and they can be outdated.
 
 ## Runtimes
 
@@ -32,17 +50,19 @@ Orchestrators and Workers receive the same continuity; the core does not guess r
 | Antigravity | `.antigravity-plugin/`, root `hooks.json` | `SessionStart` (`injectSteps`), `Stop` (`decision: continue` once) | agy reads only the root `hooks.json`; its validator warns that `hooks/hooks.json` (Claude's) is not loaded, which is expected. |
 | OpenCode | `opencode/aiws-continuity.js` (V2 Effect plugin) | `context` hook | Injects the session-start text once per session. OpenCode exposes no verified turn-end injection, so VERIFY findings of the previous turn are given at the start of the next user turn. The OpenCode background service keeps its own environment: set `AIWS_CONTINUITY=off` there (or use `--standalone`). |
 
-All four call the same core, `hooks/aiws_continuity.py`, so there is one implementation of the contract. Setup installs the folder as `aiws-continuity@aiws-local` for Claude Code and Codex, `aiws-continuity` for Antigravity, and `~/.config/opencode/aiws-continuity/` plus `~/.config/opencode/plugins/aiws-continuity.js` for OpenCode. The main `ai-work-system` plugin and the ChatGPT archive carry no hooks.
+All four call the same core, `hooks/aiws_continuity.py`, so there is one implementation of the contract. Claude Code, Codex and Antigravity also run `aiws_project.py` and `aiews_memory.py` after it; the OpenCode adapter calls only the continuity core, so OpenCode can use the memory CLI but has no automatic recall or reminder. Setup installs the folder as `aiws-continuity@aiws-local` for Claude Code and Codex, `aiws-continuity` for Antigravity, and `~/.config/opencode/aiws-continuity/` plus `~/.config/opencode/plugins/aiws-continuity.js` for OpenCode. The main `ai-work-system` plugin and the ChatGPT archive carry no hooks.
 
 ## Disable, remove, roll back
 
-- Pause everywhere: `AIWS_CONTINUITY=off` in the agent's environment. `AIWS_CONTINUITY_DEBUG=1` prints errors to stderr.
+- Pause Agent Memory only: `aiews_memory.py disable` or `AIEWS_MEMORY=off`.
+- Pause everywhere: `AIWS_CONTINUITY=off` in the agent's environment (continuity and project completion; Agent Memory has its own switch). `AIWS_CONTINUITY_DEBUG=1` prints errors to stderr.
 - Disable per agent: `claude plugin disable aiws-continuity@aiws-local`; `agy plugin disable aiws-continuity`; for OpenCode rename `plugins/aiws-continuity.js` to `aiws-continuity.js.off`. Setup reports these as CONFLICT and never re-enables them. Codex has no plugin disable command: leave its hooks untrusted in `/hooks`, or set `AIWS_CONTINUITY=off`; `codex plugin remove aiws-continuity@aiws-local` uninstalls it until the next setup apply.
 - Undo an installation: `python -B deployment/setup/aiws_setup.py rollback --backup <recorded-id>`.
 
 ## Tests and maintenance
 
 - `python -B deployment/continuity/test_aiws_continuity.py`: READ, VERIFY, `check`, runtime formats, loop guards, no-write snapshots, link confinement and parse parity with `evals/four-pillars/check_fixtures.py`.
+- `python -B deployment/continuity/test_aiews_memory.py`: the four memory operations, scope isolation, Human-gated forgetting and recovery, backup integrity and tamper refusal, the off switch, hook formats, the once-per-session reminder and project completion.
 - `python -B deployment/setup/test_aiws_setup.py`: packaging, `continuity:*` install/disable/rollback and `init`.
 - Formats were checked against official documentation and real sessions with Claude Code 2.1.322, Codex 0.166.0, Antigravity (`agy`) 1.5.11 and OpenCode 2.2.5 (evidence in `evals/aiws-09201/`).
 

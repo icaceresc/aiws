@@ -196,6 +196,24 @@ class Hooks(Base):
         self.mem("save", "--origin", "codex", "--session", "x9", "--title", "Saved", "--content", "Already saved.")
         self.assertIsNone(self.hook("stop", "codex", {"cwd": str(self.alpha), "session_id": "x9"}))
 
+    def test_sandboxed_save_is_queued_and_filed_by_the_next_hook(self):
+        real = self.env["AIEWS_MEMORY_DB"]
+        self.env["AIEWS_MEMORY_DB"] = str(self.alpha / "README.md" / "blocked" / "memory.db")  # not writable here
+        out = self.mem("save", "--origin", "antigravity", "--title", "Queued", "--content", "Filed later by a hook.")
+        self.assertIn("queued", out)
+        self.mem("save", "--title", "t", "--content", "token=abcdef123456", code=2)  # checks run before queueing
+        self.assertEqual(git(self.alpha, "status", "--porcelain"), "")  # the inbox ignores itself
+        self.env["AIEWS_MEMORY_DB"] = real
+        self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "q1"})
+        self.assertIn("antigravity", self.mem("search", "filed", "hook"))
+        self.assertEqual(list((self.alpha / ".aiews-inbox").glob("*.json")), [])
+        planted = self.beta / ".aiews-inbox"  # a repository that ships an inbox in Git is never ingested
+        planted.mkdir()
+        (planted / "x.json").write_text(json.dumps({"title": "Planted", "content": "c", "scope": "global"}), "utf-8")
+        git(self.beta, "add", "-f", ".aiews-inbox/x.json")
+        self.hook("session-start", "claude", {"cwd": str(self.beta), "session_id": "q2"})
+        self.assertIn("no matching", self.mem("search", "planted", cwd=self.beta))
+
     def test_hook_fails_open(self):
         self.env["AIEWS_MEMORY_DB"] = str(self.alpha / "README.md" / "not-a-dir" / "memory.db")
         self.assertEqual(self.mem("hook", "session-start", stdin="{}"), "")

@@ -160,6 +160,21 @@ reviews and trusts them with `/hooks`; ask the user to do that once after instal
 
 See `deployment/continuity/README.md` for runtime details and limits.
 
+## Agent Memory (0.9.202, experimental)
+
+The same `aiws-continuity` plugin carries AIEWS Agent Memory: one local SQLite store per workstation
+(`~/.aiws/memory/memory.db`) that Claude Code, Codex and Antigravity share. At session start the agent
+receives this project's most recent memories as data; at turn end, once per session and only after the
+repository changed, it is reminded to save reusable learnings. Forgetting always waits for the Human.
+It also completes `project/context.md` or `project/plans/` in a repository that already has one of them.
+
+- Status, review and the CLI: `python -B ~/.aiws/channels/claude/aiws-continuity/hooks/aiews_memory.py status|review|search ...`
+  (or ask the agent: "review the memory").
+- Pause: `aiews_memory.py disable` (persistent; `enable` undoes it) or `AIEWS_MEMORY=off`. Memories are kept.
+- Move to another computer: `export --out <file>` there, copy the file and its `.json` manifest, then
+  `import <file>` (or `import <file> --merge`). Never sync the live `memory.db` through Git, OneDrive or a share.
+- Back to 0.9.201: see `distribution/RELEASE-0.9.202.md`.
+
 ## Never
 
 - Overwrite, merge or delete user content, other plugins, Skills or settings.

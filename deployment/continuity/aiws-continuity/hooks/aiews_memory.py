@@ -63,8 +63,12 @@ def db_path() -> Path:
 
 
 def disabled() -> bool:
-    return (os.environ.get("AIEWS_MEMORY", "").strip().lower() in OFF
-            or (db_path().parent / "DISABLED").exists())
+    if os.environ.get("AIEWS_MEMORY", "").strip().lower() in OFF:
+        return True
+    try:
+        return (db_path().parent / "DISABLED").exists()
+    except OSError:  # a sandbox that cannot see the store; hooks re-check outside it before filing anything
+        return False
 
 
 def now() -> str:
@@ -81,7 +85,7 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
     conn = sqlite3.connect(str(path), timeout=10)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA busy_timeout=10000")
-    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA journal_mode=DELETE")  # no -wal/-shm side files: sandboxed readers can open it read-only
     conn.executescript("""
         CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS memories(
@@ -119,6 +123,52 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
             pass  # no FTS5 in this SQLite build: search falls back to LIKE
     conn.commit()
     return conn
+
+
+def connect_ro() -> sqlite3.Connection:
+    """Read-only access, which also works inside agent sandboxes that may read but not write the store."""
+    path = db_path()
+    if not path.is_file():
+        raise MemoryError_(f"no memory store yet at {path}")
+    conn = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True, timeout=10)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+# A sandboxed agent may be unable to write the shared store. Its save is then queued in the repository it works in,
+# `.aiews-inbox/` (ignored by its own `.gitignore`), and the next hook, which runs outside the sandbox, files it with
+# the same checks. Files tracked by Git are never ingested, so a cloned repository cannot plant memories.
+INBOX = ".aiews-inbox"
+
+
+def queue(root: Path, item: dict) -> Path:
+    inbox = root / INBOX
+    inbox.mkdir(exist_ok=True)
+    ignore = inbox / ".gitignore"
+    if not ignore.exists():
+        ignore.write_text("*\n", encoding="utf-8")
+    target = inbox / f"{secrets.token_hex(8)}.json"
+    target.write_text(json.dumps(item, ensure_ascii=False), encoding="utf-8")
+    return target
+
+
+def ingest(conn, root: Path | None) -> list[str]:
+    inbox = root / INBOX if root else None
+    if inbox is None or not inbox.is_dir() or inbox.is_symlink():
+        return []
+    if git(root, "ls-files", "--", INBOX):
+        return []
+    filed = []
+    for item in sorted(inbox.glob("*.json"))[:50]:
+        try:
+            data = json.loads(item.read_text(encoding="utf-8"))
+            uid, _ = save(conn, str(data["title"]), str(data["content"]), parse_tags(data.get("tags", "")),
+                          str(data["scope"]), str(data.get("origin", "unknown")), str(data.get("session", "")))
+            filed.append(uid)
+            item.unlink()
+        except (ValueError, KeyError, TypeError, MemoryError_):
+            item.replace(item.with_suffix(".rejected"))
+    return filed
 
 
 def log(conn, action: str, uid: str, actor: str = "", detail: dict | None = None) -> None:
@@ -302,9 +352,9 @@ def context_text(conn, scope: str, origin: str, session: str) -> str:
     parts += body
     parts += ["How to use it (shell command):",
               f'- Recall more during the task: {cmd} search "<words>"   (full text: {cmd} show <id>)',
-              "- After significant work, save only reusable learnings (a pattern that worked, a pitfall and how it "
-              "was avoided, a decision and its reason), one per memory; never conversations, logs, secrets or "
-              f'personal data: {cmd} save --origin {origin}{sess} --title "<short title>" --content "<learning>" '
+              "- After significant work, save what another session would otherwise have to rediscover (project "
+              "conventions, a pattern that worked, a pitfall and how it was avoided, a decision and its reason), "
+              f'one per memory; never conversations, logs, secrets or personal data: {cmd} save --origin {origin}{sess} --title "<short title>" --content "<learning>" '
               "--tags <a,b>",
               f"- Review on request: {cmd} review. Forgetting needs the Human's explicit approval: `forget <id>` "
               "shows a preview and a code; run it with `--confirm <code>` only for what the Human approved."]
@@ -439,7 +489,7 @@ def verify_backup(path: Path) -> dict:
 def import_backup(conn, path: Path, merge: bool) -> dict:
     manifest = verify_backup(path)
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    safety = db_path().parent / f"before-import-{stamp}.db"
+    safety = db_path().parent / "backups" / f"before-import-{stamp}-{secrets.token_hex(3)}.db"
     export(conn, safety)
     if merge:
         conn.execute("ATTACH DATABASE ? AS src", (str(path),))
@@ -509,6 +559,7 @@ def hook(event: str, runtime: str) -> str:
     conn = connect()
     try:
         scope = scope_for(cwd)
+        ingest(conn, root)
         if event == "session-start":
             if session:
                 conn.execute("INSERT OR REPLACE INTO sessions(session, runtime, scope, root, baseline, started, nudged) "
@@ -529,11 +580,13 @@ def hook(event: str, runtime: str) -> str:
             return ""
         cmd = cli_command()
         return ("AIEWS Agent Memory (automatic, once per session): this session changed the repository and saved no "
-                "memory. If the work produced a reusable learning for future sessions or other agents (a pattern "
-                "that worked, a pitfall and how it was avoided, a decision and its reason), save it now, one per "
-                f'memory, without secrets or personal data: {cmd} save --origin {origin} --session {session} '
-                '--title "<short title>" --content "<learning>" --tags <a,b>. If nothing is worth keeping, do not '
-                "save anything. Then finish with your previous answer.")
+                "memory. Save what a future session or another agent would otherwise have to rediscover in this "
+                "project: conventions you found or established (names, settings, formats, rules), a pattern that "
+                "worked, a pitfall and how it was avoided, a decision and its reason. Save each learning separately (one save command per learning, usually "
+                "1 to 3), concrete and specific to this project; never conversations, logs, secrets or personal data: "
+                f'{cmd} save --origin {origin} --session {session} --title "<short title>" --content "<learning>" '
+                "--tags <a,b>. Skip it only if the work taught nothing specific to this project. Then finish with "
+                "your previous answer.")
     finally:
         conn.close()
 
@@ -638,15 +691,53 @@ def main(argv: list[str] | None = None) -> int:
         except MemoryError_ as error:
             print(f"FAIL: {error}", file=sys.stderr)
             return 1
-    conn = connect()
-    try:
-        cwd = Path.cwd()
-        if args.cmd == "save":
-            content = sys.stdin.read() if args.content in (None, "-") else args.content
-            uid, new = save(conn, args.title, content, parse_tags(args.tags), resolve_scope(args.scope, cwd),
-                            args.origin, args.session)
+    cwd = Path.cwd()
+    if args.cmd == "save":
+        content = sys.stdin.read() if args.content in (None, "-") else args.content
+        try:
+            tags, scope = parse_tags(args.tags), resolve_scope(args.scope, cwd)
+            check_text(args.title.strip(), content.strip())
+        except MemoryError_ as error:
+            print(f"ERROR: {error}", file=sys.stderr)
+            return 2
+        try:
+            conn = connect()
+        except (sqlite3.Error, OSError) as error:
+            root = repo_root(cwd.resolve())
+            if root is None:
+                print(f"ERROR: the memory store is not writable here ({error}) and this is not a Git repository",
+                      file=sys.stderr)
+                return 2
+            item = {"title": args.title, "content": content, "tags": tags, "scope": scope,
+                    "origin": args.origin, "session": args.session, "queued": now()}
+            try:
+                queue(root, item)
+            except OSError:
+                # This shell may write nothing at all (seen in Antigravity); the agent's own file tool still can.
+                target = root / INBOX / f"{secrets.token_hex(8)}.json"
+                print(f"NOT SAVED YET: this sandbox can write neither the shared store nor {INBOX}/. To save it, "
+                      f"create this file with your file-writing tool, exactly as below; the next AIEWS hook files "
+                      f"it and deletes it.\nFile: {target}\nContent: {json.dumps(item, ensure_ascii=False)}")
+                return 5
+            print(f"queued: the shared store is not writable from this sandbox ({error}); the next AIEWS hook "
+                  f"files it from {INBOX}/")
+            return 0
+        try:
+            uid, new = save(conn, args.title, content, tags, scope, args.origin, args.session)
             print(f"saved {uid}" if new else f"already saved as {uid} (identical memory; nothing added)")
-        elif args.cmd == "search":
+            return 0
+        except MemoryError_ as error:
+            print(f"ERROR: {error}", file=sys.stderr)
+            return 2
+        finally:
+            conn.close()
+    try:
+        conn = connect_ro() if args.cmd in ("search", "context", "list", "show", "review", "status") else connect()
+    except (sqlite3.Error, OSError, MemoryError_) as error:
+        print(f"ERROR: memory store unavailable: {error}", file=sys.stderr)
+        return 2
+    try:
+        if args.cmd == "search":
             rows = search(conn, " ".join(args.words), resolve_scope(args.scope, cwd), args.limit)
             print("\n".join(line(r) for r in rows) or "no matching memories in this scope")
         elif args.cmd == "context":
@@ -708,7 +799,7 @@ def main(argv: list[str] | None = None) -> int:
                               "schema": SCHEMA, **counts(conn),
                               "scope_here": scope_for(cwd)}, indent=2))
         return 0
-    except MemoryError_ as error:
+    except (MemoryError_, sqlite3.Error) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 2
     finally:
