@@ -358,8 +358,11 @@ def context_text(conn, scope: str, origin: str, session: str) -> str:
               "conventions, a pattern that worked, a pitfall and how it was avoided, a decision and its reason), "
               f'one per memory; never conversations, logs, secrets or personal data: {cmd} save --origin {origin}{sess} --title "<short title>" --content "<learning>" '
               "--tags <a,b>",
-              f"- Maintenance is yours (logged, snapshotted, reversible): {cmd} review; `tag <id> --tags a,b`; "
-              "`merge <keep> <duplicate>... [--content <fused text>] --reason <why>`; `forget <id> --reason <why>` "
+              "- Keep the store true: when the code or the Human contradicts a memory, or two memories say the same, "
+              "correct it in the same session instead of leaving it (verify first; the old values stay in the log).",
+              f"  Maintenance is yours (logged, snapshotted, reversible): {cmd} review; `tag <id> --tags a,b`; "
+              f"`merge <keep> <duplicate>... [--content <fused text>] --reason <why> --origin {origin}`; "
+              f"`forget <id> --reason <why> --origin {origin}` "
               "for a memory that is obsolete or wrong (verify against the code first); `restore <id>` undoes; "
               "`history` shows the log. Mention such changes in your report. `purge` (irreversible) is the Human's."]
     hints = review(conn, list(scopes))
@@ -616,8 +619,11 @@ def hook(event: str, runtime: str) -> str:
                 "worked, a pitfall and how it was avoided, a decision and its reason. Save each learning separately (one save command per learning, usually "
                 "1 to 3), concrete and specific to this project; never conversations, logs, secrets or personal data: "
                 f'{cmd} save --origin {origin} --session {session} --title "<short title>" --content "<learning>" '
-                "--tags <a,b>. Skip it only if the work taught nothing specific to this project. Then finish with "
-                "your previous answer.")
+                "--tags <a,b>. Skip it only if the work taught nothing specific to this project. If the work showed that a "
+                "recalled memory is now wrong, obsolete or duplicated, correct it too: `merge <keep> <other>... "
+                f"--content <corrected text> --reason <why> --origin {origin}` or `forget <id> --reason <why> "
+                f"--origin {origin}` (logged and reversible). "
+                "Then finish with your previous answer.")
     finally:
         conn.close()
 
