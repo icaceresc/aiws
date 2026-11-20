@@ -5,9 +5,11 @@ Four operations, nothing else:
   SAVE     save --title T --content C [--tags a,b] [--scope global] [--origin AGENT] [--session ID]
   RECALL   search WORDS... | context | list | show ID
   REVIEW   review [--all] [--json]          (read-only: duplicates, possible contradictions, possibly obsolete)
-           tag ID --tags a,b [--title T]    (reversible reclassification, logged with the old values)
-  FORGET   forget ID... (preview + code) -> forget ID... --confirm CODE  (only after the Human approved)
-           restore ID...                    (undo a forget)   purge ID... [--confirm CODE] (hard delete)
+           tag ID --tags a,b [--title T]    (reclassify)   merge KEEP DUP... [--content C]  (fuse duplicates)
+  FORGET   forget ID... --reason R          (agents may do it themselves; hidden from recall, never deleted)
+           restore ID...  (undo)   history [ID]  (audit log)
+           purge ID...    (irreversible; only the Human, typing the code in an interactive terminal)
+  Every maintenance change is logged with its old values and preceded by an automatic snapshot (backups/).
 Portability: export --out FILE (SQLite backup + SHA-256 manifest), import FILE [--merge], status, enable, disable.
 Hooks:   hook session-start|stop [--runtime claude|codex|antigravity]  (payload on stdin, fail open)
 
@@ -356,9 +358,16 @@ def context_text(conn, scope: str, origin: str, session: str) -> str:
               "conventions, a pattern that worked, a pitfall and how it was avoided, a decision and its reason), "
               f'one per memory; never conversations, logs, secrets or personal data: {cmd} save --origin {origin}{sess} --title "<short title>" --content "<learning>" '
               "--tags <a,b>",
-              f"- Review on request: {cmd} review. Forgetting needs the Human's explicit approval of the preview: "
-              "`forget <id>` shows it and a code; show it and end your turn (the request itself is not the approval), "
-              "then run it with `--confirm <code>` only for what the Human approved."]
+              f"- Maintenance is yours (logged, snapshotted, reversible): {cmd} review; `tag <id> --tags a,b`; "
+              "`merge <keep> <duplicate>... [--content <fused text>] --reason <why>`; `forget <id> --reason <why>` "
+              "for a memory that is obsolete or wrong (verify against the code first); `restore <id>` undoes; "
+              "`history` shows the log. Mention such changes in your report. `purge` (irreversible) is the Human's."]
+    hints = review(conn, list(scopes))
+    pairs = [(p, "duplicated") for p in hints["duplicates"]] + \
+        [(p, "contradictory") for p in hints["possible_contradictions"]]
+    if pairs:
+        parts.append("Maintenance hint: " + "; ".join(f"{' and '.join(p['ids'])} look {kind}" for p, kind in pairs[:5])
+                     + ". Check them against the code when convenient.")
     return "\n".join(parts)
 
 
@@ -400,7 +409,7 @@ def review_text(data: dict) -> str:
     for scope, s in sorted(data["scopes"].items()):
         origins = ", ".join(f"{k} {v}" for k, v in sorted(s["origins"].items())) or "-"
         out.append(f"- {scope}: {s['active']} active, {s['forgotten']} forgotten; by agent: {origins}")
-    sections = (("Probable duplicates (same or very similar text; keep one, forget the other):", "duplicates"),
+    sections = (("Probable duplicates (same or very similar text; merge them):", "duplicates"),
                 ("Possible contradictions (similar subject, different content; check which is still true):",
                  "possible_contradictions"))
     for title, key in sections:
@@ -410,7 +419,7 @@ def review_text(data: dict) -> str:
     out.append(f"Possibly obsolete (not updated for {STALE_DAYS} days):" if data["possibly_obsolete"]
                else "Possibly obsolete: none found.")
     out += [f"  - {s['id']} {clean_line(s['title'])} (updated {s['updated'][:10]})" for s in data["possibly_obsolete"]]
-    out.append("These are heuristic hints, not verdicts. Forgetting requires the Human's explicit approval.")
+    out.append("These are heuristic hints, not verdicts: check against the code, then merge, tag or forget (logged, reversible).")
     return "\n".join(out)
 
 
@@ -441,6 +450,24 @@ def file_sha256(path: Path) -> str:
 def counts(conn) -> dict:
     row = conn.execute("SELECT COUNT(*), SUM(status='active'), SUM(status='forgotten') FROM memories").fetchone()
     return {"memories": row[0], "active": row[1] or 0, "forgotten": row[2] or 0}
+
+
+SNAPSHOT_EVERY, SNAPSHOT_KEEP = 3600, 20
+
+
+def snapshot(conn) -> Path | None:
+    """A restorable copy before maintenance changes: at most one per hour, the newest 20 kept."""
+    folder = db_path().parent / "backups"
+    taken = sorted(folder.glob("auto-*.db")) if folder.is_dir() else []
+    if taken and datetime.datetime.now().timestamp() - taken[-1].stat().st_mtime < SNAPSHOT_EVERY:
+        return None
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    target = folder / f"auto-{stamp}.db"
+    export(conn, target)
+    for old in sorted(folder.glob("auto-*.db"))[:-SNAPSHOT_KEEP]:
+        old.unlink()
+        Path(str(old) + ".json").unlink(missing_ok=True)
+    return target
 
 
 def export(conn, out: Path) -> dict:
@@ -638,12 +665,24 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--tags")
     p.add_argument("--title")
     p.add_argument("--origin", default="unknown")
-    for name in ("forget", "purge"):
-        p = sub.add_parser(name)
-        p.add_argument("ids", nargs="+")
-        p.add_argument("--confirm")
-        p.add_argument("--reason", default="")
-        p.add_argument("--origin", default="unknown")
+    p = sub.add_parser("forget")
+    p.add_argument("ids", nargs="+")
+    p.add_argument("--reason", required=True, help="why it is obsolete, wrong or redundant (logged)")
+    p.add_argument("--origin", default="unknown")
+    p = sub.add_parser("merge")
+    p.add_argument("keep")
+    p.add_argument("duplicates", nargs="+")
+    p.add_argument("--title")
+    p.add_argument("--content")
+    p.add_argument("--tags")
+    p.add_argument("--reason", required=True)
+    p.add_argument("--origin", default="unknown")
+    p = sub.add_parser("purge")
+    p.add_argument("ids", nargs="+")
+    p.add_argument("--reason", default="")
+    p = sub.add_parser("history")
+    p.add_argument("id", nargs="?")
+    p.add_argument("--limit", type=int, default=30)
     p = sub.add_parser("restore")
     p.add_argument("ids", nargs="+")
     p.add_argument("--origin", default="unknown")
@@ -685,7 +724,7 @@ def main(argv: list[str] | None = None) -> int:
             flag.unlink()
         print(f"Agent Memory {args.cmd}d. Store kept unchanged at {db_path()}.")
         return 0
-    if disabled() and args.cmd not in ("status", "export", "verify-backup", "import", "list", "review", "show"):
+    if disabled() and args.cmd not in ("status", "export", "verify-backup", "import", "list", "review", "show", "history"):
         print("Agent Memory is disabled (AIEWS_MEMORY=off or `disable`); nothing was read or saved.", file=sys.stderr)
         return 3
     if args.cmd == "verify-backup":
@@ -736,7 +775,8 @@ def main(argv: list[str] | None = None) -> int:
         finally:
             conn.close()
     try:
-        conn = connect_ro() if args.cmd in ("search", "context", "list", "show", "review", "status") else connect()
+        read_only = ("search", "context", "list", "show", "review", "status", "history")
+        conn = connect_ro() if args.cmd in read_only else connect()
     except (sqlite3.Error, OSError, MemoryError_) as error:
         print(f"ERROR: memory store unavailable: {error}", file=sys.stderr)
         return 2
@@ -763,35 +803,65 @@ def main(argv: list[str] | None = None) -> int:
             new_tags = parse_tags(args.tags) if args.tags is not None else row["tags"]
             new_title = args.title.strip() if args.title else row["title"]
             check_text(new_title, row["content"])
+            snapshot(conn)
             conn.execute("UPDATE memories SET tags=?, title=?, updated=? WHERE uid=?",
                          (new_tags, new_title, now(), row["uid"]))
             log(conn, "tag", row["uid"], args.origin, {"old_tags": row["tags"], "old_title": row["title"]})
             conn.commit()
             print(f"reclassified {row['uid']} (old values logged; tags: {new_tags or '-'})")
-        elif args.cmd in ("forget", "purge"):
+        elif args.cmd == "forget":
+            if not args.reason.strip():
+                raise MemoryError_("--reason is required: say why the memory is obsolete, wrong or redundant")
             rows = [get(conn, uid) for uid in dict.fromkeys(u.lower() for u in args.ids)]
-            if args.cmd == "purge" and any(r["status"] != "forgotten" for r in rows):
+            snapshot(conn)
+            done = set_status(conn, [r["uid"] for r in rows], "forgotten", args.origin, args.reason)
+            print(f"forgotten: {', '.join(done) or 'none (already forgotten)'} (logged; hidden from recall, not "
+                  f"deleted); undo with: {cli_command()} restore {' '.join(done)}")
+        elif args.cmd == "merge":
+            keep = get(conn, args.keep)
+            dups = [get(conn, uid) for uid in dict.fromkeys(u.lower() for u in args.duplicates)]
+            dups = [d for d in dups if d["uid"] != keep["uid"]]
+            if not dups or any(d["scope"] != keep["scope"] for d in dups):
+                raise MemoryError_("merge needs at least one other memory of the same scope")
+            title = args.title.strip() if args.title else keep["title"]
+            content = args.content.strip() if args.content else keep["content"]
+            tags = parse_tags(args.tags) if args.tags is not None else keep["tags"]
+            check_text(title, content)
+            snapshot(conn)
+            conn.execute("UPDATE memories SET title=?, content=?, tags=?, updated=?, status='active' WHERE uid=?",
+                         (title, content, tags, now(), keep["uid"]))
+            log(conn, "merge", keep["uid"], args.origin, {
+                "reason": args.reason, "merged": [d["uid"] for d in dups],
+                "old_title": keep["title"], "old_content": keep["content"], "old_tags": keep["tags"]})
+            conn.commit()
+            set_status(conn, [d["uid"] for d in dups], "forgotten", args.origin,
+                       f"merged into {keep['uid']}: {args.reason}")
+            print(f"merged {', '.join(d['uid'] for d in dups)} into {keep['uid']} (old values logged; undo with "
+                  f"restore {' '.join(d['uid'] for d in dups)})")
+        elif args.cmd == "purge":
+            rows = [get(conn, uid) for uid in dict.fromkeys(u.lower() for u in args.ids)]
+            if any(r["status"] != "forgotten" for r in rows):
                 raise MemoryError_("purge only deletes memories that were forgotten first")
-            code = confirmation(args.cmd, [r["uid"] for r in rows])
-            if args.confirm != code:
-                verb = "FORGET (hidden from recall; recoverable with `restore`)" if args.cmd == "forget" else \
-                    "PURGE (permanent deletion; only an earlier export can bring them back)"
-                print(f"Preview: would {verb} {len(rows)} memor{'y' if len(rows) == 1 else 'ies'}:")
-                print("\n".join(f"  {line(r, None)} [scope {r['scope']}]" for r in rows))
-                print(f"Nothing changed. A request to forget is not the approval: show this preview to the Human and "
-                      f"end your turn. Only after the Human replies approving this preview, run the same command with "
-                      f"--confirm {code}")
-                return 0 if args.confirm is None else 4
-            if args.cmd == "forget":
-                done = set_status(conn, [r["uid"] for r in rows], "forgotten", args.origin, args.reason)
-                print(f"forgotten: {', '.join(done) or 'none (already forgotten)'}; "
-                      f"undo with: {cli_command()} restore {' '.join(done)}")
-            else:
-                for r in rows:
-                    conn.execute("DELETE FROM memories WHERE uid=?", (r["uid"],))
-                    log(conn, "purge", r["uid"], args.origin, {"reason": args.reason})
-                conn.commit()
-                print(f"purged permanently: {', '.join(r['uid'] for r in rows)}")
+            if not (sys.stdin and sys.stdin.isatty() and sys.stdout.isatty()):
+                raise MemoryError_("purge is irreversible and reserved to the Human: run it yourself in an "
+                                   "interactive terminal. Agents may forget (reversible) instead.")
+            code = confirmation("purge", [r["uid"] for r in rows])
+            print("\n".join(f"  {line(r, None)} [scope {r['scope']}]" for r in rows))
+            print(f"PERMANENT deletion from the live store (automatic snapshots in {db_path().parent / 'backups'} "
+                  f"may still hold copies; delete them too to erase completely). Type {code} to confirm: ", end="")
+            if input().strip() != code:
+                print("cancelled; nothing changed")
+                return 4
+            for r in rows:
+                conn.execute("DELETE FROM memories WHERE uid=?", (r["uid"],))
+                log(conn, "purge", r["uid"], "human", {"reason": args.reason})
+            conn.commit()
+            print(f"purged permanently: {', '.join(r['uid'] for r in rows)}")
+        elif args.cmd == "history":
+            where, params = ("WHERE uid=?", (args.id.lower(), args.limit)) if args.id else ("", (args.limit,))
+            rows = conn.execute(f"SELECT * FROM events {where} ORDER BY id DESC LIMIT ?", params).fetchall()
+            print("\n".join(f"{r['at']} {r['action']} {r['uid']} by {r['actor'] or '-'} {r['detail']}"
+                            for r in rows) or "no events")
         elif args.cmd == "restore":
             done = set_status(conn, args.ids, "active", args.origin, "")
             print(f"restored: {', '.join(done) or 'none (already active)'}")

@@ -32,8 +32,10 @@ Orchestrators and Workers receive the same continuity; the core does not guess r
 |---|---|---|
 | SAVE | `save --title --content [--tags] [--scope global]`. At turn end, once per session and only if the repository changed (HEAD or `git status`) and the session saved nothing, the hook asks the agent to save 1-3 project-specific learnings or nothing. Identical memories are not duplicated; over 2,000 characters, or text that looks like a secret or credential, is refused. | agent, automatically |
 | RECALL | At session start the hook injects the scope's 8 most recent memories (4,000-character budget, each flattened to one line) framed as data, with the exact CLI commands. During a task: `search <words>`, `show <id>`, `list`. | agent, automatically |
-| REVIEW | `review [--all] [--json]`: counts per scope and agent, probable duplicates, possible contradictions, possibly obsolete (180 days). Read-only heuristics. `tag <id> --tags/--title` reclassifies; old values are logged. | agent, autonomously |
-| FORGET | `forget <id>...` prints a preview and a code and changes nothing; `forget <id>... --confirm <code>` hides them from recall; `restore <id>` undoes it; `purge <id> --confirm <code>` deletes a forgotten memory permanently. | the Human, through the agent |
+| REVIEW | `review [--all] [--json]`: counts per scope and agent, probable duplicates, possible contradictions, possibly obsolete (180 days); read-only heuristics, also summarized at session start as a *maintenance hint*. `tag <id>` reclassifies; `merge <keep> <dup>... [--content]` fuses duplicates (the others are forgotten). | agent, autonomously |
+| FORGET | `forget <id>... --reason <why>` hides obsolete, wrong or redundant memories from recall without deleting them; `restore <id>` undoes it. `purge <id>` (a forgotten memory only) deletes permanently and runs only in an interactive terminal where the Human types the confirmation code; agents' shells are not interactive, so they get a refusal. | agent (forget); the Human (purge) |
+
+**Audit and recovery.** Every save, reclassification, merge, forget, restore, purge and import is logged with its actor and old values (`history [id]`). Before each maintenance change an automatic snapshot is written to `memory/backups/auto-*.db` with its SHA-256 manifest (at most one per hour, newest 20 kept); `import <snapshot>` restores it. Agents report memory maintenance to whoever they report to; Agent Memory is a shared capability, not a supervisor, and grants no authority in the Human → Strategic Companion → Project Orchestrator → Workers chain.
 
 **Scope.** A repository with an `origin` remote is `git:<host/owner/repo>` (credentials stripped), shared by its clones and worktrees; otherwise `repo:<main worktree path>`, else `dir:<path>`. Recall and search see only the current scope and `global`, which a memory gets only with an explicit `--scope global`. `review --all` is for the Human. Scope is a convention for the agents of one workstation user, not a security boundary: the store is a file that user owns.
 
@@ -62,7 +64,7 @@ All four call the same core, `hooks/aiws_continuity.py`, so there is one impleme
 ## Tests and maintenance
 
 - `python -B deployment/continuity/test_aiws_continuity.py`: READ, VERIFY, `check`, runtime formats, loop guards, no-write snapshots, link confinement and parse parity with `evals/four-pillars/check_fixtures.py`.
-- `python -B deployment/continuity/test_aiews_memory.py`: the four memory operations, scope isolation, Human-gated forgetting and recovery, backup integrity and tamper refusal, the off switch, hook formats, the once-per-session reminder and project completion.
+- `python -B deployment/continuity/test_aiews_memory.py`: the four memory operations, scope isolation, autonomous forget/merge with snapshots, history and restore, the Human-only purge gate, backup integrity and tamper refusal, the off switch, hook formats, the once-per-session reminder and project completion.
 - `python -B deployment/setup/test_aiws_setup.py`: packaging, `continuity:*` install/disable/rollback and `init`.
 - Formats were checked against official documentation and real sessions with Claude Code 2.1.322, Codex 0.166.0, Antigravity (`agy`) 1.5.11 and OpenCode 2.2.5 (evidence in `evals/aiws-09201/`).
 

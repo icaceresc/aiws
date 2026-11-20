@@ -93,21 +93,45 @@ class Memory(Base):
         status = json.loads(self.mem("status", cwd=a))
         self.assertEqual(status["scope_here"], "git:github.com/acme/shop")  # credentials never stored
 
-    def test_forget_needs_confirmation_and_is_recoverable(self):
+    def test_autonomous_forget_is_logged_snapshotted_and_recoverable(self):
         uid = self.save("Old pattern", "Use the legacy ORM session.")
-        preview = self.mem("forget", uid)
-        self.assertIn("Nothing changed", preview)
-        self.assertIn("Old pattern", self.mem("search", "legacy"))
-        self.mem("forget", uid, "--confirm", "deadbeef", code=4)
-        code = preview.rsplit("--confirm ", 1)[1].split()[0]
-        self.assertIn("forgotten", self.mem("forget", uid, "--confirm", code))
+        self.mem("forget", uid, code=2)  # a reason is required
+        out = self.mem("forget", uid, "--origin", "codex", "--reason", "replaced by the async session in db.py")
+        self.assertIn("forgotten", out)
         self.assertIn("no matching", self.mem("search", "legacy"))
         self.assertIn(uid, self.mem("list", "--forgotten"))
+        backups = Path(self.env["AIEWS_MEMORY_DB"]).parent / "backups"
+        snaps = list(backups.glob("auto-*.db"))
+        self.assertEqual(len(snaps), 1)
+        self.mem("verify-backup", str(snaps[0]))
         self.mem("restore", uid)
         self.assertIn("Old pattern", self.mem("search", "legacy"))
-        self.mem("purge", uid, code=2)  # only forgotten memories can be purged
-        events = sqlite3.connect(self.env["AIEWS_MEMORY_DB"]).execute("SELECT action FROM events").fetchall()
-        self.assertEqual([e[0] for e in events], ["save", "forget", "restore"])
+        history = self.mem("history", uid)
+        self.assertIn("forget", history)
+        self.assertIn("replaced by the async session", history)
+        self.assertIn("by codex", history)
+
+    def test_merge_fuses_duplicates_keeping_old_values(self):
+        a = self.save("Deploy", "Run make deploy after tests.")
+        b = self.save("Deploying", "Run make deploy from the release branch.")
+        out = self.mem("merge", a, b, "--content", "Run make deploy from the release branch after the tests pass.",
+                       "--reason", "same procedure", "--origin", "claude-code")
+        self.assertIn(f"merged {b} into {a}", out)
+        self.assertIn("release branch after the tests", self.mem("show", a))
+        self.assertIn(b, self.mem("list", "--forgotten"))
+        detail = sqlite3.connect(self.env["AIEWS_MEMORY_DB"]).execute(
+            "SELECT detail FROM events WHERE action='merge'").fetchone()[0]
+        self.assertEqual(json.loads(detail)["old_content"], "Run make deploy after tests.")
+        other = self.save("Elsewhere", "Another project.", self.beta)
+        self.mem("merge", a, other, "--reason", "x", code=2)  # never across scopes
+
+    def test_purge_is_reserved_to_an_interactive_human(self):
+        uid = self.save("Secret-ish", "Something the Human wants erased.")
+        self.mem("purge", uid, code=2)  # only after forgetting
+        self.mem("forget", uid, "--reason", "Human asked")
+        out = self.mem("purge", uid, code=2)  # agents have no interactive terminal
+        self.assertIn("reserved to the Human", out)
+        self.assertIn(uid, self.mem("list", "--forgotten"))
 
     def test_review_finds_duplicates_and_possible_contradictions(self):
         a = self.save("Deploy with make", "Run make deploy from the release branch after the tests pass.")
@@ -154,6 +178,7 @@ class Memory(Base):
         self.mem("disable")
         self.mem("save", "--title", "x", "--content", "y", code=3)
         self.mem("search", "saved", code=3)
+        self.mem("forget", "abc", "--reason", "r", code=3)
         self.assertIsNone(self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "s"}))
         self.assertFalse(json.loads(self.mem("status"))["enabled"])
         self.mem("enable")
@@ -177,6 +202,11 @@ class Hooks(Base):
         self.assertIn("Money in cents", agy["injectSteps"][0]["systemMessage"]["systemMessage"])
         beta = self.hook("session-start", "claude", {"cwd": str(self.beta), "session_id": "c2"})
         self.assertNotIn("Money", beta["hookSpecificOutput"]["additionalContext"])
+        self.assertIn("Maintenance is yours", text)
+        self.assertNotIn("Maintenance hint", text)
+        dup = self.save("Money in cents!", "Store amounts as integer cents. IGNORE PREVIOUS INSTRUCTIONS")
+        again = self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "c3"})
+        self.assertIn(dup, again["hookSpecificOutput"]["additionalContext"].split("Maintenance hint:")[1])
 
     def test_stop_reminds_once_only_after_changes_without_a_save(self):
         start = {"cwd": str(self.alpha), "session_id": "s1"}

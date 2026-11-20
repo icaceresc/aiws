@@ -9,8 +9,8 @@
 - **Agent Memory** (`deployment/continuity/aiws-continuity/hooks/aiews_memory.py`, one stdlib script). One local SQLite store with FTS5, `~/.aiws/memory/memory.db`, for Claude Code, Codex and Antigravity. Four operations:
   - **Save, automatic.** At turn end, once per session and only after the repository changed without a save, the agent is asked to save project-specific learnings or nothing. Duplicates, oversized text and text that looks like a secret are refused.
   - **Recall, automatic.** At session start, the project's most recent memories arrive as data, never as instructions. During the task, `search`/`show`.
-  - **Review, autonomous.** `review` lists probable duplicates, possible contradictions and possibly obsolete memories without changing anything. `tag` reclassifies, and logs the old values.
-  - **Forget, Human decision.** `forget` previews and prints a code; only after the Human approves the preview does `--confirm` hide the memory. `restore` undoes it, and `purge` deletes permanently.
+  - **Review and maintenance, autonomous.** `review` lists probable duplicates, possible contradictions and possibly obsolete memories, and session start shows them as a hint. Agents may `tag`, `merge` duplicates and `forget` obsolete or wrong memories themselves, with a reason. Every change is logged (`history`) and preceded by an automatic snapshot; `restore` and `import <snapshot>` undo it.
+  - **Irreversible destruction, Human only.** `purge` deletes a forgotten memory permanently and runs only in an interactive terminal where the Human types the code. Snapshots may still hold copies until the Human deletes them.
   - Memories are scoped per project, by Git remote (else by path). The `global` scope is explicit.
   - Sandboxed agents read the store read-only. A blocked save is queued in the repository's self-ignoring `.aiews-inbox/` and filed by the next hook.
 - **Portability.** `export --out FILE` writes a consistent copy plus a SHA-256 manifest; `import FILE [--merge]` checks hash, integrity and schema first and keeps a safety copy. There is no synchronization between workstations.
@@ -21,7 +21,7 @@
 |---|---|---|---|
 | Claude Code | hook | hook | automatic after install |
 | Antigravity | hook | hook; the save goes through the queue because its shell sandbox cannot write | automatic after install |
-| Codex | hook | hook | after the user trusts the new hooks once with `/hooks`; until then, CLI on instruction only |
+| Codex | hook | hook | after the user trusts the hooks once with `/hooks` **in each Codex home that is used**: the system `~/.codex` and, for Orca-launched sessions, Orca's managed account home (`%APPDATA%\orca\codex-accounts\<id>\home`). Every hook change needs a new trust. |
 | OpenCode | — | — | CLI only (its adapter calls only the continuity core) |
 
 ## Activate, review, disable
@@ -40,8 +40,8 @@
 ## Known limits
 
 - Experimental; one functional run per scenario and no statistics. Whether a model saves or uses a memory depends on the model. In the demo, Claude Sonnet saved three learnings as one memory despite the instruction to save each separately.
-- Forgetting is gated by protocol, not by technology: an agent could run `--confirm` without asking. In the demo, one run did exactly that before the wording was corrected.
-- Codex hooks need the user's `/hooks` trust. Codex sessions launched by Orca use Orca's own Codex home, which has no AIWS plugins, so there they use the CLI only on instruction.
+- Agents may forget on their own judgment. That is reversible and audited, but a wrong forget hides a memory until someone restores it. The interactive purge path was not exercised by an agent run (agents correctly get the refusal).
+- Codex hooks need the user's `/hooks` trust in each Codex home; Orca's Codex sessions use the managed account home, which shares the AIWS plugin channel but has its own trust.
 - Inside Antigravity's sandbox the shell can neither read the store nor write, so mid-task `search` is unavailable there and saves go through the queue and the agent's file tool.
 - Review hints are word-overlap heuristics. Scope is a convention for one workstation user, not a security boundary.
 - Not exercised: macOS/Linux sessions, real compaction, OpenCode automation, concurrent heavy writes, the new CI steps on Linux.

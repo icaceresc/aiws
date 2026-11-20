@@ -165,11 +165,14 @@ See `deployment/continuity/README.md` for runtime details and limits.
 The same `aiws-continuity` plugin carries AIEWS Agent Memory: one local SQLite store per workstation
 (`~/.aiws/memory/memory.db`) that Claude Code, Codex and Antigravity share. At session start the agent
 receives this project's most recent memories as data; at turn end, once per session and only after the
-repository changed, it is reminded to save reusable learnings. Forgetting always waits for the Human.
+repository changed, it is reminded to save reusable learnings. Agents may merge duplicates and forget
+obsolete memories themselves (logged, snapshotted, `restore` undoes it); only the Human can `purge`.
 It also completes `project/context.md` or `project/plans/` in a repository that already has one of them.
 
 - Status, review and the CLI: `python -B ~/.aiws/channels/claude/aiws-continuity/hooks/aiews_memory.py status|review|search ...`
   (or ask the agent: "review the memory").
+- Codex: trust the hooks once with `/hooks` in every Codex home in use. Orca-launched Codex uses Orca's
+  managed account home, so open a Codex terminal in Orca and run `/hooks` there too.
 - Pause: `aiews_memory.py disable` (persistent; `enable` undoes it) or `AIEWS_MEMORY=off`. Memories are kept.
 - Move to another computer: `export --out <file>` there, copy the file and its `.json` manifest, then
   `import <file>` (or `import <file> --merge`). Never sync the live `memory.db` through Git, OneDrive or a share.
