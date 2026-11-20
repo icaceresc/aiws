@@ -80,6 +80,8 @@ jobs:
           python -B deployment/opencode/test_worker_config.py
           python -B deployment/setup/test_aiws_setup.py
           python -B deployment/continuity/test_aiws_continuity.py
+          python -B deployment/continuity/test_aiews_memory.py
+          (cd deployment/evidence-loop && python -B -m unittest discover -s tests)
 
       - name: Verify checkout remains clean
         run: |

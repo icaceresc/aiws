@@ -131,6 +131,7 @@ class Memory(Base):
         backup = self.tmp / "moves" / "memory-backup.db"
         manifest = json.loads(self.mem("export", "--out", str(backup)))
         self.assertEqual(manifest["memories"], 1)
+        self.assertEqual(sqlite3.connect(backup).execute("SELECT COUNT(*) FROM sessions").fetchone()[0], 0)
         self.mem("export", "--out", str(backup), code=2)  # never overwrites
         self.mem("verify-backup", str(backup))
         new_home = {**self.env, "AIEWS_MEMORY_DB": str(self.tmp / "new-pc" / "memory.db")}

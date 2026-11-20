@@ -1,0 +1,47 @@
+# AIEWS 0.9.202 — Simple Agent Memory (experimental candidate)
+
+**Human Driven · AI Powered · Evidence Verified.**
+
+0.9.202 keeps 0.9.201 Project Persistence, restores the Evidence Loop verifier and adds a small Agent Memory shared by the agents of one workstation. It does not certify learnings, score confidence or add orchestration. Status: **release candidate, not published**; publication waits for the Human's GO.
+
+## What changes
+
+- **Agent Memory** (`deployment/continuity/aiws-continuity/hooks/aiews_memory.py`, one stdlib script). One local SQLite store with FTS5, `~/.aiws/memory/memory.db`, for Claude Code, Codex and Antigravity. Four operations:
+  - **Save, automatic.** At turn end, once per session and only after the repository changed without a save, the agent is asked to save project-specific learnings or nothing. Duplicates, oversized text and text that looks like a secret are refused.
+  - **Recall, automatic.** At session start, the project's most recent memories arrive as data, never as instructions. During the task, `search`/`show`.
+  - **Review, autonomous.** `review` lists probable duplicates, possible contradictions and possibly obsolete memories without changing anything. `tag` reclassifies, and logs the old values.
+  - **Forget, Human decision.** `forget` previews and prints a code; only after the Human approves the preview does `--confirm` hide the memory. `restore` undoes it, and `purge` deletes permanently.
+  - Memories are scoped per project, by Git remote (else by path). The `global` scope is explicit.
+  - Sandboxed agents read the store read-only. A blocked save is queued in the repository's self-ignoring `.aiews-inbox/` and filed by the next hook.
+- **Portability.** `export --out FILE` writes a consistent copy plus a SHA-256 manifest; `import FILE [--merge]` checks hash, integrity and schema first and keeps a safety copy. There is no synchronization between workstations.
+- **Project Persistence.** The 0.9.201 continuity core is unchanged. New `aiws_project.py` completes `project/context.md` or `project/plans/` in a repository that already has one of them. It never overwrites, and never touches a repository without that signal.
+- **Evidence Loop.** The JP-12 verifier `0.9.202rc3` is back at `deployment/evidence-loop/`, byte-identical to `1e3da4f` (package SHA-256 `2e2f98b0…6177`) and independent of any memory engine. JP-12's results and its NOT READY verdict are unchanged.
+
+| Agent | Recall at session start | Save reminder at turn end | Activation |
+|---|---|---|---|
+| Claude Code | hook | hook | automatic after install |
+| Antigravity | hook | hook; the save goes through the queue because its shell sandbox cannot write | automatic after install |
+| Codex | hook | hook | after the user trusts the new hooks once with `/hooks`; until then, CLI on instruction only |
+| OpenCode | — | — | CLI only (its adapter calls only the continuity core) |
+
+## Activate, review, disable
+
+- Install or update from this branch: `python -B deployment/setup/aiws_setup.py plan`, then `apply --yes`, then `verify`. Start new agent sessions afterwards. Codex: run `/hooks` once and trust the `aiws-continuity` hooks.
+- Review: ask any agent "review the AIEWS memory", or run `python -B ~/.aiws/channels/claude/aiws-continuity/hooks/aiews_memory.py review --all`.
+- Disable: `aiews_memory.py disable` (persistent, every agent) or `AIEWS_MEMORY=off`; `enable` undoes it. Memories are kept.
+- Back up and move: `aiews_memory.py export --out D:\aiews-memory.db`. Copy the `.db` and `.db.json` files, then run `aiews_memory.py import D:\aiews-memory.db` on the new computer.
+
+## Return to 0.9.201
+
+- **Undo this candidate's installation:** `python -B deployment/setup/aiws_setup.py rollback` restores the state before the latest apply. Repeat it once per apply made since 0.9.201; each apply prints its backup id.
+- **Or reinstall 0.9.201 over it:** `git checkout v0.9.201`, then `python -B deployment/setup/aiws_setup.py apply --yes`.
+- The memory store stays in `~/.aiws/memory/` and 0.9.201 simply does not read it. Delete that folder only if you want the memories gone (export first).
+
+## Known limits
+
+- Experimental; one functional run per scenario and no statistics. Whether a model saves or uses a memory depends on the model. In the demo, Claude Sonnet saved three learnings as one memory despite the instruction to save each separately.
+- Forgetting is gated by protocol, not by technology: an agent could run `--confirm` without asking. In the demo, one run did exactly that before the wording was corrected.
+- Codex hooks need the user's `/hooks` trust. Codex sessions launched by Orca use Orca's own Codex home, which has no AIWS plugins, so there they use the CLI only on instruction.
+- Inside Antigravity's sandbox the shell can neither read the store nor write, so mid-task `search` is unavailable there and saves go through the queue and the agent's file tool.
+- Review hints are word-overlap heuristics. Scope is a convention for one workstation user, not a security boundary.
+- Not exercised: macOS/Linux sessions, real compaction, OpenCode automation, concurrent heavy writes, the new CI steps on Linux.

@@ -356,8 +356,9 @@ def context_text(conn, scope: str, origin: str, session: str) -> str:
               "conventions, a pattern that worked, a pitfall and how it was avoided, a decision and its reason), "
               f'one per memory; never conversations, logs, secrets or personal data: {cmd} save --origin {origin}{sess} --title "<short title>" --content "<learning>" '
               "--tags <a,b>",
-              f"- Review on request: {cmd} review. Forgetting needs the Human's explicit approval: `forget <id>` "
-              "shows a preview and a code; run it with `--confirm <code>` only for what the Human approved."]
+              f"- Review on request: {cmd} review. Forgetting needs the Human's explicit approval of the preview: "
+              "`forget <id>` shows it and a code; show it and end your turn (the request itself is not the approval), "
+              "then run it with `--confirm <code>` only for what the Human approved."]
     return "\n".join(parts)
 
 
@@ -450,6 +451,9 @@ def export(conn, out: Path) -> dict:
     try:
         conn.backup(target)
         target.execute("PRAGMA journal_mode=DELETE")
+        target.execute("DELETE FROM sessions")  # per-workstation hook bookkeeping, not memory: never exported
+        target.commit()
+        target.execute("VACUUM")
         ok = target.execute("PRAGMA integrity_check").fetchone()[0]
     finally:
         target.close()
@@ -774,8 +778,9 @@ def main(argv: list[str] | None = None) -> int:
                     "PURGE (permanent deletion; only an earlier export can bring them back)"
                 print(f"Preview: would {verb} {len(rows)} memor{'y' if len(rows) == 1 else 'ies'}:")
                 print("\n".join(f"  {line(r, None)} [scope {r['scope']}]" for r in rows))
-                print(f"Nothing changed. Show this to the Human; only after explicit approval run the same command "
-                      f"with --confirm {code}")
+                print(f"Nothing changed. A request to forget is not the approval: show this preview to the Human and "
+                      f"end your turn. Only after the Human replies approving this preview, run the same command with "
+                      f"--confirm {code}")
                 return 0 if args.confirm is None else 4
             if args.cmd == "forget":
                 done = set_status(conn, [r["uid"] for r in rows], "forgotten", args.origin, args.reason)
