@@ -539,10 +539,14 @@ class ContinuityHook(unittest.TestCase):
         for doc, root_var in ((claude, "${CLAUDE_PLUGIN_ROOT}"), (codex, "${PLUGIN_ROOT}")):
             self.assertEqual(set(doc["hooks"]), {"SessionStart", "Stop"})
             for event, entries in doc["hooks"].items():
-                for hook in (h for e in entries for h in e["hooks"]):
+                hooks = [h for e in entries for h in e["hooks"]]
+                self.assertIn(f"{root_var}/hooks/aiws_continuity.py", " ".join([hooks[0]["command"], *hooks[0].get("args", [])]))
+                for hook in hooks:  # 0.9.202: the continuity core first, then project ensure and Agent Memory
                     line = " ".join([hook["command"], *hook.get("args", [])])
-                    self.assertIn(f"{root_var}/hooks/aiws_continuity.py", line)
-                    self.assertTrue(line.endswith("session-start" if event == "SessionStart" else "stop"), line)
+                    script = re.search(r"hooks/(\w+\.py)", line).group(1)
+                    self.assertIn(script, ("aiws_continuity.py", "aiws_project.py", "aiews_memory.py"))
+                    self.assertTrue((PLUGIN / "hooks" / script).is_file(), script)
+                    self.assertRegex(line, ("session-start" if event == "SessionStart" else "stop") + r"( --runtime \w+)?$")
         for entries in claude["hooks"].values():
             self.assertEqual(entries[0]["hooks"][0]["command"], "python")  # exec form: no shell
         for event, arg in (("SessionStart", "session-start"), ("Stop", "stop")):

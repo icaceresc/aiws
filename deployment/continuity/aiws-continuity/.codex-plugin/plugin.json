@@ -1,7 +1,7 @@
 {
   "name": "aiws-continuity",
-  "version": "0.9.201",
-  "description": "A.I.W.S. Project Persistence: at session start it injects the repository's active project/plans mission; at turn end it warns about inconsistent project control. Read-only; silent without an active plan.",
+  "version": "0.9.202",
+  "description": "A.I.W.S. Project Persistence and AIEWS Agent Memory: at session start it completes an adopted repository's project/ control, injects the active project/plans mission and recalls this project's memories; at turn end it warns about inconsistent project control and reminds once to save a reusable learning. Memory lives in one local SQLite store.",
   "author": {
     "name": "A.I.W.S."
   },

@@ -1,5 +1,5 @@
 {
-  "description": "A.I.W.S. Project Persistence for Claude Code: read the active mission at session start, verify project control at turn end (read-only)",
+  "description": "A.I.W.S. Project Persistence and AIEWS Agent Memory for Claude Code: complete an adopted repository's project/ control and read the active mission at session start, verify project control at turn end (read-only), recall memories at session start and remind once to save a learning",
   "hooks": {
     "SessionStart": [
       {
@@ -15,6 +15,31 @@
             ],
             "timeout": 10,
             "statusMessage": "Loading AIWS active plan"
+          },
+          {
+            "type": "command",
+            "command": "python",
+            "args": [
+              "-B",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/aiws_project.py",
+              "session-start"
+            ],
+            "timeout": 10,
+            "statusMessage": "Completing AIWS project control"
+          },
+          {
+            "type": "command",
+            "command": "python",
+            "args": [
+              "-B",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/aiews_memory.py",
+              "hook",
+              "session-start",
+              "--runtime",
+              "claude"
+            ],
+            "timeout": 10,
+            "statusMessage": "Recalling AIEWS memories"
           }
         ]
       }
@@ -32,6 +57,20 @@
             ],
             "timeout": 15,
             "statusMessage": "Verifying AIWS project control"
+          },
+          {
+            "type": "command",
+            "command": "python",
+            "args": [
+              "-B",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/aiews_memory.py",
+              "hook",
+              "stop",
+              "--runtime",
+              "claude"
+            ],
+            "timeout": 15,
+            "statusMessage": "Checking AIEWS memory"
           }
         ]
       }
