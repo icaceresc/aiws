@@ -4,11 +4,11 @@
 
 *Rigor, without bureaucracy · Excellence, without perfectionism · Autonomy, without irresponsibility.*
 
-0.9.203 is a patch release: the same 0.9.202 capabilities (Project Persistence, experimental Agent Memory, Evidence Loop), polished. Nothing functional is removed or redesigned. Status: **candidate**, published only with the Human's GO (JP-AIEWS-09203). The technical identifier stays `ai-work-system`.
+0.9.203 is a patch release: the same 0.9.202 capabilities (Project Persistence, experimental Agent Memory, Evidence Loop), polished. Nothing functional is removed or redesigned. Status: **published** with the Human's GO (JP-AIEWS-09203). The technical identifier stays `ai-work-system`.
 
 ## What changes
 
-- **Evidence Loop on Windows.** The suite failed intermittently on Windows because a just-exited child can hold its run directory for a moment (`PermissionError`, `WinError 32`); the verifier's scratch cleanup then raised and a valid verdict became a verifier error (exit 2). Cleanup now retries for about three seconds (`aiews_verify/execute.py`, verifier `0.9.203`; verdict rules, receipts and the JP-12 results are unchanged, so the package digest changes from `2e2f98b0…6177` to `3ae984c7…1999`). A unit test pins the retry, and CI now runs the Evidence Loop suite on Windows too.
+- **Evidence Loop on Windows.** The suite failed intermittently on Windows because a just-exited child can hold its run directory for a moment (`PermissionError`, `WinError 32`); the verifier's scratch cleanup then raised and a valid verdict became a verifier error (exit 2). Cleanup now retries for about three seconds (`aiews_verify/execute.py`, verifier `0.9.203`; verdict rules, receipts and the JP-12 results are unchanged; the package digest changes from `2e2f98b0…6177` to `3ae984c7…1999`). A unit test pins the retry, and CI now runs the Evidence Loop suite on Windows too.
 - **Project control.** `project/context.md` no longer describes 0.9.202 as an unpublished candidate.
 - **Version.** Plugins, continuity plugin and README install commands point to `0.9.203`.
 
