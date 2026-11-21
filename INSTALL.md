@@ -81,10 +81,14 @@ this order:
    in step 2). This retires the 0.9.203 Codex plugin.
 5. Memory migrated automatically in step 1, but sessions of 0.9.203 that were still open may have saved
    memories since. After restarting them, run `python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py migrate --merge`.
+   It adds the new memories. Changes that 0.9.203 made afterwards to memories already copied are never merged:
+   they become conflicts (`status` shows `conflicts`; setup reports the `memory` component as `MANUAL`). Review
+   each with `show`, then close it with `migrate --accept <id>... --reason <why>`.
 6. `python -B deployment/setup/aiews_setup.py verify`.
 
-Until step 4, `verify` reports `trust:codex` as `MANUAL` and `split-brain` as `FAIL` for Codex only:
-expected. Without Orca (one Codex home) the same order applies with only the system home.
+Until step 4, `verify` reports `trust:codex` as `MANUAL` (it checks the hash Codex recorded for the
+renamed hooks, so trusting other content in `/hooks` does not count) and `split-brain` as `FAIL` for Codex
+only: expected. Without Orca (one Codex home) the same order applies with only the system home.
 
 The engine must be able to write the user's agent homes. If your own harness runs commands in a
 restricted sandbox, request the user's approval to run `apply` outside it; agent CLIs may otherwise
@@ -122,7 +126,8 @@ To return to 0.9.203, roll back **every** apply, one `rollback --backup <id>` ea
 all of them (all-or-nothing), then run `verify`. A backup records the `CODEX_HOME` of its apply and
 refuses another: roll back the Orca-home apply with the same `CODEX_HOME`. Rolling back an install over
 0.9.203 first reinstalls 0.9.203 from the untouched `~/.aiws` channels, then removes AIEWS; the new
-`~/.aiews` memory store is kept. Reinstalling from a v0.9.203 checkout does not revert 0.9.300: that
+`~/.aiews` memory store is kept. Setup refuses an out-of-order rollback and prints a `NEXT` line with the
+next backup and its `CODEX_HOME`. Reinstalling from a v0.9.203 checkout does not revert 0.9.300: that
 installer manages only `aiws-local`, so both plugin sets would stay active.
 
 Rollback first checks everything and changes nothing if an agent or AIEWS file differs from what
@@ -174,7 +179,8 @@ Running `apply` on a machine with 0.9.203 or earlier copies the Agent Memory sto
 verified by integrity, counts and hash, safe against concurrent sessions), installs the renamed plugins
 and only then retires the legacy ones, so no agent is left without hooks; `~/.aiws` is left untouched.
 `verify` reports a `split-brain` component that fails while any configuration still points a legacy
-hook at `~/.aiws/memory`. Have the user trust the renamed Codex hooks with `/hooks` in each Codex home. The ChatGPT channel
+hook at `~/.aiws/memory`; a 0.9.203 Claude plugin the user disabled is noted separately (it runs nothing),
+and OpenCode project `.opencode/` folders and npm plugin caches are not scanned (no machine-wide location). Have the user trust the renamed Codex hooks with `/hooks` in each Codex home. The ChatGPT channel
 no longer exists; Codex has its own plugin.
 
 The Windows bootstrap and Python setup are distinct installation paths. For Worker comparison,
@@ -220,11 +226,15 @@ It also completes `project/context.md` or `project/plans/` in a repository that 
 - Codex: trust the hooks once with `/hooks` in every Codex home in use. Orca-launched Codex uses Orca's
   managed account home, so open a Codex terminal in Orca and run `/hooks` there too.
 - Upgrade from 0.9.203: the first run copies `~/.aiws/memory` to `~/.aiews/memory` once; the legacy store
-  is never modified. Sessions of 0.9.203 that were still open may save memories afterwards: after
-  restarting them, run `aiews_memory.py migrate --merge` to bring those in.
+  is never modified, and a store already published is never replaced. Sessions of 0.9.203 that were still open
+  may save memories afterwards: after restarting them, run `aiews_memory.py migrate --merge`. It adds the new memories. Changes that 0.9.203 made afterwards to memories already copied are never merged: they become conflicts (`status` shows `conflicts`; setup reports the `memory` component as `MANUAL`). Review each with `show`, then close it with `migrate --accept <id>... --reason <why>` (what the new store holds stands).
+  `AIEWS_HOME` or `AIEWS_MEMORY_DB` pointing inside `~/.aiws` (also through a junction or link) is refused: that
+  home is only read.
 - Repository rename: `aiews_memory.py rescope --from git:github.com/<owner>/<old> --to git:github.com/<owner>/<new> --reason <why> --origin <agent> [--dry-run]`
-  moves a scope; `rescope --undo <batch> --reason <why>` moves exactly that batch back.
-- Pause: `aiews_memory.py disable` (persistent; `enable` undoes it) or `AIEWS_MEMORY=off`. Memories are kept.
+  moves a scope; `--dry-run` is read-only and needs an existing store. `rescope --undo <batch> --reason <why>`
+  moves back only the memories whose batch is still the latest move: undo later batches first.
+- Pause: `aiews_memory.py disable` (persistent; `enable` undoes it) or `AIEWS_MEMORY=off`. A `DISABLED` marker
+  left by 0.9.203 keeps AIEWS paused too, until `enable`. Memories are kept.
 - Move to another computer: `export --out <file>` there, copy the file and its `.json` manifest, then
   `import <file>` (or `import <file> --merge`). Never sync the live `memory.db` through Git, OneDrive or a share.
 - Back to an earlier release: see `distribution/RELEASE-0.9.300.md` (0.9.203), `distribution/RELEASE-0.9.203.md` (0.9.202) and `distribution/RELEASE-0.9.202.md` (0.9.201).

@@ -141,7 +141,7 @@ python -B deployment/setup/aiews_setup.py verify
   自動スナップショットを `import`。
 - **別のコンピューターへ移行**：`aiews_memory.py export --out <ファイル>`、移行先で `import <ファイル>`。
 - **インストールを取り消す**：`python -B deployment/setup/aiews_setup.py rollback`（apply 1 回につき 1 回）。
-- **0.9.203 に戻す**：すべての apply について、逆順で `python -B deployment/setup/aiews_setup.py rollback --backup <id>` を実行し（Orca のホームの apply には同じ `CODEX_HOME` で）、その後 `verify` を実行します。v0.9.203 のチェックアウトから再インストールしても 0.9.300 は元に戻りません。そのインストーラーは `aiws-local` しか管理しないため、2 つのプラグインセットが両方有効なままになります。`~/.aiws` にある 0.9.203 のストアはそのままです。0.9.300 で書かれた記憶を持ち帰るには、`aiews_memory.py export --out <ファイル>` の後に `import --merge <ファイル>` を実行します（単純な `import` はストアを置き換えるので使わないでください）。`~/.aiws` を削除するかどうかはあなたが決めます。
+- **0.9.203 に戻す**：すべての apply について、逆順で `python -B deployment/setup/aiews_setup.py rollback --backup <id>` を実行し（Orca のホームの apply には同じ `CODEX_HOME` で）、その後 `verify` を実行します。順序を外れたロールバックはセットアップが拒否し、次のバックアップとその `CODEX_HOME` を `NEXT` として表示します。v0.9.203 のチェックアウトから再インストールしても 0.9.300 は元に戻りません。そのインストーラーは `aiws-local` しか管理しないため、2 つのプラグインセットが両方有効なままになります。`~/.aiws` にある 0.9.203 のストアはそのままです。0.9.300 で書かれた記憶を持ち帰るには、`aiews_memory.py export --out <ファイル>` の後に `import --merge <ファイル>` を実行します（単純な `import` はストアを置き換えるので使わないでください）。`~/.aiws` を削除するかどうかはあなたが決めます。
 
 詳しくは[リリースノート](distribution/RELEASE-0.9.300.md)と [deployment/continuity](deployment/continuity/README.md) を参照してください。
 
