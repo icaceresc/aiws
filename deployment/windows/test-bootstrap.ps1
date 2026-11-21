@@ -56,7 +56,7 @@ function Invoke-Tool([string]$Executable, [string[]]$Arguments) {
         $entries = @()
         if ($script:PluginInstalled) {
             $version = (Get-Content (Join-Path $script:RepoRoot 'distribution/plugin.json') -Raw | ConvertFrom-Json).version
-            $entries = @(@{ pluginId = 'ai-work-system@aiws-local'; installed = $true; enabled = $script:PluginEnabled; version = $version })
+            $entries = @(@{ pluginId = 'aiews@aiews-local'; installed = $true; enabled = $script:PluginEnabled; version = $version })
         }
         $text = @{ installed = $entries; available = @() } | ConvertTo-Json -Depth 5
     } else { throw "Unexpected simulated command: $Executable $Arguments" }
@@ -101,16 +101,16 @@ try {
     Assert ((Get-FileHash $personal).Hash -eq $settingsHash) 'Personal configuration is preserved'
 
     # Line-ending differences are equivalent, and never rewritten.
-    $canonical = Get-NormalizedText (Join-Path $script:RepoRoot 'worker/aiws-worker.md')
+    $canonical = Get-NormalizedText (Join-Path $script:RepoRoot 'worker/aiews-worker.md')
     [IO.File]::WriteAllText($corePath, $canonical + "`n", [Text.UTF8Encoding]::new($false))
     $lfHash = (Get-FileHash $corePath).Hash
     $rows = @(Invoke-Bootstrap -Mode Install -Agents Claude)
     Assert ((Row $rows 'Worker Core/Claude').Status -eq 'PASS') 'LF/CRLF equivalence is accepted'
     Assert ((Get-FileHash $corePath).Hash -eq $lfHash) 'Equivalent formatting is preserved'
     [IO.File]::WriteAllText($corePath, $canonical + "`n`n", [Text.UTF8Encoding]::new($false))
-    Assert ((Get-CoreState (Join-Path $script:RepoRoot 'worker/aiws-worker.md') $corePath) -eq 'PASS') 'Trailing newlines are normalized'
+    Assert ((Get-CoreState (Join-Path $script:RepoRoot 'worker/aiews-worker.md') $corePath) -eq 'PASS') 'Trailing newlines are normalized'
     [IO.File]::WriteAllText($corePath, ($canonical -replace "`n", "`r"), [Text.UTF8Encoding]::new($false))
-    Assert ((Get-CoreState (Join-Path $script:RepoRoot 'worker/aiws-worker.md') $corePath) -eq 'PASS') 'Lone CR is normalized'
+    Assert ((Get-CoreState (Join-Path $script:RepoRoot 'worker/aiews-worker.md') $corePath) -eq 'PASS') 'Lone CR is normalized'
 
     # Incompatible instructions: hashes identify the difference without exposing contents.
     [IO.File]::WriteAllText($corePath, 'personal private instruction fixture')
@@ -120,11 +120,12 @@ try {
     Assert ((Get-FileHash $corePath).Hash -eq $conflictHash) 'Conflict never overwrites instructions'
     Assert (($rows | ConvertTo-Json) -notmatch 'personal private instruction fixture') 'Instructions are never printed'
     $denied = $false
-    try { Install-Core (Join-Path $script:RepoRoot 'worker/aiws-worker.md') $corePath } catch { $denied = $true }
+    try { Install-Core (Join-Path $script:RepoRoot 'worker/aiews-worker.md') $corePath } catch { $denied = $true }
     Assert ($denied -and (Get-FileHash $corePath).Hash -eq $conflictHash) 'CreateNew also protects files created after diagnosis'
 
     # The 0.8.3 release is the only real prior version admitted here.
     Assert ('D449AE98AF145C42849ACAC9FDA4A1152E7BED27EA0959B180E4A32D5958F206' -in $script:PreviousCoreHashes) 'Verified 0.8.3 Core is trusted for update'
+    Assert ('7198202E4C2BB9DB02A462FB0EC67714E4B6039DA640D2719AFE74C3C746460B' -in $script:PreviousCoreHashes) 'Verified 0.9.203 Core is trusted for update'
     # A synthetic prior distribution exercises the failure paths independently.
     $previous = 'synthetic prior official core fixture'
     $script:PreviousCoreHashes = @(Get-CoreHash $previous)
@@ -135,7 +136,7 @@ try {
     Assert ((Row $rows 'Worker Core/Claude').Status -eq 'UPDATE_AVAILABLE') 'Known prior version is not updated without explicit opt-in'
     $rows = @(Invoke-Bootstrap -Mode Install -Agents Claude -UpdateCore)
     Assert ((Row $rows 'Worker Core/Claude').Status -eq 'PASS') 'Explicit update installs current Core'
-    Assert ([IO.File]::ReadAllText($corePath + '.aiws-backup') -eq $previous) 'Backup preserves exact previous bytes'
+    Assert ([IO.File]::ReadAllText($corePath + '.aiews-backup') -eq $previous) 'Backup preserves exact previous bytes'
     Assert ([IO.File]::ReadAllText($adapter) -eq 'personal adapter') 'Environment adapter is untouched'
     $updatedHash = (Get-FileHash $corePath).Hash
     $rows = @(Invoke-Bootstrap -Mode Install -Agents Claude -UpdateCore)
@@ -144,36 +145,36 @@ try {
     [IO.File]::WriteAllText($corePath, $previous)
     $rows = @(Invoke-Bootstrap -Mode Install -Agents Claude -UpdateCore)
     Assert ((Row $rows 'Worker Core/Claude').Status -eq 'UNKNOWN' -and [IO.File]::ReadAllText($corePath) -eq $previous) 'Existing backup blocks substitution and preserves target'
-    Remove-Item -LiteralPath ($corePath + '.aiws-backup')
+    Remove-Item -LiteralPath ($corePath + '.aiews-backup')
     $held = [IO.File]::Open($corePath, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
     try {
         $denied = $false
-        try { Update-Core (Join-Path $script:RepoRoot 'worker/aiws-worker.md') $corePath } catch { $denied = $true }
+        try { Update-Core (Join-Path $script:RepoRoot 'worker/aiews-worker.md') $corePath } catch { $denied = $true }
         Assert $denied 'Concurrent exclusive access blocks update'
     } finally { $held.Dispose() }
-    Assert ([IO.File]::ReadAllText($corePath) -eq $previous -and -not (Test-Path ($corePath + '.aiws-backup'))) 'Failed substitution leaves original intact'
+    Assert ([IO.File]::ReadAllText($corePath) -eq $previous -and -not (Test-Path ($corePath + '.aiews-backup'))) 'Failed substitution leaves original intact'
     function Replace-CoreFile([string]$Stage, [string]$Destination) { throw 'simulated replacement failure' }
     try {
         $rows = @(Invoke-Bootstrap -Mode Install -Agents Claude -UpdateCore)
         Assert ((Row $rows 'Worker Core/Claude').Status -eq 'UNKNOWN') 'Replacement failure is reported'
-        Assert ([IO.File]::ReadAllText($corePath) -eq $previous -and [IO.File]::ReadAllText($corePath + '.aiws-backup') -eq $previous) 'Replacement failure preserves original and backup for recovery'
+        Assert ([IO.File]::ReadAllText($corePath) -eq $previous -and [IO.File]::ReadAllText($corePath + '.aiews-backup') -eq $previous) 'Replacement failure preserves original and backup for recovery'
     } finally { ${function:Replace-CoreFile} = $productionCoreReplace }
-    Remove-Item -LiteralPath ($corePath + '.aiws-backup')
+    Remove-Item -LiteralPath ($corePath + '.aiews-backup')
     function Replace-CoreFile([string]$Stage, [string]$Destination) {
         & $productionCoreReplace $Stage $Destination
         throw 'simulated interruption after replacement'
     }
     try {
         $rows = @(Invoke-Bootstrap -Mode Install -Agents Claude -UpdateCore)
-        Assert ((Row $rows 'Worker Core/Claude').Status -eq 'UNKNOWN' -and [IO.File]::ReadAllText($corePath + '.aiws-backup') -eq $previous) 'Interrupted update reports uncertainty and retains backup'
-        [IO.File]::Copy($corePath + '.aiws-backup', $corePath, $true)
+        Assert ((Row $rows 'Worker Core/Claude').Status -eq 'UNKNOWN' -and [IO.File]::ReadAllText($corePath + '.aiews-backup') -eq $previous) 'Interrupted update reports uncertainty and retains backup'
+        [IO.File]::Copy($corePath + '.aiews-backup', $corePath, $true)
         Assert ([IO.File]::ReadAllText($corePath) -eq $previous) 'Backup supports manual recovery in the fixture'
     } finally { ${function:Replace-CoreFile} = $productionCoreReplace }
-    Remove-Item -LiteralPath ($corePath + '.aiws-backup')
+    Remove-Item -LiteralPath ($corePath + '.aiews-backup')
     [IO.File]::WriteAllText($corePath, 'personal modification')
     $denied = $false
-    try { Update-Core (Join-Path $script:RepoRoot 'worker/aiws-worker.md') $corePath } catch { $denied = $true }
-    Assert ($denied -and -not (Test-Path ($corePath + '.aiws-backup'))) 'Recheck rejects a target changed since diagnosis'
+    try { Update-Core (Join-Path $script:RepoRoot 'worker/aiews-worker.md') $corePath } catch { $denied = $true }
+    Assert ($denied -and -not (Test-Path ($corePath + '.aiews-backup'))) 'Recheck rejects a target changed since diagnosis'
     $rows = @(Invoke-Bootstrap -Mode Install -Agents Claude -UpdateCore)
     Assert ((Row $rows 'Worker Core/Claude').Status -eq 'CONFLICT' -and [IO.File]::ReadAllText($corePath) -eq 'personal modification') 'Unknown instructions remain untouched even with opt-in'
     $script:PreviousCoreHashes = @()
@@ -205,7 +206,7 @@ try {
     Reset-Scenario
     $Tools.Codex = 'fake-Codex'; $Tools.Orca = 'fake-Orca'; $Tools.Git = 'fake-Git'
     $version = (Get-Content (Join-Path $script:RepoRoot 'distribution/plugin.json') -Raw | ConvertFrom-Json).version
-    $cache = Join-Path $FixturePaths.Codex "plugins/cache/aiws-local/ai-work-system/$version"
+    $cache = Join-Path $FixturePaths.Codex "plugins/cache/aiews-local/aiews/$version"
     [IO.Directory]::CreateDirectory($cache) | Out-Null
     Copy-Item (Join-Path $script:RepoRoot 'skills') -Destination $cache -Recurse
     [IO.Directory]::CreateDirectory((Join-Path $cache 'assets')) | Out-Null
@@ -213,30 +214,30 @@ try {
     Copy-Item (Join-Path $script:RepoRoot 'distribution/plugin.json') -Destination (Join-Path $cache 'plugin.json')
     $PluginInstalled = $true
     $rows = @(Invoke-Bootstrap -Mode Install -Agents Codex -CodexPlugin)
-    Assert ((Row $rows 'AIWS Codex plugin').Status -eq 'PASS') 'Installed enabled canonical plugin is recognized'
+    Assert ((Row $rows 'AIEWS Codex plugin').Status -eq 'PASS') 'Installed enabled canonical plugin is recognized'
     Assert ($PluginInstalls -eq 0) 'Existing plugin is never reinstalled'
     $PluginEnabled = $false
     $rows = @(Invoke-Bootstrap -Mode Install -Agents Codex -CodexPlugin)
-    Assert ((Row $rows 'AIWS Codex plugin').Status -eq 'CONFLICT' -and $PluginInstalls -eq 0) 'Disabled plugin requires owner review'
+    Assert ((Row $rows 'AIEWS Codex plugin').Status -eq 'CONFLICT' -and $PluginInstalls -eq 0) 'Disabled plugin requires owner review'
     $PluginEnabled = $true
-    [IO.File]::AppendAllText((Join-Path $cache 'skills/aiws-orchestration/SKILL.md'), 'changed')
+    [IO.File]::AppendAllText((Join-Path $cache 'skills/aiews-orchestration/SKILL.md'), 'changed')
     $rows = @(Invoke-Bootstrap -Mode Install -Agents Codex -CodexPlugin)
-    Assert ((Row $rows 'AIWS Codex plugin').Status -eq 'CONFLICT' -and $PluginInstalls -eq 0) 'Cache drift requires owner review'
+    Assert ((Row $rows 'AIEWS Codex plugin').Status -eq 'CONFLICT' -and $PluginInstalls -eq 0) 'Cache drift requires owner review'
     $InventoryFails = $true
     $rows = @(Invoke-Bootstrap -Mode Install -Agents Codex -CodexPlugin)
-    Assert ((Row $rows 'AIWS Codex plugin').Status -eq 'UNKNOWN' -and $PluginInstalls -eq 0) 'Unsupported CLI never triggers blind plugin installation'
+    Assert ((Row $rows 'AIEWS Codex plugin').Status -eq 'UNKNOWN' -and $PluginInstalls -eq 0) 'Unsupported CLI never triggers blind plugin installation'
     $InventoryFails = $false; $InventoryMalformed = $true
     $rows = @(Invoke-Bootstrap -Mode Install -Agents Codex -CodexPlugin)
-    Assert ((Row $rows 'AIWS Codex plugin').Status -eq 'UNKNOWN' -and $PluginInstalls -eq 0) 'Unknown CLI JSON schema is rejected'
+    Assert ((Row $rows 'AIEWS Codex plugin').Status -eq 'UNKNOWN' -and $PluginInstalls -eq 0) 'Unknown CLI JSON schema is rejected'
 
     # Run the real plugin installation function with simulated native commands, in a fake repo.
     $originalRepo = $script:RepoRoot
     $script:RepoRoot = Join-Path $testRoot 'plugin repo'
-    [IO.Directory]::CreateDirectory((Join-Path $script:RepoRoot 'dist/openai')) | Out-Null
+    [IO.Directory]::CreateDirectory((Join-Path $script:RepoRoot 'dist/codex')) | Out-Null
     Copy-Item (Join-Path $originalRepo 'skills') -Destination $script:RepoRoot -Recurse
     Copy-Item (Join-Path $originalRepo 'distribution') -Destination $script:RepoRoot -Recurse
     Copy-Item (Join-Path $originalRepo 'assets') -Destination $script:RepoRoot -Recurse
-    $package = Join-Path $script:RepoRoot 'dist/openai/ai-work-system'
+    $package = Join-Path $script:RepoRoot 'dist/codex/aiews'
     [IO.Directory]::CreateDirectory($package) | Out-Null
     Copy-Item (Join-Path $script:RepoRoot 'skills') -Destination $package -Recurse
     [IO.Directory]::CreateDirectory((Join-Path $package 'assets')) | Out-Null
@@ -260,18 +261,18 @@ try {
         $text = '{}'
         if ($Arguments[1] -eq 'marketplace' -and $Arguments[2] -eq 'list') {
             $items = @()
-            if ($script:MarketplaceRoot) { $items = @(@{ name = 'aiws-local'; root = $script:MarketplaceRoot }) }
+            if ($script:MarketplaceRoot) { $items = @(@{ name = 'aiews-local'; root = $script:MarketplaceRoot }) }
             $text = @{ marketplaces = $items } | ConvertTo-Json -Depth 4
         }
         [pscustomobject]@{ Code = 0; Text = $text }
     }
     & $productionPluginInstall 'fake-Codex'
     Assert (@($NativeCalls | Where-Object { $_[1] -eq 'marketplace' -and $_[2] -eq 'add' }).Count -eq 1) 'New marketplace uses the supported Codex command'
-    Assert (@($NativeCalls | Where-Object { $_[1] -eq 'add' -and $_[2] -eq 'ai-work-system@aiws-local' }).Count -eq 1) 'Plugin uses the supported install command'
-    $catalogPath = Join-Path $script:RepoRoot 'dist/openai/.agents/plugins/marketplace.json'
+    Assert (@($NativeCalls | Where-Object { $_[1] -eq 'add' -and $_[2] -eq 'aiews@aiews-local' }).Count -eq 1) 'Plugin uses the supported install command'
+    $catalogPath = Join-Path $script:RepoRoot 'dist/codex/.agents/plugins/marketplace.json'
     $catalogHash = (Get-FileHash $catalogPath).Hash
     $catalogTime = (Get-Item $catalogPath).LastWriteTimeUtc
-    $MarketplaceRoot = Join-Path $script:RepoRoot 'dist/openai'
+    $MarketplaceRoot = Join-Path $script:RepoRoot 'dist/codex'
     $NativeCalls = @()
     & $productionPluginInstall 'fake-Codex'
     Assert (@($NativeCalls | Where-Object { $_[1] -eq 'marketplace' -and $_[2] -eq 'add' }).Count -eq 0) 'Existing matching marketplace is not registered again'

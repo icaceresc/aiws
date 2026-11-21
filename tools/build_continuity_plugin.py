@@ -1,8 +1,8 @@
-"""Build the A.I.W.S. Project Persistence plugin (`aiws-continuity`) from its single source folder.
+"""Build the AIEWS Project Persistence plugin (`aiews-continuity`) from its single source folder.
 
 The same folder serves Claude Code, Codex, Antigravity and OpenCode through thin native adapters around one
-read-only core. The Claude and OpenAI builders place it beside `ai-work-system` in their local marketplaces;
-this script also writes the standalone release archive `dist/continuity/aiws-continuity.zip`.
+read-only core. The Claude and Codex builders place it beside `aiews` in their local marketplaces;
+this script also writes the standalone release archive `dist/continuity/aiews-continuity.zip`.
 """
 
 from __future__ import annotations
@@ -13,8 +13,8 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "deployment" / "continuity" / "aiws-continuity"
-NAME = "aiws-continuity"
+SOURCE = ROOT / "deployment" / "continuity" / "aiews-continuity"
+NAME = "aiews-continuity"
 FILES = (
     ".claude-plugin/plugin.json",
     ".codex-plugin/plugin.json",
@@ -22,10 +22,10 @@ FILES = (
     "hooks.json",
     "hooks/hooks.json",
     "hooks/codex-hooks.json",
-    "hooks/aiws_continuity.py",
-    "hooks/aiws_project.py",
+    "hooks/aiews_continuity.py",
+    "hooks/aiews_project.py",
     "hooks/aiews_memory.py",
-    "opencode/aiws-continuity.js",
+    "opencode/aiews-continuity.js",
 )
 MANIFESTS = (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".antigravity-plugin/plugin.json")
 DIST = ROOT / "dist" / "continuity"

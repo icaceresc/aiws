@@ -1,8 +1,8 @@
-"""Compare a local Planning with Files checkout with the version AIWS continuity was reviewed against.
+"""Compare a local Planning with Files checkout with the version AIEWS continuity was reviewed against.
 
 Usage: python -B deployment/continuity/compare_upstream.py PATH_TO_PWF_CHECKOUT
 Read-only. Lists watched upstream files that changed or disappeared since the pinned commit, so a human
-can decide whether any new idea is worth reviewing. It never updates AIWS and creates no compatibility duty.
+can decide whether any new idea is worth reviewing. It never updates AIEWS and creates no compatibility duty.
 """
 from __future__ import annotations
 

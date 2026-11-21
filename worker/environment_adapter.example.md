@@ -3,7 +3,7 @@
 > **Scope:** environment-specific routing and restrictions for one working environment.
 > **Principle:** keep this file small. It points to approved environment owners instead of duplicating their contents.
 
-This file is a template. Copy it outside this repository, into your own environment, and adapt it. The Worker Core (`worker/aiws-worker.md`) treats it as the entry point for environment-specific configuration.
+This file is a template. Copy it outside this repository, into your own environment, and adapt it. The Worker Core (`worker/aiews-worker.md`) treats it as the entry point for environment-specific configuration.
 
 An Environment Adapter is **optional**. A simple environment may not need one.
 

@@ -67,7 +67,7 @@ Keep the final test for estimating performance, not selecting features, threshol
 
 ## 6. Deployment
 
-CRISP-DM Deployment places the result into useful, reproducible operational or decision use. It is not AIWS packaging or environment deployment.
+CRISP-DM Deployment places the result into useful, reproducible operational or decision use. It is not AIEWS packaging or environment deployment.
 
 Stabilize repeated experimental steps into a controlled pipeline only after the process is understood; premature abstraction hides what still needs inspection. A stable pipeline should make reruns and component comparisons controlled rather than manual.
 

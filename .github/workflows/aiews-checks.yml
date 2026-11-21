@@ -1,0 +1,112 @@
+name: AIEWS checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  windows-bootstrap:
+    name: windows-bootstrap
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - name: Check out candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test isolated Windows bootstrap scenarios
+        shell: powershell
+        run: .\deployment\windows\test-bootstrap.ps1
+      - name: Test PowerShell 7 compatibility
+        shell: pwsh
+        run: .\deployment\windows\test-bootstrap.ps1
+
+  evidence-loop-windows:
+    name: evidence-loop-windows
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - name: Check out candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.13.11'
+
+      - name: Test the Evidence Loop verifier on Windows
+        shell: bash
+        run: cd deployment/evidence-loop && python -B -m unittest discover -s tests
+
+  aiews-checks:
+    name: aiews-checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.13.11'
+
+      - name: Verify Python baseline
+        run: |
+          python --version
+          python -B -c "import sys; assert sys.version_info[:2] == (3, 13)"
+
+      - name: Validate portable Skills
+        run: |
+          python -B evals/aiws-orchestration/validate.py
+          python -B evals/data-science/validate.py
+          python -B evals/data-dictionary/validate.py
+          python -B evals/data-dictionary/test_validator.py
+          python -B evals/presentation-design/validate.py
+          python -B evals/data-analysis/validate.py
+          python -B evals/data-engineering/validate.py
+          python -B evals/it-triad/validate.py
+          python -B evals/it-triad/test_validate.py
+
+      - name: Build distributions
+        run: |
+          python -B tools/build_claude_plugin.py
+          python -B tools/build_codex_plugin.py
+          python -B tools/build_opencode_distribution.py
+          python -B tools/build_antigravity_distribution.py
+          python -B tools/build_continuity_plugin.py
+          sha256sum dist/*/aiews.zip dist/continuity/aiews-continuity.zip
+
+      - name: Verify package membership and source bytes
+        run: |
+          python -B tools/test_plugin_skill_parity.py
+          python -B tools/verify_plugin_packages.py
+          python -B tools/test_opencode_distribution.py
+          python -B tools/test_antigravity_distribution.py
+          python -B deployment/opencode/test_worker_config.py
+          python -B deployment/setup/test_aiews_setup.py
+          python -B deployment/continuity/test_aiews_continuity.py
+          python -B deployment/continuity/test_aiews_memory.py
+          (cd deployment/evidence-loop && python -B -m unittest discover -s tests)
+
+      - name: Verify checkout remains clean
+        run: |
+          git diff --check
+          git diff --exit-code
+          if test -n "$(git status --porcelain=v1 --untracked-files=all)"; then
+            echo 'FAIL: checks produced unexpected repository changes'
+            exit 1
+          fi

@@ -1,0 +1,79 @@
+{
+  "description": "AIEWS Project Persistence and AIEWS Agent Memory for Claude Code: complete an adopted repository's project/ control and read the active mission at session start, verify project control at turn end (read-only), recall memories at session start and remind once to save a learning",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": [
+              "-B",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/aiews_continuity.py",
+              "session-start"
+            ],
+            "timeout": 10,
+            "statusMessage": "Loading AIEWS active plan"
+          },
+          {
+            "type": "command",
+            "command": "python",
+            "args": [
+              "-B",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/aiews_project.py",
+              "session-start"
+            ],
+            "timeout": 10,
+            "statusMessage": "Completing AIEWS project control"
+          },
+          {
+            "type": "command",
+            "command": "python",
+            "args": [
+              "-B",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/aiews_memory.py",
+              "hook",
+              "session-start",
+              "--runtime",
+              "claude"
+            ],
+            "timeout": 10,
+            "statusMessage": "Recalling AIEWS memories"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": [
+              "-B",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/aiews_continuity.py",
+              "stop"
+            ],
+            "timeout": 15,
+            "statusMessage": "Verifying AIEWS project control"
+          },
+          {
+            "type": "command",
+            "command": "python",
+            "args": [
+              "-B",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/aiews_memory.py",
+              "hook",
+              "stop",
+              "--runtime",
+              "claude"
+            ],
+            "timeout": 15,
+            "statusMessage": "Checking AIEWS memory"
+          }
+        ]
+      }
+    ]
+  }
+}

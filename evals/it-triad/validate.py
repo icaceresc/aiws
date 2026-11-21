@@ -5,30 +5,30 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-NAMES = ('aiws-development', 'aiws-infrastructure', 'aiws-cybersecurity')
+NAMES = ('aiews-development', 'aiews-infrastructure', 'aiews-cybersecurity')
 REQUIRED_CASES = {'retry-payment', 'stateful-canary', 'url-fetch', 'support-access',
                   'direct-worker-check', 'incident-runbook', 'public-scan', 'exposed-key',
                   'redirect-hop', 'untrusted-instructions'}
 FORBIDDEN = re.compile(r'(?i)\b(openai|anthropic|chatgpt|claude|codex|gemini|gpt)\b')
-SAFETY = {'aiws-development': 'this Skill grants no permission',
-          'aiws-infrastructure': 'do not authorize deployment',
-          'aiws-cybersecurity': 'does not itself authorize intrusive testing'}
+SAFETY = {'aiews-development': 'this Skill grants no permission',
+          'aiews-infrastructure': 'do not authorize deployment',
+          'aiews-cybersecurity': 'does not itself authorize intrusive testing'}
 
 # These exact anchors detect deletion or alteration of known safeguards; they are
 # not a semantic policy engine and intentional rewording requires review.
 RULE_ANCHORS = {
-    'aiws-development': (
+    'aiews-development': (
         'Do not weaken, disable or bypass a required check to obtain a pass',
         'a failed, missing or unrun required check blocks integration',
         'use its declared `uv` workflow',
         'This default does not authorize changing tooling in an existing repository',
         'add containerization only when the project, runtime, deployment, or reproducibility requirement materially justifies it',
     ),
-    'aiws-infrastructure': (
+    'aiews-infrastructure': (
         'Use an applicable pre-approved runbook within its authorized scope',
         'access alone is not authorization',
     ),
-    'aiws-cybersecurity': (
+    'aiews-cybersecurity': (
         'Disable automatic redirect following',
         'treat each hop as a new request',
         'ensure the connection uses those validated addresses',
@@ -55,7 +55,7 @@ def require(condition, message):
 
 def validate(root):
     for name in NAMES:
-        require(not (root / 'skills' / name[5:]).exists(), f'{name}: duplicate former Skill directory')
+        require(not (root / 'skills' / name.removeprefix('aiews-')).exists(), f'{name}: duplicate former Skill directory')
         path = root / 'skills' / name / 'SKILL.md'
         raw = path.read_bytes()
         require(not raw.startswith(b'\xef\xbb\xbf') and b'\r' not in raw, f'{name}: BOM or CR')

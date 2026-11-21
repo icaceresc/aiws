@@ -18,8 +18,11 @@ param(
 
 $script:RepoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 # Normalized SHA-256 fingerprints of independently verified previous distributions.
-# Verified 0.8.3 Worker Core; unknown installations remain untouched.
-$script:PreviousCoreHashes = @('D449AE98AF145C42849ACAC9FDA4A1152E7BED27EA0959B180E4A32D5958F206')
+# Verified 0.8.3 and 0.9.203 Worker Cores.
+$script:PreviousCoreHashes = @(
+    'D449AE98AF145C42849ACAC9FDA4A1152E7BED27EA0959B180E4A32D5958F206'
+    '7198202E4C2BB9DB02A462FB0EC67714E4B6039DA640D2719AFE74C3C746460B'
+)
 
 function Get-UserPaths {
     if (-not $env:USERPROFILE -or -not $env:LOCALAPPDATA) { throw 'Windows user profile is unavailable.' }
@@ -96,9 +99,9 @@ function Replace-CoreFile([string]$Stage, [string]$Destination) {
 
 function Update-Core([string]$Source, [string]$Destination) {
     Assert-PlainPath $Destination
-    $backup = $Destination + '.aiws-backup'
+    $backup = $Destination + '.aiews-backup'
     if (Test-Path -LiteralPath $backup) { throw 'Backup already exists; inspect it before updating.' }
-    $stage = $Destination + '.aiws-' + [guid]::NewGuid().ToString('N') + '.tmp'
+    $stage = $Destination + '.aiews-' + [guid]::NewGuid().ToString('N') + '.tmp'
     $lock = $null
     try {
         $bytes = [IO.File]::ReadAllBytes($Source)
@@ -151,11 +154,11 @@ function Install-Core([string]$Source, [string]$Destination) {
 
 function Install-Agent([string]$Name) {
     $urls = @{
-        Codex = 'https://chatgpt.com/codex/install.ps1'
+        Codex = 'https://releases.openai.com/codex/install.ps1'
         Claude = 'https://claude.ai/install.ps1'
         Antigravity = 'https://antigravity.google/cli/install.ps1'
     }
-    $temporary = Join-Path ([IO.Path]::GetTempPath()) ('aiws-install-' + [guid]::NewGuid().ToString('N') + '.ps1')
+    $temporary = Join-Path ([IO.Path]::GetTempPath()) ('aiews-install-' + [guid]::NewGuid().ToString('N') + '.ps1')
     try {
         Invoke-WebRequest -UseBasicParsing -Uri $urls[$Name] -OutFile $temporary -TimeoutSec 60 -ErrorAction Stop
         $arguments = @('-NoProfile', '-File', $temporary)
@@ -175,7 +178,7 @@ function Test-PluginFiles([string]$Directory) {
     $canonical = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'distribution/plugin.json') -Raw | ConvertFrom-Json
     $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
     if ($manifest.name -ne $canonical.name -or $manifest.version -ne $canonical.version) { return $false }
-    # Only the portable manifest and the builder's presentation-only OpenAI extension are allowed.
+    # Only the portable manifest and the builder's presentation-only Codex extension are allowed.
     foreach ($property in $canonical.PSObject.Properties) {
         if (($manifest.($property.Name) | ConvertTo-Json -Depth 5 -Compress) -cne ($property.Value | ConvertTo-Json -Depth 5 -Compress)) { return $false }
     }
@@ -183,10 +186,10 @@ function Test-PluginFiles([string]$Directory) {
     if (@($manifest.PSObject.Properties.Name | Where-Object { $_ -notin $allowedKeys }).Count) { return $false }
     if ($manifest.PSObject.Properties['extensions']) {
         if (@($manifest.extensions.PSObject.Properties.Name | Where-Object { $_ -ne 'com.openai' }).Count) { return $false }
-        $openai = $manifest.extensions.'com.openai'
-        if (@($openai.PSObject.Properties.Name | Where-Object { $_ -ne 'interface' }).Count) { return $false }
+        $extension = $manifest.extensions.'com.openai'
+        if (@($extension.PSObject.Properties.Name | Where-Object { $_ -ne 'interface' }).Count) { return $false }
         $uiFields = @('displayName', 'shortDescription', 'developerName', 'composerIcon', 'logo', 'brandColor', 'brandColorDark')
-        if (@($openai.interface.PSObject.Properties.Name | Where-Object { $_ -notin $uiFields }).Count) { return $false }
+        if (@($extension.interface.PSObject.Properties.Name | Where-Object { $_ -notin $uiFields }).Count) { return $false }
     }
     $sources = @(Get-ChildItem -LiteralPath (Join-Path $script:RepoRoot 'skills') -File -Recurse)
     $sources += Get-Item -LiteralPath (Join-Path $script:RepoRoot 'assets/logo.png')
@@ -208,16 +211,16 @@ function Get-PluginState([string]$Codex) {
     if ($reply.Code -ne 0) { throw [InvalidOperationException]::new('Codex plugin inventory failed or is unsupported.') }
     $inventory = $reply.Text | ConvertFrom-Json
     if ($null -eq $inventory.PSObject.Properties['installed']) { throw [InvalidOperationException]::new('Unrecognized Codex plugin inventory.') }
-    $entries = @($inventory.installed | Where-Object { $_.pluginId -eq 'ai-work-system@aiws-local' -and $_.installed })
+    $entries = @($inventory.installed | Where-Object { $_.pluginId -eq 'aiews@aiews-local' -and $_.installed })
     if ($entries.Count -eq 0) {
-        if (@($inventory.installed | Where-Object { $_.name -eq 'ai-work-system' -and $_.installed }).Count) { return 'CONFLICT' }
+        if (@($inventory.installed | Where-Object { $_.name -eq 'aiews' -and $_.installed }).Count) { return 'CONFLICT' }
         return 'MISSING'
     }
     if ($entries.Count -ne 1 -or -not $entries[0].enabled) { return 'CONFLICT' }
     $canonical = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'distribution/plugin.json') -Raw | ConvertFrom-Json
     if ($entries[0].version -ne $canonical.version) { return 'CONFLICT' }
     $paths = Get-UserPaths
-    $cache = Join-Path $paths.Codex 'plugins/cache/aiws-local/ai-work-system'
+    $cache = Join-Path $paths.Codex 'plugins/cache/aiews-local/aiews'
     foreach ($version in @($entries[0].version, 'local') | Select-Object -Unique) {
         if ($version -and (Test-PluginFiles (Join-Path $cache $version))) { return 'PASS' }
     }
@@ -225,44 +228,44 @@ function Get-PluginState([string]$Codex) {
 }
 
 function Install-Plugin([string]$Codex) {
-    $root = Join-Path $script:RepoRoot 'dist/openai'
+    $root = Join-Path $script:RepoRoot 'dist/codex'
     Assert-PlainPath $root
     $reply = Invoke-Tool $Codex @('plugin', 'marketplace', 'list', '--json')
     if ($reply.Code -ne 0) { throw [InvalidOperationException]::new('Codex marketplace inventory failed or is unsupported.') }
     $inventory = $reply.Text | ConvertFrom-Json
     if ($null -eq $inventory.PSObject.Properties['marketplaces']) { throw [InvalidOperationException]::new('Unrecognized Codex marketplace inventory.') }
-    $existing = @($inventory.marketplaces | Where-Object { $_.name -eq 'aiws-local' })
+    $existing = @($inventory.marketplaces | Where-Object { $_.name -eq 'aiews-local' })
     if ($existing.Count -gt 0) {
         if ($existing.Count -ne 1 -or [IO.Path]::GetFullPath($existing[0].root).TrimEnd('\') -ine [IO.Path]::GetFullPath($root).TrimEnd('\')) {
-            throw [InvalidOperationException]::new('aiws-local already points elsewhere; preserve it and reconcile manually.')
+            throw [InvalidOperationException]::new('aiews-local already points elsewhere; preserve it and reconcile manually.')
         }
     }
-    $package = Join-Path $root 'ai-work-system'
+    $package = Join-Path $root 'aiews'
     if (Test-Path -LiteralPath $package) {
         if (-not (Test-PluginFiles $package)) { throw [InvalidOperationException]::new('Existing generated package differs; review before rebuilding.') }
     } else {
-        if (Test-Path -LiteralPath (Join-Path $root 'ai-work-system.zip')) { throw [InvalidOperationException]::new('Existing generated archive requires owner review before rebuilding.') }
-        if (Test-Path -LiteralPath (Join-Path $root '.ai-work-system.tmp')) { throw [InvalidOperationException]::new('Existing build staging directory requires owner review.') }
+        if (Test-Path -LiteralPath (Join-Path $root 'aiews.zip')) { throw [InvalidOperationException]::new('Existing generated archive requires owner review before rebuilding.') }
+        if (Test-Path -LiteralPath (Join-Path $root '.aiews.tmp')) { throw [InvalidOperationException]::new('Existing build staging directory requires owner review.') }
         # The existing builder owns package content; do not reimplement it here.
         $python = Find-Tool 'Python'
         if (-not $python) { throw [InvalidOperationException]::new('Python 3.13 is needed only to build the optional Codex plugin. Install it manually.') }
         $check = Invoke-Tool $python @('-B', '-c', 'import sys; assert sys.version_info[:2] == (3, 13)')
         if ($check.Code -ne 0) { throw [InvalidOperationException]::new('Python 3.13 is required by the repository toolchain.') }
-        $build = Invoke-Tool $python @('-B', (Join-Path $script:RepoRoot 'tools/build_openai_plugin.py'))
+        $build = Invoke-Tool $python @('-B', (Join-Path $script:RepoRoot 'tools/build_codex_plugin.py'))
         if ($build.Code -ne 0 -or -not (Test-PluginFiles $package)) { throw [InvalidOperationException]::new('Canonical plugin build failed verification.') }
     }
     $catalogPath = Join-Path $root '.agents/plugins/marketplace.json'
     if (Test-Path -LiteralPath $catalogPath) {
         $catalog = Get-Content -LiteralPath $catalogPath -Raw | ConvertFrom-Json
         $plugins = @($catalog.plugins)
-        if ($catalog.name -ne 'aiws-local' -or $plugins.Count -ne 1 -or $plugins[0].name -ne 'ai-work-system' -or
-            $plugins[0].source.source -ne 'local' -or $plugins[0].source.path -ne './ai-work-system') {
+        if ($catalog.name -ne 'aiews-local' -or $plugins.Count -ne 1 -or $plugins[0].name -ne 'aiews' -or
+            $plugins[0].source.source -ne 'local' -or $plugins[0].source.path -ne './aiews') {
             throw [InvalidOperationException]::new('Existing marketplace catalog differs; preserve it and reconcile manually.')
         }
     } else {
         $catalog = @{
-            name = 'aiws-local'; interface = @{ displayName = 'AIWS local' }
-            plugins = @(@{ name = 'ai-work-system'; source = @{ source = 'local'; path = './ai-work-system' }
+            name = 'aiews-local'; interface = @{ displayName = 'AIEWS local' }
+            plugins = @(@{ name = 'aiews'; source = @{ source = 'local'; path = './aiews' }
                 policy = @{ installation = 'AVAILABLE'; authentication = 'ON_INSTALL' }; category = 'Productivity' })
         }
         [IO.Directory]::CreateDirectory((Split-Path -Parent $catalogPath)) | Out-Null
@@ -276,7 +279,7 @@ function Install-Plugin([string]$Codex) {
         $added = Invoke-Tool $Codex @('plugin', 'marketplace', 'add', $root, '--json')
         if ($added.Code -ne 0) { throw [InvalidOperationException]::new('Supported marketplace registration failed.') }
     }
-    $installed = Invoke-Tool $Codex @('plugin', 'add', 'ai-work-system@aiws-local', '--json')
+    $installed = Invoke-Tool $Codex @('plugin', 'add', 'aiews@aiews-local', '--json')
     if ($installed.Code -ne 0) { throw [InvalidOperationException]::new('Supported plugin installation failed; complete any account step manually.') }
 }
 
@@ -288,8 +291,8 @@ function Invoke-Bootstrap {
     if ($UpdateCore -and $Mode -ne 'Install') { throw '-UpdateCore requires -Mode Install.' }
     if ($Mode -eq 'Install' -and $Agents.Count -eq 0) { throw 'Select at least one agent explicitly with -Agents.' }
     $paths = Get-UserPaths
-    $source = Join-Path $script:RepoRoot 'worker/aiws-worker.md'
-    if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw 'Run from a complete, reviewed AIWS checkout.' }
+    $source = Join-Path $script:RepoRoot 'worker/aiews-worker.md'
+    if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw 'Run from a complete, reviewed AIEWS checkout.' }
     $rows = [Collections.Generic.List[object]]::new()
     if ($Agents.Count -eq 0) {
         $rows.Add([pscustomobject]@{ Component = 'Agent selection'; Status = 'MANUAL'; Evidence = 'No provider selected'; Action = 'Rerun with -Agents Codex, Claude and/or Antigravity.' })
@@ -337,12 +340,12 @@ function Invoke-Bootstrap {
             if ($state -eq 'CONFLICT') {
                 $evidence += ' | canonical SHA256=' + (Get-FileHash -LiteralPath $source).Hash
                 if (Test-Path -LiteralPath $target -PathType Leaf) { $evidence += ' | existing SHA256=' + (Get-FileHash -LiteralPath $target).Hash }
-                $action = 'Compare locally with worker/aiws-worker.md; obtain owner consent for a manual merge. No content printed or overwritten.'
+                $action = 'Compare locally with worker/aiews-worker.md; obtain owner consent for a manual merge. No content printed or overwritten.'
             } elseif ($state -eq 'MISSING') { $action = 'Use -Mode Install to create the missing instruction file.' }
             elseif ($state -eq 'UPDATE_AVAILABLE') { $action = 'Use -Mode Install -UpdateCore to update with a retained backup.' }
             $rows.Add([pscustomobject]@{ Component = "Worker Core/$agent"; Status = $state; Evidence = $evidence; Action = $action })
         } catch {
-            $rows.Add([pscustomobject]@{ Component = "Worker Core/$agent"; Status = 'UNKNOWN'; Evidence = $target; Action = 'Update or access failed; inspect the target and any .aiws-backup before retrying.' })
+            $rows.Add([pscustomobject]@{ Component = "Worker Core/$agent"; Status = 'UNKNOWN'; Evidence = $target; Action = 'Update or access failed; inspect the target and any .aiews-backup before retrying.' })
         }
     }
     $orca = Find-Tool 'Orca'
@@ -367,14 +370,14 @@ function Invoke-Bootstrap {
             $codex = Find-Tool 'Codex'
             if (-not $codex) { throw 'Codex is unavailable.' }
             $state = Get-PluginState $codex
-            if ($state -eq 'MISSING' -and $Mode -eq 'Install' -and $PSCmdlet.ShouldProcess('ai-work-system@aiws-local', 'Build locally if absent, register marketplace and install with Codex CLI')) {
+            if ($state -eq 'MISSING' -and $Mode -eq 'Install' -and $PSCmdlet.ShouldProcess('aiews@aiews-local', 'Build locally if absent, register marketplace and install with Codex CLI')) {
                 Install-Plugin $codex
                 $state = Get-PluginState $codex
             }
-            $rows.Add([pscustomobject]@{ Component = 'AIWS Codex plugin'; Status = $state; Evidence = 'CLI enabled state and canonical Skill/logo bytes in installed cache'; Action = $(if ($state -eq 'PASS') { '' } else { 'Review disabled/stale plugin or marketplace; use supported Codex UI/CLI with owner consent.' }) })
+            $rows.Add([pscustomobject]@{ Component = 'AIEWS Codex plugin'; Status = $state; Evidence = 'CLI enabled state and canonical Skill/logo bytes in installed cache'; Action = $(if ($state -eq 'PASS') { '' } else { 'Review disabled/stale plugin or marketplace; use supported Codex UI/CLI with owner consent.' }) })
         } catch {
             $detail = if ($_.Exception -is [InvalidOperationException]) { $_.Exception.Message } else { 'Plugin check/install could not complete' }
-            $rows.Add([pscustomobject]@{ Component = 'AIWS Codex plugin'; Status = 'UNKNOWN'; Evidence = $detail; Action = 'Check CLI compatibility, Python 3.13 and marketplace ownership using README.md. No automatic retry.' })
+            $rows.Add([pscustomobject]@{ Component = 'AIEWS Codex plugin'; Status = 'UNKNOWN'; Evidence = $detail; Action = 'Check CLI compatibility, Python 3.13 and marketplace ownership using README.md. No automatic retry.' })
         }
     }
     return $rows.ToArray()

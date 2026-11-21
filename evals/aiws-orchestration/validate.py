@@ -1,4 +1,4 @@
-"""Deterministic structural checks for the aiws-orchestration Skill.
+"""Deterministic structural checks for the aiews-orchestration Skill.
 
 These checks verify policy concepts, fixture shape and coverage, and traceability.
 They do not run an agent and do not prove live agent behavior.
@@ -13,7 +13,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SKILL = ROOT / "skills" / "aiws-orchestration"
+SKILL = ROOT / "skills" / "aiews-orchestration"
 SKILL_FILE = SKILL / "SKILL.md"
 CASES_FILE = Path(__file__).with_name("cases.json")
 
@@ -99,7 +99,7 @@ REQUIRED_REFERENCE_CONCEPTS = {
         "Repository-owned executable tooling",
         "uv sync",
         "uv run",
-        "canonical AIWS Development (`aiws-development`) Skill",
+        "canonical AIEWS Development (`aiews-development`) Skill",
         "conditional Docker use",
         "repository's real commands",
         "Repository governance and integration",
@@ -124,7 +124,7 @@ REQUIRED_TRACEABILITY_TERMS = (
     "gpt_design_protocol.md",
     "model_development_protocol.md",
     "semantic_data_dictionary_protocol.md",
-    "worker/aiws-worker.md",
+    "worker/aiews-worker.md",
     "Repository-owned executable tooling",
     "canonical portable owner",
     "legacy/orchestrator-prime",
@@ -160,8 +160,8 @@ def check_skill() -> None:
     if not frontmatter:
         fail("SKILL.md must start with YAML frontmatter")
     fields = dict(re.findall(r"^(name|description):\s*(.+)$", frontmatter.group(1), re.MULTILINE))
-    if fields.get("name") != "aiws-orchestration":
-        fail("frontmatter name must be aiws-orchestration")
+    if fields.get("name") != "aiews-orchestration":
+        fail("frontmatter name must be aiews-orchestration")
     if not fields.get("description"):
         fail("frontmatter description is required")
     for heading in REQUIRED_HEADINGS:
@@ -193,7 +193,7 @@ def check_skill() -> None:
 
 def check_cases() -> None:
     data = json.loads(CASES_FILE.read_text(encoding="utf-8"))
-    if data.get("schema_version") != 1 or data.get("skill") != "aiws-orchestration":
+    if data.get("schema_version") != 1 or data.get("skill") != "aiews-orchestration":
         fail("cases.json has an invalid fixture header")
     cases = data.get("cases")
     if not isinstance(cases, list) or not cases:
@@ -259,7 +259,7 @@ def main() -> None:
     check_skill()
     check_cases()
     check_traceability()
-    print("PASS: aiws-orchestration structural checks")
+    print("PASS: aiews-orchestration structural checks")
 
 
 if __name__ == "__main__":

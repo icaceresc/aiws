@@ -1,4 +1,4 @@
-"""Focused tests for AIEWS Agent Memory (hooks/aiews_memory.py) and Project Persistence ensure (hooks/aiws_project.py).
+"""Focused tests for AIEWS Agent Memory (hooks/aiews_memory.py) and Project Persistence ensure (hooks/aiews_project.py).
 
 One functional check per operation plus the regressions that matter: scope isolation, Human-gated forgetting with
 recovery, portable backup integrity, disable switch, hook formats and the once-per-session save reminder.
@@ -17,8 +17,8 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-HOOKS = REPO / "deployment" / "continuity" / "aiws-continuity" / "hooks"
-MEMORY, PROJECT = HOOKS / "aiews_memory.py", HOOKS / "aiws_project.py"
+HOOKS = REPO / "deployment" / "continuity" / "aiews-continuity" / "hooks"
+MEMORY, PROJECT = HOOKS / "aiews_memory.py", HOOKS / "aiews_project.py"
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -271,10 +271,10 @@ class ProjectEnsure(Base):
     def test_repository_without_adoption_is_untouched(self):
         self.ensure(self.alpha)
         self.assertFalse((self.alpha / "project").exists())
-        (self.beta / "project").mkdir()  # e.g. an sbt `project/` folder: not an AIWS signal
+        (self.beta / "project").mkdir()  # e.g. an sbt `project/` folder: not an AIEWS signal
         self.ensure(self.beta)
         self.assertEqual(list((self.beta / "project").iterdir()), [])
-        self.env["AIWS_CONTINUITY"] = "off"
+        self.env["AIEWS_CONTINUITY"] = "off"
         (self.alpha / "project" / "plans").mkdir(parents=True)
         self.ensure(self.alpha)
         self.assertFalse((self.alpha / "project" / "context.md").exists())

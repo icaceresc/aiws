@@ -5,7 +5,7 @@ import zipfile
 
 from build_claude_plugin import ROOT, SKILLS, source_files
 
-ARCHIVE = ROOT / "dist" / "opencode" / "ai-work-system.zip"
+ARCHIVE = ROOT / "dist" / "opencode" / "aiews.zip"
 
 
 def members():

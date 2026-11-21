@@ -1,0 +1,53 @@
+{
+  "description": "AIEWS Project Persistence and AIEWS Agent Memory for Codex: complete an adopted repository's project/ control and read the active mission at session start, verify project control at turn end (read-only), recall memories at session start and remind once to save a learning",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"${PLUGIN_ROOT}/hooks/aiews_continuity.py\" session-start",
+            "commandWindows": "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQA9ACcAUwBpAGwAZQBuAHQAbAB5AEMAbwBuAHQAaQBuAHUAZQAnADsAIAAmACAAcAB5AHQAaABvAG4AIAAtAEIAIAAoAEoAbwBpAG4ALQBQAGEAdABoACAAJABlAG4AdgA6AFAATABVAEcASQBOAF8AUgBPAE8AVAAgACcAaABvAG8AawBzAC8AYQBpAGUAdwBzAF8AYwBvAG4AdABpAG4AdQBpAHQAeQAuAHAAeQAnACkAIABzAGUAcwBzAGkAbwBuAC0AcwB0AGEAcgB0AA==",
+            "timeout": 10,
+            "statusMessage": "Loading AIEWS active plan"
+          },
+          {
+            "type": "command",
+            "command": "python -B \"${PLUGIN_ROOT}/hooks/aiews_project.py\" session-start",
+            "commandWindows": "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQA9ACcAUwBpAGwAZQBuAHQAbAB5AEMAbwBuAHQAaQBuAHUAZQAnADsAIAAmACAAcAB5AHQAaABvAG4AIAAtAEIAIAAoAEoAbwBpAG4ALQBQAGEAdABoACAAJABlAG4AdgA6AFAATABVAEcASQBOAF8AUgBPAE8AVAAgACcAaABvAG8AawBzAC8AYQBpAGUAdwBzAF8AcAByAG8AagBlAGMAdAAuAHAAeQAnACkAIABzAGUAcwBzAGkAbwBuAC0AcwB0AGEAcgB0AA==",
+            "timeout": 10,
+            "statusMessage": "Completing AIEWS project control"
+          },
+          {
+            "type": "command",
+            "command": "python -B \"${PLUGIN_ROOT}/hooks/aiews_memory.py\" hook session-start --runtime codex",
+            "commandWindows": "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQA9ACcAUwBpAGwAZQBuAHQAbAB5AEMAbwBuAHQAaQBuAHUAZQAnADsAIAAmACAAcAB5AHQAaABvAG4AIAAtAEIAIAAoAEoAbwBpAG4ALQBQAGEAdABoACAAJABlAG4AdgA6AFAATABVAEcASQBOAF8AUgBPAE8AVAAgACcAaABvAG8AawBzAC8AYQBpAGUAdwBzAF8AbQBlAG0AbwByAHkALgBwAHkAJwApACAAaABvAG8AawAgAHMAZQBzAHMAaQBvAG4ALQBzAHQAYQByAHQAIAAtAC0AcgB1AG4AdABpAG0AZQAgAGMAbwBkAGUAeAA=",
+            "timeout": 10,
+            "statusMessage": "Recalling AIEWS memories"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"${PLUGIN_ROOT}/hooks/aiews_continuity.py\" stop",
+            "commandWindows": "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQA9ACcAUwBpAGwAZQBuAHQAbAB5AEMAbwBuAHQAaQBuAHUAZQAnADsAIAAmACAAcAB5AHQAaABvAG4AIAAtAEIAIAAoAEoAbwBpAG4ALQBQAGEAdABoACAAJABlAG4AdgA6AFAATABVAEcASQBOAF8AUgBPAE8AVAAgACcAaABvAG8AawBzAC8AYQBpAGUAdwBzAF8AYwBvAG4AdABpAG4AdQBpAHQAeQAuAHAAeQAnACkAIABzAHQAbwBwAA==",
+            "timeout": 15,
+            "statusMessage": "Verifying AIEWS project control"
+          },
+          {
+            "type": "command",
+            "command": "python -B \"${PLUGIN_ROOT}/hooks/aiews_memory.py\" hook stop --runtime codex",
+            "commandWindows": "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQA9ACcAUwBpAGwAZQBuAHQAbAB5AEMAbwBuAHQAaQBuAHUAZQAnADsAIAAmACAAcAB5AHQAaABvAG4AIAAtAEIAIAAoAEoAbwBpAG4ALQBQAGEAdABoACAAJABlAG4AdgA6AFAATABVAEcASQBOAF8AUgBPAE8AVAAgACcAaABvAG8AawBzAC8AYQBpAGUAdwBzAF8AbQBlAG0AbwByAHkALgBwAHkAJwApACAAaABvAG8AawAgAHMAdABvAHAAIAAtAC0AcgB1AG4AdABpAG0AZQAgAGMAbwBkAGUAeAA=",
+            "timeout": 15,
+            "statusMessage": "Checking AIEWS memory"
+          }
+        ]
+      }
+    ]
+  }
+}

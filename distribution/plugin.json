@@ -1,10 +1,10 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "ai-work-system",
-  "version": "0.9.203",
-  "description": "A.I.W.S. workflows for bounded, evidence-backed technical work.",
+  "name": "aiews",
+  "version": "0.9.300",
+  "description": "AIEWS workflows for bounded, evidence-backed technical work.",
   "author": {
-    "name": "A.I.W.S."
+    "name": "AIEWS"
   },
   "license": "MIT"
 }

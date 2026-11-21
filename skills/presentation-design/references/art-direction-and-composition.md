@@ -2,7 +2,7 @@
 
 ## Inventory before interpreting
 
-Before choosing a look, list the design evidence and what each item is: a brand manual, official assets, an approved template or master, prior decks, a derived summary, or nothing. A Human-provided asset directory (logos, fonts, manuals, templates, approved decks) is an evidence source; its location is task context, never AIWS CORE or mandatory. Record for each item its authority, currency, provenance and usage rights, relevance (not every asset belongs in this deck), and what it constrains (color, type, logos, grid, tone, imagery, legal copy). Label inspected evidence as fact, inferred identity as inference.
+Before choosing a look, list the design evidence and what each item is: a brand manual, official assets, an approved template or master, prior decks, a derived summary, or nothing. A Human-provided asset directory (logos, fonts, manuals, templates, approved decks) is an evidence source; its location is task context, never AIEWS CORE or mandatory. Record for each item its authority, currency, provenance and usage rights, relevance (not every asset belongs in this deck), and what it constrains (color, type, logos, grid, tone, imagery, legal copy). Label inspected evidence as fact, inferred identity as inference.
 
 ## Precedence
 

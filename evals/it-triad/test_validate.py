@@ -69,7 +69,7 @@ class ValidatorMutations(unittest.TestCase):
             validate.validate(self.root)
 
     def test_frontmatter_name_mismatch_is_rejected(self):
-        self.edit('aiws-development', 'name: aiws-development', 'name: development')
+        self.edit('aiews-development', 'name: aiews-development', 'name: development')
         with self.assertRaisesRegex(ValueError, 'frontmatter'):
             validate.validate(self.root)
 

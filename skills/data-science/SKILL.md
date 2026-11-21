@@ -9,7 +9,7 @@ Use decision-first statistical reasoning to reach a useful, reproducible, and de
 
 ## Ownership and scope
 
-This Skill is a specialist methodology overlay. It does not own finite mission planning, project-control structure, Worker delegation, general repository development, Human gates, or global verification. In AIWS, inherit those from the canonical Orchestrator and use this Skill for the model-development decisions inside that coordination.
+This Skill is a specialist methodology overlay. It does not own finite mission planning, project-control structure, Worker delegation, general repository development, Human gates, or global verification. In AIEWS, inherit those from the canonical Orchestrator and use this Skill for the model-development decisions inside that coordination.
 
 Do not prescribe an algorithm, framework, metric bundle, split strategy, or experiment-tracking system by default. Repository-owned tooling and data conventions remain authoritative.
 
@@ -44,4 +44,4 @@ Read [the CRISP-DM lifecycle](references/crisp-dm-lifecycle.md) when defining or
 
 ## Two meanings of Deployment
 
-**CRISP-DM Deployment** means placing an analytical or model result into useful, reproducible operational or decision use. **AIWS Deployment** means adapting or packaging AIWS for an environment, runtime, interface, or distribution. They are unrelated concepts that share a word; never use one as authority for the other.
+**CRISP-DM Deployment** means placing an analytical or model result into useful, reproducible operational or decision use. **AIEWS Deployment** means adapting or packaging AIEWS for an environment, runtime, interface, or distribution. They are unrelated concepts that share a word; never use one as authority for the other.
