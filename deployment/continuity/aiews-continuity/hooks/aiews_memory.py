@@ -118,23 +118,28 @@ def within(path, folder, *files) -> bool:
 
 
 def writable(path: Path, legacy: Path | None = None) -> Path:
-    """Every write of Agent Memory passes here: nothing is ever written into the AIWS 0.9.2 home."""
+    """Every write of Agent Memory, and so its folder, passes here first: nothing is ever written into the AIWS 0.9.2
+    home, whatever link, junction or hard link leads there."""
     legacy = legacy or legacy_home()
-    if within(path, legacy, legacy / "memory" / "memory.db"):
+    if within(path, legacy, legacy / "memory" / "memory.db", legacy / "memory" / "DISABLED"):
         raise MemoryError_(f"refused: {path} is inside the AIWS 0.9.2 home {legacy}, which AIEWS only reads; set "
                            "AIEWS_HOME (or AIEWS_MEMORY_DB) to another folder")
     return path
 
 
+ENABLED = "ENABLED"  # written by an explicit `enable`: it alone lifts a pause inherited from AIWS 0.9.2
+
+
 def store_folder(path: Path, legacy: Path | None) -> Path:
-    """Create the folder of the store at `path`. A folder created now inherits the 0.9.2 pause switch, so a paused
-    0.9.2 store keeps AIEWS paused until `enable` (with or without a 0.9.2 store to copy)."""
+    """Create the folder of the store at `path` (refused inside the 0.9.2 home). Unless `enable` was run here, the
+    0.9.2 pause switch is copied too, so the pause outlives the 0.9.2 store."""
     folder = writable(path).parent
     if not folder.exists():
         folder.mkdir(parents=True, exist_ok=True)
-        flag = legacy.parent / "DISABLED" if legacy else None
-        if flag and flag.is_file() and not flag.is_symlink() and not (folder / "DISABLED").exists():
-            shutil.copy2(flag, folder / "DISABLED")
+    flag = legacy.parent / "DISABLED" if legacy else None
+    if flag and flag.is_file() and not flag.is_symlink() and not (folder / "DISABLED").exists() \
+            and not (folder / ENABLED).exists():
+        shutil.copy2(flag, writable(folder / "DISABLED"))
     return folder
 
 
@@ -149,9 +154,9 @@ def disabled() -> bool:
         folder = db_path().parent
         if (folder / "DISABLED").exists():
             return True
-        # Not decided here yet: a paused 0.9.2 store keeps this one paused (store_folder copies the switch).
+        # A paused 0.9.2 store keeps this one paused, even once its folder exists, until an explicit `enable`.
         legacy = legacy_db_path()
-        return not folder.exists() and legacy is not None and (legacy.parent / "DISABLED").exists()
+        return legacy is not None and (legacy.parent / "DISABLED").exists() and not (folder / ENABLED).exists()
     except OSError:  # a sandbox that cannot see the store; hooks re-check outside it before filing anything
         return False
 
@@ -237,12 +242,12 @@ INBOX = ".aiews-inbox"
 
 
 def queue(root: Path, item: dict) -> Path:
-    inbox = root / INBOX
+    inbox = writable(root / INBOX)
     inbox.mkdir(exist_ok=True)
-    ignore = inbox / ".gitignore"
+    ignore = writable(inbox / ".gitignore")
     if not ignore.exists():
         ignore.write_text("*\n", encoding="utf-8")
-    target = inbox / f"{secrets.token_hex(8)}.json"
+    target = writable(inbox / f"{secrets.token_hex(8)}.json")
     target.write_text(json.dumps(item, ensure_ascii=False), encoding="utf-8")
     return target
 
@@ -554,7 +559,7 @@ SNAPSHOT_EVERY, SNAPSHOT_KEEP = 3600, 20
 def snapshot(conn, folder: Path | None = None, force: bool = False) -> Path | None:
     """A restorable copy before maintenance changes: at most one per hour (always with force, before a bulk
     change), the newest 20 kept."""
-    folder = folder or db_path().parent / "backups"
+    folder = writable(folder or db_path().parent / "backups")
     taken = sorted(folder.glob("auto-*.db")) if folder.is_dir() else []
     if not force and taken and datetime.datetime.now().timestamp() - taken[-1].stat().st_mtime < SNAPSHOT_EVERY:
         return None
@@ -568,8 +573,8 @@ def snapshot(conn, folder: Path | None = None, force: bool = False) -> Path | No
 
 
 def export(conn, out: Path) -> dict:
-    writable(out)
-    if out.exists() or Path(str(out) + ".json").exists():
+    manifest_path = writable(Path(str(writable(out)) + ".json"))
+    if out.exists() or manifest_path.exists():
         raise MemoryError_(f"{out} (or its manifest) already exists; choose a new file")
     out.parent.mkdir(parents=True, exist_ok=True)
     target = sqlite3.connect(str(out))
@@ -587,7 +592,7 @@ def export(conn, out: Path) -> dict:
         raise MemoryError_(f"integrity check of the copy failed: {ok}")
     manifest = {"format": BACKUP_FORMAT, "schema": SCHEMA, "created": now(), "file": out.name,
                 "bytes": out.stat().st_size, "sha256": file_sha256(out), **counts(conn)}
-    Path(str(out) + ".json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return manifest
 
 
@@ -698,7 +703,7 @@ def lock_age(lock: Path) -> tuple[float, str]:
 
 
 def acquire_lock(folder: Path, wait: float | None = None) -> tuple[Path, str]:
-    lock, token = folder / LOCK_NAME, secrets.token_hex(8)
+    lock, token = writable(folder / LOCK_NAME), secrets.token_hex(8)
     deadline = time.monotonic() + (LOCK_WAIT if wait is None else wait)
     while True:
         try:
@@ -772,7 +777,8 @@ def copy_verified(legacy: Path, temp: Path) -> dict:
 
 def copy_legacy_files(source: Path, folder: Path) -> list[str]:
     """Snapshots and backups of the 0.9.2 store (and its DISABLED switch), copied without ever overwriting."""
-    items = [(source / "DISABLED", folder / "DISABLED")]
+    # The pause switch only while no explicit `enable` was recorded here (see store_folder).
+    items = [] if (folder / ENABLED).exists() else [(source / "DISABLED", folder / "DISABLED")]
     backups = source / "backups"
     if backups.is_dir() and not backups.is_symlink():
         items += [(item, folder / "backups" / item.name) for item in sorted(backups.iterdir())]
@@ -780,8 +786,9 @@ def copy_legacy_files(source: Path, folder: Path) -> list[str]:
     for item, target in items:
         if not item.is_file() or item.is_symlink() or target.exists():
             continue
-        target.parent.mkdir(parents=True, exist_ok=True)
-        staged = target.with_name(f".{target.name}.{secrets.token_hex(4)}.tmp")
+        writable(target.parent).mkdir(parents=True, exist_ok=True)
+        staged = writable(target.with_name(f".{target.name}.{secrets.token_hex(4)}.tmp"))
+        writable(target)
         try:
             with item.open("rb") as reader, staged.open("xb") as writer:
                 shutil.copyfileobj(reader, writer)
@@ -831,7 +838,7 @@ def migrate_store(target: Path, legacy: Path | None, wait: float | None = None) 
     writable(target, legacy.parent.parent)  # whatever the environment says, never inside this 0.9.2 home
     folder = store_folder(target, legacy)
     lock, token = acquire_lock(folder, wait)
-    temp = folder / f".{target.name}.migrate-{token}.tmp"
+    temp = writable(folder / f".{target.name}.migrate-{token}.tmp")
     try:
         if target.exists():  # spares the copy; publication below would refuse anyway
             return {"result": "already", "note": "migrated by another session meanwhile", **base}
@@ -1153,6 +1160,9 @@ def hook(event: str, runtime: str) -> str:
                     f"one-time copy of the AIWS 0.9.2 memory store did not complete: {error}. The 0.9.2 store is "
                     f"unchanged. Retry with: {cli_command()} migrate")
         return f"AIEWS Agent Memory (automatic): memories are not available in this session: {error}."
+    if disabled():  # paused meanwhile, e.g. the copy just brought the 0.9.2 switch: no ingest, no session, no recall
+        conn.close()
+        return ""
     try:
         scope = scope_for(cwd)
         ingest(conn, root)
@@ -1297,15 +1307,22 @@ def main(argv: list[str] | None = None) -> int:
     flag = db_path().parent / "DISABLED"
     if args.cmd in ("enable", "disable"):
         try:
-            store_folder(db_path(), legacy_db_path())  # a new folder takes the 0.9.2 switch first; then it is changed
+            folder = store_folder(db_path(), legacy_db_path())
+            flag, marker = writable(folder / "DISABLED"), writable(folder / ENABLED)
+            if args.cmd == "disable":
+                flag.write_text("Agent Memory disabled by `aiews_memory.py disable`; `enable` removes this file.\n",
+                                encoding="utf-8")
+                if marker.exists():
+                    marker.unlink()
+            else:
+                marker.write_text(f"Agent Memory enabled explicitly by `aiews_memory.py enable` at {now()}; this also "
+                                  "lifts a pause inherited from AIWS 0.9.2. `disable` pauses it again.\n",
+                                  encoding="utf-8")
+                if flag.exists():
+                    flag.unlink()
         except (MemoryError_, OSError) as error:
             print(f"ERROR: {error}", file=sys.stderr)
             return 2
-        if args.cmd == "disable":
-            flag.write_text("Agent Memory disabled by `aiews_memory.py disable`; `enable` removes this file.\n",
-                            encoding="utf-8")
-        elif flag.exists():
-            flag.unlink()
         print(f"Agent Memory {args.cmd}d. Store kept unchanged at {db_path()}.")
         return 0
     if disabled() and args.cmd not in ("status", "export", "verify-backup", "import", "list", "review", "show", "history",

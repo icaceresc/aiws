@@ -18,6 +18,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
 HOOKS = REPO / "deployment" / "continuity" / "aiews-continuity" / "hooks"
@@ -31,12 +32,21 @@ def load_memory(path: Path = MEMORY):
     return module
 
 
-def migrate_child(target: str, legacy: str, barrier, delay: float, results, stale: float | None = None) -> None:
-    """One of two processes that start together; `delay` keeps the lock held longer to force contention, and
-    `stale` makes every lock look abandoned so both contenders copy at once."""
+def migrate_child(target: str, legacy: str, barrier, delay: float, results, stale: float | None = None,
+                  publishing=None) -> None:
+    """One of two processes that start together; `delay` keeps the lock held longer to force contention, `stale`
+    makes every lock look abandoned so both contenders copy at once, and `publishing` (a barrier) holds both at the
+    publication point so they publish at the same moment."""
     module = load_memory()
     if stale is not None:
         module.LOCK_STALE = stale
+    if publishing is not None:
+        real_publish = module.publish
+
+        def together(*args):
+            publishing.wait(60)
+            return real_publish(*args)
+        module.publish = together
     if delay:
         real = module.copy_verified
 
@@ -456,9 +466,9 @@ class Migration(Base):
         owner_copy = self.tmp / "owner-copy.tmp"  # the live owner: still working on its own copy
         self.module.copy_verified(self.legacy, owner_copy)
         context = multiprocessing.get_context("spawn")
-        barrier, queue = context.Barrier(2), context.Queue()
-        children = [context.Process(target=migrate_child, args=(str(self.target), str(self.legacy), barrier, 0.5,
-                                                                 queue, -1.0)) for _ in range(2)]
+        barrier, publishing, queue = context.Barrier(2), context.Barrier(2), context.Queue()
+        children = [context.Process(target=migrate_child, args=(str(self.target), str(self.legacy), barrier, 0.0,
+                                                                 queue, -1.0, publishing)) for _ in range(2)]
         for child in children:
             child.start()
         got = sorted(queue.get(timeout=120) for _ in children)
@@ -541,6 +551,64 @@ class Migration(Base):
                                                                                   "session_id": "p3"})
                       ["hookSpecificOutput"]["additionalContext"])
         self.assertEqual(self.state_of_legacy(), before)
+
+    def test_legacy_pause_survives_an_existing_empty_folder_until_an_explicit_enable(self):
+        """Review F3: the window between creating ~/.aiews/memory and copying the switch must not unpause."""
+        before = self.seed_legacy()
+        (self.legacy.parent / "DISABLED").write_text("paused\n", encoding="utf-8")
+        before = self.state_of_legacy()
+        self.target.parent.mkdir(parents=True)  # created, nothing copied yet
+        self.assertIsNone(self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "w1"}))
+        self.assertFalse(json.loads(self.mem("status"))["enabled"])
+        self.mem("save", "--title", "t", "--content", "still paused", code=3)
+        self.assertEqual(json.loads(self.mem("migrate"))["result"], "migrated")
+        self.assertFalse(json.loads(self.mem("status"))["enabled"])
+        self.mem("enable")
+        self.assertTrue((self.target.parent / "ENABLED").is_file())  # the explicit enable is recorded
+        self.assertTrue(json.loads(self.mem("status"))["enabled"])
+        self.mem("disable")
+        self.assertFalse((self.target.parent / "ENABLED").exists())
+        self.assertFalse(json.loads(self.mem("status"))["enabled"])
+        self.assertEqual(self.state_of_legacy(), before)
+
+    def test_pause_is_checked_again_after_the_copy_before_any_recall(self):
+        self.seed_legacy()
+        module, real = self.module, self.module.migrate_store
+
+        def copy_then_pause(target, legacy, wait=None):
+            result = real(target, legacy, wait)
+            (target.parent / "DISABLED").write_text("paused meanwhile\n", encoding="utf-8")
+            return result
+        payload = {"cwd": str(self.alpha), "session_id": "rc1"}
+        with mock.patch.dict(os.environ, {"AIEWS_HOME": self.env["AIEWS_HOME"], "AIWS_HOME": self.env["AIWS_HOME"]}), \
+                mock.patch.object(module, "migrate_store", side_effect=copy_then_pause), \
+                mock.patch.object(module, "load_payload", return_value=payload):
+            os.environ.pop("AIEWS_MEMORY_DB", None)
+            self.assertEqual(module.hook("session-start", "claude"), "")
+        conn = sqlite3.connect(self.target)
+        try:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM sessions WHERE session='rc1'").fetchone()[0], 0)
+        finally:
+            conn.close()
+
+    def test_derived_writes_never_reach_the_legacy_home(self):
+        """Review F3: snapshots, export manifests and copies are guarded too, also through a link inside ~/.aiews."""
+        before = self.seed_legacy()
+        self.mem("migrate")
+        backups = self.target.parent / "backups"
+        shutil.rmtree(backups)
+        try:
+            backups.symlink_to(self.legacy.parent / "backups", target_is_directory=True)
+        except OSError:
+            if os.name != "nt" or subprocess.run(["cmd", "/c", "mklink", "/J", str(backups),
+                                                  str(self.legacy.parent / "backups")], capture_output=True).returncode:
+                self.skipTest("cannot create directory links here")
+        first = sqlite3.connect(self.target).execute("SELECT uid FROM memories LIMIT 1").fetchone()[0]
+        self.assertIn("0.9.2 home", self.mem("forget", first, "--reason", "x", code=2))  # its snapshot is refused
+        self.assertIn('"status": "active"', self.mem("show", first))  # so nothing changed
+        self.assertIn("0.9.2 home", self.mem("export", "--out", str(self.legacy.parent / "out.db"), code=2))
+        self.assertEqual(self.state_of_legacy(), before)
+        os.rmdir(backups) if os.name == "nt" and not backups.is_symlink() else backups.unlink()
 
     def test_a_paused_legacy_home_without_a_store_stays_paused(self):
         self.legacy.parent.mkdir(parents=True)
