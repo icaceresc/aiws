@@ -1,6 +1,16 @@
-# A.I.W.S. — current context
+# AIEWS (A.I.W.S.) — current context
 
-**Adopted version: 0.9.201 Project Persistence**, implemented and deployed under Human authorization JP-AIWS-09201-FINAL and published at [v0.9.201](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.201), source commit `945df5c90965d0d2be4f6b0c7df9246d954bd81d` (fast-forward of `main`). It adds automatic Project Persistence to 0.9.2 Renaissance (`v0.9.2`, `9d1d2438353d9b4baf7346b94fe80cf0501fabec`) without changing Worker Core. Control-only closure follows the release commit without changing its packages.
+**Adopted version: AIEWS 0.9.202 The Software Garden**, released under the Human's GO (JP-AIEWS-09202-FINAL) as tag `v0.9.202`. It keeps 0.9.201 Project Persistence, adds experimental Agent Memory and restores the Evidence Loop verifier; the technical identifier stays `ai-work-system`. Previous release: [v0.9.201](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.201) (`945df5c`).
+
+## How we work (permanent, Human decision 2026-11-20)
+
+**Make it exist. Make it work. Make it better.**
+
+- **Rigor, sin burocracia** — rigor, without bureaucracy.
+- **Excelencia, sin perfección** — excellence, without perfectionism.
+- **Autonomía, sin irresponsabilidad** — autonomy, without irresponsibility.
+
+These mottos describe how AIE works and stay in every future AIEWS version: README, release notes and this context.
 
 ## Owners and working method
 
@@ -18,7 +28,7 @@ See `distribution/RELEASE-0.9.2.md` and [the completed final-release plan](plans
 
 ChatGPT requires updating the existing Plugin, preserving its identity, permissions and integrations. Local preparation does not establish account installation. Historical decisions are in `project/plans/` and Git; prior context is preserved in Git at `58fba88:project/context.md`.
 
-active_plan: none
+active_plan: plans/jp-aiews-09202-final.md
 
 ## Optional external DLC — diagram-design (Human authorization: 2026-11-16)
 

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-labelledby="t d">
+<title id="t">AIEWS 0.9.202, The Software Garden</title>
+<desc id="d">The Human directs an Orchestrator, which coordinates Workers (Claude Code, Codex, Antigravity, OpenCode). Project Persistence, Agent Memory and Evidence Loop run across all of them.</desc>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fdf8fe"/><stop offset="1" stop-color="#f6e9f8"/></linearGradient>
+<linearGradient id="word" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ac009b"/><stop offset="1" stop-color="#cf02c0"/></linearGradient>
+</defs>
+<g font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif">
+<rect width="1280" height="420" rx="24" fill="url(#bg)"/>
+<text x="64" y="92" font-size="15" font-weight="600" letter-spacing="3" fill="#6b4a78">THE SOFTWARE GARDEN · v0.9.202</text>
+<text x="60" y="196" font-size="112" font-weight="800" letter-spacing="-2" fill="url(#word)">AIEWS</text>
+<text x="66" y="238" font-size="24" fill="#2b0f36">The AIE Work System</text>
+<text x="66" y="272" font-size="16" fill="#6b4a78">Human Driven · AI Powered · Evidence Verified</text>
+<text x="66" y="364" font-size="18" font-style="italic" fill="#2b0f36">Make it exist. Make it work. Make it better.</text>
+<rect x="500" y="110" width="170" height="88" rx="14" fill="#ffffff" stroke="#cf02c0" stroke-width="2"/><text x="585.0" y="148" text-anchor="middle" font-size="22" font-weight="700" fill="#2b0f36">Human</text><text x="585.0" y="174" text-anchor="middle" font-size="12.5" fill="#6b4a78">direction · decisions</text>
+<line x1="670" y1="154" x2="703" y2="154" stroke="#ac009b" stroke-width="3"/><path d="M700,147 L712,154 L700,161 Z" fill="#ac009b"/>
+<rect x="712" y="110" width="200" height="88" rx="14" fill="#ffffff" stroke="#cf02c0" stroke-width="2"/><text x="812.0" y="148" text-anchor="middle" font-size="22" font-weight="700" fill="#2b0f36">Orchestrator</text><text x="812.0" y="174" text-anchor="middle" font-size="12.5" fill="#6b4a78">plan · route · verify</text>
+<line x1="912" y1="154" x2="945" y2="154" stroke="#ac009b" stroke-width="3"/><path d="M942,147 L954,154 L942,161 Z" fill="#ac009b"/>
+<rect x="954" y="110" width="270" height="88" rx="14" fill="#ffffff" stroke="#cf02c0" stroke-width="2"/><text x="1089.0" y="148" text-anchor="middle" font-size="22" font-weight="700" fill="#2b0f36">Workers</text><text x="1089.0" y="174" text-anchor="middle" font-size="12.5" fill="#6b4a78">Claude Code · Codex · Antigravity · OpenCode</text>
+<line x1="500" y1="244" x2="1224" y2="244" stroke="#d9a8e3" stroke-width="1.5" stroke-dasharray="5 6"/>
+<text x="862" y="266" text-anchor="middle" font-size="13" letter-spacing="2" fill="#6b4a78">ACROSS EVERY SESSION AND AGENT</text>
+<rect x="500" y="282" width="236" height="40" rx="20" fill="#f9eaf6" stroke="#cf02c0" stroke-width="1.5"/><text x="618.0" y="308" text-anchor="middle" font-size="16" font-weight="600" fill="#2b0f36">Project Persistence</text>
+<rect x="754" y="282" width="200" height="40" rx="20" fill="#f9eaf6" stroke="#cf02c0" stroke-width="1.5"/><text x="854.0" y="308" text-anchor="middle" font-size="16" font-weight="600" fill="#2b0f36">Agent Memory</text>
+<rect x="972" y="282" width="252" height="40" rx="20" fill="#f9eaf6" stroke="#cf02c0" stroke-width="1.5"/><text x="1098.0" y="308" text-anchor="middle" font-size="16" font-weight="600" fill="#2b0f36">Evidence Loop</text>
+</g>
+</svg>

@@ -1,8 +1,10 @@
-# AIEWS 0.9.202 — Simple Agent Memory (experimental candidate)
+# AIEWS v0.9.202 — Software Garden
 
-**Human Driven · AI Powered · Evidence Verified.**
+**Human Driven · AI Powered · Evidence Verified.** Make it exist. Make it work. Make it better.
 
-0.9.202 keeps 0.9.201 Project Persistence, restores the Evidence Loop verifier and adds a small Agent Memory shared by the agents of one workstation. It does not certify learnings, score confidence or add orchestration. Status: **release candidate, not published**; publication waits for the Human's GO.
+*Rigor, without bureaucracy · Excellence, without perfectionism · Autonomy, without irresponsibility.*
+
+0.9.202 keeps 0.9.201 Project Persistence, restores the Evidence Loop verifier and adds a small Agent Memory shared by the agents of one workstation. It does not certify learnings, score confidence or add orchestration. Status: **published** with the Human's GO (JP-AIEWS-09202-FINAL). **Agent Memory is experimental.** The technical identifier stays `ai-work-system`; the product name is AIEWS, the AIE Work System.
 
 ## What changes
 

@@ -1,4 +1,4 @@
-# Install A.I.W.S. — runbook for agents
+# Install AIEWS (A.I.W.S.) — runbook for agents
 
 Use this when a user asks you to install, update, repair or verify A.I.W.S. ("Install A.I.W.S.",
 "Instalame A.I.W.S."). You are acting for the user on their own machine. Work from this checkout;
