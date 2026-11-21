@@ -10,12 +10,12 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.300, the AIE Work System: Human Driven, AI Powered, Evidence Verified" width="100%">
+    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.301, the AIE Work System: Human Driven, AI Powered, Evidence Verified" width="100%">
   </picture>
 </p>
 
 <p align="center">
-  <img alt="Version 0.9.300" src="https://img.shields.io/badge/version-0.9.300-AC009B?style=flat-square">
+  <img alt="Version 0.9.301" src="https://img.shields.io/badge/version-0.9.301-AC009B?style=flat-square">
   <img alt="Home: Orca" src="https://img.shields.io/badge/home-Orca-CF02C0?style=flat-square">
   <img alt="Agents: Claude Code, Codex, Antigravity, OpenCode" src="https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20OpenCode-6B4A78?style=flat-square">
   <img alt="Ten Skills" src="https://img.shields.io/badge/Skills-10-0338E0?style=flat-square">
@@ -167,7 +167,7 @@ You need Git, Python 3.9 or later (3.13 for the Evidence Loop) and at least one 
 already signed in. The repository is private, so you need access to it.
 
 ```text
-git clone --branch v0.9.300 https://github.com/icaceresc/aie-ws.git
+git clone --branch v0.9.301 https://github.com/icaceresc/aie-ws.git
 cd aie-ws
 python -B deployment/setup/aiews_setup.py plan
 python -B deployment/setup/aiews_setup.py apply --yes
@@ -187,7 +187,7 @@ From your existing clone (an older one may be named `ai-work-system`; GitHub red
 
 ```text
 git fetch --tags
-git checkout v0.9.300
+git checkout v0.9.301
 python -B deployment/setup/aiews_setup.py plan
 python -B deployment/setup/aiews_setup.py apply --yes
 python -B deployment/setup/aiews_setup.py verify
@@ -208,7 +208,7 @@ retire the 0.9.203 Codex plugin. With Orca there are two Codex homes (the system
 - **Undo an installation**: `python -B deployment/setup/aiews_setup.py rollback` (once per apply).
 - **Back to 0.9.203**: `python -B deployment/setup/aiews_setup.py rollback --backup <id>` for every apply, in reverse order, all of them (the Orca-home apply's rollback with the same `CODEX_HOME`), then `verify`. Setup refuses an out-of-order rollback and prints `NEXT` with the next backup and its `CODEX_HOME`. Reinstalling from a v0.9.203 checkout does **not** revert 0.9.300: that installer manages only `aiws-local`, so both plugin sets would stay active. The 0.9.203 store in `~/.aiws` is untouched; to carry memories written under 0.9.300 back, run `aiews_memory.py export --out <file>` and then `import --merge <file>` (never a plain `import`, which replaces the store). Removing `~/.aiws` is your decision.
 
-More in [the release notes](distribution/RELEASE-0.9.300.md) and [deployment/continuity](deployment/continuity/README.md).
+More in [the release notes](distribution/RELEASE-0.9.301.md) and [deployment/continuity](deployment/continuity/README.md).
 
 ## How we work
 
@@ -238,7 +238,7 @@ More in [the release notes](distribution/RELEASE-0.9.300.md) and [deployment/con
 
 [Orchestration](skills/aiews-orchestration/SKILL.md) · [Worker Core](worker/aiews-worker.md) · [Skills](skills/) · [Orca](deployment/orca/README.md) ·
 [Project Persistence and Agent Memory](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) ·
-[Distributions](distribution/README.md) · [Install runbook](INSTALL.md) · [Release notes](distribution/RELEASE-0.9.300.md)
+[Distributions](distribution/README.md) · [Install runbook](INSTALL.md) · [Release notes](distribution/RELEASE-0.9.301.md)
 
 ## Credits and license
 
