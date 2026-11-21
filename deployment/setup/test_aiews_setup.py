@@ -1227,6 +1227,9 @@ class FakeAgents:
         home = env.vars["CODEX_HOME"]
         return home, self.codex.setdefault(home, {"markets": {}, "plugins": {}, "extra": ""})
 
+    def features(self, home):
+        return {"hooks": True, "plugins": True, **self.codex.get(home, {}).get("features", {})}
+
     def run(self, cmd, env, **kwargs):
         tool, args = cmd[0], [a for a in cmd[1:] if a != "--json"]
         if args == ["--version"] or tool == "git":
@@ -1293,6 +1296,9 @@ class FakeAgents:
             return (0, json.dumps({"marketplaces": [{"name": n, "root": "\\\\?\\" + p}
                                                     for n, p in st["markets"].items()]}), "")
         cache = Path(home) / "plugins" / "cache"
+        if args[:2] == ["features", "list"]:  # the format of Codex 0.170.0: name, stage, effective state
+            return (0, "".join(f"{name:40} stable             {str(on).lower()}\n"
+                               for name, on in sorted(self.features(home).items())), "")
         if args[:2] == ["plugin", "list"]:
             return (0, json.dumps({"installed": [{"pluginId": i, "installed": True, "enabled": True, "version": v}
                                                  for i, v in st["plugins"].items()
@@ -1321,6 +1327,7 @@ class FakeAgents:
     def write_codex_config(self, home):
         st = self.codex[home]
         text = st["extra"]
+        text += "".join(f'\n[hooks.state."{k}"]\ntrusted_hash = "{v}"\n' for k, v in st.get("trust", {}).items())
         text += "".join(f'\n[plugins."{i}"]\nenabled = true\n' for i in st["plugins"])
         text += "".join(f"\n[marketplaces.{n}]\nsource_type = \"local\"\nsource = '\\\\?\\{p}'\n"
                         for n, p in st["markets"].items())
@@ -1425,7 +1432,7 @@ class LegacyMigrationTest(TempEnvCase):
     def snapshot_agents(self, fake, orca_home):
         cache = lambda base: setup.tree(base) if base.is_dir() else None
         # Codex trust entries the Human added stay after a rollback (inert); everything else must return.
-        codex = {home: {k: v for k, v in st.items() if k != "extra"} for home, st in fake.codex.items()}
+        codex = {home: {k: v for k, v in st.items() if k not in ("extra", "trust")} for home, st in fake.codex.items()}
         return {"claude": json.loads(json.dumps(fake.claude)), "codex": json.loads(json.dumps(codex)),
                 "agy": json.loads(json.dumps(fake.agy)), "claude-cache": cache(self.env.claude / "plugins" / "cache"),
                 "codex-cache": cache(self.env.codex / "plugins" / "cache"), "orca-cache": cache(orca_home / "plugins" / "cache"),
@@ -1492,9 +1499,11 @@ class LegacyMigrationTest(TempEnvCase):
             return report
 
         def trust(home, hashes):  # the Human approves the hooks with /hooks: Codex records what it trusted
-            fake.codex[str(home)]["extra"] += "".join(f'\n[hooks.state."{k}"]\ntrusted_hash = "{v}"\n'
-                                                      for k, v in hashes.items())
+            fake.codex[str(home)].setdefault("trust", {}).update(hashes)
             fake.write_codex_config(str(home))
+            text = (home / "config.toml").read_text(encoding="utf-8")
+            headers = [line for line in text.splitlines() if line.startswith("[")]
+            self.assertEqual(len(headers), len(set(headers)))  # a config Codex would load
 
         # 1. Apply in both Codex homes. Codex would not run the renamed hooks before /hooks, so 0.9.2 stays in Codex.
         done = apply(self.env, everyone, extra=[order])
@@ -1532,6 +1541,11 @@ class LegacyMigrationTest(TempEnvCase):
         self.assertIsNone(apply(self.env, ["codex"])["backup"])  # still not retired
         for home in (self.env.codex, orca_home):
             trust(home, setup.codex_trust_hashes())
+        fake.codex[str(orca_home)]["features"] = {"hooks": False}  # trusted, but hooks switched off in one home
+        self.assertEqual(self.states(detect())["trust:codex"], setup.MANUAL)
+        if shared_cache:  # ~/.codex shares its cache with that home, so 0.9.203 stays there too
+            self.assertIsNone(apply(self.env, ["codex"])["backup"])
+        del fake.codex[str(orca_home)]["features"]
         self.assertEqual(self.states(detect())["trust:codex"], setup.PASS)
 
         # 3. `apply --agents codex` per home retires 0.9.2 in Codex.
@@ -1655,16 +1669,33 @@ class LegacyMigrationTest(TempEnvCase):
         registered = f'[plugins."{setup.CONTINUITY_ID}"]\nenabled = true\n'
         entries = lambda hashes, extra="": "".join(f'[hooks.state."{k}"]\ntrusted_hash = "{v}"\n{extra}'
                                                     for k, v in hashes.items())
-        cases = [("not trusted", registered, setup.MANUAL),
-                 ("other content", registered + entries({k: "sha256:" + "a" * 64 for k in keys}), setup.MANUAL),
-                 ("other platform", registered + entries(setup.codex_trust_hashes(windows=os.name != "nt")), setup.MANUAL),
-                 ("disabled", registered + entries(setup.codex_trust_hashes(), "enabled = false\n"), setup.MANUAL),
-                 ("not registered", entries(setup.codex_trust_hashes()), setup.MANUAL),
-                 ("trusted", registered + entries(setup.codex_trust_hashes()), setup.PASS)]
-        for name, text, state in cases:
-            with self.subTest(case=name):
+        cache = self.env.codex / "plugins" / "cache" / setup.MARKETPLACE / setup.CONTINUITY / setup.canonical_version()
+        for rel in setup.CONTINUITY_FILES:
+            (cache / rel).parent.mkdir(parents=True, exist_ok=True)
+            (cache / rel).write_bytes((setup.CONTINUITY_SOURCE / rel).read_bytes())
+        on = (0, "hooks    stable    true\nplugins    stable    true\n", "")
+        trusted = registered + entries(setup.codex_trust_hashes())
+        cases = [("not trusted", registered, on, setup.MANUAL),
+                 ("other content", registered + entries({k: "sha256:" + "a" * 64 for k in keys}), on, setup.MANUAL),
+                 ("other platform", registered + entries(setup.codex_trust_hashes(windows=os.name != "nt")), on,
+                  setup.MANUAL),
+                 ("disabled", registered + entries(setup.codex_trust_hashes(), "enabled = false\n"), on, setup.MANUAL),
+                 ("not registered", entries(setup.codex_trust_hashes()), on, setup.MANUAL),
+                 ("hooks feature off", trusted, (0, "hooks    stable    false\nplugins    stable    true\n", ""),
+                  setup.MANUAL),
+                 ("plugins feature off", trusted, (0, "hooks    stable    true\nplugins    stable    false\n", ""),
+                  setup.MANUAL),
+                 ("features unreadable", trusted, (1, "", "unknown command"), setup.MANUAL),
+                 ("trusted", trusted, on, setup.PASS)]
+        for name, text, features, state in cases:
+            with self.subTest(case=name), mock.patch.object(setup, "run", return_value=features):
                 write_files(self.env.codex, {"config.toml": text})
                 self.assertEqual(setup.detect_trust_codex(self.env, tools)["state"], state)
+        (cache / "hooks" / "aiews_memory.py").write_bytes(b"# another version\n")
+        with mock.patch.object(setup, "run", return_value=on):
+            comp = setup.detect_trust_codex(self.env, tools)
+        self.assertEqual(comp["state"], setup.MANUAL)  # trusted, but the cache this home reads lacks the AIEWS files
+        self.assertIn("missing or differ", comp["evidence"])
         report = {"facts": {"aiews_version": "t", "os": "t", "python": "t", "source": "t", "source_head": "t",
                             "aiews_home": "t", "isolated_root": None},
                   "components": [setup.component("trust:codex", setup.MANUAL, "run /hooks")], "_pkgs": mock.Mock()}
@@ -1682,17 +1713,59 @@ class LegacyMigrationTest(TempEnvCase):
 
     def test_opencode_scan_covers_its_plugin_folders_and_states_its_limit(self):
         write_files(self.env.opencode, {"plugins/aiews-continuity.js": "// AIEWS\n", "cli.json": {"plugins": []}})
+        write_files(self.env.opencode, {"plugins/aiws-continuity.js.off": "// AIWS 0.9.203, switched off\n"})
         comp = setup.detect_split_brain(self.env, ["opencode"])
-        self.assertEqual(comp["state"], setup.PASS)
-        self.assertIn("not scanned", comp["evidence"])
-        for files in ({"plugin/renamed.js": "require('../aiws-continuity/hooks/x')"},
-                      {"cli.json": {"plugins": ["file:///x/plugins/aiws-continuity.js"]}}):
+        self.assertEqual(comp["state"], setup.PASS)  # OpenCode does not load a .off file
+        self.assertIn("inert AIWS 0.9.2 file", comp["evidence"])
+        self.assertIn("are not (none is a documented machine-wide plugin location)", comp["evidence"])
+        managed = self.env.opencode_managed
+        for files, folder in (({"plugin/renamed.js": "require('../aiws-continuity/hooks/x')"}, self.env.opencode),
+                              ({"cli.json": {"plugins": ["file:///x/plugins/aiws-continuity.js"]}}, self.env.opencode),
+                              ({"opencode.json": {"plugin": ["file:///y/aiws-continuity.js"]}}, managed)):
             with self.subTest(files=list(files)):
-                write_files(self.env.opencode, files)
+                write_files(folder, files)
                 self.assertEqual(setup.detect_split_brain(self.env, ["opencode"])["state"], setup.FAIL)
                 for rel in files:
-                    (self.env.opencode / rel).unlink()
+                    (folder / rel).unlink()
                 write_files(self.env.opencode, {"cli.json": {"plugins": []}})
+
+    def test_codex_home_commands_fit_the_shell_and_always_set_codex_home(self):
+        home = Path("C:/Users/O'Brien/.codex") if os.name == "nt" else Path("/home/o'brien/.codex")
+        with mock.patch.object(setup.os, "name", "nt"), mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("MSYSTEM", None)
+            ps = setup.with_codex_home(home, "python -B x.py")
+        self.assertTrue(ps.startswith("$prev = $env:CODEX_HOME; try { $env:CODEX_HOME = '"))
+        self.assertIn("O''Brien" if os.name == "nt" else "o''brien", ps)
+        self.assertTrue(ps.endswith("finally { $env:CODEX_HOME = $prev }"))  # restored, even on failure
+        with mock.patch.dict(os.environ, {"MSYSTEM": "MINGW64"}):
+            sh = setup.with_codex_home(home, "python -B x.py")
+        self.assertTrue(sh.startswith("CODEX_HOME='") and sh.endswith("' python -B x.py"))
+        self.assertIn("'\\''", sh)
+        report = {"facts": {"aiews_version": "t", "os": "t", "python": "t", "source": "t", "source_head": "t",
+                            "aiews_home": "t", "isolated_root": None, "codex_home": str(home)}, "components": []}
+        self.assertIn(f"- Acting on CODEX_HOME: `{home}`", setup.markdown(report, {}))
+        text = setup.markdown(report, {"apply": {"applied": [], "blocked": [], "backup": "b1", "memory": None}})
+        self.assertIn("rollback --backup b1", text)
+        self.assertIn("CODEX_HOME", text.split("Recovery:")[1])  # explicit, also for the system home
+
+    def test_a_junction_from_the_new_home_into_the_legacy_one_is_refused_before_any_write(self):
+        legacy_backups = self.env.legacy / "backups"
+        legacy_backups.mkdir(parents=True)
+        self.env.aiews.mkdir(parents=True, exist_ok=True)
+        link = self.env.aiews / "backups"
+        try:
+            link.symlink_to(legacy_backups, target_is_directory=True)
+        except OSError:
+            if os.name != "nt" or subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(legacy_backups)],
+                                                 capture_output=True).returncode:
+                self.skipTest("cannot create directory links here")
+        with self.assertRaises(setup.SetupError):
+            setup.apply(self.env, self.report("codex"), allow_repoint=False)
+        with self.assertRaisesRegex(setup.SetupError, "read-only"):
+            setup.guard_write(self.env, link / "x" / "manifest.json")
+        self.assertEqual(list(legacy_backups.iterdir()), [])
+        self.assertFalse(self.env.core_path("codex").exists())
+        os.rmdir(link) if os.name == "nt" and not link.is_symlink() else link.unlink()
 
     def test_reports_and_backups_never_land_in_the_legacy_home(self):
         legacy = setup.Env(Path(self.temp.name))

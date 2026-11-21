@@ -17,6 +17,7 @@ Roll back in reverse order, each with the CODEX_HOME of its apply.
 from __future__ import annotations
 
 import argparse
+import copy
 import datetime
 import hashlib
 import importlib.util
@@ -128,6 +129,10 @@ class Env:
         appdata = self.home / "AppData" / "Roaming" if self.root else \
             (Path(self.vars["APPDATA"]) if self.vars.get("APPDATA") else None)
         self.orca_accounts = appdata / "orca" / "codex-accounts" if appdata else None
+        # OpenCode's documented managed configuration folder on Windows (%ProgramData%\opencode).
+        programdata = self.home / "ProgramData" if self.root else \
+            (Path(self.vars["PROGRAMDATA"]) if self.vars.get("PROGRAMDATA") else None)
+        self.opencode_managed = programdata / "opencode" if programdata else None
         self.codex = Path(self.vars.get("CODEX_HOME") or self.home / ".codex")
         self.claude = Path(self.vars.get("CLAUDE_CONFIG_DIR") or self.home / ".claude")
         self.gemini = self.home / ".gemini" / "config"
@@ -224,6 +229,13 @@ def same_path(a, b) -> bool:
 def inside(path, folder, *files) -> bool:
     """`path` is `folder` or below it, links, junctions and file identity included: the Agent Memory guard."""
     return bool(path and folder) and memory_module().within(path, folder, *files)
+
+
+def guard_write(env: "Env", path: Path) -> Path:
+    """Every setup write destination (and so its folder) passes here: nothing lands in the AIWS 0.9.2 home."""
+    if inside(path, env.legacy, env.legacy / "memory" / "memory.db"):
+        raise SetupError(f"{path} is inside the AIWS 0.9.2 home {env.legacy}, which stays read-only; nothing was written")
+    return path
 
 
 def require_outside_legacy(env: "Env"):
@@ -765,7 +777,7 @@ def detect_legacy_cli(agent: str, env: Env, tools: dict) -> dict:
         # effectively trusted (recorded hash = their content) in this home and every home sharing its cache: no
         # session is ever left without hooks; both run meanwhile and late memories are merged.
         waiting = [(home, note) for home in (env.codex, *cache_partners(env))
-                   for ok, note in [codex_home_trust(home)] if not ok]
+                   for ok, note in [codex_home_trust(home, env, tools.get("codex"))] if not ok]
         if waiting:
             after += [f"codex-trust:{home}" for home, _ in waiting]
             evidence += ("; waits until the AIEWS hooks are trusted in every Codex home sharing this plugin cache, "
@@ -825,6 +837,9 @@ def codex_cache_shared(env: Env) -> bool:
 def codex_registered(home: Path, pid: str) -> bool:
     body = next((b for n, b in toml_sections(read_text(home / "config.toml")) if n == f"plugins.{pid}"), None)
     return body is not None and toml_flag(body, "enabled") is not False
+
+
+OPENCODE_LOADED = (".js", ".mjs", ".cjs", ".ts", ".mts", ".cts")
 
 
 def toml_sections(text: str) -> list[tuple[str, list[str]]]:
@@ -906,24 +921,78 @@ def codex_trust_keys() -> list[str]:
     return list(codex_trust_hashes())
 
 
-def codex_home_trust(home: Path) -> tuple[bool, str]:
-    """Whether Codex in `home` will run the AIEWS hooks: registered, and every hook trusted for its current content
-    (a /hooks approval of other content, or of the 0.9.2 hooks, does not count). AIEWS never writes trust itself."""
+def codex_features(home: Path, env: Env, tool: str | None) -> dict | None:
+    """Codex's effective feature switches in `home` (`codex features list`: config, profiles and defaults applied),
+    or None when they cannot be read."""
+    if not tool:
+        return None
+    scoped = copy.copy(env)
+    scoped.vars = {**env.vars, "CODEX_HOME": str(home)}
+    code, out, _ = run([tool, "features", "list"], scoped, timeout=60)
+    if code != 0:
+        return None
+    found = {}
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[-1] in ("true", "false"):
+            found[parts[0]] = parts[-1] == "true"
+    return found or None
+
+
+# Codex 0.170.0: `hooks` and `plugins` must both be on for plugin hooks to run (`plugin_hooks` is a removed flag).
+CODEX_HOOK_FEATURES = ("hooks", "plugins")
+CONTINUITY_FILES = ("hooks/codex-hooks.json", "hooks/aiews_continuity.py", "hooks/aiews_project.py",
+                    "hooks/aiews_memory.py")
+
+
+def codex_home_trust(home: Path, env: Env, tool: str | None) -> tuple[bool, str]:
+    """Whether Codex in `home` will really run the AIEWS hooks: plugin registered, its files in the cache this home
+    reads, the hook features on, and every hook trusted for its current content (a /hooks approval of other content,
+    or of the 0.9.2 hooks, does not count). AIEWS never writes trust itself."""
     sections = toml_sections(read_text(home / "config.toml"))
     if not codex_registered(home, CONTINUITY_ID):
         return False, f"{home}: {CONTINUITY_ID} not registered in this home; run `{setup_command(home)}`"
+    cache = home / "plugins" / "cache" / MARKETPLACE / CONTINUITY / canonical_version()
+    missing = [rel for rel in CONTINUITY_FILES if not (cache / rel).is_file()
+               or sha((cache / rel).read_bytes()) != sha((CONTINUITY_SOURCE / rel).read_bytes())]
+    if missing:
+        return False, (f"{home}: the {CONTINUITY} files are missing or differ in the cache this home reads ({cache}): "
+                       f"{missing}; run `{setup_command(home)}`")
+    features = codex_features(home, env, tool)
+    if features is None:
+        return False, f"{home}: Codex's effective feature switches could not be read (`codex features list`)"
+    off = [name for name in CODEX_HOOK_FEATURES if features.get(name) is not True]
+    if off:
+        return False, (f"{home}: Codex runs no plugin hooks here: feature {off} is off (`codex features list`); "
+                       "turning it on is the user's decision")
     expected = codex_trust_hashes()
     recorded = {name[len("hooks.state."):]: body for name, body in sections if name.startswith("hooks.state.")}
     stale = [key for key, want in expected.items() if toml_string(recorded.get(key), "trusted_hash") != want
              or toml_flag(recorded.get(key) or [], "enabled") is False]
     if stale:
         return False, (f"{home}: {len(stale)} of {len(expected)} {CONTINUITY} hooks not trusted for their current "
-                       f"content; start Codex with CODEX_HOME={home} and trust them with /hooks (MANUAL, once per home)")
+                       f"content; start Codex there (`{with_codex_home(home, 'codex')}`) and trust them with /hooks "
+                       "(MANUAL, once per home)")
     return True, f"{home}: the {len(expected)} {CONTINUITY} hooks are trusted (recorded hashes match their content)"
 
 
+def with_codex_home(home, command: str) -> str:
+    """`command` with CODEX_HOME set to `home` for that command only, in the syntax of the shell running setup:
+    PowerShell on Windows (restored afterwards, even on failure), POSIX shells elsewhere and in Git Bash (MSYSTEM).
+    Always explicit, also for the system home: Codex and Orca sessions export their own CODEX_HOME."""
+    if os.name == "nt" and not os.environ.get("MSYSTEM"):
+        quoted = str(home).replace("'", "''")
+        return (f"$prev = $env:CODEX_HOME; try {{ $env:CODEX_HOME = '{quoted}'; {command} }} "
+                f"finally {{ $env:CODEX_HOME = $prev }}")
+    quoted = str(home).replace("'", "'\\''")
+    return f"CODEX_HOME='{quoted}' {command}"
+
+
+SETUP = "python -B deployment/setup/aiews_setup.py"
+
+
 def setup_command(home: Path) -> str:
-    return f"CODEX_HOME={home} python -B deployment/setup/aiews_setup.py apply --agents codex --yes"
+    return with_codex_home(home, f"{SETUP} apply --agents codex --yes")
 
 
 def detect_trust_codex(env: Env, tools: dict) -> dict:
@@ -931,7 +1000,7 @@ def detect_trust_codex(env: Env, tools: dict) -> dict:
     cid = "trust:codex"
     if not tools.get("codex"):
         return component(cid, UNAVAILABLE, "codex not found")
-    results = [codex_home_trust(home) for home in codex_homes(env)]
+    results = [codex_home_trust(home, env, tools.get("codex")) for home in codex_homes(env)]
     state = PASS if results and all(ok for ok, _ in results) else MANUAL
     return component(cid, state, "; ".join(note for _, note in results) or "no Codex home found")
 
@@ -1003,11 +1072,20 @@ def legacy_references(env: Env, agents: list[str]) -> tuple[list[str], list[str]
         # machine-wide location and are not scanned (stated in the evidence).
         for folder in (env.opencode / "plugins", env.opencode / "plugin"):
             for item in (sorted(folder.iterdir()) if folder.is_dir() else []):
-                text = item.name + ("\n" + read_text(item) if item.is_file() else "")
-                if found(text):
+                if not item.is_file():
+                    continue
+                text = item.name + "\n" + read_text(item)
+                if not found(text):
+                    continue
+                if item.suffix.lower() in OPENCODE_LOADED:
                     hits.append(f"{item}: AIWS 0.9.2 plugin loaded by OpenCode ({found(text)})")
+                else:  # e.g. aiws-continuity.js.off: OpenCode does not load it
+                    notes.append(f"{item}: inert AIWS 0.9.2 file (OpenCode loads only {', '.join(OPENCODE_LOADED)})")
             scanned.append(str(folder))
-        for item in (sorted(env.opencode.glob("*.json*")) if env.opencode.is_dir() else []):
+        configs = sorted(env.opencode.glob("*.json*")) if env.opencode.is_dir() else []
+        if env.opencode_managed:
+            configs += [env.opencode_managed / name for name in ("opencode.json", "opencode.jsonc")]
+        for item in configs:
             if found(read_text(item)):
                 hits.append(f"{item}: references {found(read_text(item))}")
             scanned.append(str(item))
@@ -1022,8 +1100,9 @@ def detect_split_brain(env: Env, agents: list[str]) -> dict:
         return component("split-brain", UNKNOWN, f"configuration scan failed: {error}")
     homes = len(codex_homes(env)) if "codex" in agents else 0
     where = f"{', '.join(a for a in agents if a != 'orca')} ({homes} Codex homes)" if homes else ", ".join(agents)
-    limit = ("; OpenCode project .opencode/ folders and npm plugin caches are not scanned (no machine-wide location)"
-             if "opencode" in agents else "")
+    limit = ("; OpenCode: its global plugin folders, top-level JSON and managed opencode.json(c) are scanned; project "
+             ".opencode/ folders, npm plugin caches and plugin folders of the managed location are not (none is a "
+             "documented machine-wide plugin location)" if "opencode" in agents else "")
     if hits:
         return component("split-brain", FAIL, f"AIWS 0.9.2 still configured (it writes to {env.legacy / 'memory'}): "
                                               + "; ".join(hits) + limit, scanned=scanned, notes=notes)
@@ -1071,6 +1150,7 @@ def detect(env: Env, agents: list[str]) -> dict:
             "source_head": first_line(run(["git", "-C", str(REPO), "rev-parse", "HEAD"], env)[1]) or "unknown",
             "aiews_home": str(env.aiews),
             "legacy_home": str(env.legacy),
+            "codex_home": str(env.codex) if "codex" in agents else None,
             "codex_homes": [str(h) for h in codex_homes(env)] if "codex" in agents else [],
             "isolated_root": str(env.root) if env.root else None,
             "package_sha256": pkgs.zips,
@@ -1097,7 +1177,8 @@ class Backup:
     def __init__(self, env: Env):
         stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
         self.id, self.root, self.home, self.legacy = stamp, env.aiews / "backups" / stamp, env.home, env.legacy
-        (self.root / "files").mkdir(parents=True)
+        self.env = env
+        guard_write(env, self.root / "files").mkdir(parents=True)
         self.memory: dict | None = None
         self.codex_home: str | None = None
         self.entries: list[dict] = []
@@ -1107,7 +1188,7 @@ class Backup:
     def _copy(self, path: Path, folder: str, index: int) -> str | None:
         if not path.exists():
             return None
-        copy = self.root / folder / str(index)
+        copy = guard_write(self.env, self.root / folder / str(index))
         copy.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(path, copy) if path.is_dir() else shutil.copy2(path, copy)
         return str(copy)
@@ -1152,7 +1233,7 @@ class Backup:
         data = {"id": self.id, "entries": self.entries, "references": self.references, "agents": self.agents,
                 **({"memory": self.memory} if self.memory else {}),
                 **({"codex_home": self.codex_home} if self.codex_home else {})}
-        (self.root / "manifest.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
+        guard_write(self.env, self.root / "manifest.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
 
 
 def require_owned(path: Path, files: dict):
@@ -1393,7 +1474,7 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
     claude_channel = str(env.aiews / "channels" / "claude")
     codex_channel = env.aiews / "channels" / "codex"
     # Recovery never splits across attempts: until this apply succeeds, or is rolled back, nothing else runs.
-    pending_path(env).write_text(backup.id, encoding="utf-8")
+    guard_write(env, pending_path(env)).write_text(backup.id, encoding="utf-8")
 
     def write_tree(source: Path, target: Path, owned: dict | None = None):
         require_owned(target, files if owned is None else owned)
@@ -1590,7 +1671,7 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
         backup.write()
     state.update(version=version, source_head=report["facts"]["source_head"], last_backup=backup.id,
                  updated_at=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"))
-    state_path.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    guard_write(env, state_path).write_text(json.dumps(state, indent=2), encoding="utf-8")
     backup.mark(state_path)
     pending_path(env).unlink()
     return {"backup": backup.id, "applied": applied, "blocked": [c["id"] for c in blocked], "memory": backup.memory}
@@ -1699,19 +1780,20 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
     pending_backups = open_backups(env)
     if pending_backups and pending_backups[-1][0] != backup_id:
         newest, home = pending_backups[-1]
-        raise SetupError(f"roll back the newest apply first: `rollback --backup {newest}`"
-                         + (f" with CODEX_HOME={home}" if home else "") + "; rollbacks undo applies in reverse order, "
-                         "all of them; nothing was changed")
+        command = f"{SETUP} rollback --backup {newest}" + (f" --root {env.root}" if env.root else "")
+        raise SetupError(f"roll back the newest apply first: `{with_codex_home(home, command) if home else command}`; "
+                         "rollbacks undo applies in reverse order, all of them; nothing was changed")
     if manifest.get("codex_home") and not same_path(manifest["codex_home"], env.codex):
-        raise SetupError(f"backup {backup_id} changed the Codex home {manifest['codex_home']}; run this rollback with "
-                         f"CODEX_HOME={manifest['codex_home']} (now {env.codex}); nothing was changed")
+        command = f"{SETUP} rollback --backup {backup_id}" + (f" --root {env.root}" if env.root else "")
+        raise SetupError(f"backup {backup_id} changed the Codex home {manifest['codex_home']} (this run acts on "
+                         f"{env.codex}); run `{with_codex_home(manifest['codex_home'], command)}`; nothing was changed")
     tools = {agent: find_tool(tool) for agent, tool in AGENT_TOOLS.items()}
     agents = manifest.get("agents", {})
     seen = manifest.setdefault("rollback_seen", {})
     results: list[dict] = []
 
     def save():
-        manifest_path.write_bytes(json.dumps(manifest, indent=2).encode())
+        guard_write(env, manifest_path).write_bytes(json.dumps(manifest, indent=2).encode())
 
     def refuse(path: str, reason: str) -> list[dict]:
         """Preflight refusal: nothing has been changed."""
@@ -1742,6 +1824,7 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
         return source
 
     def restore_copy(entry: dict, path: Path) -> None:
+        guard_write(env, path)
         source = verified_backup(entry)
         staging = Path(tempfile.mkdtemp(prefix=f".{path.name}.restore-", dir=path.parent))
         candidate, retired = staging / "new", staging / "previous"
@@ -1848,7 +1931,7 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
 
     # 2. Converge registration, restore AIEWS files (state.json last), refresh. The guard goes first so an
     # interrupted or failed rollback always blocks new applies until it is resumed.
-    pending_path(env).write_text(backup_id, encoding="utf-8")
+    guard_write(env, pending_path(env)).write_text(backup_id, encoding="utf-8")
     try:
         ok = run_phase("registration")
         if ok:
@@ -1864,7 +1947,7 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
                     raise SetupError(f"{path} changed during rollback; restore it manually from {entry['copy']}")
                 if entry["existed"]:
                     restore_copy(entry, path)
-                elif path.is_dir():
+                elif guard_write(env, path).is_dir():
                     shutil.rmtree(path)
                 elif path.exists():
                     path.unlink()
@@ -1892,10 +1975,10 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
     if remaining:
         newest, home = remaining[-1]
         shared = any(rec.endswith(":codex") for rec in agents) and codex_cache_shared(env)
+        command = f"{SETUP} rollback --backup {newest}" + (f" --root {env.root}" if env.root else "")
         results.append({"path": newest, "result": "NEXT", "reason": (
-            f"continue with `rollback --backup {newest}`" + (f" with CODEX_HOME={home}" if home else "")
-            + " until every apply is undone" + ("; until then a Codex home sharing this plugin cache may list AIEWS "
-                                                 "without its files" if shared else ""))})
+            f"continue with `{with_codex_home(home, command) if home else command}` until every apply is undone"
+            + ("; until then a Codex home sharing this plugin cache may list AIEWS without its files" if shared else ""))})
     if manifest.get("memory"):
         results.append({"path": manifest["memory"]["store"], "result": "REFERENCE",
                         "reason": "Agent Memory is data and is never rolled back: this store is kept; the AIWS 0.9.2 "
@@ -1953,6 +2036,7 @@ def markdown(report: dict, extra: dict) -> str:
              f"- Source: `{facts['source']}` at `{facts['source_head'][:12]}`",
              f"- AIEWS home: `{facts['aiews_home']}`" + (f" (redirected root `{facts['isolated_root']}`; native CLI state may remain outside it)" if facts["isolated_root"] else ""),
              *([f"- AIWS 0.9.2 home (read-only): `{facts['legacy_home']}`"] if facts.get("legacy_home") else []),
+             *([f"- Acting on CODEX_HOME: `{facts['codex_home']}`"] if facts.get("codex_home") else []),
              *([f"- Codex homes: " + ", ".join(f"`{h}`" for h in facts["codex_homes"])] if facts.get("codex_homes") else []),
              "", "| Component | State | Evidence |", "|---|---|---|"]
     lines += [f"| {c['id']} | {c['state']} | {c['evidence'].replace('|', '/')} |" for c in report["components"]]
@@ -1969,9 +2053,11 @@ def markdown(report: dict, extra: dict) -> str:
                       + (f"; added later: {memory['late_added']}" if memory.get("late_added") else "")
                       + (f"; late merge failed: {memory['late_error']}" if memory.get("late_error") else "") + "."]
         if a["backup"]:
-            lines += [f"Recovery: `python -B deployment/setup/aiews_setup.py rollback --backup {a['backup']}`"
-                      + (f" `--root {facts['isolated_root']}`" if facts["isolated_root"] else "")
-                      + ". Restart agent sessions after rollback."]
+            command = f"{SETUP} rollback --backup {a['backup']}" + \
+                (f" --root {facts['isolated_root']}" if facts["isolated_root"] else "")
+            if facts.get("codex_home"):
+                command = with_codex_home(facts["codex_home"], command)
+            lines += [f"Recovery: `{command}`. Restart agent sessions after rollback."]
     if extra.get("live"):
         lines += ["", "| Live check | Result | Evidence |", "|---|---|---|"]
         lines += [f"| {p['agent']} | {p['result']} | core quoted: {p.get('core_quoted')}; skills: {len(p.get('skills_seen', []))}/{len(SKILLS)} |"
@@ -2041,10 +2127,10 @@ def main(argv=None) -> int:
         if args.command in ("apply", "verify"):
             require_unlinked_aiews(env)
             require_outside_legacy(env)
-            reports = env.aiews / "reports"
+            reports = guard_write(env, env.aiews / "reports")
             reports.mkdir(parents=True, exist_ok=True)
             stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-            (reports / f"{stamp}-{args.command}.md").write_text(text, encoding="utf-8")
+            guard_write(env, reports / f"{stamp}-{args.command}.md").write_text(text, encoding="utf-8")
         print(json.dumps({**public(report), **extra}, indent=2) if args.json else text)
         states = {c["state"] for c in report["components"]}
         live_ok = all(p["result"] in (PASS, UNAVAILABLE) for p in extra.get("live", []))
