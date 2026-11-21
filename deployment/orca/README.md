@@ -14,8 +14,8 @@ The [Skill](../../skills/aiews-orchestration/SKILL.md), its [worker routing](../
 
 ## Set up
 
-1. `python -B deployment/setup/aiews_setup.py apply --yes` (see [INSTALL.md](../../INSTALL.md)). Orca needs no other AIEWS step: its agents are the same CLIs.
-2. **Codex:** type `/hooks` once and trust the renamed `aiews-continuity` hooks, in every Codex home in use: the system `~/.codex` and Orca's managed account home. Until then Codex works but Project Persistence and Agent Memory stay silent.
+1. Install AIEWS on the workstation ([INSTALL.md](../../INSTALL.md)). Codex keeps one home per account, and Orca launches Codex with its own managed account home (under Orca's app data), so install in this order: `apply --yes`; `CODEX_HOME=<Orca's managed Codex account home> apply --agents codex --yes`; `apply --agents codex --yes` again (it retires 0.9.203 in `~/.codex` once every home sharing the plugin cache has AIEWS); `verify`. Orca needs no other AIEWS step: its agents are the same CLIs.
+2. **Codex:** type `/hooks` once and trust the renamed `aiews-continuity` hooks in each Codex home (the system one and Orca's). `verify` reports `trust:codex` as `MANUAL` until then; Codex works meanwhile, but Project Persistence and Agent Memory stay silent.
 3. Optional: adopt the [Strategic Companion](companion/README.md) in an Orca bot you already have or create.
 
 Orca plugins (TypeScript panels) and automations are optional and not required by AIEWS.

@@ -57,6 +57,19 @@ python -B deployment/setup/aiews_setup.py apply --yes [--allow-repoint] [--agent
 Pass `--allow-repoint` only with the user's consent. The command prints the backup id and the
 exact rollback command. Running it again is safe: an installed, current component is skipped.
 
+**Workstation with Orca (Codex in two homes).** Codex keeps one home per account: the system
+`~/.codex` and Orca's managed Codex account home (under Orca's app data). Install each, in this order:
+
+1. `python -B deployment/setup/aiews_setup.py apply --yes` (system homes).
+2. `CODEX_HOME=<Orca's managed Codex account home> python -B deployment/setup/aiews_setup.py apply --agents codex --yes`.
+3. `python -B deployment/setup/aiews_setup.py apply --agents codex --yes` again. Homes that share one
+   plugin cache retire the 0.9.203 plugin only once every one of them has AIEWS, so this last run
+   retires it in `~/.codex`.
+4. `python -B deployment/setup/aiews_setup.py verify`: exit 0, with `trust:codex` reported as `MANUAL`
+   until the user trusts the renamed hooks with `/hooks` in each Codex home.
+
+Without Orca (or with one Codex home) steps 1 and 4 are enough.
+
 The engine must be able to write the user's agent homes. If your own harness runs commands in a
 restricted sandbox, request the user's approval to run `apply` outside it; agent CLIs may otherwise
 refuse (for example, Claude Code rejects a marketplace folder it "couldn't check"). If `apply`
@@ -88,6 +101,11 @@ verified, what is unavailable or needs their action (conflicts, the Codex `/hook
 ```text
 python -B deployment/setup/aiews_setup.py rollback [--backup <id>]
 ```
+
+One rollback per apply, in reverse order, each with `--backup <id>`. A backup records the `CODEX_HOME`
+of its apply and refuses another: roll back the Orca-home apply with the same `CODEX_HOME` you used
+to apply. Rolling back an install over 0.9.203 first reinstalls 0.9.203 from the untouched `~/.aiws`
+channels, then removes AIEWS; the new `~/.aiews` memory store is kept.
 
 Rollback first checks everything and changes nothing if an agent or AIEWS file differs from what
 the install left (reported as `SKIPPED`). Otherwise it returns each agent to its recorded pre-install
@@ -133,11 +151,12 @@ The earlier candidate IDs `development`, `infrastructure`, and `cybersecurity` b
 
 **0.9.300 renamed AIWS to AIEWS.** The Skills `aiws-*` are now `aiews-*`, the plugins `ai-work-system`
 and `aiws-continuity` are now `aiews` and `aiews-continuity` in the `aiews-local` marketplace, and the
-runtime home `~/.aiws` is now `~/.aiews` (`AIEWS_HOME`; the legacy `AIWS_HOME` is still read).
-Running `apply` on a machine with 0.9.203 or earlier installs the renamed plugins, retires the legacy
-ones and migrates the Agent Memory store once, verified and safe against concurrent sessions; `~/.aiws`
-is left untouched. After it, check that no legacy hook still writes to `~/.aiws/memory`,
-and have the user trust the renamed Codex hooks with `/hooks` in each Codex home. The ChatGPT channel
+runtime home `~/.aiws` is now `~/.aiews` (`AIEWS_HOME` sets it; `AIWS_HOME` now only names the 0.9.203 home, which is read and never written).
+Running `apply` on a machine with 0.9.203 or earlier copies the Agent Memory store once (automatic,
+verified by integrity, counts and hash, safe against concurrent sessions), installs the renamed plugins
+and only then retires the legacy ones, so no agent is left without hooks; `~/.aiws` is left untouched.
+`verify` reports a `split-brain` component that fails while any configuration still points a legacy
+hook at `~/.aiws/memory`. Have the user trust the renamed Codex hooks with `/hooks` in each Codex home. The ChatGPT channel
 no longer exists; Codex has its own plugin.
 
 The Windows bootstrap and Python setup are distinct installation paths. For Worker comparison,
@@ -182,6 +201,11 @@ It also completes `project/context.md` or `project/plans/` in a repository that 
   (or ask the agent: "review the memory").
 - Codex: trust the hooks once with `/hooks` in every Codex home in use. Orca-launched Codex uses Orca's
   managed account home, so open a Codex terminal in Orca and run `/hooks` there too.
+- Upgrade from 0.9.203: the first run copies `~/.aiws/memory` to `~/.aiews/memory` once; the legacy store
+  is never modified. Sessions of 0.9.203 that were still open may save memories afterwards: after
+  restarting them, run `aiews_memory.py migrate --merge` to bring those in.
+- Repository rename: `aiews_memory.py rescope --from git:github.com/<owner>/<old> --to git:github.com/<owner>/<new> --reason <why> --origin <agent> [--dry-run]`
+  moves a scope; `rescope --undo <batch> --reason <why>` moves exactly that batch back.
 - Pause: `aiews_memory.py disable` (persistent; `enable` undoes it) or `AIEWS_MEMORY=off`. Memories are kept.
 - Move to another computer: `export --out <file>` there, copy the file and its `.json` manifest, then
   `import <file>` (or `import <file> --merge`). Never sync the live `memory.db` through Git, OneDrive or a share.
@@ -195,7 +219,7 @@ It also completes `project/context.md` or `project/plans/` in a repository that 
 - Delete the legacy `~/.aiws` folder: setup keeps it untouched, and removing it is the user's decision.
 
 `--root <empty-dir>` redirects the setup engine's own home paths and sets HOME, USERPROFILE,
-AIEWS_HOME, CODEX_HOME and CLAUDE_CONFIG_DIR for child processes. It is **not a sandbox**: other
+AIEWS_HOME, AIWS_HOME (the legacy home, empty under the root), CODEX_HOME and CLAUDE_CONFIG_DIR for child processes. It is **not a sandbox**: other
 variables, including APPDATA, LOCALAPPDATA and XDG paths, remain inherited; executable discovery
 uses the real environment, and native CLIs may access other locations, caches or credentials.
 The existing JSON field `isolated_root` identifies that redirected root for compatibility; its
