@@ -64,21 +64,25 @@ this order:
 
 1. `python -B deployment/setup/aiews_setup.py apply --yes` (system homes).
 2. The same for Orca's Codex home, with `CODEX_HOME` set for this command only. PowerShell (the Windows
-   form):
+   form; setup prints it this way, restoring the previous value even on failure):
 
    ```text
-   $env:CODEX_HOME = "<Orca managed Codex account home>"; python -B deployment/setup/aiews_setup.py apply --agents codex --yes; Remove-Item Env:CODEX_HOME
+   $prev = $env:CODEX_HOME; try { $env:CODEX_HOME = '<Orca managed Codex account home>'; python -B deployment/setup/aiews_setup.py apply --agents codex --yes } finally { $env:CODEX_HOME = $prev }
    ```
 
    Bash (Git Bash, macOS, Linux):
 
    ```text
-   CODEX_HOME="<Orca managed Codex account home>" python -B deployment/setup/aiews_setup.py apply --agents codex --yes
+   CODEX_HOME='<Orca managed Codex account home>' python -B deployment/setup/aiews_setup.py apply --agents codex --yes
    ```
+
+   Codex and Orca sessions export their own `CODEX_HOME`, so when you run setup from inside one, set
+   `CODEX_HOME` explicitly for the system home (`~/.codex`) too. The report prints `Acting on CODEX_HOME`
+   with the home it used.
 3. The Human types `/hooks` in a Codex session of **each** Codex home and trusts the renamed
-   `aiews-continuity` hooks.
-4. Run `apply --agents codex --yes` again in each home (system without `CODEX_HOME`, Orca's with it, as
-   in step 2). This retires the 0.9.203 Codex plugin.
+   `aiews-continuity` hooks. Codex trust counts as effective only when the recorded hashes match the hooks' current content, the `aiews-continuity` files are present in that home's plugin cache, and `codex features list` shows `hooks` and `plugins` true there; 0.9.203 is retired in a home only then.
+4. Run `apply --agents codex --yes` again in each home (with `CODEX_HOME` set explicitly, as in step 2).
+   This retires the 0.9.203 Codex plugin in each home whose trust is effective.
 5. Memory migrated automatically in step 1, but sessions of 0.9.203 that were still open may have saved
    memories since. After restarting them, run `python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py migrate --merge`.
    It adds the new memories. Changes that 0.9.203 made afterwards to memories already copied are never merged:
@@ -126,9 +130,11 @@ To return to 0.9.203, roll back **every** apply, one `rollback --backup <id>` ea
 all of them (all-or-nothing), then run `verify`. A backup records the `CODEX_HOME` of its apply and
 refuses another: roll back the Orca-home apply with the same `CODEX_HOME`. Rolling back an install over
 0.9.203 first reinstalls 0.9.203 from the untouched `~/.aiws` channels, then removes AIEWS; the new
-`~/.aiews` memory store is kept. Setup refuses an out-of-order rollback and prints a `NEXT` line with the
+`~/.aiews` memory store is kept. After a full rollback, `verify` reports the 0.9.203 installation again. Setup refuses an out-of-order rollback and prints a `NEXT` line with the
 next backup and its `CODEX_HOME`. Reinstalling from a v0.9.203 checkout does not revert 0.9.300: that
 installer manages only `aiws-local`, so both plugin sets would stay active.
+
+Known limits of the rollback and migration: During the multi-home reverse rollback sequence, an intermediate step leaves the other Codex home listing AIEWS without its cache until the full sequence ends: run every step. `migrate --merge` divergence detection does not cover a store that was not created by migration, nor an import-replace of the legacy store from an older snapshot.
 
 Rollback first checks everything and changes nothing if an agent or AIEWS file differs from what
 the install left (reported as `SKIPPED`). Otherwise it returns each agent to its recorded pre-install
@@ -180,7 +186,9 @@ verified by integrity, counts and hash, safe against concurrent sessions), insta
 and only then retires the legacy ones, so no agent is left without hooks; `~/.aiws` is left untouched.
 `verify` reports a `split-brain` component that fails while any configuration still points a legacy
 hook at `~/.aiws/memory`; a 0.9.203 Claude plugin the user disabled is noted separately (it runs nothing),
-and OpenCode project `.opencode/` folders and npm plugin caches are not scanned (no machine-wide location). Have the user trust the renamed Codex hooks with `/hooks` in each Codex home. The ChatGPT channel
+an OpenCode `*.js.off` file is inert, OpenCode's managed `%ProgramData%\opencode\opencode.json(c)` is checked, and
+OpenCode project `.opencode/` folders and npm plugin caches are not scanned (no machine-wide location).
+Nothing AIEWS does ever writes to `~/.aiws`, including through links or junctions inside `~/.aiews`. Have the user trust the renamed Codex hooks with `/hooks` in each Codex home. The ChatGPT channel
 no longer exists; Codex has its own plugin.
 
 The Windows bootstrap and Python setup are distinct installation paths. For Worker comparison,
@@ -234,9 +242,10 @@ It also completes `project/context.md` or `project/plans/` in a repository that 
   moves a scope; `--dry-run` is read-only and needs an existing store. `rescope --undo <batch> --reason <why>`
   moves back only the memories whose batch is still the latest move: undo later batches first.
 - Pause: `aiews_memory.py disable` (persistent; `enable` undoes it) or `AIEWS_MEMORY=off`. A `DISABLED` marker
-  left by 0.9.203 keeps AIEWS paused too, until `enable`. Memories are kept.
+  left by 0.9.203 keeps AIEWS paused too, even when `~/.aiews/memory` already exists, until an explicit
+  `enable` (which writes an `ENABLED` marker); `disable` pauses it again. Memories are kept.
 - Move to another computer: `export --out <file>` there, copy the file and its `.json` manifest, then
-  `import <file>` (or `import <file> --merge`). Never sync the live `memory.db` through Git, OneDrive or a share.
+  `import <file>` (or `import <file> --merge`, which adds the missing memories by UID; a plain import replaces the store). Never sync the live `memory.db` through Git, OneDrive or a share.
 - Back to an earlier release: see `distribution/RELEASE-0.9.300.md` (0.9.203), `distribution/RELEASE-0.9.203.md` (0.9.202) and `distribution/RELEASE-0.9.202.md` (0.9.201).
 
 ## Never
