@@ -1424,7 +1424,9 @@ class LegacyMigrationTest(TempEnvCase):
 
     def snapshot_agents(self, fake, orca_home):
         cache = lambda base: setup.tree(base) if base.is_dir() else None
-        return {"claude": json.loads(json.dumps(fake.claude)), "codex": json.loads(json.dumps(fake.codex)),
+        # Codex trust entries the Human added stay after a rollback (inert); everything else must return.
+        codex = {home: {k: v for k, v in st.items() if k != "extra"} for home, st in fake.codex.items()}
+        return {"claude": json.loads(json.dumps(fake.claude)), "codex": json.loads(json.dumps(codex)),
                 "agy": json.loads(json.dumps(fake.agy)), "claude-cache": cache(self.env.claude / "plugins" / "cache"),
                 "codex-cache": cache(self.env.codex / "plugins" / "cache"), "orca-cache": cache(orca_home / "plugins" / "cache"),
                 "gemini": cache(self.env.gemini / "plugins")}
@@ -1457,7 +1459,7 @@ class LegacyMigrationTest(TempEnvCase):
         fake = FakeAgents(self.env)
         fake.codex[str(orca_home)] = {"markets": {}, "plugins": {}, "extra": (
             '[hooks.state."aiws-continuity@aiws-local:hooks/codex-hooks.json:session_start:0:0"]\n'
-            'trusted_hash = "sha256:00"\n')}
+            'trusted_hash = "sha256:' + "0" * 64 + '"\n')}
         self.install_legacy(fake, orca_home)
         legacy_before = setup.tree(self.env.legacy)
         legacy_db = (self.env.legacy / "memory" / "memory.db").read_bytes()
@@ -1475,13 +1477,28 @@ class LegacyMigrationTest(TempEnvCase):
         self.assertEqual({states[f"legacy:{a}"] for a in everyone}, {setup.UPDATE})
         self.assertEqual((states["split-brain"], states["trust:codex"]), (setup.FAIL, setup.MANUAL))
 
-        report = self.go(fake, setup.detect, self.env, everyone)
-        try:
-            done = self.go(fake, setup.apply, self.env, report, False, extra=[order])
-        finally:
+        orca = self.orca_env(orca_home)
+
+        def apply(env, agents, extra=()):
+            report = self.go(fake, setup.detect, env, agents)
+            try:
+                return self.go(fake, setup.apply, env, report, False, extra=extra)
+            finally:
+                report["_pkgs"].close()
+
+        def detect(env=self.env, agents=everyone):
+            report = self.go(fake, setup.detect, env, agents)
             report["_pkgs"].close()
-        # With a shared plugin cache, retiring 0.9.2 in ~/.codex would delete what Orca's home still runs.
-        self.assertEqual(done["blocked"], ["legacy:codex"] if shared_cache else [])
+            return report
+
+        def trust(home, hashes):  # the Human approves the hooks with /hooks: Codex records what it trusted
+            fake.codex[str(home)]["extra"] += "".join(f'\n[hooks.state."{k}"]\ntrusted_hash = "{v}"\n'
+                                                      for k, v in hashes.items())
+            fake.write_codex_config(str(home))
+
+        # 1. Apply in both Codex homes. Codex would not run the renamed hooks before /hooks, so 0.9.2 stays in Codex.
+        done = apply(self.env, everyone, extra=[order])
+        self.assertEqual(done["blocked"], ["legacy:codex"])
         self.assertEqual(done["memory"]["result"], "migrated")
         self.assertEqual(done["memory"]["before"]["sha256"], done["memory"]["after"]["copy_sha256"])
         self.assertEqual((done["memory"]["before"]["memories"], done["memory"]["after"]["memories"]), (3, 3))
@@ -1491,75 +1508,76 @@ class LegacyMigrationTest(TempEnvCase):
         first_retire = min(i for i, c in enumerate(calls) if any(w in c for w in ("uninstall", "remove")))
         self.assertEqual(calls[0], "memory")
         self.assertLess(first_new, first_retire)
-        retired = [f"legacy:{a}" for a in ("claude", "codex", "antigravity", "opencode") if not shared_cache or a != "codex"]
-        self.assertEqual([c for c in done["applied"] if c.startswith("legacy:")], retired)
-
-        after = self.go(fake, setup.detect, self.env, everyone)
-        after["_pkgs"].close()
+        self.assertEqual([c for c in done["applied"] if c.startswith("legacy:")],
+                         ["legacy:claude", "legacy:antigravity", "legacy:opencode"])
+        after = detect()
         states = self.states(after)
-        pending = {"trust:codex": setup.MANUAL, "split-brain": setup.FAIL, "orca": setup.UNAVAILABLE}
-        if shared_cache:
-            pending["legacy:codex"] = setup.UPDATE
-            waiting = next(c for c in after["components"] if c["id"] == "legacy:codex")["evidence"]
-            self.assertIn("waits until", waiting)
-            self.assertIn(setup.setup_command(orca_home), waiting)
-        self.assertEqual({k: v for k, v in states.items() if v != setup.PASS}, pending)
-        brain = next(c for c in after["components"] if c["id"] == "split-brain")
-        self.assertIn(str(orca_home), brain["evidence"])  # the Orca home is not applied yet
-        if not shared_cache:
-            self.assertNotIn(str(self.env.codex), brain["evidence"].replace(str(orca_home), ""))
-        again = self.go(fake, setup.detect, self.env, everyone)
-        try:
-            self.assertIsNone(self.go(fake, setup.apply, self.env, again, False)["backup"])  # idempotent
-        finally:
-            again["_pkgs"].close()
-
-        # Orca's managed Codex home: the same mechanism as 0.9.2, CODEX_HOME=<home> apply --agents codex.
-        orca = self.orca_env(orca_home)
-        report = self.go(fake, setup.detect, orca, ["codex"])
-        try:
-            self.assertEqual(self.states(report)["memory"], setup.PASS)  # one store per workstation, already copied
-            done_orca = self.go(fake, setup.apply, orca, report, False)
-        finally:
-            report["_pkgs"].close()
-        self.assertIn("legacy:codex", done_orca["applied"])
-        applies = [(self.env, done), (orca, done_orca)]
-        if shared_cache:  # then the system home again: every home sharing the cache has AIEWS now
-            report = self.go(fake, setup.detect, self.env, ["codex"])
-            try:
-                done_again = self.go(fake, setup.apply, self.env, report, False)
-            finally:
-                report["_pkgs"].close()
-            self.assertEqual(done_again["applied"], ["legacy:codex"])
-            applies.append((self.env, done_again))
-        final = self.go(fake, setup.detect, self.env, everyone)
-        final["_pkgs"].close()
-        states = self.states(final)
         self.assertEqual({k: v for k, v in states.items() if v != setup.PASS},
-                         {"trust:codex": setup.MANUAL, "orca": setup.UNAVAILABLE})
+                         {"legacy:codex": setup.UPDATE, "trust:codex": setup.MANUAL, "split-brain": setup.FAIL,
+                          "orca": setup.UNAVAILABLE})
+        waiting = next(c for c in after["components"] if c["id"] == "legacy:codex")["evidence"]
+        self.assertIn("trusted in every Codex home", waiting)
+        self.assertIsNone(apply(self.env, everyone)["backup"])  # idempotent
+        # Orca's managed Codex home: the same mechanism as 0.9.2, CODEX_HOME=<home> apply --agents codex.
+        report = detect(orca, ["codex"])
+        self.assertEqual(self.states(report)["memory"], setup.PASS)  # one store per workstation, already copied
+        done_orca = apply(orca, ["codex"])
+        self.assertEqual(done_orca["applied"], ["core:codex", "plugin:codex", "continuity:codex"])
+        self.assertEqual(done_orca["blocked"], ["legacy:codex"])
+
+        # 2. The Human trusts the hooks in each home. A /hooks approval of other content does not count.
+        for home in (self.env.codex, orca_home):
+            trust(home, setup.codex_trust_hashes(windows=os.name != "nt"))  # real format, other command
+        self.assertEqual(self.states(detect())["trust:codex"], setup.MANUAL)
+        self.assertIsNone(apply(self.env, ["codex"])["backup"])  # still not retired
+        for home in (self.env.codex, orca_home):
+            trust(home, setup.codex_trust_hashes())
+        self.assertEqual(self.states(detect())["trust:codex"], setup.PASS)
+
+        # 3. `apply --agents codex` per home retires 0.9.2 in Codex.
+        done_codex = apply(self.env, ["codex"])
+        self.assertEqual(done_codex["applied"], ["legacy:codex"])
+        done_orca_codex = apply(orca, ["codex"])
+        self.assertEqual(done_orca_codex["applied"], ["legacy:codex"])
+        final = detect()
+        states = self.states(final)
+        self.assertEqual({k: v for k, v in states.items() if v != setup.PASS}, {"orca": setup.UNAVAILABLE})
         self.assertIn("inert", next(c for c in final["components"] if c["id"] == "split-brain")["evidence"])
-        self.assertTrue(set(states.values()) <= {setup.PASS, setup.UNAVAILABLE, setup.MANUAL})  # exit code 0
-        trust = next(c for c in final["components"] if c["id"] == "trust:codex")["evidence"]
-        self.assertEqual(trust.count("not trusted yet"), 2)  # one MANUAL /hooks step per Codex home
         self.assertEqual(setup.tree(self.env.legacy), legacy_before)
         new_store = self.env.memory_db.read_bytes()
 
-        # Rollback, latest apply first, each with its own CODEX_HOME: the 0.9.2 plugins come back, AIEWS leaves.
+        # 4. Rollback: all or nothing, newest first, each with its own CODEX_HOME; the 0.9.2 home never changes.
+        applies = [(self.env, done), (orca, done_orca), (self.env, done_codex), (orca, done_orca_codex)]
+        with self.assertRaisesRegex(setup.SetupError, "newest apply first"):
+            self.go(fake, setup.rollback, self.env, done["backup"])  # out of order: refused, nothing changed
         with self.assertRaisesRegex(setup.SetupError, "CODEX_HOME"):
-            self.go(fake, setup.rollback, self.env, done_orca["backup"])  # wrong Codex home: refused, nothing changed
+            self.go(fake, setup.rollback, self.env, done_orca_codex["backup"])  # wrong Codex home: refused
+        steps = []
         for env, applied in reversed(applies):
             results = self.go(fake, setup.rollback, env, applied["backup"])
             self.assertEqual([r for r in results if r["result"] in ("FAILED", "SKIPPED")], [])
-        self.assertTrue(any(r["result"] == "REFERENCE" and r["path"] == str(self.env.memory_db) for r in results))
+            steps.append((results, self.states(detect())))
+        (r4, s4), (r3, s3), (r2, s2), (r1, s1) = steps
+        self.assertEqual(s4["legacy:codex"], setup.PASS)  # only Orca's home has 0.9.2 back; ~/.codex not yet
+        self.assertTrue(any(r["result"] == "NEXT" and r["path"] == done_codex["backup"] for r in r4))
+        self.assertEqual(s3["legacy:codex"], setup.UPDATE)  # ~/.codex has 0.9.2 back too
+        self.assertTrue(any(r["result"] == "NEXT" and r["path"] == done_orca["backup"] for r in r3))
+        next_step = next(r for r in r2 if r["result"] == "NEXT")
+        self.assertEqual(next_step["path"], done["backup"])
+        if shared_cache:  # Orca's rollback removed the shared AIEWS cache that ~/.codex still registers
+            self.assertIn("without its files", next_step["reason"])
+            self.assertNotEqual(s2["plugin:codex"], setup.PASS)
+        else:
+            self.assertEqual(s2["plugin:codex"], setup.PASS)
+        self.assertFalse(any(r["result"] == "NEXT" for r in r1))
+        self.assertTrue(any(r["result"] == "REFERENCE" and r["path"] == str(self.env.memory_db) for r in r1))
+        self.assertEqual(s1["split-brain"], setup.FAIL)  # 0.9.2 is back in charge
+        self.assertEqual(s1["memory"], setup.PASS)
         self.assertEqual(self.snapshot_agents(fake, orca_home), agents_before)
         self.assertEqual(setup.tree(self.env.opencode), opencode_before)
         self.assertEqual(setup.tree(self.env.legacy), legacy_before)
         self.assertEqual((self.env.legacy / "memory" / "memory.db").read_bytes(), legacy_db)
         self.assertEqual(self.env.memory_db.read_bytes(), new_store)  # data is kept, never rolled back
-        restored = self.go(fake, setup.detect, self.env, everyone)
-        restored["_pkgs"].close()
-        self.assertEqual(self.states(restored)["split-brain"], setup.FAIL)  # 0.9.2 is back in charge
-        self.assertEqual(self.states(restored)["memory"], setup.PASS)
 
     def test_retirement_waits_for_its_replacement_and_for_memory(self):
         legacy = {"id": "legacy:claude", "state": setup.UPDATE, "actions": ["retire_legacy"], "evidence": "",
@@ -1609,22 +1627,91 @@ class LegacyMigrationTest(TempEnvCase):
         for where in ("hooks.json", "settings.json", "aiws-continuity.js"):
             self.assertIn(where, dirty["evidence"])
 
-    def test_codex_trust_is_manual_per_home_and_never_a_failure(self):
+    def test_codex_trust_hash_matches_what_codex_recorded(self):
+        """Known answer: the AIWS 0.9.203 hooks (commit eb427a5) and the trusted_hash Codex wrote for them after
+        /hooks on the reference workstation (Windows, so the commandWindows variant)."""
+        shown = subprocess.run(["git", "-C", str(setup.REPO), "show",
+                                "eb427a5:deployment/continuity/aiws-continuity/hooks/codex-hooks.json"], capture_output=True)
+        if shown.returncode != 0:
+            self.skipTest("Git history unavailable (shallow checkout)")
+        source = Path(self.temp.name) / "aiws-continuity"
+        write_files(source, {".codex-plugin/plugin.json": {"hooks": "./hooks/codex-hooks.json"}})
+        (source / "hooks").mkdir()
+        (source / "hooks" / "codex-hooks.json").write_bytes(shown.stdout)
+        hashes = setup.codex_trust_hashes(source, "aiws-continuity@aiws-local", windows=True)
+        prefix = "aiws-continuity@aiws-local:hooks/codex-hooks.json:"
+        self.assertEqual(hashes[prefix + "session_start:0:0"],
+                         "sha256:35734cec14210731265bb9039c1edd81ed0b9493e95e1a78fde366ffec820129")
+        self.assertEqual(hashes[prefix + "stop:0:1"],
+                         "sha256:8f3b5652879f154ece0c6c72de44d7dcc04d08303db2213069b3d51219bea740")
+        self.assertNotEqual(setup.codex_trust_hashes(source, "aiws-continuity@aiws-local", windows=False)
+                            [prefix + "session_start:0:0"], hashes[prefix + "session_start:0:0"])
+
+    def test_codex_trust_is_manual_until_the_recorded_hashes_match(self):
         keys = setup.codex_trust_keys()
         self.assertEqual(len(keys), 5)
         self.assertTrue(all(k.startswith(setup.CONTINUITY_ID + ":hooks/codex-hooks.json:") for k in keys))
         tools = {"codex": "codex"}
         registered = f'[plugins."{setup.CONTINUITY_ID}"]\nenabled = true\n'
-        write_files(self.env.codex, {"config.toml": registered})
-        self.assertEqual(setup.detect_trust_codex(self.env, tools)["state"], setup.MANUAL)
-        trusted = "".join(f'[hooks.state."{k}"]\ntrusted_hash = "sha256:1"\n' for k in keys)
-        write_files(self.env.codex, {"config.toml": registered + trusted})
-        self.assertEqual(setup.detect_trust_codex(self.env, tools)["state"], setup.PASS)
+        entries = lambda hashes, extra="": "".join(f'[hooks.state."{k}"]\ntrusted_hash = "{v}"\n{extra}'
+                                                    for k, v in hashes.items())
+        cases = [("not trusted", registered, setup.MANUAL),
+                 ("other content", registered + entries({k: "sha256:" + "a" * 64 for k in keys}), setup.MANUAL),
+                 ("other platform", registered + entries(setup.codex_trust_hashes(windows=os.name != "nt")), setup.MANUAL),
+                 ("disabled", registered + entries(setup.codex_trust_hashes(), "enabled = false\n"), setup.MANUAL),
+                 ("not registered", entries(setup.codex_trust_hashes()), setup.MANUAL),
+                 ("trusted", registered + entries(setup.codex_trust_hashes()), setup.PASS)]
+        for name, text, state in cases:
+            with self.subTest(case=name):
+                write_files(self.env.codex, {"config.toml": text})
+                self.assertEqual(setup.detect_trust_codex(self.env, tools)["state"], state)
         report = {"facts": {"aiews_version": "t", "os": "t", "python": "t", "source": "t", "source_head": "t",
                             "aiews_home": "t", "isolated_root": None},
                   "components": [setup.component("trust:codex", setup.MANUAL, "run /hooks")], "_pkgs": mock.Mock()}
         with mock.patch.object(setup, "detect", return_value=report), contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(setup.main(["verify", "--root", self.temp.name]), 0)
+            self.assertEqual(setup.main(["verify", "--root", self.temp.name]), 0)  # MANUAL is not a failure
+
+    def test_disabled_claude_plugin_is_not_an_active_legacy_hook(self):
+        write_files(self.env.claude, {"settings.json": {"enabledPlugins": {"aiws-continuity@aiws-local": False}},
+                                      "plugins/installed_plugins.json": {"plugins": {"aiws-continuity@aiws-local": []}}})
+        comp = setup.detect_split_brain(self.env, ["claude"])
+        self.assertEqual(comp["state"], setup.PASS)
+        self.assertIn("disabled by the user", comp["evidence"])
+        write_files(self.env.claude, {"settings.json": {"enabledPlugins": {}}})  # installed, never switched off
+        self.assertEqual(setup.detect_split_brain(self.env, ["claude"])["state"], setup.FAIL)
+
+    def test_opencode_scan_covers_its_plugin_folders_and_states_its_limit(self):
+        write_files(self.env.opencode, {"plugins/aiews-continuity.js": "// AIEWS\n", "cli.json": {"plugins": []}})
+        comp = setup.detect_split_brain(self.env, ["opencode"])
+        self.assertEqual(comp["state"], setup.PASS)
+        self.assertIn("not scanned", comp["evidence"])
+        for files in ({"plugin/renamed.js": "require('../aiws-continuity/hooks/x')"},
+                      {"cli.json": {"plugins": ["file:///x/plugins/aiws-continuity.js"]}}):
+            with self.subTest(files=list(files)):
+                write_files(self.env.opencode, files)
+                self.assertEqual(setup.detect_split_brain(self.env, ["opencode"])["state"], setup.FAIL)
+                for rel in files:
+                    (self.env.opencode / rel).unlink()
+                write_files(self.env.opencode, {"cli.json": {"plugins": []}})
+
+    def test_reports_and_backups_never_land_in_the_legacy_home(self):
+        legacy = setup.Env(Path(self.temp.name))
+        legacy.aiews = legacy.legacy  # AIEWS_HOME at the 0.9.2 home
+        with self.assertRaisesRegex(setup.SetupError, "read-only"):
+            setup.require_outside_legacy(legacy)
+        report = {"facts": {"aiews_version": "t", "os": "t", "python": "t", "source": "t", "source_head": "t",
+                            "aiews_home": "t", "isolated_root": None}, "components": [], "_pkgs": mock.Mock()}
+        with mock.patch.dict(os.environ, {"AIEWS_HOME": str(Path(self.temp.name) / "legacy-home"),
+                                          "AIWS_HOME": str(Path(self.temp.name) / "legacy-home")}), \
+                mock.patch.object(setup, "detect", return_value=report), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(setup.main(["verify"]), 1)
+        self.assertFalse((Path(self.temp.name) / "legacy-home").exists())
+        store = setup.Env(Path(self.temp.name))
+        store.memory_db = store.legacy / "memory" / "memory.db"
+        with self.assertRaisesRegex(setup.SetupError, "Agent Memory store"):
+            setup.require_outside_legacy(store)
+        self.assertEqual(setup.detect_memory(store)["state"], setup.CONFLICT)
 
     def test_changed_legacy_opencode_files_are_preserved(self):
         write_files(self.env.opencode, {"plugins/aiws-continuity.js": "// mine\n"})
