@@ -176,7 +176,7 @@ It also completes `project/context.md` or `project/plans/` in a repository that 
 - Pause: `aiews_memory.py disable` (persistent; `enable` undoes it) or `AIEWS_MEMORY=off`. Memories are kept.
 - Move to another computer: `export --out <file>` there, copy the file and its `.json` manifest, then
   `import <file>` (or `import <file> --merge`). Never sync the live `memory.db` through Git, OneDrive or a share.
-- Back to 0.9.201: see `distribution/RELEASE-0.9.202.md`.
+- Back to an earlier release: see `distribution/RELEASE-0.9.203.md` (0.9.202) and `distribution/RELEASE-0.9.202.md` (0.9.201).
 
 ## Never
 

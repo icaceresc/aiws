@@ -10,7 +10,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="AIEWS 0.9.202 The Software Garden：Human、Orchestrator 与 Workers，以及贯穿其中的 Project Persistence、Agent Memory 和 Evidence Loop" width="100%">
+    <img src="docs/hero-light.svg" alt="AIEWS 0.9.203 The Software Garden：Human、Orchestrator 与 Workers，以及贯穿其中的 Project Persistence、Agent Memory 和 Evidence Loop" width="100%">
   </picture>
 </p>
 
@@ -61,7 +61,7 @@ Human ──目标、边界、决策──▶ Orchestrator ──边界清晰的
 需要访问权限。
 
 ```text
-git clone --branch v0.9.202 https://github.com/icaceresc/ai-work-system.git
+git clone --branch v0.9.203 https://github.com/icaceresc/ai-work-system.git
 cd ai-work-system
 python -B deployment/setup/aiws_setup.py plan
 python -B deployment/setup/aiws_setup.py apply --yes
@@ -109,9 +109,9 @@ AIEWS”。详情：[INSTALL.md](INSTALL.md)。
 - **撤销一次记忆变更**：`aiews_memory.py history`，然后 `restore <id>`，或 `import` `~/.aiws/memory/backups/` 中的自动快照。
 - **迁移到另一台电脑**：`aiews_memory.py export --out <文件>`，在新电脑上 `import <文件>`。
 - **撤销一次安装**：`python -B deployment/setup/aiws_setup.py rollback`（每次 apply 对应一次）。
-- **回到 0.9.201**：`git checkout v0.9.201`，然后 `python -B deployment/setup/aiws_setup.py apply --yes`。你的记忆保留在 `~/.aiws/memory/`。
+- **回到 0.9.202**：`git checkout v0.9.202`，然后 `python -B deployment/setup/aiws_setup.py apply --yes`。你的记忆保留在 `~/.aiws/memory/`。
 
-更多内容见[发布说明](distribution/RELEASE-0.9.202.md)和 [deployment/continuity](deployment/continuity/README.md)。
+更多内容见[发布说明](distribution/RELEASE-0.9.203.md)和 [deployment/continuity](deployment/continuity/README.md)。
 
 ## 仓库内容
 

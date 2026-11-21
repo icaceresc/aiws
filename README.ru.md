@@ -10,7 +10,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="AIEWS 0.9.202, The Software Garden: Human, Orchestrator и Workers, а под ними Project Persistence, Agent Memory и Evidence Loop" width="100%">
+    <img src="docs/hero-light.svg" alt="AIEWS 0.9.203, The Software Garden: Human, Orchestrator и Workers, а под ними Project Persistence, Agent Memory и Evidence Loop" width="100%">
   </picture>
 </p>
 
@@ -63,7 +63,7 @@ Human ──цель, границы, решения──▶ Orchestrator ─�
 Репозиторий приватный: нужен доступ.
 
 ```text
-git clone --branch v0.9.202 https://github.com/icaceresc/ai-work-system.git
+git clone --branch v0.9.203 https://github.com/icaceresc/ai-work-system.git
 cd ai-work-system
 python -B deployment/setup/aiws_setup.py plan
 python -B deployment/setup/aiws_setup.py apply --yes
@@ -118,9 +118,9 @@ python -B deployment/setup/aiws_setup.py verify
   автоматических снимков в `~/.aiws/memory/backups/`.
 - **Перенос на другой компьютер**: `aiews_memory.py export --out <файл>`, затем там `import <файл>`.
 - **Отменить установку**: `python -B deployment/setup/aiws_setup.py rollback` (по одному разу на каждый apply).
-- **Вернуться к 0.9.201**: `git checkout v0.9.201`, затем `python -B deployment/setup/aiws_setup.py apply --yes`. Память остаётся в `~/.aiws/memory/`.
+- **Вернуться к 0.9.202**: `git checkout v0.9.202`, затем `python -B deployment/setup/aiws_setup.py apply --yes`. Память остаётся в `~/.aiws/memory/`.
 
-Подробнее — в [примечаниях к выпуску](distribution/RELEASE-0.9.202.md) и в [deployment/continuity](deployment/continuity/README.md).
+Подробнее — в [примечаниях к выпуску](distribution/RELEASE-0.9.203.md) и в [deployment/continuity](deployment/continuity/README.md).
 
 ## Что внутри репозитория
 

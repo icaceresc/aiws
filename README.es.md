@@ -10,7 +10,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="AIEWS 0.9.202, The Software Garden: Human, Orchestrator y Workers, con Project Persistence, Agent Memory y Evidence Loop en todos ellos" width="100%">
+    <img src="docs/hero-light.svg" alt="AIEWS 0.9.203, The Software Garden: Human, Orchestrator y Workers, con Project Persistence, Agent Memory y Evidence Loop en todos ellos" width="100%">
   </picture>
 </p>
 
@@ -65,7 +65,7 @@ Necesitás Git, Python 3.9 o superior (3.13 para el Evidence Loop) y al menos un
 de arriba con la sesión iniciada. El repositorio es privado: necesitás acceso.
 
 ```text
-git clone --branch v0.9.202 https://github.com/icaceresc/ai-work-system.git
+git clone --branch v0.9.203 https://github.com/icaceresc/ai-work-system.git
 cd ai-work-system
 python -B deployment/setup/aiws_setup.py plan
 python -B deployment/setup/aiws_setup.py apply --yes
@@ -120,9 +120,9 @@ lo comprueban la suite del verificador y un control de la release.
   copias automáticas en `~/.aiws/memory/backups/`.
 - **Mudarse de computadora**: `aiews_memory.py export --out <archivo>` y, en la otra, `import <archivo>`.
 - **Deshacer una instalación**: `python -B deployment/setup/aiws_setup.py rollback` (una vez por cada apply).
-- **Volver a 0.9.201**: `git checkout v0.9.201` y luego `python -B deployment/setup/aiws_setup.py apply --yes`. Tus memorias quedan en `~/.aiws/memory/`.
+- **Volver a 0.9.202**: `git checkout v0.9.202` y luego `python -B deployment/setup/aiws_setup.py apply --yes`. Tus memorias quedan en `~/.aiws/memory/`.
 
-Más en [las notas de la versión](distribution/RELEASE-0.9.202.md) y en [deployment/continuity](deployment/continuity/README.md).
+Más en [las notas de la versión](distribution/RELEASE-0.9.203.md) y en [deployment/continuity](deployment/continuity/README.md).
 
 ## Dentro del repositorio
 

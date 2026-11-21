@@ -10,7 +10,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="AIEWS 0.9.202 The Software Garden：Human、Orchestrator、Workers と、それらに共通する Project Persistence、Agent Memory、Evidence Loop" width="100%">
+    <img src="docs/hero-light.svg" alt="AIEWS 0.9.203 The Software Garden：Human、Orchestrator、Workers と、それらに共通する Project Persistence、Agent Memory、Evidence Loop" width="100%">
   </picture>
 </p>
 
@@ -63,7 +63,7 @@ Git、Python 3.9 以降（Evidence Loop には 3.13）、およびサインイ�
 リポジトリは非公開のため、アクセス権が必要です。
 
 ```text
-git clone --branch v0.9.202 https://github.com/icaceresc/ai-work-system.git
+git clone --branch v0.9.203 https://github.com/icaceresc/ai-work-system.git
 cd ai-work-system
 python -B deployment/setup/aiws_setup.py plan
 python -B deployment/setup/aiws_setup.py apply --yes
@@ -118,9 +118,9 @@ python -B deployment/setup/aiws_setup.py verify
   自動スナップショットを `import`。
 - **別のコンピューターへ移行**：`aiews_memory.py export --out <ファイル>`、移行先で `import <ファイル>`。
 - **インストールを取り消す**：`python -B deployment/setup/aiws_setup.py rollback`（apply 1 回につき 1 回）。
-- **0.9.201 に戻す**：`git checkout v0.9.201` の後に `python -B deployment/setup/aiws_setup.py apply --yes`。記憶は `~/.aiws/memory/` に残ります。
+- **0.9.202 に戻す**：`git checkout v0.9.202` の後に `python -B deployment/setup/aiws_setup.py apply --yes`。記憶は `~/.aiws/memory/` に残ります。
 
-詳しくは[リリースノート](distribution/RELEASE-0.9.202.md)と [deployment/continuity](deployment/continuity/README.md) を参照してください。
+詳しくは[リリースノート](distribution/RELEASE-0.9.203.md)と [deployment/continuity](deployment/continuity/README.md) を参照してください。
 
 ## リポジトリの中身
 

@@ -1,4 +1,4 @@
-# A.I.W.S. Project Persistence and AIEWS Agent Memory (`aiws-continuity`, 0.9.202)
+# A.I.W.S. Project Persistence and AIEWS Agent Memory (`aiws-continuity`, 0.9.203)
 
 AIWS keeps mission continuity in each managed repository, and nowhere else:
 
