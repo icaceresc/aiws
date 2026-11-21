@@ -1312,8 +1312,9 @@ class FakeAgents:
                                                  for i, v in st["plugins"].items()
                                                  if (cache / i.split("@")[1] / i.split("@")[0] / v).is_dir()]}), "")
         if args[:3] == ["plugin", "marketplace", "add"]:
-            catalog = Path(args[3]) / ".agents" / "plugins" / "marketplace.json"
-            st["markets"][json.loads(catalog.read_text(encoding="utf-8"))["name"]] = args[3]
+            where = args[3].replace("\\\\?\\", "")  # Codex on Windows also takes the extended-length spelling it reports
+            catalog = Path(where) / ".agents" / "plugins" / "marketplace.json"
+            st["markets"][json.loads(catalog.read_text(encoding="utf-8"))["name"]] = where
         elif args[:3] == ["plugin", "marketplace", "remove"]:
             st["markets"].pop(args[3])
         elif args[:2] == ["plugin", "add"]:
@@ -2020,7 +2021,8 @@ class LegacyMigrationTest(TempEnvCase):
         self.assertFalse([c for c in fake.calls if c[0] == "codex" and " add " in f" {c[2]} "])  # nothing applied
         setup.pending_path(self.env).unlink()
         # A later pass fails before its own guard exists (a package build error): the completed pass stays listed.
-        build = {"side_effect": [self.pkgs, self.pkgs, setup.SetupError("package build failed")]}
+        # Detections: the plan of each home (2), the system pass (3), then Orca's pass fails.
+        build = {"side_effect": [self.pkgs, self.pkgs, self.pkgs, setup.SetupError("package build failed")]}
         code, out, err = self.main(fake, "--json", packages=build)
         self.assertEqual(code, 1)
         failed = json.loads(out)
@@ -2091,6 +2093,73 @@ class LegacyMigrationTest(TempEnvCase):
         self.assertIn("Created the empty system Codex home", text)
         self.assertIn("plugin:codex", result["applies"][0]["applied"])
         self.assertEqual(result["exit"], 0)  # one run: trust:codex MANUAL only
+
+    def seed_marketplace(self, fake, home, checkout):
+        write_files(checkout, {".agents/plugins/marketplace.json": {"name": setup.MARKETPLACE}})
+        fake.codex.setdefault(str(home), {"markets": {}, "plugins": {}, "extra": ""})["markets"][setup.MARKETPLACE] = \
+            str(checkout)
+        fake.write_codex_config(str(home))
+
+    def test_plan_shows_every_codex_home_with_its_repoint_source(self):
+        orca_home = self.orca_account()
+        fake = FakeAgents(self.env)
+        checkout = Path(self.temp.name) / "managed-checkout"
+        self.seed_marketplace(fake, orca_home, checkout)
+        code, out, _ = self.cli(fake, "plan", "--root", self.temp.name, "--json")
+        plan = json.loads(out)
+        self.assertEqual(code, 2)
+        self.assertEqual([p["codex_home"] for p in plan["plans"]], [str(self.env.codex), str(orca_home)])
+        self.assertEqual(plan["facts"]["codex_home"], str(self.env.codex))  # the system home stays at the top
+        repoint = next(c for c in plan["plans"][1]["components"] if c["state"] == setup.REPOINT)
+        self.assertEqual((repoint["id"], setup.plain_path(repoint["current"])), ("plugin:codex", str(checkout)))
+        code, out, _ = self.cli(fake, "plan", "--root", self.temp.name)
+        managed = out.split(f"## Plan for the Codex home `{orca_home}` (codex)")[1]
+        self.assertIn(f"| plugin:codex | REPOINT | aiews-local points to \\\\?\\{checkout}", managed)
+        self.assertFalse([c for c in fake.calls if " add" in f" {c[2]}" or "remove" in c[2]])  # plan never writes
+
+    def test_a_system_repoint_follows_the_source_shown_and_rolls_back(self):
+        orca_home = self.orca_account()
+        fake = FakeAgents(self.env)
+        shown, moved = Path(self.temp.name) / "checkout-a", Path(self.temp.name) / "checkout-b"
+        self.seed_marketplace(fake, self.env.codex, shown)
+        write_files(moved, {".agents/plugins/marketplace.json": {"name": setup.MARKETPLACE}})
+        real, calls = setup.detect, []
+
+        def move_after_the_plans(target, names, choice):  # the registration moves while Orca's home is inventoried
+            report = real(target, names, choice)
+            calls.append(target.codex)
+            if calls == [self.env.codex, orca_home]:
+                self.seed_marketplace(fake, self.env.codex, moved)
+            return report
+        result, _ = self.install(fake, self.env, "none", True, [mock.patch.object(setup, "detect",
+                                                                               side_effect=move_after_the_plans)])
+        self.assertIn("plugin:codex", result["applies"][0]["blocked"])  # consent covered checkout-a only
+        self.assertEqual(fake.codex[str(self.env.codex)]["markets"][setup.MARKETPLACE], str(moved))
+        for a in reversed([a for a in result["applies"] if a["backup"]]):
+            results = self.go(fake, setup.rollback, setup.scoped_env(self.env, Path(a["codex_home"])), a["backup"])
+            self.assertEqual([r for r in results if r["result"] in ("FAILED", "SKIPPED")], [])
+        self.assertFalse(setup.pending_path(self.env).exists())
+        self.assertEqual(fake.codex[str(self.env.codex)]["markets"][setup.MARKETPLACE], str(moved))
+        # Between a pass's own detection and its apply: the fresh snapshot apply takes decides, and is the pre-state.
+        report = self.go(fake, setup.detect, self.env, ["codex"])
+        try:
+            key = setup.repoint_key(next(c for c in report["components"] if c["id"] == "plugin:codex"))
+            self.seed_marketplace(fake, self.env.codex, shown)
+            done = self.go(fake, setup.apply, self.env, report, True, {key})
+        finally:
+            report["_pkgs"].close()
+        self.assertIn("plugin:codex", done["blocked"])
+        self.assertEqual(fake.codex[str(self.env.codex)]["markets"][setup.MARKETPLACE], str(shown))
+        if done["backup"]:
+            self.go(fake, setup.rollback, self.env, done["backup"])
+        # Consent for exactly the source shown: moved, and rollback puts that very registration back.
+        result, _ = self.install(fake, self.env, "none", True)
+        self.assertIn("plugin:codex", result["applies"][0]["applied"])
+        for a in reversed([a for a in result["applies"] if a["backup"]]):
+            results = self.go(fake, setup.rollback, setup.scoped_env(self.env, Path(a["codex_home"])), a["backup"])
+            self.assertEqual([r for r in results if r["result"] in ("FAILED", "SKIPPED")], [])
+        self.assertEqual(fake.codex[str(self.env.codex)]["markets"][setup.MARKETPLACE], str(shown))
+        self.assertFalse(setup.pending_path(self.env).exists() or setup.open_backups(self.env))
 
 
 class CompanionTest(unittest.TestCase):
@@ -2408,6 +2477,66 @@ class CompanionTest(unittest.TestCase):
         setup.rollback(self.env, done["backup"])  # retry: the block goes, the edit stays
         self.assertEqual(soul.read_bytes(), b"Me.\nConcurrent edit\n")
         self.assertFalse(setup.pending_path(self.env).exists())
+
+    def test_the_bot_must_still_be_the_one_diagnosed(self):
+        nova = json.dumps({"id": "id-Nova", "name": "Nova"}).encode()
+        for name, change in (("another identity", lambda folder: (folder / "bot.json").write_bytes(nova)),
+                             ("same id, other bot.json", lambda folder: (folder / "bot.json").write_bytes(
+                                 json.dumps({"id": "id-Atlas", "name": "Atlas", "agent": "codex"}).encode())),
+                             ("its id in a second folder", lambda folder: self.bot("Atlas copy", b"C.\n", "copy",
+                                                                                   "id-Atlas"))):
+            with self.subTest(case=name):
+                soul = self.bot("Atlas", b"Template bytes\n")
+                shutil.rmtree(soul.parent.parent / "copy", ignore_errors=True)
+                report = {"facts": {"source_head": "test"}, "_pkgs": None, "components": self.detect("atlas")}
+                change(soul.parent)  # SOUL.md itself is byte-identical
+                with self.assertRaisesRegex(setup.SetupError, "bot changed since diagnosis"):
+                    setup.apply(self.env, report, allow_repoint=False)
+                self.assertEqual(soul.read_bytes(), b"Template bytes\n")
+                setup.rollback(self.env, None)
+                self.assertFalse(setup.pending_path(self.env).exists())
+        # Also checked in the instant before the replace (after the new bytes are staged).
+        soul = self.bot("Atlas", b"Template bytes\n")
+        shutil.rmtree(soul.parent.parent / "copy", ignore_errors=True)
+        real = shutil.copymode
+
+        def swap_then_copy(src, dst, *args, **kwargs):
+            if Path(src) == soul:
+                (soul.parent / "bot.json").write_bytes(nova)
+            return real(src, dst, *args, **kwargs)
+        with mock.patch.object(setup.shutil, "copymode", side_effect=swap_then_copy), \
+                self.assertRaisesRegex(setup.SetupError, "bot changed since diagnosis"):
+            self.apply()
+        self.assertEqual(soul.read_bytes(), b"Template bytes\n")
+        setup.rollback(self.env, None)
+
+    def test_rollback_with_an_edited_separator_keeps_the_original_ending(self):
+        for original in (b"Original\n", b"Original", b"Original\r\n"):
+            nl = b"\r\n" if b"\r\n" in original else b"\n"
+            for later in (b"", b"Later note" + nl):
+                with self.subTest(original=original, later=later):
+                    soul = self.bot("Atlas", original)
+                    done = self.apply()
+                    begin = setup.COMPANION_BEGIN.format(self.version).encode()
+                    installed = soul.read_bytes()
+                    edited = installed.replace(nl + nl + begin, nl + begin)  # the blank line before BEGIN removed
+                    self.assertNotEqual(edited, installed)
+                    soul.write_bytes(edited + later)
+                    self.assertIn({"path": str(soul), "result": "RESTORED"}, setup.rollback(self.env, done["backup"]))
+                    expected = original + (later if original.endswith(nl) or not later else nl + later)
+                    self.assertEqual(soul.read_bytes(), expected)  # original ending kept, nothing else taken
+
+    def test_two_unmarked_companion_sections_are_a_conflict_before_any_write(self):
+        other = "## AIEWS Strategic Companion\n\nAn earlier custom section.\n"
+        for text in (self.block + "\n" + other, other + "\n" + self.block):
+            with self.subTest(first=text[:40]):
+                soul = self.bot("Atlas", text.encode())
+                comp = self.detect("atlas")[0]
+                self.assertEqual((comp["state"], comp["actions"]), (setup.CONFLICT, []))
+                self.assertIn("another '## AIEWS Strategic Companion' section besides the official block",
+                              comp["evidence"])
+                self.assertIsNone(self.apply()["backup"])
+                self.assertEqual(soul.read_bytes(), text.encode())
 
     def test_interrupted_block_rollback_resumes(self):
         soul = self.bot("Atlas", b"Original\n")
