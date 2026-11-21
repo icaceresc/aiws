@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="760" viewBox="0 0 760 760" role="img" aria-labelledby="t d">
+<title id="t">Who does what in AIE-WS</title>
+<desc id="d">Four levels from top to bottom. Human: the CEO, sets the goal, decides and is responsible. Strategic Companion: an Orca bot that matures ideas, writes the Job Packet, delegates after GO and reviews; it never executes. Project Orchestrator: one per mission, plans, routes, supervises Workers and verifies evidence. Workers: Claude Code, Codex, Antigravity or OpenCode execute, check locally and report evidence. Reports with evidence flow back up to the Human.</desc>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fdf8fe"/><stop offset="1" stop-color="#f6e9f8"/></linearGradient>
+<linearGradient id="word" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ac009b"/><stop offset="1" stop-color="#cf02c0"/></linearGradient>
+<linearGradient id="bar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cf02c0"/><stop offset="1" stop-color="#ac009b"/></linearGradient>
+</defs>
+<g font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif">
+<rect width="760" height="760" rx="24" fill="url(#bg)"/>
+<rect x="30" y="34" width="590" height="132" rx="18" fill="#ffffff" stroke="#cf02c0" stroke-width="2.5"/>
+<rect x="30" y="34" width="12" height="132" rx="6" fill="url(#bar)"/>
+<text x="66" y="82" font-size="32" font-weight="700" fill="#2b0f36">Human</text>
+<text x="66" y="118" font-size="22" fill="#6b4a78">CEO: sets the goal and decides</text>
+<text x="66" y="148" font-size="22" fill="#6b4a78">accepts the result, is responsible</text>
+<line x1="250" y1="170" x2="250" y2="202" stroke="#ac009b" stroke-width="4" stroke-linecap="round"/><path d="M240,199 L250,214 L260,199 Z" fill="#ac009b"/>
+<text x="272" y="200" font-size="21" font-weight="600" fill="#ac009b">goal · GO</text>
+<rect x="30" y="218" width="590" height="132" rx="18" fill="#ffffff" stroke="#cf02c0" stroke-width="2.5"/>
+<rect x="30" y="218" width="12" height="132" rx="6" fill="url(#bar)"/>
+<text x="66" y="266" font-size="32" font-weight="700" fill="#2b0f36">Strategic Companion</text>
+<text x="66" y="302" font-size="22" fill="#6b4a78">an Orca bot: matures ideas, writes the JP</text>
+<text x="66" y="332" font-size="22" fill="#6b4a78">delegates after GO, reviews · never executes</text>
+<line x1="250" y1="354" x2="250" y2="386" stroke="#ac009b" stroke-width="4" stroke-linecap="round"/><path d="M240,383 L250,398 L260,383 Z" fill="#ac009b"/>
+<text x="272" y="384" font-size="21" font-weight="600" fill="#ac009b">Job Packet</text>
+<rect x="30" y="402" width="590" height="132" rx="18" fill="#ffffff" stroke="#cf02c0" stroke-width="2.5"/>
+<rect x="30" y="402" width="12" height="132" rx="6" fill="url(#bar)"/>
+<text x="66" y="450" font-size="32" font-weight="700" fill="#2b0f36">Project Orchestrator</text>
+<text x="66" y="486" font-size="22" fill="#6b4a78">one per mission: plans and routes</text>
+<text x="66" y="516" font-size="22" fill="#6b4a78">supervises Workers, verifies evidence</text>
+<line x1="250" y1="538" x2="250" y2="570" stroke="#ac009b" stroke-width="4" stroke-linecap="round"/><path d="M240,567 L250,582 L260,567 Z" fill="#ac009b"/>
+<text x="272" y="568" font-size="21" font-weight="600" fill="#ac009b">bounded tasks</text>
+<rect x="30" y="586" width="590" height="132" rx="18" fill="#ffffff" stroke="#cf02c0" stroke-width="2.5"/>
+<rect x="30" y="586" width="12" height="132" rx="6" fill="url(#bar)"/>
+<text x="66" y="634" font-size="32" font-weight="700" fill="#2b0f36">Workers</text>
+<text x="66" y="670" font-size="22" fill="#6b4a78">Claude Code · Codex · Antigravity · OpenCode</text>
+<text x="66" y="700" font-size="22" fill="#6b4a78">execute, check locally, report evidence</text>
+<path d="M624,652.0 L680,652.0 L680,100.0 L638,100.0" fill="none" stroke="#0338e0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M641,90.0 L626,100.0 L641,110.0 Z" fill="#0338e0"/>
+<text x="714" y="376.0" font-size="22" font-weight="700" letter-spacing="3" text-anchor="middle" fill="#0338e0" transform="rotate(-90 714 376.0)">REPORTS + EVIDENCE</text>
+</g>
+</svg>

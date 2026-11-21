@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="900" viewBox="0 0 760 900" role="img" aria-labelledby="t d">
+<title id="t">The AIE-WS Software Garden</title>
+<desc id="d">Top: Orca is the official home and primary channel; any agent CLI also works without Orca. Middle: the agents Claude Code, Codex, Antigravity and OpenCode. Bottom: the portable AIE-WS Core, independent of models and providers, with six parts: Project Persistence keeps context and plan in project/; Agent Memory (experimental) recalls learnings across sessions; Evidence Loop refuses changes that bring back known defects; Orchestration plans, delegates and verifies; Smart Routing suggests agent, model and effort; ten Skills cover engineering, data and decks.</desc>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fdf8fe"/><stop offset="1" stop-color="#f6e9f8"/></linearGradient>
+<linearGradient id="word" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ac009b"/><stop offset="1" stop-color="#cf02c0"/></linearGradient>
+<linearGradient id="bar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cf02c0"/><stop offset="1" stop-color="#ac009b"/></linearGradient>
+</defs>
+<g font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif">
+<rect width="760" height="900" rx="24" fill="url(#bg)"/>
+<rect x="30" y="28" width="700" height="96" rx="48" fill="url(#word)"/>
+<text x="380" y="72" font-size="34" font-weight="800" text-anchor="middle" fill="#ffffff">Orca</text>
+<text x="380" y="104" font-size="22" text-anchor="middle" fill="#ffffff">official home · primary channel</text>
+<line x1="380" y1="128" x2="380" y2="158" stroke="#ac009b" stroke-width="4" stroke-linecap="round"/><path d="M370,155 L380,170 L390,155 Z" fill="#ac009b"/>
+<rect x="30" y="172" width="160" height="60" rx="30" fill="#f9eaf6" stroke="#cf02c0" stroke-width="2"/>
+<text x="110.0" y="210" font-size="22" font-weight="600" text-anchor="middle" fill="#2b0f36">Claude Code</text>
+<rect x="210" y="172" width="160" height="60" rx="30" fill="#f9eaf6" stroke="#cf02c0" stroke-width="2"/>
+<text x="290.0" y="210" font-size="22" font-weight="600" text-anchor="middle" fill="#2b0f36">Codex</text>
+<rect x="390" y="172" width="160" height="60" rx="30" fill="#f9eaf6" stroke="#cf02c0" stroke-width="2"/>
+<text x="470.0" y="210" font-size="22" font-weight="600" text-anchor="middle" fill="#2b0f36">Antigravity</text>
+<rect x="570" y="172" width="160" height="60" rx="30" fill="#f9eaf6" stroke="#cf02c0" stroke-width="2"/>
+<text x="650.0" y="210" font-size="22" font-weight="600" text-anchor="middle" fill="#2b0f36">OpenCode</text>
+<text x="380" y="266" font-size="20" font-style="italic" text-anchor="middle" fill="#6b4a78">also without Orca: any agent CLI directly</text>
+<line x1="380" y1="276" x2="380" y2="300" stroke="#ac009b" stroke-width="4" stroke-linecap="round"/><path d="M370,297 L380,312 L390,297 Z" fill="#ac009b"/>
+<rect x="30" y="314" width="700" height="558" rx="26" fill="#ffffff" stroke="#cf02c0" stroke-width="2.5"/>
+<text x="380" y="360" font-size="28" font-weight="800" letter-spacing="4" text-anchor="middle" fill="#ac009b">AIE-WS CORE</text>
+<text x="380" y="392" font-size="21" text-anchor="middle" fill="#6b4a78">portable · any model · any provider</text>
+<rect x="54" y="418" width="314" height="128" rx="16" fill="#f9eaf6"/>
+<rect x="54" y="436" width="8" height="92" rx="4" fill="url(#bar)"/>
+<text x="80" y="462" font-size="27" font-weight="700" fill="#2b0f36">Project Persistence</text>
+<text x="80" y="498" font-size="21" fill="#6b4a78">context + plan in project/</text>
+<rect x="392" y="418" width="314" height="128" rx="16" fill="#f9eaf6"/>
+<rect x="392" y="436" width="8" height="92" rx="4" fill="url(#bar)"/>
+<text x="418" y="462" font-size="27" font-weight="700" fill="#2b0f36">Agent Memory</text>
+<text x="418" y="498" font-size="21" fill="#6b4a78">learnings across sessions</text>
+<text x="418" y="528" font-size="16" font-weight="700" letter-spacing="2" fill="#ac009b">EXPERIMENTAL</text>
+<rect x="54" y="566" width="314" height="128" rx="16" fill="#f9eaf6"/>
+<rect x="54" y="584" width="8" height="92" rx="4" fill="url(#bar)"/>
+<text x="80" y="610" font-size="27" font-weight="700" fill="#2b0f36">Evidence Loop</text>
+<text x="80" y="646" font-size="21" fill="#6b4a78">refuses known defects</text>
+<rect x="392" y="566" width="314" height="128" rx="16" fill="#f9eaf6"/>
+<rect x="392" y="584" width="8" height="92" rx="4" fill="url(#bar)"/>
+<text x="418" y="610" font-size="27" font-weight="700" fill="#2b0f36">Orchestration</text>
+<text x="418" y="646" font-size="21" fill="#6b4a78">plan · delegate · verify</text>
+<rect x="54" y="714" width="314" height="128" rx="16" fill="#f9eaf6"/>
+<rect x="54" y="732" width="8" height="92" rx="4" fill="url(#bar)"/>
+<text x="80" y="758" font-size="27" font-weight="700" fill="#2b0f36">Smart Routing</text>
+<text x="80" y="794" font-size="21" fill="#6b4a78">agent · model · effort</text>
+<text x="80" y="824" font-size="16" font-weight="700" letter-spacing="2" fill="#ac009b">HEURISTIC</text>
+<rect x="392" y="714" width="314" height="128" rx="16" fill="#f9eaf6"/>
+<rect x="392" y="732" width="8" height="92" rx="4" fill="url(#bar)"/>
+<text x="418" y="758" font-size="27" font-weight="700" fill="#2b0f36">10 Skills</text>
+<text x="418" y="794" font-size="21" fill="#6b4a78">engineering · data · decks</text>
+</g>
+</svg>

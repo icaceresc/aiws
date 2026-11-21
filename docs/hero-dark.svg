@@ -1,26 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-labelledby="t d">
-<title id="t">AIEWS 0.9.300, AIE's first product</title>
-<desc id="d">The Human directs an Orchestrator, which coordinates Workers (Claude Code, Codex, Antigravity, OpenCode). Project Persistence, Agent Memory and Evidence Loop run across all of them.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="460" viewBox="0 0 1280 460" role="img" aria-labelledby="t d">
+<title id="t">AIE-WS 0.9.300, the AIE Work System</title>
+<desc id="d">AIE-WS, AIE's first product: Human Driven, AI Powered, Evidence Verified. A Human at the top directs a Strategic Companion, one Project Orchestrator per mission and four Workers; results with evidence flow back up.</desc>
 <defs>
 <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#160b1f"/><stop offset="1" stop-color="#241031"/></linearGradient>
 <linearGradient id="word" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f500fb"/><stop offset="1" stop-color="#cf02c0"/></linearGradient>
+<linearGradient id="bar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cf02c0"/><stop offset="1" stop-color="#f500fb"/></linearGradient>
 </defs>
 <g font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif">
-<rect width="1280" height="420" rx="24" fill="url(#bg)"/>
-<text x="64" y="92" font-size="15" font-weight="600" letter-spacing="3" fill="#c9b3d6">AIE'S FIRST PRODUCT · v0.9.300</text>
-<text x="60" y="196" font-size="112" font-weight="800" letter-spacing="-2" fill="url(#word)">AIEWS</text>
-<text x="66" y="238" font-size="24" fill="#f6eefa">The AIE Work System</text>
-<text x="66" y="272" font-size="16" fill="#c9b3d6">Human Driven · AI Powered · Evidence Verified</text>
-<text x="66" y="364" font-size="18" font-style="italic" fill="#f6eefa">Make it exist. Make it work. Make it better.</text>
-<rect x="500" y="110" width="170" height="88" rx="14" fill="#2c1440" stroke="#e0169e" stroke-width="2"/><text x="585.0" y="148" text-anchor="middle" font-size="22" font-weight="700" fill="#f6eefa">Human</text><text x="585.0" y="174" text-anchor="middle" font-size="12.5" fill="#c9b3d6">direction · decisions</text>
-<line x1="670" y1="154" x2="703" y2="154" stroke="#f500fb" stroke-width="3"/><path d="M700,147 L712,154 L700,161 Z" fill="#f500fb"/>
-<rect x="712" y="110" width="200" height="88" rx="14" fill="#2c1440" stroke="#e0169e" stroke-width="2"/><text x="812.0" y="148" text-anchor="middle" font-size="22" font-weight="700" fill="#f6eefa">Orchestrator</text><text x="812.0" y="174" text-anchor="middle" font-size="12.5" fill="#c9b3d6">plan · route · verify</text>
-<line x1="912" y1="154" x2="945" y2="154" stroke="#f500fb" stroke-width="3"/><path d="M942,147 L954,154 L942,161 Z" fill="#f500fb"/>
-<rect x="954" y="110" width="270" height="88" rx="14" fill="#2c1440" stroke="#e0169e" stroke-width="2"/><text x="1089.0" y="148" text-anchor="middle" font-size="22" font-weight="700" fill="#f6eefa">Workers</text><text x="1089.0" y="174" text-anchor="middle" font-size="12.5" fill="#c9b3d6">Claude Code · Codex · Antigravity · OpenCode</text>
-<line x1="500" y1="244" x2="1224" y2="244" stroke="#7a3d8f" stroke-width="1.5" stroke-dasharray="5 6"/>
-<text x="862" y="266" text-anchor="middle" font-size="13" letter-spacing="2" fill="#c9b3d6">ACROSS EVERY SESSION AND AGENT</text>
-<rect x="500" y="282" width="236" height="40" rx="20" fill="#3a1650" stroke="#cf02c0" stroke-width="1.5"/><text x="618.0" y="308" text-anchor="middle" font-size="16" font-weight="600" fill="#f6eefa">Project Persistence</text>
-<rect x="754" y="282" width="200" height="40" rx="20" fill="#3a1650" stroke="#cf02c0" stroke-width="1.5"/><text x="854.0" y="308" text-anchor="middle" font-size="16" font-weight="600" fill="#f6eefa">Agent Memory</text>
-<rect x="972" y="282" width="252" height="40" rx="20" fill="#3a1650" stroke="#cf02c0" stroke-width="1.5"/><text x="1098.0" y="308" text-anchor="middle" font-size="16" font-weight="600" fill="#f6eefa">Evidence Loop</text>
+<rect width="1280" height="460" rx="24" fill="url(#bg)"/>
+<text x="70" y="104" font-size="24" font-weight="600" letter-spacing="4" fill="#c9b3d6">AIE'S FIRST PRODUCT · v0.9.300</text>
+<text x="62" y="236" font-size="138" font-weight="800" letter-spacing="-3" fill="url(#word)">AIE-WS</text>
+<text x="70" y="292" font-size="40" font-weight="600" fill="#f6eefa">The AIE Work System</text>
+<text x="70" y="344" font-size="27" fill="#c9b3d6">Human Driven · AI Powered · Evidence Verified</text>
+<text x="70" y="404" font-size="27" font-style="italic" fill="#f6eefa">Make it exist. Make it work. Make it better.</text>
+<path d="M1218,368 C1262,300 1262,150 1040,92" fill="none" stroke="#5aa9ff" stroke-width="3" stroke-dasharray="7 8" stroke-linecap="round"/>
+<path d="M1052,84 L1036,93 L1050,105 Z" fill="#5aa9ff"/>
+<line x1="1000" y1="122" x2="1000" y2="148" stroke="#f500fb" stroke-width="4" stroke-linecap="round"/>
+<line x1="1000" y1="208" x2="1000" y2="234" stroke="#f500fb" stroke-width="4" stroke-linecap="round"/>
+<path d="M1000,294 C1000,334 820,314 820,352" fill="none" stroke="#f500fb" stroke-width="3"/>
+<path d="M1000,294 C1000,334 940,314 940,352" fill="none" stroke="#f500fb" stroke-width="3"/>
+<path d="M1000,294 C1000,334 1060,314 1060,352" fill="none" stroke="#f500fb" stroke-width="3"/>
+<path d="M1000,294 C1000,334 1180,314 1180,352" fill="none" stroke="#f500fb" stroke-width="3"/>
+<circle cx="1000" cy="92" r="34" fill="url(#word)"/>
+<circle cx="1000" cy="82" r="10" fill="#160b1f"/><path d="M982,112 C984,94 1016,94 1018,112 Z" fill="#160b1f"/>
+<circle cx="1000" cy="178" r="30" fill="#2c1440" stroke="#e0169e" stroke-width="4"/>
+<circle cx="1000" cy="264" r="30" fill="#2c1440" stroke="#e0169e" stroke-width="4"/>
+<circle cx="1000" cy="178" r="11" fill="#f500fb"/>
+<rect x="989" y="253" width="22" height="22" rx="4" fill="#f500fb"/>
+<circle cx="820" cy="372" r="20" fill="#3a1650" stroke="#e0169e" stroke-width="3"/>
+<circle cx="940" cy="372" r="20" fill="#3a1650" stroke="#e0169e" stroke-width="3"/>
+<circle cx="1060" cy="372" r="20" fill="#3a1650" stroke="#e0169e" stroke-width="3"/>
+<circle cx="1180" cy="372" r="20" fill="#3a1650" stroke="#e0169e" stroke-width="3"/>
 </g>
 </svg>
