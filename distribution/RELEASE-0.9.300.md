@@ -4,7 +4,7 @@
 
 *Rigor, sin burocracia · Excelencia, sin perfección · Autonomía, sin irresponsabilidad.*
 
-Status: **candidate (not yet published).** AIEWS is AIE's first product (AIE = Analytics, Intelligence and Engineering): the AI work system that produces reliable, verifiable results. 0.9.300 keeps the 0.9.203 capabilities (Project Persistence, experimental Agent Memory, Evidence Loop, Orchestration, Worker Core) and makes Orca their official home.
+Status: **published** with the Human's GO (JP-AIEWS-09300). AIEWS is AIE's first product (AIE = Analytics, Intelligence and Engineering): the AI work system that produces reliable, verifiable results. 0.9.300 keeps the 0.9.203 capabilities (Project Persistence, experimental Agent Memory, Evidence Loop, Orchestration, Worker Core) and makes Orca their official home.
 
 ## What changes
 
