@@ -14,6 +14,10 @@ py -3.13 -B -m aiews_verify control-check --repo R --commit trusted --control re
 
 Exit codes are 0 for PASS, 1 for FAIL, 3 for REVIEW, and 2 for usage or verifier errors. Each verification result identifies the resolved commits, verifier version, package digest, and per-file hashes. The package digest is SHA-256 of the UTF-8 JSON map of source filenames to SHA-256 hashes, with sorted keys. Use `--timeout SECONDS` to set the child timeout for `check`, `control-check`, and `integrate`. The default is 60 seconds per child. Scratch directories are disposable and created under `scratch/` in the verifier workspace. `AIEWS_TEST_WORK` can select a subdirectory there.
 
+Version `0.9.203` (JP-AIEWS-09203) changes only scratch cleanup: on Windows a just-exited child can hold its run
+directory for a moment (`WinError 32`), so the verifier retries removal for about three seconds before reporting a
+verifier error. Verdict rules, receipts and the JP-12 results are unchanged.
+
 Version `0.9.202rc2` (JP-AIEWS-09202-11) adds `--mutations`, a JSON list of at most 64 distinct claim literals
 (rule `aiews-mutation-v1`). For each literal the verifier inserts a mark inside every occurrence in the `src/` sources
 (string tokens and f-string parts, equal integers; docstrings and identifiers are never changed) and re-runs the

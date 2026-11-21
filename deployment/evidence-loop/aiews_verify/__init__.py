@@ -4,7 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 
-__version__ = "0.9.202rc3"
+__version__ = "0.9.203"
 
 
 def digest(data):

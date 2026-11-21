@@ -6,6 +6,7 @@ import secrets
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from .gitio import GIT_CONTEXT, materialize
@@ -21,13 +22,25 @@ class ExecutionError(RuntimeError):
     pass
 
 
+class TemporaryDirectory(tempfile.TemporaryDirectory):
+    """Windows can hold a just-exited child's directory or a fresh file for a moment (WinError 32): retry cleanup."""
+
+    def cleanup(self):
+        for delay in (0.05, 0.1, 0.2, 0.4, 0.8, 1.6):
+            try:
+                return super().cleanup()
+            except PermissionError:
+                time.sleep(delay)
+        return super().cleanup()
+
+
 def workspace():
     scratch = WORKSPACE / "scratch"
     root = Path(os.environ.get("AIEWS_TEST_WORK", scratch)).resolve()
     if not root.is_relative_to(scratch.resolve()) or not root.is_relative_to(WORKSPACE):
         raise ExecutionError("AIEWS_TEST_WORK must be under workspace scratch")
     root.mkdir(parents=True, exist_ok=True)
-    return tempfile.TemporaryDirectory(prefix="tmp-aiews-verify-", dir=root)
+    return TemporaryDirectory(prefix="tmp-aiews-verify-", dir=root)
 
 
 def reject_constant(value):
@@ -63,7 +76,7 @@ def read_result(path, nonce=None):
 
 
 def execute(tree, work, mode, source, timeout, probe=None):
-    with tempfile.TemporaryDirectory(prefix="run-", dir=work) as directory:
+    with TemporaryDirectory(prefix="run-", dir=work) as directory:
         directory = Path(directory)
         exported = directory / "tree"
         materialize(tree, exported)

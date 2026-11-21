@@ -4,6 +4,7 @@ import ast
 import json
 import subprocess
 import sys
+import tempfile
 import textwrap
 import unittest
 from pathlib import Path
@@ -438,6 +439,7 @@ class IntegrationTests(Fixture):
     def integrate_cli(self, candidate, *options):
         result = self.cli("integrate", "--repo", self.repo, "--target", "protected",
                           "--candidate", candidate, *options)
+        self.assertTrue(result.stdout.strip(), (result.returncode, result.stderr[-2000:]))
         return result.returncode, json.loads(result.stdout)
 
     def target(self):
@@ -571,3 +573,21 @@ class IntegrationTests(Fixture):
         outside = self.push(clone, "HEAD:refs/heads/unprotected")
         self.assertEqual(0, outside.returncode, outside.stderr)
         self.assertEqual(good, bare.resolve("unprotected"))
+
+
+class CleanupTests(unittest.TestCase):
+    def test_cleanup_retries_a_transient_windows_lock(self):
+        # JP-AIEWS-09203: Windows may briefly lock a just-exited child's directory (WinError 32).
+        real, calls = tempfile.TemporaryDirectory.cleanup, []
+
+        def locked_twice(directory):
+            calls.append(directory.name)
+            if len(calls) < 3:
+                raise PermissionError(32, "The process cannot access the file because it is being used")
+            real(directory)
+
+        with patch("tempfile.TemporaryDirectory.cleanup", locked_twice), patch("aiews_verify.execute.time.sleep"):
+            with workspace() as path:
+                Path(path, "child-output").write_bytes(b"x")
+        self.assertEqual(3, len(calls))
+        self.assertFalse(Path(path).exists())
