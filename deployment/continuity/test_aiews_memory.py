@@ -603,7 +603,9 @@ class Migration(Base):
             if os.name != "nt" or subprocess.run(["cmd", "/c", "mklink", "/J", str(backups),
                                                   str(self.legacy.parent / "backups")], capture_output=True).returncode:
                 self.skipTest("cannot create directory links here")
-        first = sqlite3.connect(self.target).execute("SELECT uid FROM memories LIMIT 1").fetchone()[0]
+        conn = sqlite3.connect(self.target)
+        first = conn.execute("SELECT uid FROM memories WHERE status='active' ORDER BY id LIMIT 1").fetchone()[0]
+        conn.close()
         self.assertIn("0.9.2 home", self.mem("forget", first, "--reason", "x", code=2))  # its snapshot is refused
         self.assertIn('"status": "active"', self.mem("show", first))  # so nothing changed
         self.assertIn("0.9.2 home", self.mem("export", "--out", str(self.legacy.parent / "out.db"), code=2))
