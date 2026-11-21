@@ -26,7 +26,7 @@ Run `python -B deployment/setup/aiews_setup.py rollback --backup <id>` for **eve
 
 ## Known limits
 
-Those of [0.9.300](RELEASE-0.9.300.md) still apply: Agent Memory is experimental; Codex needs `/hooks` trust per Codex home; macOS and Linux agent sessions are not exercised; Smart Routing is a heuristic. Setup rechecks `SOUL.md` right before replacing it and refuses if it changed, but that check and the replacement are not atomic against a writer active at that instant: keep the chosen bot idle during the install. Orca facts were verified on Orca 1.4.265 and may change with it.
+Those of [0.9.300](RELEASE-0.9.300.md) still apply: Agent Memory is experimental; Codex needs `/hooks` trust per Codex home; macOS and Linux agent sessions are not exercised; Smart Routing is a heuristic. Setup rechecks `SOUL.md` right before replacing it and refuses if it changed, but that check and the replacement are not atomic against a writer active at that instant: keep the chosen bot idle during the install. Likewise, while setup runs and between the plan you approved and the install, nothing else may re-register the `aiews-local` marketplace or change the chosen bot's folder, `bot.json` or `SOUL.md`: `--allow-repoint` covers the sources the install's own preflight plan shows (compare them with the plan you approved), and a concurrent change at the wrong instant can still move a re-pointed source, write a replaced bot or overwrite an edit made in that instant, after which rollback may refuse and leave `PENDING` for manual review. Orca facts were verified on Orca 1.4.265 and may change with it.
 
 ## Credits
 

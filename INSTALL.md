@@ -257,6 +257,12 @@ and recovery; backup copies are checked during creation and before restoration, 
 refuses a mismatched copy before changing the destination. These checks are not atomic against
 concurrent path, symlink or backup substitution; keep other writers stopped, preserve later edits
 and inspect any rollback refusal and its named backup copy before retrying.
+While `plan`, `install`, `apply` or `rollback` run, and between the plan the member approved and the
+`install`, nothing else may re-register the `aiews-local` marketplace or change the chosen bot's folder,
+`bot.json` or `SOUL.md`. `--allow-repoint` covers the sources `install` shows in its own preflight plan, so
+compare them with the plan the member approved. A concurrent change at the wrong instant can still move a
+re-pointed source, write to a replaced bot or overwrite an edit made in that instant, and rollback may then
+refuse and leave `PENDING` for manual review.
 If either fails or is interrupted, `~/.aiews/PENDING` blocks new installs; running `rollback` again
 rechecks the real current state. Restoration first copies and verifies a staging item alongside
 the destination; if copying fails, the current destination and backup remain available for a
