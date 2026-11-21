@@ -118,8 +118,12 @@ class Env:
         if self.root:
             home = self.root / "home"
             home.mkdir(parents=True, exist_ok=True)
+            # An inherited CODEX_HOME counts only when it resolves inside the root (e.g. a managed account home of the
+            # root, as its printed rollback command sets it); anything else falls back to the root's own home.
+            inherited = Path(os.environ["CODEX_HOME"]).resolve() if os.environ.get("CODEX_HOME") else None
+            codex = inherited if inherited and inherited.is_relative_to(self.root) else home / ".codex"
             self.vars.update(HOME=str(home), USERPROFILE=str(home), AIEWS_HOME=str(home / ".aiews"),
-                             AIWS_HOME=str(home / ".aiws"), CODEX_HOME=str(home / ".codex"),
+                             AIWS_HOME=str(home / ".aiws"), CODEX_HOME=str(codex),
                              CLAUDE_CONFIG_DIR=str(home / ".claude"))
             self.vars.pop("AIEWS_MEMORY_DB", None)
         home_var = self.vars.get("USERPROFILE") if os.name == "nt" else self.vars.get("HOME")
@@ -666,36 +670,54 @@ def bare_line(line: str) -> str:
     return (line[:-1] if line.endswith("\r") else line).lstrip("\ufeff")
 
 
+def companion_lines(text: str) -> tuple:
+    """(lines with their endings, bare lines, offset of line i, offset of line i after a byte order mark)."""
+    lines = re.findall(r"[^\n]*\n|[^\n]+\Z", text)
+    at = lambda i: sum(len(line) for line in lines[:i])
+    return lines, [bare_line(line) for line in lines], at, lambda i: at(i) + len(lines[i]) - len(lines[i].lstrip("\ufeff"))
+
+
+def marked_span(text: str):
+    """The one marked block, recognized only as whole lines: (start, stop, version, inside, begin line, end line), where
+    text[start:stop] runs exactly from the BEGIN line start to the END line end. None without any marker line; a
+    reason (str) when marker lines are repeated, out of order or edited (any line that mentions a marker counts)."""
+    lines, bare, at, first = companion_lines(text)
+    begins = [i for i, line in enumerate(bare) if "<!-- BEGIN AIEWS Strategic Companion" in line]
+    ends = [i for i, line in enumerate(bare) if "<!-- END AIEWS Strategic Companion" in line]
+    if not begins and not ends:
+        return None
+    if len(begins) != 1 or len(ends) != 1 or ends[0] < begins[0]:
+        return f"{len(begins)} BEGIN and {len(ends)} END markers (one block needs exactly one of each, in order)"
+    b, e = begins[0], ends[0]
+    match = COMPANION_BEGIN_RE.fullmatch(bare[b])
+    if not match or bare[e] != COMPANION_END:
+        return "the marker lines were edited"
+    return first(b), at(e + 1), match.group(1), "".join(lines[b + 1:e]).replace("\r\n", "\n"), b, e
+
+
 def companion_edit(text: str, recorded: str | None) -> tuple:
     """Diagnose one SOUL.md: (state, evidence, start, before, after). Writing replaces the exact text `before` found
     at offset `start` with `after` (`before` "" = appended at the end); the rest of the file never changes."""
     block, version = companion_block(), canonical_version()
     nl = "\r\n" if "\r\n" in text else "\n"
     begin, end = COMPANION_BEGIN.format(version), COMPANION_END
-    lines = re.findall(r"[^\n]*\n|[^\n]+\Z", text)
-    bare = [bare_line(line) for line in lines]
-    at = lambda i: sum(len(line) for line in lines[:i])  # offset of line i
-    first = lambda i: at(i) + len(lines[i]) - len(lines[i].lstrip("\ufeff"))  # line i after a byte order mark
-    begins = [i for i, line in enumerate(bare) if "<!-- BEGIN AIEWS Strategic Companion" in line]
-    ends = [i for i, line in enumerate(bare) if "<!-- END AIEWS Strategic Companion" in line]
-    if begins or ends:
-        if len(begins) != 1 or len(ends) != 1 or ends[0] < begins[0]:
-            return (CONFLICT, f"{len(begins)} BEGIN and {len(ends)} END markers (one block needs exactly one of each, "
-                              "in order); left untouched", None, None, None)
-        b, e = begins[0], ends[0]
-        match = COMPANION_BEGIN_RE.fullmatch(bare[b])
-        if not match or bare[e] != end:
-            return CONFLICT, "the marker lines were edited; left untouched", None, None, None
-        inside = "".join(lines[b + 1:e]).replace("\r\n", "\n")
-        if match.group(1) == version and inside == block:
+    lines, bare, at, first = companion_lines(text)
+    want = block.split("\n")[:-1]
+    span = marked_span(text)
+    if isinstance(span, str):
+        return CONFLICT, f"{span}; left untouched", None, None, None
+    if span:
+        start, stop, found, inside, b, e = span
+        if any(line == want[0] for i, line in enumerate(bare) if not b < i < e):
+            return (CONFLICT, f"a second '{want[0]}' section outside the markers; merge it by hand, then run setup "
+                              "again; left untouched", None, None, None)
+        if found == version and inside == block:
             return PASS, f"marked block {version} equals the official block", None, None, None
         if inside != block and sha(inside.encode("utf-8")) != recorded:
             return (CONFLICT, "the marked block was edited (content AIEWS setup never wrote); left untouched",
                     None, None, None)
-        start = first(b)
-        return (UPDATE, f"marked block {match.group(1)} to replace in place with {version}", start,
-                text[start:at(e + 1)], (begin + "\n" + block + end + "\n").replace("\n", nl))
-    want = block.split("\n")[:-1]
+        return (UPDATE, f"marked block {found} to replace in place with {version}", start, text[start:stop],
+                (begin + "\n" + block + end + "\n").replace("\n", nl))
     hits = [i for i in range(len(lines) - len(want) + 1) if bare[i:i + len(want)] == want]
     if len(hits) > 1:
         return CONFLICT, f"the official block appears {len(hits)} times without markers; left untouched", None, None, None
@@ -720,11 +742,32 @@ def read_soul(path: Path) -> str:
         raise SetupError(f"{path} is not UTF-8 text: {error}") from None
 
 
+def companion_written(text: str, block: dict) -> tuple[int, int] | None:
+    """Where the exact segment one apply wrote still is: its marked span, recognized at whole lines and identical
+    byte for byte, preceded by the separator that apply added. None when it is not there exactly."""
+    after = block["after_segment"]
+    cut = after.find("<!-- BEGIN AIEWS Strategic Companion")
+    span = marked_span(text)
+    if cut < 0 or not isinstance(span, tuple) or text[span[0]:span[1]] != after[cut:] \
+            or not text[:span[0]].endswith(after[:cut]):
+        return None
+    return span[0] - cut, span[1]
+
+
+def companion_restored(text: str, block: dict, where: tuple[int, int]) -> str:
+    """`text` with the written segment replaced by the exact text it replaced. Text added after the block since then
+    keeps its own line when the original ended without a newline."""
+    head, tail = text[:where[0]] + block["before_segment"], text[where[1]:]
+    if head and tail and not head.endswith("\n"):
+        head += "\r\n" if "\r\n" in text else "\n"
+    return head + tail
+
+
 def orca_bots(env: Env, tool: str) -> tuple[list[dict], str]:
-    """(Orca bots as {name, id, folder}, a note for the evidence). With --root the bot folders under the root are
-    scanned: the CLI describes the real machine. Otherwise `orca bot list --json`, each bot in the folder whose bot.json
-    has its id (read only), else the folder named after it in lowercase. When the CLI fails or answers unexpectedly
-    (e.g. the Orca runtime is not running), the folders are used, and the note says so."""
+    """(Orca bots as {name, id, folders}, a note for the evidence). `folders` are the bot folders whose bot.json (read
+    only) has the bot's id: exactly one makes a bot usable, none or several never do (fail closed). With --root the
+    bot folders under the root are the bots: the CLI describes the real machine. Otherwise `orca bot list --json`;
+    when it fails or answers unexpectedly (e.g. the Orca runtime is not running), the folders, and the note says so."""
     root = env.home / ".orca" / "bots"
     found = []
     for folder in sorted(root.iterdir()) if root.is_dir() else []:
@@ -734,18 +777,18 @@ def orca_bots(env: Env, tool: str) -> tuple[list[dict], str]:
             continue
         if isinstance(meta, dict):
             found.append({"name": str(meta.get("name") or folder.name), "id": meta.get("id"), "folder": folder})
+    with_id = lambda ident: [bot["folder"] for bot in found if ident is not None and bot["id"] == ident]
+    scanned = [{"name": bot["name"], "id": bot["id"], "folders": with_id(bot["id"]) or [bot["folder"]]} for bot in found]
     if env.root:
-        return found, ""
-    folders = {bot["id"]: bot["folder"] for bot in found if bot["id"]}
+        return scanned, ""
     try:
-        return [{"name": str(bot["name"]), "id": bot.get("id"),
-                 "folder": folders.get(bot.get("id"), root / str(bot["name"]).lower())}
+        return [{"name": str(bot["name"]), "id": bot.get("id"), "folders": with_id(bot.get("id"))}
                 for bot in run_json([tool, "bot", "list", "--json"], env)["result"]["bots"]], ""
     except (SetupError, ValueError, KeyError, TypeError, AttributeError) as error:
         why = str(error) if isinstance(error, SetupError) else f"unexpected answer ({type(error).__name__}: {error})"
         if not found:
             raise SetupError(f"orca bot list failed: {first_line(why)}; no bot folder with a readable bot.json") from None
-        return found, f"orca bot list failed: {first_line(why)}; bots read from their folders"
+        return scanned, f"orca bot list failed: {first_line(why)}; bots read from their folders"
 
 
 def detect_companion_bot(env: Env, bot: dict, state: dict) -> dict:
@@ -791,22 +834,44 @@ def detect_companion(env: Env, tools: dict, state: dict, choice: str | None) -> 
 
 
 def companion_components(env: Env, state: dict, choice: str | None, bots: list[dict]) -> list[dict]:
-    """One component per evaluated bot, or one `orca-companion` row when no bot is evaluated."""
+    """Writes need one explicit `--orca-bot`, resolved to exactly one folder. Without it, bots that already have a
+    marked block are only inspected: current is PASS, anything to write is MANUAL. Otherwise one `orca-companion` row."""
     cid = "orca-companion"
     names = [bot["name"] for bot in bots]
-    if choice:
-        chosen = [bot for bot in bots if bot["name"].lower() == choice.lower()]
-        if not chosen:
-            return [component(cid, CONFLICT, f"no bot named {choice}; bots: {', '.join(names) or 'none'}", bots=names)]
-    else:
+    unmapped = [bot["name"] for bot in bots if len(bot["folders"]) != 1]
+    unusable = f"; not usable (no single bot folder whose bot.json has its id): {', '.join(unmapped)}" if unmapped else ""
+    if not choice:
         if not bots:
             return [component(cid, UNAVAILABLE, "no Orca bots")]
-        chosen = [bot for bot in bots if has_companion_marker(bot["folder"] / "SOUL.md")]
-        if not chosen:
+        marked = [{**bot, "folder": bot["folders"][0]} for bot in bots
+                  if len(bot["folders"]) == 1 and has_companion_marker(bot["folders"][0] / "SOUL.md")]
+        if not marked:
             return [component(cid, MANUAL, "optional: choose the bot that becomes your Strategic Companion with "
-                                           f"--orca-bot <name> (bots: {', '.join(names)}), or --orca-bot none",
+                                           f"--orca-bot <name> (bots: {', '.join(names)}), or --orca-bot none" + unusable,
                               bots=names)]
-    return [detect_companion_bot(env, bot, state) for bot in chosen]
+        comps = [detect_companion_bot(env, bot, state) for bot in marked]
+        for comp in comps:
+            if comp["state"] in ACTIONABLE:  # inspected only: never written without an explicit choice
+                comp.update(state=MANUAL, actions=[], evidence=comp["evidence"] + "; run install with --orca-bot "
+                                                                                  f"{shell_quote(comp['bot'])} to update it")
+        return comps
+    chosen = [bot for bot in bots if bot["name"].casefold() == choice.casefold()]
+    if not chosen:
+        return [component(cid, CONFLICT, f"no bot named {choice}; bots: {', '.join(names) or 'none'}", bots=names)]
+    if len(chosen) > 1:
+        return [component(cid, CONFLICT, f"ambiguous: {len(chosen)} bots are named {choice} (in any case); rename one "
+                                         "in Orca, then run setup again; nothing written", bots=names)]
+    bot = chosen[0]
+    if len(bot["folders"]) != 1:
+        return [component(cid, CONFLICT, f"{bot['name']}: {len(bot['folders']) or 'no'} bot folders have a bot.json "
+                                         f"with its id {bot['id']}" + (" (ambiguous)" if bot["folders"] else "") +
+                                         "; nothing written", bots=names)]
+    folder = bot["folders"][0]
+    twins = [p for p in folder.parent.iterdir() if p.name.casefold() == folder.name.casefold()]
+    if len(twins) > 1:
+        return [component(cid, CONFLICT, f"ambiguous: bot folders {', '.join(p.name for p in twins)} differ only in "
+                                         "case; nothing written", bots=names)]
+    return [detect_companion_bot(env, {**bot, "folder": folder}, state)]
 
 
 def write_companion(env: Env, comp: dict, backup: "Backup", files: dict):
@@ -823,13 +888,19 @@ def write_companion(env: Env, comp: dict, backup: "Backup", files: dict):
     found, _, start, before, after = companion_edit(text, files.get(key))
     if found != comp["state"] or sha(text.encode("utf-8")) != comp["expected"]:
         raise SetupError(f"{path} changed since diagnosis; preserve and review it before installing")
-    entry = {"path": str(path), "before": comp["expected"], "before_segment": before, "after_segment": after,
-             "copy": copy}
+    data = (text[:start] + after + text[start + len(before):]).encode("utf-8")
+    # Journal first, with the intended result, so an interruption at any point leaves a recoverable record.
+    entry = {"path": str(path), "before": comp["expected"], "after": sha(data), "before_segment": before,
+             "after_segment": after, "copy": copy}
     backup.blocks.append(entry)
     backup.write()
-    write_atomic(path, (text[:start] + after + text[start + len(before):]).encode("utf-8"))
-    entry["after"] = fingerprint(path)
-    backup.write()
+    try:
+        write_atomic(path, data, expected=comp["expected"], root=env.home)
+    except BaseException:
+        if fingerprint(path) != entry["after"]:  # not replaced: nothing to undo here
+            backup.blocks.remove(entry)
+            backup.write()
+        raise
     files[key] = sha(companion_block().encode("utf-8"))
 
 
@@ -974,7 +1045,7 @@ def detect_legacy_cli(agent: str, env: Env, tools: dict) -> dict:
         if waiting:
             after += [f"codex-trust:{home}" for home, _ in waiting]
             evidence += ("; waits until the AIEWS hooks are trusted in every Codex home sharing this plugin cache, "
-                         "then run apply --agents codex in each: " + "; ".join(note for _, note in waiting))
+                         f"then run `{setup_command(env)}` again: " + "; ".join(note for _, note in waiting))
     return component(cid, UPDATE, evidence, ["retire_legacy"], records=records, after=after, current=raw)
 
 
@@ -1142,13 +1213,13 @@ def codex_home_trust(home: Path, env: Env, tool: str | None) -> tuple[bool, str]
     or of the 0.9.2 hooks, does not count). AIEWS never writes trust itself."""
     sections = toml_sections(read_text(home / "config.toml"))
     if not codex_registered(home, CONTINUITY_ID):
-        return False, f"{home}: {CONTINUITY_ID} not registered in this home; run `{setup_command(home)}`"
+        return False, f"{home}: {CONTINUITY_ID} not registered in this home; run `{setup_command(env)}`"
     cache = home / "plugins" / "cache" / MARKETPLACE / CONTINUITY / canonical_version()
     missing = [rel for rel in CONTINUITY_FILES if not (cache / rel).is_file()
                or sha((cache / rel).read_bytes()) != sha((CONTINUITY_SOURCE / rel).read_bytes())]
     if missing:
         return False, (f"{home}: the {CONTINUITY} files are missing or differ in the cache this home reads ({cache}): "
-                       f"{missing}; run `{setup_command(home)}`")
+                       f"{missing}; run `{setup_command(env)}`")
     features = codex_features(home, env, tool)
     if features is None:
         return False, f"{home}: Codex's effective feature switches could not be read (`codex features list`)"
@@ -1179,15 +1250,28 @@ def with_codex_home(home, command: str) -> str:
     return f"CODEX_HOME='{quoted}' {command}"
 
 
+def shell_quote(value) -> str:
+    """One argument for the shell running setup (as `with_codex_home`), quoted only when it needs it."""
+    text = str(value)
+    if os.name == "nt" and not os.environ.get("MSYSTEM"):
+        return text if re.fullmatch(r"[\w@%+=:,./\\-]+", text) else "'" + text.replace("'", "''") + "'"
+    return text if re.fullmatch(r"[\w@%+=:,./-]+", text) else "'" + text.replace("'", "'\\''") + "'"
+
+
 SETUP = "python -B deployment/setup/aiews_setup.py"
 
 
-def setup_command(home: Path) -> str:
-    return with_codex_home(home, f"{SETUP} apply --agents codex --yes")
+def root_flag(env: Env) -> str:
+    return f" --root {shell_quote(env.root)}" if env.root else ""
+
+
+def setup_command(env: Env) -> str:
+    """What to run again after a Human step: the one-command install, which covers every Codex home."""
+    return f"{SETUP} install{root_flag(env)}"
 
 
 def rollback_command(env: Env, backup_id: str, home=None) -> str:
-    command = f"{SETUP} rollback --backup {backup_id}" + (f" --root {env.root}" if env.root else "")
+    command = f"{SETUP} rollback --backup {backup_id}{root_flag(env)}"
     return with_codex_home(home, command) if home else command
 
 
@@ -1443,7 +1527,8 @@ class Backup:
                 **({"blocks": self.blocks} if self.blocks else {}),
                 **({"memory": self.memory} if self.memory else {}),
                 **({"codex_home": self.codex_home} if self.codex_home else {})}
-        guard_write(self.env, self.root / "manifest.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
+        # Atomic: an interrupted save keeps the previous recovery record.
+        write_atomic(guard_write(self.env, self.root / "manifest.json"), json.dumps(data, indent=2).encode("utf-8"))
 
 
 def require_owned(path: Path, files: dict):
@@ -1452,8 +1537,14 @@ def require_owned(path: Path, files: dict):
         raise SetupError(f"{path} exists but is not unchanged AIEWS output; review it before installing")
 
 
-def write_atomic(path: Path, data: bytes):
-    """Replace one file through a temporary sibling and os.replace: readers see the old file or the new one."""
+def write_atomic(path: Path, data: bytes, expected: str | None = None, root: Path | None = None):
+    """Replace one file through a temporary sibling and os.replace: readers see the old file or the new one.
+
+    With `expected`, the new bytes are staged first and the original is re-read immediately before the replace: a
+    different fingerprint, or a link at or above it (up to `root`), means someone changed it while setup was writing,
+    so nothing is replaced (SetupError "changed during write"; staged file removed, original intact). A writer that
+    does not coordinate with setup can still change the file in the instant between that check and os.replace: Orca
+    has no lock for a bot's files, so keep the bot idle during an install."""
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, staged = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".new", dir=path.parent)
     try:
@@ -1461,7 +1552,16 @@ def write_atomic(path: Path, data: bytes):
             out.write(data)
         if path.exists():
             shutil.copymode(path, staged)
-        os.replace(staged, path)
+        for attempt in range(1, RENAME_ATTEMPTS + 1):
+            if expected is not None and ((root and linked_ancestor(path, root)) or fingerprint(path) != expected):
+                raise SetupError(f"{path} changed during write; nothing was replaced, review it and run setup again")
+            try:
+                os.replace(staged, path)
+                return
+            except PermissionError:  # Windows: a reader or scanner holding the file briefly
+                if attempt == RENAME_ATTEMPTS:
+                    raise
+                time.sleep(0.25 * attempt)
     except BaseException:
         Path(staged).unlink(missing_ok=True)
         raise
@@ -1652,10 +1752,18 @@ def require_unlinked_aiews(env: Env):
         raise SetupError(f"{link} is a link; AIEWS never writes through links. Move it aside or set AIEWS_HOME")
 
 
-def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
+def repoint_key(comp: dict) -> tuple[str, str]:
+    """What a consent to REPOINT covers: this component, moved from this exact current location."""
+    return comp["id"], str(comp.get("current"))
+
+
+def apply(env: Env, report: dict, allow_repoint: bool, consented: set | None = None) -> dict:
+    """`consented`, when given, limits `allow_repoint` to the REPOINTs the member saw (repoint_key): a REPOINT whose
+    current location differs from the one shown is blocked, not moved."""
     pkgs: Packages = report["_pkgs"]
     todo = [c for c in report["components"] if c["state"] in ACTIONABLE]
-    blocked = [c for c in todo if c["state"] == REPOINT and not allow_repoint]
+    blocked = [c for c in todo if c["state"] == REPOINT and not (allow_repoint and (consented is None or
+                                                                                    repoint_key(c) in consented))]
     # A component that needs its marketplace (re)registered runs only after that prerequisite runs.
     blocked += [c for c in todo if c.get("requires") and (c["requires"] in {b["id"] for b in blocked}
                                                            or c["requires"] not in {t["id"] for t in todo})]
@@ -2014,7 +2122,7 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
     results: list[dict] = []
 
     def save():
-        guard_write(env, manifest_path).write_bytes(json.dumps(manifest, indent=2).encode())
+        write_atomic(guard_write(env, manifest_path), json.dumps(manifest, indent=2).encode("utf-8"))
 
     def refuse(path: str, reason: str) -> list[dict]:
         """Preflight refusal: nothing has been changed."""
@@ -2125,18 +2233,19 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
                 verified_backup(entry)
             except SetupError as error:
                 return refuse(entry["path"], str(error))
-    # A block written inside another owner's file: the exact segment written must be there once, to put the exact
-    # segment it replaced back; or the file is as before the apply (or as an earlier attempt of this rollback left it).
+    # A block written inside another owner's file: the exact segment written must still be its one marked span, at
+    # whole lines, to put the exact segment it replaced back; or the file is as before the apply (or as an earlier
+    # attempt of this rollback left it, or meant to leave it). An edited marker line is never matched inside the line.
     blocks = []
     for block in manifest.get("blocks", []):
         path = Path(block["path"])
         try:
-            found = -1 if linked_ancestor(path, env.home) else read_soul(path).count(block["after_segment"])
+            text = None if linked_ancestor(path, env.home) else read_soul(path)
         except (SetupError, OSError):
-            found = -1
-        if found == 1:
+            text = None
+        if text is not None and companion_written(text, block):
             blocks.append((block, True))
-        elif found == 0 and fingerprint(path) in {block["before"], block.get("restored")} - {None}:
+        elif text is not None and fingerprint(path) in {block["before"], block.get("restored"), block.get("restoring")} - {None}:
             blocks.append((block, False))
         else:
             return refuse(block["path"], "the AIEWS Strategic Companion block changed after apply (or the file is "
@@ -2179,11 +2288,15 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
                     results.append({"path": str(path), "result": "ALREADY"})
                     continue
                 text = read_soul(path)
-                if linked_ancestor(path, env.home) or text.count(block["after_segment"]) != 1:
+                where = companion_written(text, block)
+                if linked_ancestor(path, env.home) or not where:
                     raise SetupError(f"{path} changed during rollback; compare it with the reference copy {block['copy']}")
-                # Only that segment: whatever else changed in the file since the apply stays as it is now.
-                write_atomic(guard_write(env, path),
-                             text.replace(block["after_segment"], block["before_segment"], 1).encode("utf-8"))
+                # Only that segment: whatever else changed in the file since the apply stays as it is now. The intended
+                # result is recorded first, so a resumed rollback recognizes it.
+                data = companion_restored(text, block, where).encode("utf-8")
+                block["restoring"] = sha(data)
+                save()
+                write_atomic(guard_write(env, path), data, expected=sha(text.encode("utf-8")), root=env.home)
                 block["restored"] = fingerprint(path)
                 save()
                 results.append({"path": str(path), "result": "RESTORED"})
@@ -2312,7 +2425,7 @@ def markdown(report: dict, extra: dict, title: str | None = None) -> str:
             lines += [memory_line(a["memory"])]
         if a["backup"]:
             command = f"{SETUP} rollback --backup {a['backup']}" + \
-                (f" --root {facts['isolated_root']}" if facts["isolated_root"] else "")
+                (f" --root {shell_quote(facts['isolated_root'])}" if facts["isolated_root"] else "")
             if facts.get("codex_home"):
                 command = with_codex_home(facts["codex_home"], command)
             lines += [f"Recovery: `{command}`. Restart agent sessions after rollback."]
@@ -2338,11 +2451,13 @@ def plan_of(report: dict) -> list[dict]:
             for c in report["components"] if c["state"] in ACTIONABLE]
 
 
-def human_steps(env: Env, comps: list[dict], applies: list[dict]) -> list[str]:
+def human_steps(env: Env, verify: list[dict], applies: list[dict]) -> list[str]:
     """What only the member can do after an install, in plain words; only the lines that apply."""
     steps: list[str] = []
     add = lambda text: None if text in steps else steps.append(text)
-    again = f"`{SETUP} install" + (f" --root {env.root}" if env.root else "") + "`"
+    again = f"`{setup_command(env)}`"
+    comps = [c for v in verify for c in v["components"]]
+    told = set()  # Codex homes already told to run install again
     for home in [h for c in comps if c["id"] == "trust:codex" for h in c.get("homes", []) if not h["trusted"]]:
         note = home["note"][len(home["home"]) + 2:] if home["note"].startswith(home["home"] + ": ") else home["note"]
         if "not trusted" in note:
@@ -2351,6 +2466,7 @@ def human_steps(env: Env, comps: list[dict], applies: list[dict]) -> list[str]:
                 f"a Codex session in that home (`{with_codex_home(home['home'], 'codex')}`)"
             add(f"Codex home `{home['home']}`: open {where}, type `/hooks`, trust the `{CONTINUITY}` hooks, then run "
                 f"{again} again.")
+            told.add(os.path.normcase(home["home"]))
         else:
             add(f"Codex home `{home['home']}`: {note}")
     if any(c["id"] == "plugin:codex" and c["state"] != UNAVAILABLE for c in comps):
@@ -2367,33 +2483,76 @@ def human_steps(env: Env, comps: list[dict], applies: list[dict]) -> list[str]:
             add(f"{c['id']} (left untouched): {c['evidence']}")
         elif c["state"] == MANUAL and c["id"] != "trust:codex":
             add(f"{c['id']}: {c['evidence']}")
+    for v in verify:  # e.g. a home sharing a plugin cache whose AIWS 0.9.2 retirement waited for another home
+        left = [c["id"] for c in v["components"] if c["state"] in (MISSING, UPDATE)]
+        if left and os.path.normcase(v["codex_home"]) not in told:
+            add(f"Run {again} again for CODEX_HOME `{v['codex_home']}`: {', '.join(left)} still waited for another "
+                "home or step in this run.")
     return steps
 
 
-def install(env: Env, agents: list[str], orca_bot: str | None, allow_repoint: bool, say=lambda text: None) -> dict:
+def install(env: Env, agents: list[str], orca_bot: str | None, allow_repoint: bool, say=lambda text: None,
+            result: dict | None = None) -> dict:
     """Plan, apply and verify for every detected agent and every Codex home, then the steps only the member can do.
 
-    The system home first, with CODEX_HOME explicit (Codex and Orca sessions export their own), then each other Codex
-    home with `--agents codex`, then the system home again: homes sharing one plugin cache retire AIWS 0.9.2 only once
-    all of them have AIEWS. Each apply keeps its own backup; a failing apply stops the run with its PENDING guard."""
+    1. Preflight: every Codex home is detected and its plan printed before any write; `--allow-repoint` covers only
+       the REPOINTs shown there (each apply rechecks: a different current location is blocked, not moved).
+    2. The system home first, with CODEX_HOME explicit (Codex and Orca sessions export their own), then each other
+       Codex home with `--agents codex`, then the system home again: homes sharing one plugin cache retire AIWS 0.9.2
+       only once all of them have AIEWS. While the last pass still applied something, one more Codex round (at most).
+    3. A structural verify per home. Each apply keeps its own backup; a failing apply stops the run with its PENDING
+       guard. `result` (filled in place) keeps the completed passes for the caller's recovery message."""
+    result = {} if result is None else result
+    result.update(plans=[], applies=[], verify=[])
+    if pending_path(env).is_file():
+        pending = pending_path(env).read_text(encoding="utf-8").strip()
+        raise SetupError(f"a previous apply or rollback did not finish (backup {pending}); nothing was changed")
+    result["started"] = True  # from here on, a PENDING guard can only be this run's
     system = scoped_env(env, env.home / ".codex")
+    if "codex" in agents and find_tool("codex") and not system.codex.exists() and not is_link(system.codex):
+        # Codex refuses a CODEX_HOME that does not exist and creates this one on first run anyway.
+        guard_write(env, system.codex).mkdir(parents=True)
+        say(f"Created the empty system Codex home `{system.codex}` (Codex creates it on first run), so its plugins can "
+            "be registered in this run.\n")
     others = [home for home in codex_homes(env) if not same_path(home, system.codex)] if "codex" in agents else []
     homes = [(system, agents)] + [(scoped_env(env, home), ["codex"]) for home in others]
-    result: dict = {"plan": None, "applies": [], "verify": []}
-    for target, names in homes + ([(system, ["codex"])] if others else []):
-        report = detect(target, names, orca_bot)
+    preflight, consented = [], {}
+    try:
+        for number, (target, names) in enumerate(homes):
+            report = detect(target, names, orca_bot)
+            preflight.append(report)
+            result["plans"].append({"codex_home": str(target.codex), "agents": names, **public(report),
+                                    "plan": plan_of(report)})
+            consented[os.path.normcase(str(target.codex))] = {repoint_key(c) for c in report["components"]
+                                                              if c["state"] == REPOINT}
+            say(markdown(report, {}, title=f"# AIEWS {canonical_version()} install: plan" if not number else
+                         f"## Plan for the Codex home `{target.codex}` ({', '.join(names)})"))
+    except BaseException:
+        for report in preflight:
+            report["_pkgs"].close()
+        raise
+    for report in preflight[1:]:
+        report["_pkgs"].close()
+    say("## Apply\n")
+
+    def run_pass(target: Env, names: list[str], report: dict | None = None) -> dict:
+        report = report or detect(target, names, orca_bot)
         try:
-            if result["plan"] is None:
-                result["plan"] = {**public(report), "plan": plan_of(report)}
-                say(markdown(report, {}, title=f"# AIEWS {canonical_version()} install: plan"))
-                say("## Apply\n")
-            done = apply(target, report, allow_repoint)
+            done = apply(target, report, allow_repoint, consented.get(os.path.normcase(str(target.codex)), set()))
         finally:
             report["_pkgs"].close()
         result["applies"].append({"codex_home": str(target.codex), "agents": names, **done})
         say(f"- CODEX_HOME `{target.codex}`, {', '.join(names)}: applied {', '.join(done['applied']) or 'nothing'}; "
             f"blocked {', '.join(done['blocked']) or 'none'}" + (f"; backup `{done['backup']}`" if done["backup"] else "")
             + (f". {memory_line(done['memory'])}" if done.get("memory") else "."))
+        return done
+
+    done = run_pass(*homes[0], preflight[0])
+    for target, names in homes[1:] + ([(system, ["codex"])] if others else []):
+        done = run_pass(target, names)
+    if others and done["applied"]:  # one more Codex round, at most: the last pass unblocked something
+        for target, _ in homes[1:] + [(system, None)]:
+            run_pass(target, ["codex"])
     say("\n## Verify (structural)\n")
     for target, names in homes:
         report = detect(target, names, orca_bot)
@@ -2402,22 +2561,34 @@ def install(env: Env, agents: list[str], orca_bot: str | None, allow_repoint: bo
         say("\n".join([f"CODEX_HOME `{target.codex}`, {', '.join(names)}:", "", *table_lines(report["components"])]) + "\n")
     comps = [c for v in result["verify"] for c in v["components"]]
     result["exit"] = 0 if {c["state"] for c in comps} <= {PASS, UNAVAILABLE, MANUAL} else 2
-    result["steps"] = human_steps(env, comps, result["applies"])
-    recorded = dict(open_backups(env))
-    result["check"] = {"verify": f"{SETUP} verify" + (f" --root {env.root}" if env.root else ""),
-                       "rollback": [rollback_command(env, a["backup"], recorded.get(a["backup"]))
-                                    for a in reversed(result["applies"]) if a["backup"]]}
+    result["steps"] = human_steps(env, result["verify"], result["applies"])
+    flags = (f" --orca-bot {shell_quote(orca_bot)}" if orca_bot else "") + root_flag(env)
+    result["check"] = {"verify": [with_codex_home(target.codex, f"{SETUP} verify" + (
+                           "" if names == list(AGENT_TOOLS) else f" --agents {','.join(names)}") + flags)
+                                  for target, names in homes],
+                       "rollback": install_rollbacks(env, result)}
     lines = ["Result: " + ("installed (exit 0)." if result["exit"] == 0 else
                            "not complete (exit 2): see the rows that are not PASS, UNAVAILABLE or MANUAL."),
              "", "## Steps only you can do", "", *([f"- {s}" for s in result["steps"]] or ["- None."]),
              "", "## How to check", "",
-             f"- `{result['check']['verify']}` exits 0 (structural; live checks only with `verify --live`, which asks "
-             "the agents and uses quota)."]
+             "- Each of these exits 0 (structural; live checks only with `verify --live`, which asks the agents and "
+             "uses quota):", *[f"  - `{command}`" for command in result["check"]["verify"]]]
     if result["check"]["rollback"]:
         lines += ["- To undo this install, run in this order:",
                   *[f"  {i}. `{command}`" for i, command in enumerate(result["check"]["rollback"], 1)]]
     say("\n".join(lines) + "\n")
     return result
+
+
+def install_rollbacks(env: Env, result: dict) -> list[str]:
+    """This install's rollbacks, newest first, each with the CODEX_HOME its backup recorded. An unfinished apply of
+    this run (its PENDING guard) comes first."""
+    recorded = dict(open_backups(env))
+    backups = [a["backup"] for a in result.get("applies", []) if a.get("backup")]
+    pending = pending_path(env).read_text(encoding="utf-8").strip() if pending_path(env).is_file() else None
+    if pending and result.get("started") and pending not in backups:
+        backups.append(pending)
+    return [rollback_command(env, backup, recorded.get(backup)) for backup in reversed(backups) if backup in recorded]
 
 
 def save_report(env: Env, command: str, text: str):
@@ -2457,6 +2628,7 @@ def main(argv=None) -> int:
         print(text)
         return code
     env = Env(args.root)
+    partial: dict = {}  # install: the passes completed so far, for the recovery message
     try:
         if args.command == "rollback":
             results = rollback(env, args.backup)
@@ -2474,7 +2646,7 @@ def main(argv=None) -> int:
                 chunks.append(text)
                 if not args.json:
                     print(text, flush=True)
-            result = install(env, agents, args.orca_bot, args.allow_repoint, say)
+            result = install(env, agents, args.orca_bot, args.allow_repoint, say, partial)
             save_report(env, "install", "\n".join(chunks) + "\n")
             if args.json:
                 print(json.dumps(result, indent=2))
@@ -2505,10 +2677,18 @@ def main(argv=None) -> int:
         if args.command == "apply" and pending_path(env).is_file():
             print("Recovery: run `python -B deployment/setup/aiews_setup.py rollback` "
                   "with the same --root, if used; review any skipped paths and backup copies.", file=sys.stderr)
-        if args.command == "install" and pending_path(env).is_file():
-            pending = pending_path(env).read_text(encoding="utf-8").strip()
-            print(f"Recovery: run `{rollback_command(env, pending, dict(open_backups(env)).get(pending))}`, then each "
-                  "rollback it lists as NEXT, in that order; review any skipped paths and backup copies.", file=sys.stderr)
+        if args.command == "install":
+            # This run's completed passes and its unfinished apply, newest first; or a guard left by an earlier run.
+            undo = install_rollbacks(env, partial) if partial.get("started") else []
+            if not undo and pending_path(env).is_file():
+                pending = pending_path(env).read_text(encoding="utf-8").strip()
+                undo = [rollback_command(env, pending, dict(open_backups(env)).get(pending))]
+            if undo:
+                print("Recovery: run these rollbacks in this order, then any rollback they list as NEXT; review any "
+                      "skipped paths and backup copies:\n" + "\n".join(f"  {i}. `{command}`"
+                                                                     for i, command in enumerate(undo, 1)), file=sys.stderr)
+            if args.json:
+                print(json.dumps({"error": str(error), "applies": partial.get("applies", []), "rollback": undo}, indent=2))
         return 1
 
 
