@@ -2,45 +2,100 @@
 
 Use this when a user asks you to install, update, repair or verify AIEWS ("Install AIEWS",
 "Instalame AIEWS"). You are acting for the user on their own machine. Work from this checkout;
-do not copy its files by hand. One engine does the work:
+do not copy its files by hand. One engine does the work, and its core is one command:
 
 ```text
-python -B deployment/setup/aiews_setup.py <detect|plan|apply|verify|rollback> [--json]
+python -B deployment/setup/aiews_setup.py install [--orca-bot <name>|none] [--allow-repoint] [--root DIR] [--json]
 ```
 
-It needs Python 3.9+ and only the standard library. It builds the packages from this checkout in a
-temporary directory, uses official CLIs for plugin installation, and writes OpenCode Skills directly
-to its global Skills directory; it writes only AIEWS-owned files,
-backs up everything it changes under `~/.aiews/backups/`, and never overwrites unknown content.
+The step-by-step commands remain for the manual fallback:
+`python -B deployment/setup/aiews_setup.py <detect|plan|apply|verify|rollback> [--json]`.
+The engine needs Python 3.9+ and only the standard library. It builds the packages from this
+checkout in a temporary directory, uses official CLIs for plugin installation, and writes OpenCode
+Skills directly to its global Skills directory; it writes only AIEWS-owned files, backs up everything it
+changes under `~/.aiews/backups/`, and never overwrites unknown content.
 
-## 1. Detect and plan (no changes)
+## Quick path
 
-Run `plan --json`. It reports the OS, the agents found (Codex, Claude Code, Antigravity, OpenCode),
-Orca, the existing AIEWS installation (including a legacy 0.9.203-or-earlier `~/.aiws` one) and one
-state per component:
+### Step 0. Prerequisites
+
+- **Python 3.9 or later.** If it is missing, tell the user and point to the official installer; on
+  Windows the Worker Core can alternatively be installed with `deployment/windows/README.md`.
+- **Access to the repository.** It is private: the member needs access first. Then
+  `git clone https://github.com/icaceresc/aie-ws.git` and work from that folder (skip this if you are
+  already in a checkout).
+- **At least one supported agent**, installed and signed in (Claude Code, Codex, Antigravity or
+  OpenCode). Signing in is always the user's step.
+
+### Step 1. Plan, then ask once
+
+Run `python -B deployment/setup/aiews_setup.py plan` (add `--json` for a structured result). It changes
+nothing: it reports the OS, the agents found, Orca, the existing AIEWS installation (including a legacy
+0.9.203-or-earlier `~/.aiws` one) and one state per component (see [Plan states](#plan-states)).
+
+Summarize the plan in plain language, then ask in **one** message only the questions that apply:
+
+1. **Which Orca bot becomes the member's Strategic Companion.** When Orca is installed, setup lists the
+   member's bots (it uses `orca bot list`). Always ask, even with a single bot: the choice changes how that
+   bot works (see [The `orca-companion` component](#the-orca-companion-component)). The answer is a bot
+   name, or `none`. Never pick for the user and never apply it to all bots by default.
+2. **For each `REPOINT`:** may AIEWS move its own marketplace to the stable channel `~/.aiews/channels`?
+   The previous folder is left untouched.
+3. **May you run live checks?** They open one fresh headless session per agent and use a little quota.
+
+Do not ask about anything the plan already resolves. Never ask for passwords, tokens or keys.
+
+### Step 2. Install
+
+```text
+python -B deployment/setup/aiews_setup.py install --orca-bot <choice> [--allow-repoint]
+```
+
+Pass `--allow-repoint` only with the user's consent. Without Orca, or when the user chose no bot, pass
+`--orca-bot none` (or omit the flag). `install` prints the plan again, applies it for every detected agent
+in the system homes, applies Codex in each Orca-managed Codex home (`CODEX_HOME` is set per home
+automatically) and again in the system home, verifies every home (structural checks only), and ends with
+the two lists in Step 3. Running it again is safe: an installed, current component is skipped. Every
+apply has a backup, and the output prints the rollback commands.
+
+The engine must be able to write the user's agent homes. If your own harness runs commands in a
+restricted sandbox, request the user's approval to run `install` outside it; agent CLIs may otherwise
+refuse (for example, Claude Code rejects a marketplace folder it "couldn't check"). If `install` fails,
+it stops and records the attempt: report the error, then `rollback` before trying again.
+
+### Step 3. Hand over to the member
+
+Give the user the Markdown report (also saved under `~/.aiews/reports/`) and the two lists `install`
+printed, in plain language:
+
+- **Steps only you can do:**
+  - In a Codex session of **each** Codex home (the system one and each Orca-managed one), type `/hooks`
+    and trust the renamed `aiews-continuity` hooks; then run `install` again.
+  - Trust this folder in Codex when it asks.
+  - Restart the agent sessions that were open during the install.
+  - Choose the Orca bot, if it was not chosen yet.
+  - Give consent for each `REPOINT`.
+  - Any `CONFLICT`: setup left it untouched; the user decides what to do with it.
+- **How to check:** `python -B deployment/setup/aiews_setup.py verify` exits 0 when everything is in place.
+  The rollback commands are listed in reverse order (see [Report, undo and roll back](#report-undo-and-roll-back)).
+
+If the user consented to live checks, run `python -B deployment/setup/aiews_setup.py verify --live --json`
+(see [Verify for real](#verify-for-real)). Orca is AIEWS's official home: its bots, orchestrators and
+workers launch these same agents, so this installation is all they need (see
+`deployment/orca/README.md`). If you are running inside Orca, you may additionally start one small,
+reversible managed Worker per agent to show that it works as a managed Worker. Orca's own Skills and
+permission settings are left as they are.
+
+## Plan states
 
 | State | Meaning | What you do |
 |---|---|---|
 | `PASS` | Installed and equal to this release | Nothing |
-| `MISSING` / `UPDATE` | Absent, or a known previous AIEWS version | Install in step 3 |
-| `REPOINT` | An AIEWS marketplace points elsewhere (for example a development checkout) | Ask the user (step 2) |
+| `MISSING` / `UPDATE` | Absent, or a known previous AIEWS version | `install` handles it |
+| `REPOINT` | An AIEWS marketplace points elsewhere (for example a development checkout) | Ask the user (Step 1) |
 | `CONFLICT` | User or unknown content, or a plugin the user disabled | Never change it; explain and leave it to the user |
 | `UNAVAILABLE` | The agent is not installed | Report it; install it only if the user asks (see below) |
 | `UNKNOWN` | A CLI failed or answered unexpectedly | Report the evidence; do not retry blindly |
-
-If Python is missing, tell the user and point to the official installer; on Windows the Worker
-Core can alternatively be installed with `deployment/windows/README.md`.
-
-## 2. Ask only what you cannot decide
-
-Summarize the plan in plain language, then ask in **one** message, only the questions that apply:
-
-1. Which detected agents to configure (default: all detected).
-2. For each `REPOINT`: may AIEWS move its own marketplace to the stable channel `~/.aiews/channels`?
-   The previous folder is left untouched.
-3. May you run live checks? They open one fresh headless session per agent and use a little quota.
-
-Do not ask about anything the plan already resolves. Never ask for passwords, tokens or keys.
 
 If the user explicitly asks you to add a missing agent, use only that product's official installer
 (for OpenCode 2 on Windows: `npm install -g @opencode/cli`, verified with `opencode --version`),
@@ -48,21 +103,35 @@ back up its existing configuration folder first, then run `plan` again. Sign-in 
 user's step in their own terminal (for OpenCode Go: `opencode auth login`, then `opencode auth list`);
 never run commands that print credentials, such as `opencode auth export`.
 
-## 3. Apply
+## The `orca-companion` component
+
+When Orca is installed and the member names a bot (`--orca-bot <name>`), setup makes that bot a Strategic
+Companion by installing [`SOUL-block.md`](deployment/orca/companion/SOUL-block.md) into
+`~/.orca/bots/<name>/SOUL.md`, between these markers (Orca has no native command to edit a bot's SOUL,
+so setup edits the file):
 
 ```text
-python -B deployment/setup/aiews_setup.py apply --yes [--allow-repoint] [--agents codex,claude,antigravity,opencode] --json
+<!-- BEGIN AIEWS Strategic Companion <version> (managed by AIEWS setup; edit outside these markers) -->
+<!-- END AIEWS Strategic Companion -->
 ```
 
-Pass `--allow-repoint` only with the user's consent. The command prints the backup id and the
-exact rollback command. Running it again is safe: an installed, current component is skipped.
+- A later `install` updates the block in place. A block pasted by hand without markers is adopted: it is
+  wrapped in place, not duplicated.
+- `rollback` removes exactly that block (or restores the hand-pasted text) and leaves the rest of
+  `SOUL.md` as it is. `verify` checks that the block matches the installed version.
+- A block edited inside the markers is a `CONFLICT` and is not touched.
+- Setup backs up `SOUL.md` first and never touches `MEMORY.md`, `AGENTS.md`, `CLAUDE.md`, `bot.json` or the
+  rest of `SOUL.md`.
+- `--orca-bot none` skips it. Profile and adoption by hand: [companion/README.md](deployment/orca/companion/README.md).
 
-**Workstation with Orca (Codex in two homes).** Codex keeps one home per account: the system
-`~/.codex` and Orca's managed Codex account home (under Orca's app data). The 0.9.203 Codex plugin is
-retired only after the user trusts the renamed hooks with `/hooks` in each Codex home, so install in
-this order:
+## What install does (manual fallback)
 
-1. `python -B deployment/setup/aiews_setup.py apply --yes` (system homes).
+`install` runs the sequence below for you. Use the separate commands only to do it step by step. Codex
+keeps one home per account: the system `~/.codex` and, on a workstation with Orca, Orca's managed Codex
+account home (under Orca's app data). The 0.9.203 Codex plugin is retired only after the user trusts the
+renamed hooks with `/hooks` in each Codex home, so the order is:
+
+1. `python -B deployment/setup/aiews_setup.py apply --yes [--allow-repoint] [--agents codex,claude,antigravity,opencode] --json` (system homes). It prints the backup id and the exact rollback command.
 2. The same for Orca's Codex home, with `CODEX_HOME` set for this command only. PowerShell (the Windows
    form; setup prints it this way, restoring the previous value even on failure):
 
@@ -94,12 +163,7 @@ Until step 4, `verify` reports `trust:codex` as `MANUAL` (it checks the hash Cod
 renamed hooks, so trusting other content in `/hooks` does not count) and `split-brain` as `FAIL` for Codex
 only: expected. Without Orca (one Codex home) the same order applies with only the system home.
 
-The engine must be able to write the user's agent homes. If your own harness runs commands in a
-restricted sandbox, request the user's approval to run `apply` outside it; agent CLIs may otherwise
-refuse (for example, Claude Code rejects a marketplace folder it "couldn't check"). If `apply`
-fails, it stops and records the attempt: report the error, then `rollback` before trying again.
-
-## 4. Verify for real
+## Verify for real
 
 ```text
 python -B deployment/setup/aiews_setup.py verify --json            # structural: installed bytes
@@ -113,14 +177,10 @@ but this check does not inspect tool events to prove compliance. Report `FAIL`, 
 `UNKNOWN` honestly; the report records checks and counts, not the quoted instruction text.
 Do not claim loading from file presence alone.
 
-Orca is AIEWS's official home: its bots, orchestrators and workers launch these same agents, so
-this installation is all they need (see `deployment/orca/README.md`). If you are running inside Orca,
-you may additionally start one small, reversible managed Worker per agent to show that it works as a managed Worker. Orca's own Skills and permission settings are left as they are.
+## Report, undo and roll back
 
-## 5. Report to the user
-
-Give the user the Markdown report (also saved under `~/.aiews/reports/`): what is installed and
-verified, what is unavailable or needs their action (conflicts, the Codex `/hooks` trust), and how to undo:
+Tell the user what is installed and verified, what is unavailable or needs their action (conflicts,
+the Codex `/hooks` trust), and how to undo:
 
 ```text
 python -B deployment/setup/aiews_setup.py rollback [--backup <id>]
@@ -252,6 +312,7 @@ It also completes `project/context.md` or `project/plans/` in a repository that 
 
 - Overwrite, merge or delete user content, other plugins, Skills or settings.
 - Install agent products or Orca unless the user asked; log in for the user; change permission modes.
+- Choose the Orca bot for the user, or edit any bot file other than the marked block in its `SOUL.md`.
 - Read credential stores, or print instruction files' contents into chat.
 - Delete the legacy `~/.aiws` folder: setup keeps it untouched, and removing it is the user's decision.
 

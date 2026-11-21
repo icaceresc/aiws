@@ -149,6 +149,17 @@ Core は持ち運べます。Orca がなくても同じエージェントが同�
 手順 1〜5 は 0.9.202 の検証での実際のセッションに基づきます（[レポート](evals/aiews-09202-13/REPORT.md)）。手順 6 は
 検証器自身のスイートとリリースチェックで確認されています。
 
+## インストール：エージェントに頼む
+
+1. **アクセス権を取得します。** リポジトリは非公開です。`icaceresc/aie-ws` へのアクセスを依頼し、クローンします：
+
+   ```text
+   git clone https://github.com/icaceresc/aie-ws.git
+   ```
+
+2. **そのフォルダでエージェントを開き**（Claude Code、Codex、Antigravity、OpenCode）、こう伝えます：*「AIEWS をインストールして」*。
+3. **あとはエージェントが進めます。** 必要なことだけを尋ね（たとえば、どの Orca bot を Strategic Companion にするか）、インストールして検証し、あなたにしかできないこと（Codex のフックを信頼するなど）の短い一覧を渡します。エージェントが従う手順：[INSTALL.md](INSTALL.md)。
+
 ## インストール
 
 Git、Python 3.9 以降（Evidence Loop には 3.13）、そしてサインイン済みの対応エージェントが少なくとも 1 つ必要です。
@@ -184,7 +195,7 @@ python -B deployment/setup/aiews_setup.py verify
 0.9.203 からは、`apply` が Agent Memory を新しいホームに一度コピーし、古いプラグインを退役させます。
 Codex では、名前が変わったフックを `/hooks` で信頼し、その後 `apply --agents codex --yes` をもう一度実行して
 0.9.203 の Codex プラグインを退役させます。Orca では Codex ホームが 2 つあります（システムのものと Orca のもの）。
-正確な順序は [INSTALL.md](INSTALL.md#3-apply) にあります。その後、古いセッションを再起動し、
+正確な順序は [INSTALL.md](INSTALL.md#what-install-does-manual-fallback) にあります。その後、古いセッションを再起動し、
 `python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py migrate --merge` を実行してください。
 
 ## 復旧とロールバック

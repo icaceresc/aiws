@@ -151,6 +151,17 @@ Companion или Orchestrator в том канале, который у вас �
 Шаги 1–5 взяты из реальных сессий валидации 0.9.202 ([отчёт](evals/aiews-09202-13/REPORT.md)); шаг 6
 проверяется собственным набором тестов верификатора и проверкой релиза.
 
+## Установка: скажите агенту
+
+1. **Получите доступ.** Репозиторий приватный: запросите доступ к `icaceresc/aie-ws` и склонируйте его:
+
+   ```text
+   git clone https://github.com/icaceresc/aie-ws.git
+   ```
+
+2. **Откройте агента в этой папке** (Claude Code, Codex, Antigravity или OpenCode) и скажите: *«Установи AIEWS»*.
+3. **Остальное он сделает сам.** Он спросит только самое необходимое (например, какой бот Orca станет вашим Strategic Companion), установит, проверит и даст короткий список того, что можете сделать только вы (например, доверить хуки в Codex). Чему следует агент: [INSTALL.md](INSTALL.md).
+
 ## Установка
 
 Нужны Git, Python 3.9 или новее (3.13 для Evidence Loop) и хотя бы один поддерживаемый агент, в
@@ -186,7 +197,7 @@ python -B deployment/setup/aiews_setup.py verify
 Начиная с 0.9.203, `apply` один раз копирует вашу Agent Memory в новый дом и выводит из работы старые
 плагины. С Codex: доверьте переименованным хукам через `/hooks`, затем снова выполните
 `apply --agents codex --yes`, чтобы вывести из работы плагин Codex версии 0.9.203. С Orca есть два домашних
-каталога Codex (системный и Orca); точный порядок описан в [INSTALL.md](INSTALL.md#3-apply). Затем
+каталога Codex (системный и Orca); точный порядок описан в [INSTALL.md](INSTALL.md#what-install-does-manual-fallback). Затем
 перезапустите старые сессии и выполните
 `python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py migrate --merge`.
 

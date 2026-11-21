@@ -148,6 +148,17 @@ Core 保持可移植：没有 Orca，同样的智能体仍以同样的方式工�
 步骤 1–5 来自 0.9.202 验证中的真实会话（[报告](evals/aiews-09202-13/REPORT.md)）；步骤 6 由验证器自带的
 测试套件和一次发布检查来确认。
 
+## 安装：告诉你的智能体
+
+1. **获取访问权限。** 仓库是私有的：请申请 `icaceresc/aie-ws` 的访问权限，然后克隆它：
+
+   ```text
+   git clone https://github.com/icaceresc/aie-ws.git
+   ```
+
+2. **在该文件夹中打开你的智能体**（Claude Code、Codex、Antigravity 或 OpenCode），然后说：*“安装 AIEWS”*。
+3. **其余的它来完成。** 它只会询问必须确认的事（例如，哪个 Orca bot 成为你的 Strategic Companion），然后安装、验证，并给你一份只有你能做的事项的简短清单（例如在 Codex 中信任钩子）。智能体遵循的说明：[INSTALL.md](INSTALL.md)。
+
 ## 安装
 
 你需要 Git、Python 3.9 或更高版本（Evidence Loop 需要 3.13），以及至少一个已登录的受支持智能体。
@@ -183,7 +194,7 @@ python -B deployment/setup/aiews_setup.py verify
 从 0.9.203 起，`apply` 会把你的 Agent Memory 一次性复制到新的 home，并停用旧插件。
 对于 Codex：用 `/hooks` 信任改名后的钩子，然后再次运行 `apply --agents codex --yes`，
 以停用 0.9.203 的 Codex 插件。使用 Orca 时有两个 Codex home（系统的和 Orca 的）；
-确切顺序见 [INSTALL.md](INSTALL.md#3-apply)。然后重启旧会话，并运行
+确切顺序见 [INSTALL.md](INSTALL.md#what-install-does-manual-fallback)。然后重启旧会话，并运行
 `python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py migrate --merge`。
 
 ## 恢复与回滚

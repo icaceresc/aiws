@@ -150,6 +150,17 @@ What was seen working in real sessions for 0.9.202 (0.9.300 keeps the capabiliti
 Steps 1–5 come from real sessions in the 0.9.202 validation ([report](evals/aiews-09202-13/REPORT.md)); step 6 is
 checked by the verifier's own suite and a release check.
 
+## Install: tell your agent
+
+1. **Get access.** The repository is private: ask for access to `icaceresc/aie-ws`, then clone it:
+
+   ```text
+   git clone https://github.com/icaceresc/aie-ws.git
+   ```
+
+2. **Open your agent in that folder** (Claude Code, Codex, Antigravity or OpenCode) and say: *"Install AIEWS"*.
+3. **It does the rest.** It asks only what it must (for example, which Orca bot becomes your Strategic Companion), installs, verifies and hands you a short list of what only you can do (such as trusting the hooks in Codex). What the agent follows: [INSTALL.md](INSTALL.md).
+
 ## Install
 
 You need Git, Python 3.9 or later (3.13 for the Evidence Loop) and at least one supported agent,
@@ -185,7 +196,7 @@ python -B deployment/setup/aiews_setup.py verify
 From 0.9.203, `apply` copies your Agent Memory to the new home once and retires the old plugins.
 With Codex: trust the renamed hooks with `/hooks`, then run `apply --agents codex --yes` again to
 retire the 0.9.203 Codex plugin. With Orca there are two Codex homes (the system one and Orca's);
-[INSTALL.md](INSTALL.md#3-apply) has the exact order. Then restart old sessions and run
+[INSTALL.md](INSTALL.md#what-install-does-manual-fallback) has the exact order. Then restart old sessions and run
 `python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py migrate --merge`.
 
 ## Recover and roll back
