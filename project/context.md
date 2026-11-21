@@ -1,6 +1,6 @@
 # AIEWS (A.I.W.S.) — current context
 
-**Adopted version: AIEWS 0.9.203 The Software Garden (polish)**, released under the Human's GO (JP-AIEWS-09203) at [v0.9.203](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.203), annotated tag on the release commit (fast-forward of `main`); control-only closure follows it. Only `main` remains locally and on GitHub. [Plan](plans/jp-aiews-09203.md). Same capabilities as 0.9.202: Project Persistence, experimental Agent Memory and the Evidence Loop verifier, now `0.9.203` and deterministic on Windows; the technical identifier stays `ai-work-system`. Previous release: [v0.9.202](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.202) (`5872286`); its former candidate branches (JP-AIWS-09202 to JP-AIEWS-09202-13) are recoverable from the verified bundle `C:/Users/<user>/.aiws/backups/aiews-09202-final-branches-20261121.bundle` (`git clone --mirror <bundle>`; sha256 in the `.sha256` file beside it), and branch names cited below refer to that bundle. Earlier: [v0.9.201](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.201) (`945df5c`).
+**Adopted version: AIEWS 0.9.203 The Software Garden (polish)**, released under the Human's GO (JP-AIEWS-09203) at [v0.9.203](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.203), annotated tag on `eb427a56a559096f929c7e42a33a7af16bfcb443` (fast-forward of `main`); control-only closure follows it. Only `main` remains locally and on GitHub. [Completed plan](plans/jp-aiews-09203.md). Same capabilities as 0.9.202: Project Persistence, experimental Agent Memory and the Evidence Loop verifier, now `0.9.203` and deterministic on Windows; the technical identifier stays `ai-work-system`. Previous release: [v0.9.202](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.202) (`5872286`); its former candidate branches (JP-AIWS-09202 to JP-AIEWS-09202-13) are recoverable from the verified bundle `C:/Users/<user>/.aiws/backups/aiews-09202-final-branches-20261121.bundle` (`git clone --mirror <bundle>`; sha256 in the `.sha256` file beside it), and branch names cited below refer to that bundle. Earlier: [v0.9.201](https://github.com/icaceresc/ai-work-system/releases/tag/v0.9.201) (`945df5c`).
 
 ## How we work (permanent, Human decision 2026-11-20)
 
@@ -28,7 +28,7 @@ See `distribution/RELEASE-0.9.2.md` and [the completed final-release plan](plans
 
 ChatGPT requires updating the existing Plugin, preserving its identity, permissions and integrations. Local preparation does not establish account installation. Historical decisions are in `project/plans/` and Git; prior context is preserved in Git at `58fba88:project/context.md`.
 
-active_plan: project/plans/jp-aiews-09203.md
+active_plan: none
 
 ## Optional external DLC — diagram-design (Human authorization: 2026-11-16)
 
