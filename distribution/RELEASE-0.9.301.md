@@ -4,7 +4,7 @@
 
 *Rigor, sin burocracia · Excelencia, sin perfección · Autonomía, sin irresponsabilidad.*
 
-Status: **candidate** (JP-AIEWS-09301); the Orchestrator marks it published at release. 0.9.301 keeps every 0.9.300 capability and adds one thing: any AIE member can clone AIEWS, tell their agent "Install AIEWS", and end with everything ready to work, including an Orca bot that works as their Strategic Companion.
+Status: **published** with the Human's GO (JP-AIEWS-09301). 0.9.301 keeps every 0.9.300 capability and adds one thing: any AIE member can clone AIEWS, tell their agent "Install AIEWS", and end with everything ready to work, including an Orca bot that works as their Strategic Companion.
 
 ## What changes
 
