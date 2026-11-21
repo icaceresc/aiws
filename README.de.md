@@ -10,81 +10,152 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="AIEWS 0.9.300, das erste Produkt von AIE: Human, Orchestrator und Workers, darunter Project Persistence, Agent Memory und Evidence Loop" width="100%">
+    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.300, das AIE Work System: Human Driven, AI Powered, Evidence Verified" width="100%">
   </picture>
 </p>
 
-# AIEWS — The AIE Work System
+<p align="center">
+  <img alt="Version 0.9.300" src="https://img.shields.io/badge/version-0.9.300-AC009B?style=flat-square">
+  <img alt="Zuhause: Orca" src="https://img.shields.io/badge/home-Orca-CF02C0?style=flat-square">
+  <img alt="Agenten: Claude Code, Codex, Antigravity, OpenCode" src="https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20OpenCode-6B4A78?style=flat-square">
+  <img alt="Zehn Skills" src="https://img.shields.io/badge/Skills-10-0338E0?style=flat-square">
+  <img alt="Getestet unter Windows 11" src="https://img.shields.io/badge/tested-Windows%2011-0078D4?style=flat-square">
+  <img alt="Lizenz MIT" src="https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square">
+</p>
+
+# AIE-WS — The AIE Work System
 
 **Human Driven · AI Powered · Evidence Verified**
 
-AIEWS ist das erste Produkt von AIE (AIE = Analytics, Intelligence and Engineering): das KI-Arbeitssystem,
-das verlässliche, überprüfbare Ergebnisse liefert. Es ist eine anbieterunabhängige Arbeitsweise mit
-KI-Agenten. Sie setzen das Ziel und behalten die Entscheidungen; ein orchestrierender Agent macht
-daraus abgegrenzte Arbeit; ausführende Agenten (Claude Code, Codex, Antigravity, OpenCode) erledigen
-sie und liefern Belege zurück. AIEWS wird in die Agenten installiert, die Sie bereits nutzen:
-Anweisungen, Skills und wenige kleine Hooks. Es ist keine neue App und kein neuer Dienst.
+AIE-WS ist das erste Produkt von AIE (AIE = Analytics, Intelligence and Engineering): eine
+Arbeitsweise mit KI-Agenten, die verlässliche, überprüfbare Ergebnisse liefert. Du legst das Ziel
+fest und behältst die Entscheidungen; Agenten erledigen abgegrenzte Aufgaben und belegen sie mit
+Evidenz. AIE-WS wird in die Agenten installiert, die du ohnehin nutzt (Claude Code, Codex,
+Antigravity, OpenCode), als Anweisungen, Skills und ein paar kleine Hooks. Es ist keine neue App
+und kein neuer Dienst. In Befehlen und Dateinamen heißt es `aiews`; das Repository heißt `aie-ws`.
 
-## So funktioniert es
+**In einer Minute:**
 
-```text
-Human ──Ziel, Grenzen, Entscheidungen──▶ Orchestrator ──abgegrenzte Job Packets──▶ Workers
-  ▲                                                                                 │
-  └──────────────── Ergebnisse mit Belegen: Tests, Diffs, Berichte ◀────────────────┘
-```
+- **Du entscheidest.** Nichts Wichtiges geschieht ohne dein GO, und du nimmst das Ergebnis ab.
+- **Agenten arbeiten in abgegrenzten Aufgaben.** Jede Mission hat einen schriftlichen Vertrag: Ziel, Grenzen, Prüfungen.
+- **Evidenz statt Versprechen.** Jedes Ergebnis kommt mit Tests, Diffs und einem Bericht zurück, die du überprüfen kannst.
 
-In Orca hat die Orchestrator-Seite zwei Rollen: Ein **Strategic Companion** (ein Orca-Bot) reift Ihre
-Ideen aus und schreibt das Job Packet, und ein **Project Orchestrator** pro Mission führt es aus
-(siehe [Zuhause in Orca](#zuhause-in-orca)).
+## Wer macht was
 
-Drei Fähigkeiten laufen in jeder Sitzung und bei jedem Agenten mit (der **Software Garden**):
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/hierarchy-dark.svg">
+    <img src="docs/hierarchy-light.svg" alt="Vier Ebenen: Human (CEO, entscheidet, trägt die Verantwortung), Strategic Companion (ein Orca-Bot, der das Job Packet schreibt und nie ausführt), ein Project Orchestrator pro Mission und die Workers. Berichte mit Evidenz fließen nach oben zurück." width="680">
+  </picture>
+</p>
 
-| | Was es für Sie tut |
+| Rolle | Was sie tut | Was sie nie tut |
+|---|---|---|
+| **Human** | Der CEO. Legt das Ziel fest, entscheidet, gibt das GO und nimmt das Ergebnis ab. Trägt die Verantwortung. | — |
+| **Strategic Companion** | Ein Orca-Bot, den du konfigurierst. Reift deine Idee mit dir aus, schreibt das **Job Packet** (den Vertrag der Mission), fragt dich jede Entscheidung mit Buttons, startet nach deinem GO einen Orchestrator, prüft dessen Berichte anhand der Evidenz und sagt dir das Ergebnis. | Die Arbeit ausführen. |
+| **Project Orchestrator** | Einer pro Mission. Schreibt den Plan, wählt für jede Aufgabe den passenden Worker, beaufsichtigt ihn und prüft die Evidenz. Fragt bei jedem Gate den Companion. | Den Umfang erweitern. Direkt mit dir sprechen. |
+| **Workers** | Claude Code, Codex, Antigravity oder OpenCode. Erledigen eine abgegrenzte Aufgabe, prüfen sie lokal und berichten mit Evidenz. | Die eigene Arbeit abnehmen. |
+
+Name, Persönlichkeit und Einstellungen des Companion gehören dir; AIE-WS liefert die Rolle, keine Identität.
+
+## Wie eine Mission abläuft
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/mission-loop-dark.svg">
+    <img src="docs/mission-loop-light.svg" alt="Ein Kreislauf aus vier Schritten: 1 Job Packet, 2 GO, 3 Orchestrierung, 4 Bericht; danach beginnt die nächste Mission wieder bei 1." width="680">
+  </picture>
+</p>
+
+1. **Job Packet.** Du und der Companion macht aus einer Idee einen Vertrag: Ziel, Umfang, was sich
+   ändern darf und was nicht, Prüfungen und welche Entscheidungen bei dir bleiben.
+2. **GO.** Du entscheidest. Vorher läuft nichts.
+3. **Orchestrierung.** Der Orchestrator hält den Plan im Repository fest, startet Workers, prüft
+   ihre Evidenz und bringt jede wesentliche Entscheidung als Frage zurück nach oben.
+4. **Bericht.** Die Evidenz fließt nach oben: Workers → Orchestrator → Companion → du. Du nimmst
+   ab oder steuerst um, und die nächste Mission beginnt mit einem neuen Job Packet.
+
+## Der Software Garden
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/software-garden-dark.svg">
+    <img src="docs/software-garden-light.svg" alt="Orca ist das offizielle Zuhause und der Hauptkanal; die Agenten Claude Code, Codex, Antigravity und OpenCode funktionieren auch ohne Orca. Darunter der portable AIE-WS Core: Project Persistence, Agent Memory, Evidence Loop, Orchestration, Smart Routing und zehn Skills." width="680">
+  </picture>
+</p>
+
+Der Software Garden ist alles, was unter jeder Sitzung und jedem Agenten wächst. Es ist in jedem
+Agenten derselbe Core, und er hängt weder von Orca noch von einem Modell oder Anbieter ab.
+
+| Teil | Was er für dich tut |
 |---|---|
-| **Project Persistence** | Jedes Repository hält Kontext und aktiven Plan in `project/`. Eine neue Sitzung, egal welches Agenten, weiß sofort, was entschieden wurde und was als Nächstes kommt. |
-| **Agent Memory** *(experimentell)* | Ein lokaler SQLite-Speicher pro Rechner. Agenten erinnern sich beim Sitzungsstart an die Erkenntnisse des Projekts, speichern neue nach echter Arbeit und halten den Speicher sauber: Duplikate zusammenführen, Veraltetes korrigieren oder vergessen. Alles wird protokolliert und ist umkehrbar; endgültig löschen können nur Sie. |
-| **Evidence Loop** | Ein Prüfer, der die vertrauenswürdigen Tests in einem eigenen Prozess ausführt und eine Änderung ablehnt, die einen erfassten Fehler zurückbringt, selbst wenn der Agent die Tests bearbeitet hat. |
+| **Project Persistence** | Jedes Repository hält seinen Kontext und seinen aktiven Plan in `project/`. Eine neue Sitzung, egal welchen Agenten, beginnt mit dem Wissen, was entschieden wurde und was als Nächstes kommt. |
+| **Agent Memory** *(experimentell)* | Ein lokaler Speicher pro Computer. Agenten rufen beim Start einer Sitzung die Erkenntnisse des Projekts ab, speichern nach echter Arbeit neue und halten den Speicher aufgeräumt. Alles wird protokolliert und ist umkehrbar; nur du kannst endgültig löschen. |
+| **Evidence Loop** | Ein Verifizierer, der die vertrauenswürdigen Tests in einem getrennten Prozess ausführt und eine Änderung ablehnt, die einen dokumentierten Fehler zurückbringt, selbst wenn der Agent die Tests bearbeitet hat. |
+| **Orchestration** | Macht aus einer Idee abgegrenzte Missionen: planen, delegieren, prüfen. Wird vom Companion und vom Orchestrator genutzt. |
+| **Smart Routing** | Eine gepflegte Tabelle, die für jede Art von Aufgabe Agent, Modell, Aufwand und Sitzung vorschlägt. Eine Heuristik, kein gemessenes Optimum. |
+| **Worker Core** | Die gemeinsamen Regeln, denen jeder Agent folgt: untersuchen, umsetzen, prüfen, berichten und bei Entscheidungen anhalten, die nicht seine sind. |
+| **Zehn Skills** | Spezialwissen, das geladen wird, wenn eine Aufgabe es braucht (unten). |
 
-Darunter liegen die zwei Grundlagen: **Orchestration** (planen, passenden Agenten, Modell und
-Aufwand wählen, prüfen) und **Worker Core** (untersuchen, umsetzen, prüfen, berichten), dazu zehn
-Fach-Skills für Entwicklung, Infrastruktur, Sicherheit, Daten und Präsentationen.
+| Skill | Wofür |
+|---|---|
+| [aiews-orchestration](skills/aiews-orchestration/SKILL.md) | Aus einer Idee abgegrenzte, geprüfte Missionen machen |
+| [aiews-development](skills/aiews-development/SKILL.md) | Software bauen, debuggen, reviewen und testen |
+| [aiews-infrastructure](skills/aiews-infrastructure/SKILL.md) | Betrieb, Deployment und Zuverlässigkeit |
+| [aiews-cybersecurity](skills/aiews-cybersecurity/SKILL.md) | Defensive Sicherheit: Bedrohungsmodelle, Zugriffsprüfung, Hardening |
+| [data-analysis](skills/data-analysis/SKILL.md) | Kennzahlen, Dashboards und BI |
+| [data-dictionary](skills/data-dictionary/SKILL.md) | Was Quelldaten bedeuten: Granularität, Zeit, Herkunft |
+| [data-engineering](skills/data-engineering/SKILL.md) | Pipelines, Datenmodelle und Datenqualität |
+| [data-science](skills/data-science/SKILL.md) | Experimente, statistische Inferenz und Vorhersagemodelle |
+| [presentation-design](skills/presentation-design/SKILL.md) | Präsentationen auf Basis von Evidenz |
+| [skill-engineering](skills/skill-engineering/SKILL.md) | Skills erstellen und pflegen |
+
+## Zuhause in Orca
+
+[Orca](https://github.com/stablyai/orca) ist das offizielle Zuhause und der Hauptkanal von AIE-WS.
+Orca startet die Agenten-CLIs, und jede lädt die AIE-WS-Plugins und den Worker Core, die der
+Installer bereitgestellt hat; so erhält jeder Orca-Bot, -Orchestrator und -Worker AIE-WS ohne
+Orca-spezifischen Code. Der Companion nutzt Orca-Bot-Items für deine Entscheidungen und
+Orca-Workers für Missionen.
+
+Der Core bleibt portabel: Ohne Orca arbeiten dieselben Agenten genauso, und jeder Agent kann in
+dem Kanal, den du hast, die Rolle des Companion oder Orchestrator übernehmen.
+
+Anleitungen: [Orca](deployment/orca/README.md) · [Companion-Profil](deployment/orca/companion/README.md) ·
+[Job-Packet-Vorlage](deployment/orca/companion/job-packet-template.md) · [Smart Routing](deployment/orca/smart-routing.md) ·
+[Orchestrator-Schleife](skills/aiews-orchestration/references/orca-loop.md)
 
 ## Unterstützte Agenten
 
-In echten Sitzungen mit 0.9.202 beobachtet (0.9.300 behält die Fähigkeiten und benennt die Plugins um):
+Was in echten Sitzungen für 0.9.202 funktionierend beobachtet wurde (0.9.300 behält die Fähigkeiten und benennt die Plugins um):
 
 | Agent | Worker Core und Skills | Project Persistence | Agent Memory |
 |---|---|---|---|
 | Claude Code | Ja | Automatisch | Automatisch |
-| Codex (auch von Orca verwaltete Konten) | Ja | Automatisch, nachdem Sie die Hooks einmal mit `/hooks` als vertrauenswürdig bestätigt haben | Automatisch nach `/hooks` |
-| Antigravity | Ja | Automatisch | Automatisch (Speichern läuft wegen der Sandbox über eine kleine Warteschlange) |
-| OpenCode | Ja | Automatisch (Hinweise zum Zugende kommen im nächsten Zug) | Nur über die Kommandozeile |
+| Codex (auch von Orca verwaltete Konten) | Ja | Automatisch, nachdem du den Hooks einmal mit `/hooks` vertraut hast | Automatisch nach `/hooks` |
+| Antigravity | Ja | Automatisch | Automatisch (Speichern läuft wegen seiner Sandbox über eine kleine Warteschlange) |
+| OpenCode | Ja | Automatisch (Prüfungen am Ende eines Zugs kommen im nächsten Zug an) | Nur Kommandozeile |
 
-## Zuhause in Orca
+## Ein Arbeitstag
 
-[Orca](https://github.com/stablyai/orca) ist das offizielle Zuhause und der Hauptkanal von AIEWS. Orca
-startet die Agenten-CLIs, und jede lädt die AIEWS-Plugins und den Worker Core, die das Installationsprogramm
-eingerichtet hat. So erhält jeder Orca-Bot, -Orchestrator und -Worker AIEWS ohne Orca-spezifischen Code.
-Der Core bleibt portabel: Er funktioniert genauso ohne Orca.
+1. Du sagst Claude Code: *„Bring die Testsuite zum Laufen. Kein Commit."*
+2. Es liest den aktiven Plan aus `project/` und die Memories dieses Projekts, korrigiert den Code, führt die Tests aus und berichtet.
+3. Bevor es fertig ist, speichert es, was die nächste Sitzung sonst neu herausfinden müsste:
+   `[aa7f238a] Shop conventions: the DSN comes from SHOP_DB_DSN, money in Decimal cents, UTC timestamps`.
+4. Morgen bekommt eine Codex-Sitzung in Orca eine Aufgabe zu Rückerstattungen. Sie findet dieses
+   Memory und eine offene Geschäftsregel, die ein anderer Agent festgehalten hat, und fragt dich,
+   statt die fehlenden Details zu erfinden.
+5. Nachdem jemand `SHOP_DB_DSN` umbenannt hat, bemerkt der nächste Agent, dass das Memory nicht mehr
+   zum Code passt. Er ersetzt das Memory, führt ein Duplikat zusammen und sagt das in seinem Bericht.
+6. Bringt eine spätere Änderung einen dokumentierten Fehler zurück, lehnt der Evidence Loop sie ab, auch wenn die Tests mitbearbeitet wurden.
 
-```text
-Human (CEO: entscheidet und trägt die Verantwortung)
-  └─ Strategic Companion (ein Orca-Bot, den Sie konfigurieren; wird mit einem kurzen SOUL-Block übernommen)
-       └─ Project Orchestrator (ein Orca-Worker pro Mission)
-            └─ Workers (Claude Code, Codex, Antigravity, OpenCode)
-```
+Die Schritte 1–5 stammen aus echten Sitzungen der Validierung von 0.9.202 ([Bericht](evals/aiews-09202-13/REPORT.md)); Schritt 6 wird
+von der Testsuite des Verifizierers selbst und einer Release-Prüfung abgedeckt.
 
-Der Companion schreibt das Job Packet, legt jede Entscheidung als Item mit Needs-you-Schaltflächen ab,
-delegiert nach Ihrem GO genau einen Orchestrator pro Mission, beantwortet dessen Gate-Fragen und prüft
-seine Berichte anhand von Belegen. Er führt die Arbeit nie selbst aus. Eine **Smart-Routing**-Tabelle
-(eine gepflegte Heuristik) schlägt Agent, Modell, Aufwand und Sitzung je Aufgabentyp vor. Anleitung:
-[deployment/orca](deployment/orca/README.md) · [Companion-Profil](deployment/orca/companion/README.md) ·
-[Smart Routing](deployment/orca/smart-routing.md).
+## Installation
 
-## Schnellstart
-
-Sie brauchen Git, Python 3.9 oder neuer (3.13 für den Evidence Loop) und mindestens einen der
-obigen Agenten mit aktiver Anmeldung. Das Repository ist privat; Sie brauchen Zugriff.
+Du brauchst Git, Python 3.9 oder neuer (3.13 für den Evidence Loop) und mindestens einen
+unterstützten Agenten, bereits angemeldet. Das Repository ist privat, du brauchst also Zugriff.
 
 ```text
 git clone --branch v0.9.300 https://github.com/icaceresc/aie-ws.git
@@ -94,69 +165,78 @@ python -B deployment/setup/aiews_setup.py apply --yes
 python -B deployment/setup/aiews_setup.py verify
 ```
 
-`plan` ändert nichts und zeigt, was pro Agent installiert würde. `apply` legt zuerst ein Backup an
-und gibt eine Rollback-ID aus. Starten Sie danach neue Agentensitzungen. In Codex einmal `/hooks`
-eingeben und den `aiews-continuity`-Hooks vertrauen, in jedem genutzten Codex-Home. Beim Update von 0.9.203 mit Codex: nach dem Vertrauen noch einmal `apply --agents codex --yes` ausführen, um das 0.9.203-Plugin zu entfernen (mit Orca gibt es zwei Codex-Homes; die Reihenfolge steht in INSTALL.md). Oder bitten Sie Ihren Agenten:
-*„Installiere AIEWS nach INSTALL.md“*. Details: [INSTALL.md](INSTALL.md).
+`plan` ändert nichts und listet auf, was es für jeden Agenten installieren würde. `apply` legt
+zuerst eine Sicherung an und gibt eine Rollback-ID aus. Starte danach neue Agentensitzungen. Gib in
+Codex einmal `/hooks` ein und vertraue den `aiews-continuity`-Hooks, in jedem Codex-Home, das du
+nutzt. Du kannst auch einfach deinen Agenten bitten: *„Install AIEWS following INSTALL.md"*.
+Details: [INSTALL.md](INSTALL.md).
 
-Ein Repository übernehmen: `python -B deployment/setup/aiews_setup.py init --repo <Pfad>`.
+Um ein Repository zu übernehmen: `python -B deployment/setup/aiews_setup.py init --repo <path>`.
 
-## Ein Arbeitstag
+## Aktualisieren
 
-1. Sie sagen Claude Code: *„Bring die Testsuite zum Laufen. Nicht committen.“*
-2. Es liest den aktiven Plan aus `project/` und die Erinnerungen des Projekts, korrigiert den Code, führt die Tests aus und berichtet.
-3. Vor dem Ende speichert es, was die nächste Sitzung sonst neu herausfinden müsste:
-   `[aa7f238a] Shop-Konventionen: DSN aus SHOP_DB_DSN, Geld in Decimal-Cent, UTC-Zeitstempel`.
-4. Am nächsten Tag bekommt eine Codex-Sitzung in Orca eine Erstattungsaufgabe. Sie findet diese Erinnerung
-   und eine offene Geschäftsregel, die ein anderer Agent festgehalten hat, und fragt nach, statt fehlende Details zu erfinden.
-5. Nachdem jemand `SHOP_DB_DSN` umbenannt hat, bemerkt der nächste Agent, dass die Erinnerung nicht mehr zum
-   Code passt. Er ersetzt sie, führt ein Duplikat zusammen und nennt das in seinem Bericht.
-6. Bringt eine spätere Änderung einen erfassten Fehler zurück, lehnt der Evidence Loop sie ab, auch wenn die Tests mitgeändert wurden.
+Aus deinem bestehenden Klon (ein älterer heißt womöglich `ai-work-system`; GitHub leitet den alten Namen weiter):
 
-Die Schritte 1–5 stammen aus echten Sitzungen der 0.9.202-Validierung ([Bericht](evals/aiews-09202-13/REPORT.md)); Schritt 6
-prüfen die Testsuite des Prüfers und eine Release-Prüfung.
+```text
+git fetch --tags
+git checkout v0.9.300
+python -B deployment/setup/aiews_setup.py plan
+python -B deployment/setup/aiews_setup.py apply --yes
+python -B deployment/setup/aiews_setup.py verify
+```
+
+Ab 0.9.203 kopiert `apply` deinen Agent Memory einmalig in das neue Zuhause und zieht die alten Plugins zurück.
+Mit Codex: Vertraue den umbenannten Hooks mit `/hooks` und führe dann `apply --agents codex --yes` erneut aus,
+um das Codex-Plugin von 0.9.203 zurückzuziehen. Mit Orca gibt es zwei Codex-Homes (das des Systems und das von Orca);
+[INSTALL.md](INSTALL.md#3-apply) enthält die genaue Reihenfolge. Starte danach alte Sitzungen neu und führe
+`python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py migrate --merge` aus.
+
+## Wiederherstellen und zurückrollen
+
+- **Agent Memory pausieren**: `python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py disable` (`enable` macht es rückgängig).
+- **Eine Memory-Änderung rückgängig machen**: `aiews_memory.py history`, dann `restore <id>`, oder `import` eines der
+  automatischen Snapshots in `~/.aiews/memory/backups/`.
+- **Auf einen anderen Computer umziehen**: `aiews_memory.py export --out <file>`, dort dann `import <file>`.
+- **Eine Installation rückgängig machen**: `python -B deployment/setup/aiews_setup.py rollback` (einmal pro apply).
+- **Zurück zu 0.9.203**: `python -B deployment/setup/aiews_setup.py rollback --backup <id>` für jedes apply, in umgekehrter Reihenfolge, alle (der Rollback des apply im Orca-Home mit demselben `CODEX_HOME`), dann `verify`. Setup lehnt einen Rollback in falscher Reihenfolge ab und gibt `NEXT` mit der nächsten Sicherung und ihrem `CODEX_HOME` aus. Eine Neuinstallation aus einem v0.9.203-Checkout macht 0.9.300 **nicht** rückgängig: Dieser Installer verwaltet nur `aiws-local`, beide Plugin-Sätze blieben also aktiv. Der 0.9.203-Speicher in `~/.aiws` bleibt unberührt; um unter 0.9.300 geschriebene Memories zurückzuholen, führe `aiews_memory.py export --out <file>` und dann `import --merge <file>` aus (nie ein einfaches `import`, das den Speicher ersetzt). `~/.aiws` zu entfernen ist deine Entscheidung.
+
+Mehr in [den Release Notes](distribution/RELEASE-0.9.300.md) und in [deployment/continuity](deployment/continuity/README.md).
 
 ## Wie wir arbeiten
 
 > **Make it exist. Make it work. Make it better.**
 >
-> **Strenge**, ohne Bürokratie · **Exzellenz**, ohne Perfektionismus · **Autonomie**, ohne Verantwortungslosigkeit
+> **Rigor, sin burocracia** · **Excelencia, sin perfección** · **Autonomía, sin irresponsabilidad**
+>
+> *Strenge ohne Bürokratie · Exzellenz ohne Perfektionismus · Autonomie ohne Verantwortungslosigkeit*
 
-## Grenzen
+## Einschränkungen
 
-- Agent Memory ist **experimentell**. Ob ein Agent speichert, wie fein er Erkenntnisse aufteilt und ob er
-  eine Erinnerung nutzt, hängt vom Modell ab. Agenten dürfen Erinnerungen nach eigenem Urteil vergessen;
-  das ist protokolliert und umkehrbar, doch ein falsches Vergessen verbirgt eine Erinnerung, bis jemand sie wiederherstellt.
-- Codex führt die Hooks erst aus, nachdem Sie ihnen mit `/hooks` vertraut haben, in jedem genutzten
-  Codex-Home und erneut nach jeder Änderung der Hook-Datei (0.9.300 hat sie umbenannt: erneut vertrauen).
-- Smart Routing ist eine Heuristik: keine gemessene Optimalität und keine gemessenen Einsparungen.
-  Die Orca-Angaben wurden mit Orca 1.4.265 geprüft und können sich mit ihm ändern.
-- Erinnerungen werden nie zwischen Rechnern synchronisiert: exportieren und importieren. Bereiche pro
-  Projekt sind eine Konvention für einen Benutzer, keine Sicherheitsgrenze.
-- Kein Versprechen korrekter Ergebnisse, voller Autonomie oder gemessener Einsparungen. Agenten können
-  sich irren; AIEWS macht ihre Arbeit abgegrenzt, sichtbar und überprüfbar. Ein echter Lauf pro
-  Validierungsszenario, keine Statistik. Getestet unter Windows 11.
-
-## Wiederherstellen und zurückrollen
-
-- **Agent Memory pausieren**: `python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py disable` (`enable` macht es rückgängig).
-- **Eine Speicheränderung rückgängig machen**: `aiews_memory.py history`, dann `restore <id>`, oder `import` einer der
-  automatischen Sicherungen in `~/.aiews/memory/backups/`.
-- **Auf einen anderen Rechner umziehen**: `aiews_memory.py export --out <Datei>`, dort `import <Datei>`.
-- **Eine Installation rückgängig machen**: `python -B deployment/setup/aiews_setup.py rollback` (einmal pro apply).
-- **Zurück zu 0.9.203**: `python -B deployment/setup/aiews_setup.py rollback --backup <id>` für jedes apply, in umgekehrter Reihenfolge, alle (das Rollback des apply für Orcas Home mit demselben `CODEX_HOME`), danach `verify`. Setup lehnt ein Rollback in falscher Reihenfolge ab und gibt `NEXT` mit dem nächsten Backup und dessen `CODEX_HOME` aus. Eine Neuinstallation aus einem v0.9.203-Checkout macht 0.9.300 **nicht** rückgängig: Dieses Installationsprogramm verwaltet nur `aiws-local`, beide Plugin-Sätze blieben also aktiv. Der 0.9.203-Speicher in `~/.aiws` bleibt unangetastet; um mit 0.9.300 geschriebene Erinnerungen zurückzunehmen, führen Sie `aiews_memory.py export --out <Datei>` und danach `import --merge <Datei>` aus (nie ein einfaches `import`, das den Speicher ersetzt). Das Löschen von `~/.aiws` ist Ihre Entscheidung.
-
-Mehr in den [Release Notes](distribution/RELEASE-0.9.300.md) und unter [deployment/continuity](deployment/continuity/README.md).
+- **Agent Memory ist experimentell.** Ob ein Agent speichert, wie fein er Erkenntnisse aufteilt und
+  ob er ein Memory nutzt, hängt vom Modell ab. Ein falsches Vergessen wird protokolliert und ist
+  umkehrbar, verbirgt das Memory aber, bis jemand es wiederherstellt. Memories werden nie zwischen
+  Computern synchronisiert: exportiere und importiere sie. Scopes pro Projekt sind eine Konvention
+  für einen einzelnen Nutzer, keine Sicherheitsgrenze.
+- **Smart Routing ist eine Heuristik.** Keine gemessene Optimalität und keine gemessenen Einsparungen.
+- **Codex braucht das `/hooks`-Vertrauen** in jedem Codex-Home, das du nutzt, und erneut, wenn sich die Hooks ändern
+  (0.9.300 hat sie umbenannt, vertraue ihnen also erneut).
+- **Nur Windows 11 wurde erprobt.** Agentensitzungen unter macOS und Linux nicht.
+- **Die Live-Prüfung von OpenCode ist unzuverlässig**: Die Selbstauskunft seines kostenlosen Modells über die
+  geladenen Skills ist keine verlässliche Antwort, die Prüfung kann also `UNKNOWN` melden, obwohl die
+  Dateien korrekt installiert sind.
+- Die Orca-Details wurden mit Orca 1.4.265 überprüft und können sich mit ihm ändern. Keine Zusage korrekter Ergebnisse,
+  voller Autonomie oder gemessener Einsparungen: Agenten können weiterhin irren; AIE-WS macht ihre Arbeit abgegrenzt,
+  sichtbar und überprüfbar.
 
 ## Im Repository
 
 [Orchestration](skills/aiews-orchestration/SKILL.md) · [Worker Core](worker/aiews-worker.md) · [Skills](skills/) · [Orca](deployment/orca/README.md) ·
 [Project Persistence und Agent Memory](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) ·
-[Distributionen](distribution/README.md)
+[Distributionen](distribution/README.md) · [Installations-Runbook](INSTALL.md) · [Release Notes](distribution/RELEASE-0.9.300.md)
 
-## Mitwirkende und Lizenz
+## Danksagung und Lizenz
 
-- AIEWS: [MIT-Lizenz](LICENSE). Bis 0.9.203 hießen Repository und Plugin `ai-work-system`; 0.9.300
-  benennt sie um (siehe [Release Notes](distribution/RELEASE-0.9.300.md)).
+- AIE-WS: [MIT-Lizenz](LICENSE). Bis 0.9.203 hießen das Repository und das Plugin
+  `ai-work-system`; 0.9.300 benennt sie um (siehe die [Release Notes](distribution/RELEASE-0.9.300.md)).
 - Flaggen-Icons: [lipis/flag-icons](https://github.com/lipis/flag-icons), [MIT-Lizenz](docs/flags/LICENSE).
 - Project Persistence übernimmt Ideen aus [Planning with Files](https://github.com/OthmanAdi/planning-with-files) (MIT); siehe [deployment/continuity](deployment/continuity/README.md#provenance).
