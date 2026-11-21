@@ -1959,8 +1959,10 @@ class LegacyMigrationTest(TempEnvCase):
         orca_home = self.orca_account()
         fake = FakeAgents(self.env)
 
-        def failing(cmd, env, **kwargs):  # Orca's home: the first CLI change fails, after its AGENTS.md was written
-            if cmd[0] == "codex" and env.vars.get("CODEX_HOME") == str(orca_home) and cmd[1:4] == ["plugin", "marketplace", "add"]:
+        def failing(cmd, env, **kwargs):
+            # Orca's home: `plugin add` fails after AGENTS.md was written and the marketplace registered, which also
+            # changed what the Project Persistence plugin (same marketplace, not run yet) reports.
+            if cmd[0] == "codex" and env.vars.get("CODEX_HOME") == str(orca_home) and cmd[1:3] == ["plugin", "add"]:
                 return (1, "", "simulated failure")
             return fake.run(cmd, env, **kwargs)
         code, out, err = self.main(fake, run=failing)
@@ -1969,7 +1971,9 @@ class LegacyMigrationTest(TempEnvCase):
         self.assertIn("## Apply", out)  # the plan and the system apply were printed before the failure
         self.assertIn(f"Recovery: run `{setup.rollback_command(self.env, pending, orca_home)}`", err)
         results = self.go(fake, setup.rollback, setup.scoped_env(self.env, orca_home), pending)
+        self.assertEqual([r for r in results if r["result"] in ("FAILED", "SKIPPED")], [])
         self.assertIn({"path": str(orca_home / "AGENTS.md"), "result": "RESTORED"}, results)
+        self.assertEqual(fake.codex[str(orca_home)]["markets"], {})  # the registered marketplace is undone
         following = next(r for r in results if r["result"] == "NEXT")
         self.assertIn(str(self.env.codex), following["reason"])  # the system apply, with its own CODEX_HOME
         self.go(fake, setup.rollback, self.env, following["path"])
@@ -2188,12 +2192,24 @@ class CompanionTest(unittest.TestCase):
             self.assertEqual(self.detect("other")[0]["path"], str(other))
         self.assertEqual(cli.call_args[0][0], ["orca", "bot", "list", "--json"])
         self.assertEqual(self.others(), untouched)
-        for output in ((1, "", "runtime not reachable"), (0, '{"ok": false}', "")):
-            with self.subTest(output=output), mock.patch.object(setup, "run", return_value=output):
+
+    def test_failing_bot_list_falls_back_to_the_bot_folders(self):
+        """Orca's runtime not running (or an unexpected answer): the bots are read from their folders, and the
+        evidence says so; UNKNOWN only when no folder has a usable bot.json either."""
+        soul = self.bot("Punky", b"P.\n", folder="custom-dir", bot_id="abc")
+        self.env.root = None
+        for output, why in (((1, "", "Error: Orca runtime is not running"), "Error: Orca runtime is not running"),
+                            ((0, '{"ok": false}', ""), "unexpected answer (KeyError: 'result')")):
+            with self.subTest(why=why), mock.patch.object(setup, "run", return_value=output):
                 comp = self.detect("punky")[0]
-                self.assertEqual(comp["state"], setup.UNKNOWN)
-        with mock.patch.object(setup, "run", return_value=(1, "", "runtime not reachable")):
-            self.assertIn("runtime not reachable", self.detect()[0]["evidence"])
+                self.assertEqual((comp["id"], comp["state"], comp["path"]), ("orca-companion:custom-dir", setup.MISSING, str(soul)))
+                self.assertTrue(comp["evidence"].endswith(f"; orca bot list failed: {why}; bots read from their folders"))
+                self.assertEqual(self.detect()[0]["state"], setup.MANUAL)  # no choice: still asks, from the folders
+        shutil.rmtree(soul.parent)
+        with mock.patch.object(setup, "run", return_value=(1, "", "Error: Orca runtime is not running")):
+            comp = self.detect("punky")[0]
+        self.assertEqual(comp["state"], setup.UNKNOWN)
+        self.assertIn("orca bot list failed: Error: Orca runtime is not running; no bot folder", comp["evidence"])
 
 
 class ProjectInitTest(unittest.TestCase):

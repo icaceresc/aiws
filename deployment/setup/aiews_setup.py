@@ -720,10 +720,11 @@ def read_soul(path: Path) -> str:
         raise SetupError(f"{path} is not UTF-8 text: {error}") from None
 
 
-def orca_bots(env: Env, tool: str) -> list[dict]:
-    """Orca bots as {name, id, folder}. With --root the bot folders under the root are scanned: the CLI describes the
-    real machine. Otherwise `orca bot list --json`, each bot in the folder whose bot.json has its id (read only),
-    else the folder named after it in lowercase."""
+def orca_bots(env: Env, tool: str) -> tuple[list[dict], str]:
+    """(Orca bots as {name, id, folder}, a note for the evidence). With --root the bot folders under the root are
+    scanned: the CLI describes the real machine. Otherwise `orca bot list --json`, each bot in the folder whose bot.json
+    has its id (read only), else the folder named after it in lowercase. When the CLI fails or answers unexpectedly
+    (e.g. the Orca runtime is not running), the folders are used, and the note says so."""
     root = env.home / ".orca" / "bots"
     found = []
     for folder in sorted(root.iterdir()) if root.is_dir() else []:
@@ -734,11 +735,17 @@ def orca_bots(env: Env, tool: str) -> list[dict]:
         if isinstance(meta, dict):
             found.append({"name": str(meta.get("name") or folder.name), "id": meta.get("id"), "folder": folder})
     if env.root:
-        return found
+        return found, ""
     folders = {bot["id"]: bot["folder"] for bot in found if bot["id"]}
-    return [{"name": str(bot["name"]), "id": bot.get("id"),
-             "folder": folders.get(bot.get("id"), root / str(bot["name"]).lower())}
-            for bot in run_json([tool, "bot", "list", "--json"], env)["result"]["bots"]]
+    try:
+        return [{"name": str(bot["name"]), "id": bot.get("id"),
+                 "folder": folders.get(bot.get("id"), root / str(bot["name"]).lower())}
+                for bot in run_json([tool, "bot", "list", "--json"], env)["result"]["bots"]], ""
+    except (SetupError, ValueError, KeyError, TypeError, AttributeError) as error:
+        why = str(error) if isinstance(error, SetupError) else f"unexpected answer ({type(error).__name__}: {error})"
+        if not found:
+            raise SetupError(f"orca bot list failed: {first_line(why)}; no bot folder with a readable bot.json") from None
+        return found, f"orca bot list failed: {first_line(why)}; bots read from their folders"
 
 
 def detect_companion_bot(env: Env, bot: dict, state: dict) -> dict:
@@ -774,9 +781,18 @@ def detect_companion(env: Env, tools: dict, state: dict, choice: str | None) -> 
     if choice and choice.lower() == "none":
         return [component(cid, UNAVAILABLE, "skipped by the member's choice (--orca-bot none)")]
     try:
-        bots = orca_bots(env, tools["orca"])
+        bots, note = orca_bots(env, tools["orca"])
     except (SetupError, OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         return [component(cid, UNKNOWN, f"Orca bot inventory failed: {type(error).__name__}: {error}")]
+    comps = companion_components(env, state, choice, bots)
+    for comp in comps if note else []:
+        comp["evidence"] += f"; {note}"
+    return comps
+
+
+def companion_components(env: Env, state: dict, choice: str | None, bots: list[dict]) -> list[dict]:
+    """One component per evaluated bot, or one `orca-companion` row when no bot is evaluated."""
+    cid = "orca-companion"
     names = [bot["name"] for bot in bots]
     if choice:
         chosen = [bot for bot in bots if bot["name"].lower() == choice.lower()]
@@ -1852,9 +1868,12 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
                         if tree(target) != pkgs.skill_tree(name):
                             write_tree(pkgs.codex / PLUGIN / "skills" / name, target, owned)
         finally:
-            # Recorded even when an action failed part-way, so rollback converges from what really happened.
-            for rec in records_of(comp):
-                if rec in backup.agents:
+            # Recorded even when an action failed part-way, so rollback converges from what really happened. Every
+            # snapshotted record sharing this agent's marketplace too (as rollback's run_phase does): registering the
+            # marketplace changes the Project Persistence plugin's state before that component runs.
+            shared = {(rec.split(":", 1)[1], market_of(rec)) for rec in records_of(comp)}
+            for rec in list(backup.agents):
+                if (rec.split(":", 1)[1], market_of(rec)) in shared:
                     post = cli_snapshot(rec, env, tools)
                     if "error" in post:  # one retry: a transient inventory failure must not strand recovery
                         post = cli_snapshot(rec, env, tools)
