@@ -7,7 +7,8 @@ This section applies **only** when the user asks you to install, update, repair 
 core is one command, `python -B deployment/setup/aiews_setup.py install`. Run `plan` first and ask
 the user, in one message, only what the plan cannot decide: which Orca bot becomes their Strategic
 Companion (always asked when Orca has bots), consent for any REPOINT, and whether you may run live
-checks. Finish by handing them the "Steps only you can do" and "How to check" lists.
+checks. Finish by handing them the "Steps only you can do" and "How to check" lists. If they ask only to
+verify, run `verify` (never `install`), as INSTALL.md describes.
 
 This does not change how agents develop in this repository: development work follows `project/`,
 the [Worker Core](worker/aiews-worker.md) and the usual repository rules.

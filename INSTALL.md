@@ -8,6 +8,7 @@ do not copy its files by hand. One engine does the work, and its core is one com
 python -B deployment/setup/aiews_setup.py install [--orca-bot <name>|none] [--allow-repoint] [--root DIR] [--json]
 ```
 
+If the user asks **only to verify**, do not install: go to [Verify-only requests](#verify-only-requests).
 The step-by-step commands remain for the manual fallback:
 `python -B deployment/setup/aiews_setup.py <detect|plan|apply|verify|rollback> [--json]`.
 The engine needs Python 3.9+ and only the standard library. It builds the packages from this
@@ -32,15 +33,23 @@ changes under `~/.aiews/backups/`, and never overwrites unknown content.
 Run `python -B deployment/setup/aiews_setup.py plan` (add `--json` for a structured result). It changes
 nothing: it reports the OS, the agents found, Orca, the existing AIEWS installation (including a legacy
 0.9.203-or-earlier `~/.aiws` one) and one state per component (see [Plan states](#plan-states)).
+`plan` exits 2 whenever something is to be installed (`MISSING`, `UPDATE`, …): on a fresh machine that is
+normal, not an error, so read the table instead of the exit code. Under `--root` (see
+[Test profiles with `--root`](#test-profiles-with---root)) it creates the redirected home folders inside the
+root, and nothing outside it.
 
 Summarize the plan in plain language, then ask in **one** message only the questions that apply:
 
 1. **Which Orca bot becomes the member's Strategic Companion.** When Orca is installed, setup lists the
    member's bots (it uses `orca bot list`; if that fails, for example because Orca is not running, it reads
    the bot folders under `~/.orca/bots/` instead and says so). Without a choice the `orca-companion` row of
-   the plan is `MANUAL`, which asks you to choose. Always ask, even with a single bot: the choice changes
-   how that bot works (see [The `orca-companion` component](#the-orca-companion-component)). The answer is
-   a bot name, or `none`. Never pick for the user and never apply it to all bots by default.
+   the plan is `MANUAL`, which asks you to choose. Ask on **every** install where Orca has bots, even with a
+   single bot: the choice changes how that bot works, and setup writes to a bot's `SOUL.md` only with an
+   explicit `--orca-bot <name>` (without it, setup only inspects a bot that already has the block, and an
+   outdated block is updated only with the flag too; see
+   [The `orca-companion` component](#the-orca-companion-component)). The answer is a bot name, or `none`.
+   Never pick for the user and never apply it to all bots by default. Ask the member to keep the chosen bot
+   idle (no chat running) during the install.
 2. **For each `REPOINT`:** may AIEWS move its own marketplace to the stable channel `~/.aiews/channels`?
    The previous folder is left untouched.
 3. **May you run live checks?** They open one fresh headless session per agent and use a little quota.
@@ -87,9 +96,10 @@ Give the user the Markdown report and the two lists `install` printed, in plain 
   - Any `CONFLICT`: setup left it untouched; the user decides what to do with it.
   - Other `MANUAL` items setup lists with their evidence (for example an Agent Memory conflict), and, for a
     Codex home blocked by something other than trust, setup's own note instead of the `/hooks` line.
-- **How to check:** `python -B deployment/setup/aiews_setup.py verify` exits 0 (structural; live checks only
-  with `verify --live`). The rollbacks of this install follow, newest first, each with its `CODEX_HOME`
-  (see [Report, undo and roll back](#report-undo-and-roll-back)).
+- **How to check:** the `verify` commands `install` prints, one per Codex home with its `CODEX_HOME` (and
+  with `--orca-bot <bot>` when a bot was chosen and `--root` when used); each exits 0 (structural; live
+  checks only with `verify --live`). The rollbacks of this install follow, newest first, each with its
+  `CODEX_HOME` (see [Report, undo and roll back](#report-undo-and-roll-back)).
 
 If the user consented to live checks, run `python -B deployment/setup/aiews_setup.py verify --live --json`
 (see [Verify for real](#verify-for-real)). Orca is AIEWS's official home: its bots, orchestrators and
@@ -128,16 +138,21 @@ so setup edits the file):
 ```
 
 - **Component ids.** Each bot setup evaluates is its own component, `orca-companion:<bot folder>`
-  (for example `orca-companion:punky`). A plain `orca-companion` row is used when there is no bot to
+  (for example `orca-companion:atlas`). A plain `orca-companion` row is used when there is no bot to
   evaluate: no Orca; `--orca-bot none` (`UNAVAILABLE`, "skipped by the member's choice"); Orca without
   bots; no choice yet (`MANUAL`); or a name that matches no bot (`CONFLICT`).
-- A later `install` updates the block in place. A block pasted by hand without markers is adopted: it is
-  wrapped in place, not duplicated.
+- **Selection.** Setup writes only with one explicit `--orca-bot <name>`. Without it, a bot that already has
+  the block is only inspected (current: `PASS`; anything else: `MANUAL`, "run install with --orca-bot <name>
+  to update it"). A name that matches more than one bot folder, or a CLI bot without a matching folder, is a
+  `CONFLICT` and nothing is written. Keep the chosen bot idle during the install: setup rechecks `SOUL.md`
+  right before replacing it and refuses if it changed.
+- A later `install --orca-bot <name>` updates the block in place. A block pasted by hand without markers is
+  adopted: it is wrapped in place, not duplicated.
 - `rollback` removes exactly that block (or restores the hand-pasted text) and leaves the rest of
   `SOUL.md` as it is. `verify` checks that the block matches the installed version.
 - These are a `CONFLICT` and are never touched: a block edited inside the markers; a malformed marker; an
   unmarked `## AIEWS Strategic Companion` section that differs from the official block; and the official block
-  pasted more than once without markers.
+  pasted more than once without markers (also next to a marked one).
 - Setup backs up `SOUL.md` first and never touches `MEMORY.md`, `AGENTS.md`, `CLAUDE.md`, `bot.json` or the
   rest of `SOUL.md`.
 - `--orca-bot none` skips it. Profile and adoption by hand: [companion/README.md](deployment/orca/companion/README.md).
@@ -196,6 +211,14 @@ formats are `UNKNOWN`; stderr is diagnostic, not answer evidence. The prompt ask
 but this check does not inspect tool events to prove compliance. Report `FAIL`, `PARTIAL` or
 `UNKNOWN` honestly; the report records checks and counts, not the quoted instruction text.
 Do not claim loading from file presence alone.
+
+## Verify-only requests
+
+When the user asks only to verify, never run `install`. Run `python -B deployment/setup/aiews_setup.py verify`
+(add `--orca-bot <bot>` if they have a Companion bot, so that bot is evaluated, and `--root <dir>` for a test
+profile). With Orca there is one Codex home per account: run it per Codex home with that home's
+`CODEX_HOME` (the same commands `install` prints under "How to check"). Report the result as it is; add
+`verify --live` only with the user's consent.
 
 ## Report, undo and roll back
 
@@ -336,12 +359,19 @@ It also completes `project/context.md` or `project/plans/` in a repository that 
 - Read credential stores, or print instruction files' contents into chat.
 - Delete the legacy `~/.aiws` folder: setup keeps it untouched, and removing it is the user's decision.
 
-`--root <empty-dir>` redirects the setup engine's own home paths and sets HOME, USERPROFILE,
-AIEWS_HOME, AIWS_HOME (the legacy home, empty under the root), CODEX_HOME and CLAUDE_CONFIG_DIR for child processes. It is **not a sandbox**: other
-variables, including APPDATA, LOCALAPPDATA and XDG paths, remain inherited; executable discovery
-uses the real environment, and native CLIs may access other locations, caches or credentials.
-The existing JSON field `isolated_root` identifies that redirected root for compatibility; its
-name does not mean the native CLI is isolated.
-Do not run real CLI apply/live operations under `--root` on the assumption that the user's real
-state is isolated. For agent-free checks, use the mocked temporary fixtures in
-`deployment/setup/test_aiews_setup.py`; real CLI trials require an independently isolated environment.
+## Test profiles with `--root`
+
+`--root <dir>` redirects the setup engine's own home paths and sets HOME, USERPROFILE, AIEWS_HOME, AIWS_HOME
+(the legacy home, empty under the root), CODEX_HOME and CLAUDE_CONFIG_DIR for child processes; setup's own
+files, backups and reports then live under the root. It is **not a sandbox**: other variables, including
+APPDATA, LOCALAPPDATA and XDG paths, remain inherited; executable discovery uses the real environment, and
+native CLIs may access other locations, caches or credentials. The JSON field `isolated_root` identifies the
+redirected root for compatibility; its name does not mean the native CLI is isolated.
+
+- **When the member asks for an install under `--root`** (a test profile they set up), do it: run
+  `install --root <dir>` (and `plan --root <dir>` first) as instructed, with the other flags the same way.
+  Tell them what `--root` redirects and what it does not (above); whether that is isolation enough is their
+  decision, not yours. Never run `--live` checks under `--root`.
+- **Without such a request, never use `--root` for a real install.**
+- For agent-free checks, use the mocked temporary fixtures in `deployment/setup/test_aiews_setup.py`; a
+  trial of real CLIs needs an independently isolated environment.
