@@ -93,7 +93,7 @@ python -B deployment/setup/aiews_setup.py verify
 
 `plan` は何も変更せず、エージェントごとに何をインストールするかを表示します。`apply` は先にバックアップを取り、
 ロールバック ID を表示します。その後、エージェントの新しいセッションを開始してください。Codex では一度だけ
-`/hooks` と入力し、使用する各 Codex ホームで `aiews-continuity` のフックを信頼します。エージェントに「INSTALL.md に従って AIEWS を
+`/hooks` と入力し、使用する各 Codex ホームで `aiews-continuity` のフックを信頼します。Codex で 0.9.203 から更新する場合は、信頼した後にもう一度 `apply --agents codex --yes` を実行して 0.9.203 のプラグインを退役させます（Orca では Codex のホームが 2 つあります。順序は INSTALL.md にあります）。エージェントに「INSTALL.md に従って AIEWS を
 インストールして」と頼むこともできます。詳細：[INSTALL.md](INSTALL.md)。
 
 リポジトリの採用：`python -B deployment/setup/aiews_setup.py init --repo <パス>`。
@@ -141,7 +141,7 @@ python -B deployment/setup/aiews_setup.py verify
   自動スナップショットを `import`。
 - **別のコンピューターへ移行**：`aiews_memory.py export --out <ファイル>`、移行先で `import <ファイル>`。
 - **インストールを取り消す**：`python -B deployment/setup/aiews_setup.py rollback`（apply 1 回につき 1 回）。
-- **0.9.203 に戻す**：`python -B deployment/setup/aiews_setup.py rollback`、または `git checkout v0.9.203` の後に `python -B deployment/setup/aiws_setup.py apply --yes`。0.9.300 で書かれた記憶は `~/.aiews/memory/` にあり、`export` と `import` で持ち帰れます。古い `~/.aiws` はそのまま残り、削除するかどうかはあなたが決めます。
+- **0.9.203 に戻す**：すべての apply について、逆順で `python -B deployment/setup/aiews_setup.py rollback --backup <id>` を実行し（Orca のホームの apply には同じ `CODEX_HOME` で）、その後 `verify` を実行します。v0.9.203 のチェックアウトから再インストールしても 0.9.300 は元に戻りません。そのインストーラーは `aiws-local` しか管理しないため、2 つのプラグインセットが両方有効なままになります。`~/.aiws` にある 0.9.203 のストアはそのままです。0.9.300 で書かれた記憶を持ち帰るには、`aiews_memory.py export --out <ファイル>` の後に `import --merge <ファイル>` を実行します（単純な `import` はストアを置き換えるので使わないでください）。`~/.aiws` を削除するかどうかはあなたが決めます。
 
 詳しくは[リリースノート](distribution/RELEASE-0.9.300.md)と [deployment/continuity](deployment/continuity/README.md) を参照してください。
 

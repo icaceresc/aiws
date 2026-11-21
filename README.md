@@ -96,7 +96,7 @@ python -B deployment/setup/aiews_setup.py verify
 
 `plan` changes nothing and lists what it would install for each agent. `apply` backs up first
 and prints a rollback id. Start new agent sessions afterwards. In Codex, type `/hooks` once and
-trust the `aiews-continuity` hooks, in every Codex home you use. You can also just ask your agent: *"Install AIEWS following
+trust the `aiews-continuity` hooks, in every Codex home you use. Upgrading from 0.9.203 with Codex: after trusting, run `apply --agents codex --yes` again to retire the 0.9.203 plugin (with Orca there are two Codex homes; INSTALL.md has the order). You can also just ask your agent: *"Install AIEWS following
 INSTALL.md"*. Details: [INSTALL.md](INSTALL.md).
 
 To adopt a repository: `python -B deployment/setup/aiews_setup.py init --repo <path>`.
@@ -144,7 +144,7 @@ checked by the verifier's own suite and a release check.
   automatic snapshots in `~/.aiews/memory/backups/`.
 - **Move to another computer**: `aiews_memory.py export --out <file>`, then `import <file>` there.
 - **Undo an installation**: `python -B deployment/setup/aiews_setup.py rollback` (once per apply).
-- **Back to 0.9.203**: `python -B deployment/setup/aiews_setup.py rollback`, or `git checkout v0.9.203` and `python -B deployment/setup/aiws_setup.py apply --yes`. Memories written under 0.9.300 live in `~/.aiews/memory/`; carry them back with `export` and `import`. The old `~/.aiws` is kept untouched; removing it is your decision.
+- **Back to 0.9.203**: `python -B deployment/setup/aiews_setup.py rollback --backup <id>` for every apply, in reverse order, all of them (the Orca-home apply's rollback with the same `CODEX_HOME`), then `verify`. Reinstalling from a v0.9.203 checkout does **not** revert 0.9.300: that installer manages only `aiws-local`, so both plugin sets would stay active. The 0.9.203 store in `~/.aiws` is untouched; to carry memories written under 0.9.300 back, run `aiews_memory.py export --out <file>` and then `import --merge <file>` (never a plain `import`, which replaces the store). Removing `~/.aiws` is your decision.
 
 More in [the release notes](distribution/RELEASE-0.9.300.md) and [deployment/continuity](deployment/continuity/README.md).
 

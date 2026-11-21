@@ -58,17 +58,33 @@ Pass `--allow-repoint` only with the user's consent. The command prints the back
 exact rollback command. Running it again is safe: an installed, current component is skipped.
 
 **Workstation with Orca (Codex in two homes).** Codex keeps one home per account: the system
-`~/.codex` and Orca's managed Codex account home (under Orca's app data). Install each, in this order:
+`~/.codex` and Orca's managed Codex account home (under Orca's app data). The 0.9.203 Codex plugin is
+retired only after the user trusts the renamed hooks with `/hooks` in each Codex home, so install in
+this order:
 
 1. `python -B deployment/setup/aiews_setup.py apply --yes` (system homes).
-2. `CODEX_HOME=<Orca's managed Codex account home> python -B deployment/setup/aiews_setup.py apply --agents codex --yes`.
-3. `python -B deployment/setup/aiews_setup.py apply --agents codex --yes` again. Homes that share one
-   plugin cache retire the 0.9.203 plugin only once every one of them has AIEWS, so this last run
-   retires it in `~/.codex`.
-4. `python -B deployment/setup/aiews_setup.py verify`: exit 0, with `trust:codex` reported as `MANUAL`
-   until the user trusts the renamed hooks with `/hooks` in each Codex home.
+2. The same for Orca's Codex home, with `CODEX_HOME` set for this command only. PowerShell (the Windows
+   form):
 
-Without Orca (or with one Codex home) steps 1 and 4 are enough.
+   ```text
+   $env:CODEX_HOME = "<Orca managed Codex account home>"; python -B deployment/setup/aiews_setup.py apply --agents codex --yes; Remove-Item Env:CODEX_HOME
+   ```
+
+   Bash (Git Bash, macOS, Linux):
+
+   ```text
+   CODEX_HOME="<Orca managed Codex account home>" python -B deployment/setup/aiews_setup.py apply --agents codex --yes
+   ```
+3. The Human types `/hooks` in a Codex session of **each** Codex home and trusts the renamed
+   `aiews-continuity` hooks.
+4. Run `apply --agents codex --yes` again in each home (system without `CODEX_HOME`, Orca's with it, as
+   in step 2). This retires the 0.9.203 Codex plugin.
+5. Memory migrated automatically in step 1, but sessions of 0.9.203 that were still open may have saved
+   memories since. After restarting them, run `python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py migrate --merge`.
+6. `python -B deployment/setup/aiews_setup.py verify`.
+
+Until step 4, `verify` reports `trust:codex` as `MANUAL` and `split-brain` as `FAIL` for Codex only:
+expected. Without Orca (one Codex home) the same order applies with only the system home.
 
 The engine must be able to write the user's agent homes. If your own harness runs commands in a
 restricted sandbox, request the user's approval to run `apply` outside it; agent CLIs may otherwise
@@ -102,10 +118,12 @@ verified, what is unavailable or needs their action (conflicts, the Codex `/hook
 python -B deployment/setup/aiews_setup.py rollback [--backup <id>]
 ```
 
-One rollback per apply, in reverse order, each with `--backup <id>`. A backup records the `CODEX_HOME`
-of its apply and refuses another: roll back the Orca-home apply with the same `CODEX_HOME` you used
-to apply. Rolling back an install over 0.9.203 first reinstalls 0.9.203 from the untouched `~/.aiws`
-channels, then removes AIEWS; the new `~/.aiews` memory store is kept.
+To return to 0.9.203, roll back **every** apply, one `rollback --backup <id>` each, in reverse order,
+all of them (all-or-nothing), then run `verify`. A backup records the `CODEX_HOME` of its apply and
+refuses another: roll back the Orca-home apply with the same `CODEX_HOME`. Rolling back an install over
+0.9.203 first reinstalls 0.9.203 from the untouched `~/.aiws` channels, then removes AIEWS; the new
+`~/.aiews` memory store is kept. Reinstalling from a v0.9.203 checkout does not revert 0.9.300: that
+installer manages only `aiws-local`, so both plugin sets would stay active.
 
 Rollback first checks everything and changes nothing if an agent or AIEWS file differs from what
 the install left (reported as `SKIPPED`). Otherwise it returns each agent to its recorded pre-install
@@ -162,7 +180,7 @@ no longer exists; Codex has its own plugin.
 The Windows bootstrap and Python setup are distinct installation paths. For Worker comparison,
 the Windows bootstrap normalizes lone CR and trailing newlines as well as CRLF and leading BOMs;
 Python normalizes CRLF and one leading BOM only, so the same file may have different states.
-Windows recognizes its allowlisted 0.8.3 normalized fingerprint for an explicit `-UpdateCore`;
+Windows recognizes its allowlisted 0.8.3 and 0.9.203 normalized fingerprints for an explicit `-UpdateCore`;
 Python uses `worker/core_fingerprints.json` and unchanged setup-owned files. Unknown content is
 preserved by both. For Codex, Windows bootstrap registers the checkout's `dist/codex` marketplace;
 Python setup uses the AIEWS channel under `~/.aiews/channels/codex`. When `aiews-local` already

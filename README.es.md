@@ -98,7 +98,7 @@ python -B deployment/setup/aiews_setup.py verify
 
 `plan` no cambia nada y muestra qué instalaría en cada agente. `apply` hace un backup primero e
 imprime un id de rollback. Después abrí sesiones nuevas de tus agentes. En Codex, escribí
-`/hooks` una vez y confiá los hooks de `aiews-continuity`, en cada home de Codex que uses. También podés pedírselo a tu agente:
+`/hooks` una vez y confiá los hooks de `aiews-continuity`, en cada home de Codex que uses. Si actualizás desde 0.9.203 con Codex: después de confiar, ejecutá `apply --agents codex --yes` otra vez para retirar el plugin 0.9.203 (con Orca hay dos homes de Codex; INSTALL.md tiene el orden). También podés pedírselo a tu agente:
 *«Instalá AIEWS siguiendo INSTALL.md»*. Detalles: [INSTALL.md](INSTALL.md).
 
 Para adoptar un repositorio: `python -B deployment/setup/aiews_setup.py init --repo <ruta>`.
@@ -146,7 +146,7 @@ lo comprueban la suite del verificador y un control de la release.
   copias automáticas en `~/.aiews/memory/backups/`.
 - **Mudarse de computadora**: `aiews_memory.py export --out <archivo>` y, en la otra, `import <archivo>`.
 - **Deshacer una instalación**: `python -B deployment/setup/aiews_setup.py rollback` (una vez por cada apply).
-- **Volver a 0.9.203**: `python -B deployment/setup/aiews_setup.py rollback`, o `git checkout v0.9.203` y `python -B deployment/setup/aiws_setup.py apply --yes`. Las memorias escritas con 0.9.300 viven en `~/.aiews/memory/`; llevalas de vuelta con `export` e `import`. El viejo `~/.aiws` queda intacto; borrarlo es decisión tuya.
+- **Volver a 0.9.203**: `python -B deployment/setup/aiews_setup.py rollback --backup <id>` por cada apply, en orden inverso, todos (el rollback del apply del home de Orca con el mismo `CODEX_HOME`) y después `verify`. Reinstalar desde un checkout de v0.9.203 **no** revierte 0.9.300: ese instalador solo gestiona `aiws-local`, así que los dos juegos de plugins seguirían activos. El almacén de 0.9.203 en `~/.aiws` queda intacto; para llevar de vuelta las memorias escritas con 0.9.300, ejecutá `aiews_memory.py export --out <archivo>` y luego `import --merge <archivo>` (nunca un `import` simple, que reemplaza el almacén). Borrar `~/.aiws` es decisión tuya.
 
 Más en [las notas de la versión](distribution/RELEASE-0.9.300.md) y en [deployment/continuity](deployment/continuity/README.md).
 

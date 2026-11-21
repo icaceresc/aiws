@@ -92,7 +92,7 @@ python -B deployment/setup/aiews_setup.py verify
 
 `plan` ничего не меняет и показывает, что будет установлено для каждого агента. `apply` сначала делает резервную
 копию и выводит идентификатор отката. Затем начните новые сессии агентов. В Codex один раз введите `/hooks` и
-доверьтесь хукам `aiews-continuity` в каждом используемом домашнем каталоге Codex. Можно просто попросить агента: «Установи AIEWS по INSTALL.md». Подробности:
+доверьтесь хукам `aiews-continuity` в каждом используемом домашнем каталоге Codex. При обновлении с 0.9.203 с Codex: после этого выполните `apply --agents codex --yes` ещё раз, чтобы удалить плагин 0.9.203 (с Orca два домашних каталога Codex; порядок — в INSTALL.md). Можно просто попросить агента: «Установи AIEWS по INSTALL.md». Подробности:
 [INSTALL.md](INSTALL.md).
 
 Подключить репозиторий: `python -B deployment/setup/aiews_setup.py init --repo <путь>`.
@@ -140,7 +140,7 @@ python -B deployment/setup/aiews_setup.py verify
   автоматических снимков в `~/.aiews/memory/backups/`.
 - **Перенос на другой компьютер**: `aiews_memory.py export --out <файл>`, затем там `import <файл>`.
 - **Отменить установку**: `python -B deployment/setup/aiews_setup.py rollback` (по одному разу на каждый apply).
-- **Вернуться к 0.9.203**: `python -B deployment/setup/aiews_setup.py rollback` или `git checkout v0.9.203`, затем `python -B deployment/setup/aiws_setup.py apply --yes`. Записи, сделанные в 0.9.300, лежат в `~/.aiews/memory/`; перенесите их обратно через `export` и `import`. Старый `~/.aiws` остаётся нетронутым; удалять его или нет — решать вам.
+- **Вернуться к 0.9.203**: `python -B deployment/setup/aiews_setup.py rollback --backup <id>` для каждого apply, в обратном порядке, для всех (откат apply домашнего каталога Orca — с тем же `CODEX_HOME`), затем `verify`. Переустановка из checkout v0.9.203 **не** отменяет 0.9.300: тот установщик управляет только `aiws-local`, поэтому оба набора плагинов остались бы активными. Хранилище 0.9.203 в `~/.aiws` остаётся нетронутым; чтобы перенести обратно записи, сделанные в 0.9.300, выполните `aiews_memory.py export --out <файл>`, затем `import --merge <файл>` (не простой `import`: он заменяет хранилище). Удалять `~/.aiws` или нет — решать вам.
 
 Подробнее — в [примечаниях к выпуску](distribution/RELEASE-0.9.300.md) и в [deployment/continuity](deployment/continuity/README.md).
 

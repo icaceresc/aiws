@@ -55,7 +55,7 @@ When comparing policies or setups, match task, inputs, model, effort, tools and 
 
 ## Smart Routing table
 
-A maintained **heuristic**, not a measured optimum: a defensible first choice that the rules above override with evidence (capability, quota, sufficiency, rework). Savings and optimality are unmeasured. This table is provider-neutral and stays in the portable Skill; the deployment's concrete agents, model slugs and runtime flags live with the deployment (for Orca: [smart-routing.md](../../../deployment/orca/smart-routing.md)). Never invent a model identifier: obtain it from the runtime.
+A maintained **heuristic**, not a measured optimum: a defensible first choice that the rules above override with evidence (capability, quota, sufficiency, rework). Savings and optimality are unmeasured. This table is provider-neutral and complete on its own: take agent, model and effort identifiers from the runtime's own listings. The concrete agents, slugs and flags of a deployment are maintained in the AIEWS repository (for Orca: [smart-routing.md](https://github.com/icaceresc/aie-ws/blob/main/deployment/orca/smart-routing.md)). Never invent a model identifier: obtain it from the runtime.
 
 | Task | Setup | Effort | Session |
 |---|---|---|---|

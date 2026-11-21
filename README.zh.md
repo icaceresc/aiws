@@ -88,7 +88,7 @@ python -B deployment/setup/aiews_setup.py verify
 ```
 
 `plan` 不做任何更改，只列出将为每个智能体安装的内容。`apply` 会先备份并打印回滚 ID。之后请开启智能体的新会话。
-在 Codex 中输入一次 `/hooks` 并在所用的每个 Codex 主目录中信任 `aiews-continuity` 的钩子。你也可以直接请智能体：“按照 INSTALL.md 安装
+在 Codex 中输入一次 `/hooks` 并在所用的每个 Codex 主目录中信任 `aiews-continuity` 的钩子。在 Codex 中从 0.9.203 升级时：信任之后再运行一次 `apply --agents codex --yes` 以停用 0.9.203 插件（使用 Orca 时有两个 Codex 主目录；顺序见 INSTALL.md）。你也可以直接请智能体：“按照 INSTALL.md 安装
 AIEWS”。详情：[INSTALL.md](INSTALL.md)。
 
 接入一个仓库：`python -B deployment/setup/aiews_setup.py init --repo <路径>`。
@@ -129,7 +129,7 @@ AIEWS”。详情：[INSTALL.md](INSTALL.md)。
 - **撤销一次记忆变更**：`aiews_memory.py history`，然后 `restore <id>`，或 `import` `~/.aiews/memory/backups/` 中的自动快照。
 - **迁移到另一台电脑**：`aiews_memory.py export --out <文件>`，在新电脑上 `import <文件>`。
 - **撤销一次安装**：`python -B deployment/setup/aiews_setup.py rollback`（每次 apply 对应一次）。
-- **回到 0.9.203**：`python -B deployment/setup/aiews_setup.py rollback`，或 `git checkout v0.9.203` 后运行 `python -B deployment/setup/aiws_setup.py apply --yes`。在 0.9.300 下写入的记忆位于 `~/.aiews/memory/`，可用 `export` 和 `import` 带回去。旧的 `~/.aiws` 保持原样；是否删除由你决定。
+- **回到 0.9.203**：对每一次 apply，按相反顺序运行 `python -B deployment/setup/aiews_setup.py rollback --backup <id>`，全部都要回滚（Orca 主目录那次 apply 的回滚要使用相同的 `CODEX_HOME`），然后运行 `verify`。从 v0.9.203 的检出重新安装**不会**撤销 0.9.300：那个安装器只管理 `aiws-local`，两套插件会同时保持启用。`~/.aiws` 中的 0.9.203 存储保持原样；若要把在 0.9.300 下写入的记忆带回去，先运行 `aiews_memory.py export --out <文件>`，再运行 `import --merge <文件>`（不要用单纯的 `import`，它会替换整个存储）。是否删除 `~/.aiws` 由你决定。
 
 更多内容见[发布说明](distribution/RELEASE-0.9.300.md)和 [deployment/continuity](deployment/continuity/README.md)。
 

@@ -96,7 +96,7 @@ python -B deployment/setup/aiews_setup.py verify
 
 `plan` ändert nichts und zeigt, was pro Agent installiert würde. `apply` legt zuerst ein Backup an
 und gibt eine Rollback-ID aus. Starten Sie danach neue Agentensitzungen. In Codex einmal `/hooks`
-eingeben und den `aiews-continuity`-Hooks vertrauen, in jedem genutzten Codex-Home. Oder bitten Sie Ihren Agenten:
+eingeben und den `aiews-continuity`-Hooks vertrauen, in jedem genutzten Codex-Home. Beim Update von 0.9.203 mit Codex: nach dem Vertrauen noch einmal `apply --agents codex --yes` ausführen, um das 0.9.203-Plugin zu entfernen (mit Orca gibt es zwei Codex-Homes; die Reihenfolge steht in INSTALL.md). Oder bitten Sie Ihren Agenten:
 *„Installiere AIEWS nach INSTALL.md“*. Details: [INSTALL.md](INSTALL.md).
 
 Ein Repository übernehmen: `python -B deployment/setup/aiews_setup.py init --repo <Pfad>`.
@@ -144,7 +144,7 @@ prüfen die Testsuite des Prüfers und eine Release-Prüfung.
   automatischen Sicherungen in `~/.aiews/memory/backups/`.
 - **Auf einen anderen Rechner umziehen**: `aiews_memory.py export --out <Datei>`, dort `import <Datei>`.
 - **Eine Installation rückgängig machen**: `python -B deployment/setup/aiews_setup.py rollback` (einmal pro apply).
-- **Zurück zu 0.9.203**: `python -B deployment/setup/aiews_setup.py rollback`, oder `git checkout v0.9.203` und `python -B deployment/setup/aiws_setup.py apply --yes`. Mit 0.9.300 geschriebene Erinnerungen liegen in `~/.aiews/memory/`; mit `export` und `import` nehmen Sie sie zurück mit. Das alte `~/.aiws` bleibt unangetastet; es zu löschen ist Ihre Entscheidung.
+- **Zurück zu 0.9.203**: `python -B deployment/setup/aiews_setup.py rollback --backup <id>` für jedes apply, in umgekehrter Reihenfolge, alle (das Rollback des apply für Orcas Home mit demselben `CODEX_HOME`), danach `verify`. Eine Neuinstallation aus einem v0.9.203-Checkout macht 0.9.300 **nicht** rückgängig: Dieses Installationsprogramm verwaltet nur `aiws-local`, beide Plugin-Sätze blieben also aktiv. Der 0.9.203-Speicher in `~/.aiws` bleibt unangetastet; um mit 0.9.300 geschriebene Erinnerungen zurückzunehmen, führen Sie `aiews_memory.py export --out <Datei>` und danach `import --merge <Datei>` aus (nie ein einfaches `import`, das den Speicher ersetzt). Das Löschen von `~/.aiws` ist Ihre Entscheidung.
 
 Mehr in den [Release Notes](distribution/RELEASE-0.9.300.md) und unter [deployment/continuity](deployment/continuity/README.md).
 
