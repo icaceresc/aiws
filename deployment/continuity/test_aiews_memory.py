@@ -6,19 +6,46 @@ Run: python -B deployment/continuity/test_aiews_memory.py
 """
 from __future__ import annotations
 
+import importlib.util
 import json
+import multiprocessing
 import os
 import shutil
 import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 HOOKS = REPO / "deployment" / "continuity" / "aiews-continuity" / "hooks"
 MEMORY, PROJECT = HOOKS / "aiews_memory.py", HOOKS / "aiews_project.py"
+
+
+def load_memory(path: Path = MEMORY):
+    spec = importlib.util.spec_from_file_location("aiews_memory_under_test", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def migrate_child(target: str, legacy: str, barrier, delay: float, results) -> None:
+    """One of two processes that start together; `delay` keeps the lock held longer to force contention."""
+    module = load_memory()
+    if delay:
+        real = module.copy_verified
+
+        def slow(*args):
+            time.sleep(delay)
+            return real(*args)
+        module.copy_verified = slow
+    barrier.wait(60)
+    try:
+        results.put(("ok", module.migrate_store(Path(target), Path(legacy), wait=30)["result"]))
+    except Exception as error:  # reported to the parent, which fails the test
+        results.put(("error", repr(error)))
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -248,6 +275,228 @@ class Hooks(Base):
     def test_hook_fails_open(self):
         self.env["AIEWS_MEMORY_DB"] = str(self.alpha / "README.md" / "not-a-dir" / "memory.db")
         self.assertEqual(self.mem("hook", "session-start", stdin="{}"), "")
+
+
+class Migration(Base):
+    """0.9.300: the AIWS 0.9.2 store (~/.aiws) is copied once, verified, into ~/.aiews and never modified."""
+
+    def setUp(self):
+        super().setUp()
+        self.module = load_memory()
+        self.legacy = self.tmp / "legacy-home" / "memory" / "memory.db"
+        self.target = self.tmp / "new-home" / "memory" / "memory.db"
+        self.env.pop("AIEWS_MEMORY_DB")
+        self.env.update(AIWS_HOME=str(self.tmp / "legacy-home"), AIEWS_HOME=str(self.tmp / "new-home"))
+
+    def seed_legacy(self) -> dict:
+        conn = self.module.connect(self.legacy)
+        try:
+            for i in range(3):
+                self.module.save(conn, f"Legacy {i}", f"A 0.9.2 learning number {i}.", "legacy", "git:x/y", "codex", "")
+            uid, _ = self.module.save(conn, "Obsolete", "Forgotten in 0.9.2.", "", "git:x/y", "codex", "")
+            self.module.set_status(conn, [uid], "forgotten", "codex", "obsolete")
+        finally:
+            conn.close()
+        backups = self.legacy.parent / "backups"
+        backups.mkdir()
+        (backups / "auto-20261120T000000000000Z.db").write_bytes(b"old snapshot")
+        (backups / "auto-20261120T000000000000Z.db.json").write_bytes(b"{}")
+        return self.state_of_legacy()
+
+    def state_of_legacy(self) -> dict:
+        return {p.relative_to(self.legacy.parent).as_posix(): p.read_bytes()
+                for p in sorted(self.legacy.parent.rglob("*")) if p.is_file()}
+
+    def check_copy(self) -> None:
+        legacy = sqlite3.connect(self.legacy)
+        copy = sqlite3.connect(self.target)
+        try:
+            last = legacy.execute("SELECT MAX(id) FROM events").fetchone()[0]
+            original = self.module.summary(legacy)
+            self.assertEqual(self.module.content_digest(copy, last), original["sha256"])
+            self.assertEqual(self.module.counts(copy), self.module.counts(legacy))
+            tables = self.module.table_counts(copy)
+            self.assertEqual(tables.pop("events"), original["tables"]["events"] + 1)  # + the migration record
+            self.assertGreaterEqual(tables.pop("sessions"), original["tables"]["sessions"])  # a hook may register
+            self.assertEqual(tables, {k: v for k, v in original["tables"].items() if k not in ("events", "sessions")})
+            events = copy.execute("SELECT detail FROM events WHERE action='migrate'").fetchall()
+            self.assertEqual(len(events), 1)  # exactly one copy was published
+            record = json.loads(events[0][0])
+            self.assertEqual((record["sha256"], record["tables"]), (original["sha256"], original["tables"]))
+            self.assertEqual((record["memories"], record["active"], record["forgotten"]), (4, 3, 1))
+            self.assertEqual(record["source"], str(self.legacy))
+        finally:
+            legacy.close()
+            copy.close()
+        leftovers = [p.name for p in self.target.parent.iterdir() if p.name not in ("memory.db", "backups")]
+        self.assertEqual(leftovers, [])  # no lock, temp or journal file left behind
+        self.assertTrue((self.target.parent / "backups" / "auto-20261120T000000000000Z.db").is_file())
+
+    def test_two_simultaneous_processes_copy_once(self):
+        before = self.seed_legacy()
+        command = [sys.executable, "-B", str(MEMORY), "migrate"]
+        procs = [subprocess.Popen(command, cwd=self.alpha, env=self.env, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, text=True, encoding="utf-8") for _ in range(2)]
+        outputs = [p.communicate(timeout=120) for p in procs]
+        self.assertEqual([p.returncode for p in procs], [0, 0], outputs)
+        results = sorted(json.loads(out)["result"] for out, _ in outputs)
+        self.assertEqual(results, ["already", "migrated"])
+        self.check_copy()
+        self.assertEqual(self.state_of_legacy(), before)  # legacy bytes unchanged
+        # Again with real contention: the first holds the lock while the second waits on it.
+        shutil.rmtree(self.target.parent)
+        context = multiprocessing.get_context("spawn")
+        barrier, queue = context.Barrier(2), context.Queue()
+        children = [context.Process(target=migrate_child, args=(str(self.target), str(self.legacy), barrier, delay, queue))
+                    for delay in (1.0, 0.0)]
+        for child in children:
+            child.start()
+        got = sorted(queue.get(timeout=120) for _ in children)
+        for child in children:
+            child.join(60)
+        self.assertEqual(got, [("ok", "already"), ("ok", "migrated")])
+        self.check_copy()
+        self.assertEqual(self.state_of_legacy(), before)
+
+    def test_first_hook_migrates_and_recalls_then_is_a_noop(self):
+        before = self.seed_legacy()
+        context = self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "m1"})
+        self.assertIn("AIEWS Agent Memory", context["hookSpecificOutput"]["additionalContext"])
+        self.check_copy()
+        copied = self.target.read_bytes()
+        again = json.loads(self.mem("migrate"))
+        self.assertEqual(again["result"], "already")
+        self.assertEqual(again["legacy_unmerged"], [])
+        self.assertEqual(self.target.read_bytes(), copied)
+        status = json.loads(self.mem("status"))
+        self.assertEqual((status["migration_state"], status["memories"]), ("migrated", 4))
+        self.assertEqual(status["migration"]["sha256"], status["legacy"]["sha256"])
+        self.assertIn("migrate", self.mem("history"))
+        self.assertEqual(self.state_of_legacy(), before)
+
+    def test_corrupt_legacy_leaves_no_partial_store(self):
+        self.legacy.parent.mkdir(parents=True)
+        self.legacy.write_bytes(b"not a database" * 100)
+        before = self.state_of_legacy()
+        self.assertIn("ERROR", self.mem("migrate", code=2))
+        hook = self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "c1"})
+        self.assertIn("did not complete", hook["hookSpecificOutput"]["additionalContext"])
+        self.assertIsNone(self.hook("stop", "claude", {"cwd": str(self.alpha), "session_id": "c1"}))
+        self.mem("save", "--title", "t", "--content", "never into an empty store", code=2)
+        self.assertEqual(json.loads(self.mem("status"))["migration_state"], "error")
+        self.assertFalse(self.target.exists())
+        self.assertEqual([p.name for p in self.target.parent.iterdir()] if self.target.parent.exists() else [], [])
+        self.assertEqual(self.state_of_legacy(), before)
+        self.assertFalse((self.alpha / ".aiews-inbox").exists())  # not queued either
+
+    def test_absent_legacy_gives_a_fresh_store(self):
+        self.assertEqual(json.loads(self.mem("status"))["migration_state"], "none")
+        self.assertEqual(json.loads(self.mem("migrate"))["result"], "fresh")
+        self.save("Fresh", "First memory of a new workstation.")
+        status = json.loads(self.mem("status"))
+        self.assertEqual((status["migration_state"], status["memories"]), ("native", 1))
+        self.assertFalse(self.legacy.parent.exists())
+
+    def test_lock_in_progress_waits_then_gives_up_and_stale_lock_is_broken(self):
+        before = self.seed_legacy()
+        lock = self.target.parent / self.module.LOCK_NAME
+        lock.parent.mkdir(parents=True)
+        lock.write_text('{"token": "other"}', encoding="utf-8")
+        with self.assertRaises(self.module.MigrationError):
+            self.module.migrate_store(self.target, self.legacy, wait=0.2)
+        self.assertFalse(self.target.exists())
+        self.assertEqual(lock.read_text(encoding="utf-8"), '{"token": "other"}')  # another session's lock is kept
+        old = time.time() - self.module.LOCK_STALE - 60
+        os.utime(lock, (old, old))  # its holder crashed long ago, before writing its content
+        self.assertEqual(self.module.migrate_store(self.target, self.legacy, wait=0.2)["result"], "migrated")
+        self.check_copy()
+        shutil.rmtree(self.target.parent)
+        lock.parent.mkdir(parents=True)
+        lock.write_text('{"token": "other", "at": "2026-01-01T00:00:00+00:00"}', encoding="utf-8")  # fresh file, old lock
+        self.assertEqual(self.module.migrate_store(self.target, self.legacy, wait=0.2)["result"], "migrated")
+        self.check_copy()
+        lock.write_text(json.dumps({"token": "other", "at": self.module.now()}), encoding="utf-8")
+        os.utime(lock, (old, old))  # an old file time cannot make a lock taken just now look stale
+        self.target.unlink()
+        with self.assertRaises(self.module.MigrationError):
+            self.module.migrate_store(self.target, self.legacy, wait=0.2)
+        self.assertFalse(self.target.exists())
+        self.assertEqual(self.state_of_legacy(), before)
+
+    def test_late_legacy_memories_are_merged_once_and_purges_respected(self):
+        self.seed_legacy()
+        self.mem("migrate")
+        conn = self.module.connect(self.legacy)  # a session still running the 0.9.2 hooks saves two more
+        try:
+            late, _ = self.module.save(conn, "Late", "Saved by a 0.9.2 session after the copy.", "", "git:x/y", "claude", "")
+            purged, _ = self.module.save(conn, "Purged here", "The Human purged it in the new store.", "", "git:x/y", "c", "")
+        finally:
+            conn.close()
+        new = sqlite3.connect(self.target)
+        new.execute("INSERT INTO events(at, action, uid, actor, detail) VALUES ('t', 'purge', ?, 'human', '{}')", (purged,))
+        new.commit()
+        new.close()
+        self.assertEqual(json.loads(self.mem("status"))["legacy_unmerged"], 1)
+        self.assertIn("migrate --merge", json.loads(self.mem("migrate"))["hint"])
+        merged = json.loads(self.mem("migrate", "--merge", "--origin", "codex"))
+        self.assertEqual((merged["result"], merged["added"], merged["memories"]), ("merged", [late], 5))
+        self.assertTrue(Path(merged["snapshot"]).is_file())
+        self.assertEqual(json.loads(self.mem("migrate", "--merge"))["result"], "nothing-to-merge")
+        self.assertIn("Late", self.mem("show", late))
+
+    def test_other_schema_is_not_copied(self):
+        self.seed_legacy()
+        conn = sqlite3.connect(self.legacy)
+        conn.execute("UPDATE meta SET value='9' WHERE key='schema'")
+        conn.commit()
+        conn.close()
+        self.assertIn("schema 9", self.mem("migrate", code=2))
+        self.assertFalse(self.target.exists())
+
+
+class Rescope(Base):
+    def test_rescope_moves_merges_logs_and_undoes_exactly(self):
+        old = self.repo("old-name", "https://github.com/acme/old-name.git")
+        new = self.repo("new-name", "git@github.com:acme/new-name.git")
+        a = self.save("Build", "Run make build before the tests.", old)
+        b = self.save("Gone", "An obsolete note.", old)
+        self.mem("forget", b, "--reason", "obsolete", "--origin", "codex")
+        c = self.save("Already there", "Saved after the remote changed.", new)
+        args = ["rescope", "--from", "git:github.com/acme/old-name", "--to", "git:github.com/acme/new-name",
+                "--reason", "repository renamed", "--origin", "claude-code"]
+        self.assertIn("dry run, nothing changed: would move 2 memories (1 active)", self.mem(*args, "--dry-run"))
+        self.assertIn("no matching", self.mem("search", "build", cwd=new))
+        out = self.mem(*args)
+        self.assertIn("rescoped 2 memories (1 active)", out)
+        batch = out.split("batch ")[1].split()[0]
+        self.assertIn("Run make build", self.mem("search", "build", cwd=new))
+        self.assertIn("no matching", self.mem("search", "build", cwd=old))
+        self.assertIn(b, self.mem("list", "--forgotten", cwd=new))
+        self.assertIn("rescope", self.mem("history", a))
+        self.assertIn("repository renamed", self.mem("history", a))
+        snaps = list((Path(self.env["AIEWS_MEMORY_DB"]).parent / "backups").glob("auto-*.db"))
+        self.assertTrue(snaps)
+        self.mem("rescope", "--undo", batch, "--reason", "rename reverted", "--origin", "claude-code")
+        self.assertIn("Run make build", self.mem("search", "build", cwd=old))
+        self.assertIn("Already there", self.mem("search", "remote", cwd=new))  # merged-in rows stay where they were
+        self.assertIn("no matching", self.mem("search", "build", cwd=new))
+        self.assertIn(c, self.mem("list", cwd=new))
+
+    def test_rescope_refuses_identical_duplicates_and_bad_input(self):
+        old = self.repo("old", "https://github.com/acme/old.git")
+        new = self.repo("new", "https://github.com/acme/new.git")
+        self.save("Same", "Identical learning in both scopes.", old)
+        self.save("Same", "Identical learning in both scopes.", new)
+        before = Path(self.env["AIEWS_MEMORY_DB"]).read_bytes()
+        out = self.mem("rescope", "--from", "git:github.com/acme/old", "--to", "git:github.com/acme/new",
+                       "--reason", "rename", code=2)
+        self.assertIn("refused, nothing changed", out)
+        self.assertEqual(Path(self.env["AIEWS_MEMORY_DB"]).read_bytes(), before)
+        self.mem("rescope", "--from", "git:github.com/acme/old", "--to", "git:github.com/acme/old", "--reason", "x", code=2)
+        self.mem("rescope", "--from", "git:github.com/acme/none", "--to", "global", "--reason", "x", code=2)
+        self.mem("rescope", "--from", "git:github.com/acme/old", "--to", "acme/new", "--reason", "x", code=2)
+        self.mem("rescope", "--from", "git:github.com/acme/old", "--to", "global", code=2)  # --reason is required
+        self.mem("rescope", "--undo", "deadbeef", "--reason", "x", code=2)
 
 
 class ProjectEnsure(Base):

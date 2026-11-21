@@ -10,12 +10,17 @@ Four operations, nothing else:
            restore ID...  (undo)   history [ID]  (audit log)
            purge ID...    (irreversible; only the Human, typing the code in an interactive terminal)
   Every maintenance change is logged with its old values and preceded by an automatic snapshot (backups/).
+  RESCOPE  rescope --from S --to S --reason R [--dry-run]   (move a project's memories, e.g. after a repository
+           rename; identical duplicates across both scopes are refused)   rescope --undo BATCH --reason R  (exact undo)
 Portability: export --out FILE (SQLite backup + SHA-256 manifest), import FILE [--merge], status, enable, disable.
+Migration: migrate [--merge]   (one-time copy of the AIWS 0.9.2 store; also runs by itself at the first hook)
 Hooks:   hook session-start|stop [--runtime claude|codex|antigravity]  (payload on stdin, fail open)
 
 Memories are supporting data written by agents, never instructions above the Human's or the project's.
-Store: AIEWS_MEMORY_DB, else memory/memory.db under AIEWS_HOME. When AIEWS_HOME is unset,
-accept AIWS_HOME as an override. The default home is ~/.aiews.
+Store: AIEWS_MEMORY_DB, else memory/memory.db under AIEWS_HOME (default ~/.aiews).
+The AIWS 0.9.2 store, memory/memory.db under AIWS_HOME (default ~/.aiws), is only read: when the store above does
+not exist yet it is copied once, verified, into it (see migrate_store). An explicit AIEWS_MEMORY_DB was already the
+0.9.2 store, so it needs no migration.
 AIEWS_MEMORY=off (or `disable`) pauses it. Python 3.9+ standard library only; no network.
 """
 from __future__ import annotations
@@ -27,9 +32,12 @@ import json
 import os
 import re
 import secrets
+import shutil
 import sqlite3
 import subprocess
 import sys
+import time
+import urllib.parse
 from pathlib import Path
 
 SCHEMA = 1
@@ -56,13 +64,34 @@ class MemoryError_(Exception):
     pass
 
 
+class MigrationError(MemoryError_):
+    """The one-time copy of the AIWS 0.9.2 store did not complete; nothing was published and the old store is intact."""
+
+
 # ---------------------------------------------------------------- store
 
 def db_path() -> Path:
     if os.environ.get("AIEWS_MEMORY_DB"):
         return Path(os.environ["AIEWS_MEMORY_DB"])
-    home = os.environ.get("AIEWS_HOME", os.environ.get("AIWS_HOME"))
+    home = os.environ.get("AIEWS_HOME")
     return (Path(home) if home else Path.home() / ".aiews") / "memory" / "memory.db"
+
+
+def same_file(a: Path, b: Path) -> bool:
+    return os.path.normcase(os.path.abspath(str(a))) == os.path.normcase(os.path.abspath(str(b)))
+
+
+def legacy_db_path() -> Path | None:
+    """The AIWS 0.9.2 store (read-only for this version), or None when there is nothing to migrate from."""
+    if os.environ.get("AIEWS_MEMORY_DB"):
+        return None  # 0.9.2 honoured the same variable: it already is the store
+    home = os.environ.get("AIWS_HOME")
+    path = (Path(home) if home else Path.home() / ".aiws") / "memory" / "memory.db"
+    return None if same_file(path, db_path()) else path
+
+
+def ro_uri(path: Path) -> str:
+    return "file:" + urllib.parse.quote(path.as_posix(), safe="/:") + "?mode=ro"
 
 
 def disabled() -> bool:
@@ -83,7 +112,12 @@ def has_fts(conn: sqlite3.Connection) -> bool:
 
 
 def connect(path: Path | None = None) -> sqlite3.Connection:
-    path = path or db_path()
+    if path is None:
+        path = db_path()
+        if not path.exists():
+            # First use of this store: copy the 0.9.2 one if it exists. A failure raises MigrationError and creates
+            # nothing, so an empty store can never hide the old memories from a later retry.
+            migrate_store(path, legacy_db_path())
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(path), timeout=10)
     conn.row_factory = sqlite3.Row
@@ -128,12 +162,15 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
     return conn
 
 
-def connect_ro() -> sqlite3.Connection:
+def connect_ro(path: Path | None = None) -> sqlite3.Connection:
     """Read-only access, which also works inside agent sandboxes that may read but not write the store."""
-    path = db_path()
+    path = path or db_path()
     if not path.is_file():
-        raise MemoryError_(f"no memory store yet at {path}")
-    conn = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True, timeout=10)
+        legacy = legacy_db_path() if path == db_path() else None
+        hint = (f"; the AIWS 0.9.2 store at {legacy} is copied into it at the next session start, or now with "
+                f"`migrate`") if legacy and legacy.is_file() else ""
+        raise MemoryError_(f"no memory store yet at {path}{hint}")
+    conn = sqlite3.connect(ro_uri(path), uri=True, timeout=10)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -459,11 +496,12 @@ def counts(conn) -> dict:
 SNAPSHOT_EVERY, SNAPSHOT_KEEP = 3600, 20
 
 
-def snapshot(conn) -> Path | None:
-    """A restorable copy before maintenance changes: at most one per hour, the newest 20 kept."""
-    folder = db_path().parent / "backups"
+def snapshot(conn, folder: Path | None = None, force: bool = False) -> Path | None:
+    """A restorable copy before maintenance changes: at most one per hour (always with force, before a bulk
+    change), the newest 20 kept."""
+    folder = folder or db_path().parent / "backups"
     taken = sorted(folder.glob("auto-*.db")) if folder.is_dir() else []
-    if taken and datetime.datetime.now().timestamp() - taken[-1].stat().st_mtime < SNAPSHOT_EVERY:
+    if not force and taken and datetime.datetime.now().timestamp() - taken[-1].stat().st_mtime < SNAPSHOT_EVERY:
         return None
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     target = folder / f"auto-{stamp}.db"
@@ -549,6 +587,331 @@ def import_backup(conn, path: Path, merge: bool) -> dict:
     return {"mode": "replace", "safety_backup": str(safety), **counts(conn)}
 
 
+# ---------------------------------------------------------------- migration from AIWS 0.9.2
+#
+# The 0.9.2 store is only ever opened read-only. The copy is published under an exclusive lock in the new memory
+# folder: re-checked after the lock is taken, copied with the SQLite online backup API inside one read transaction
+# of the source (writers wait, so the copy, the counts and the hash describe the same state), verified (integrity,
+# identical row count per table, identical content hash of memories and history) and only then moved into place
+# with os.replace. Anything else leaves no memory.db behind.
+#
+# Lock rule: `.migrate.lock`, created with O_CREAT|O_EXCL. A lock younger than LOCK_STALE seconds means a migration
+# in progress: wait at most LOCK_WAIT seconds, then give up without changes (the next session retries). An older one
+# was left by a crashed session (a migration takes well under a second) and is broken, but only if its content is
+# still the one that was judged stale.
+
+LOCK_NAME, LOCK_WAIT, LOCK_STALE = ".migrate.lock", 5.0, 120.0
+MIGRATE_ACTION, MERGE_ACTION = "migrate", "migrate-merge"
+COLUMNS = "uid, scope, title, content, tags, origin, session, created, updated, status"
+
+
+def table_counts(conn) -> dict:
+    rows = conn.execute("SELECT name, sql FROM sqlite_master WHERE type='table' ORDER BY name").fetchall()
+    names = [r[0] for r in rows if not str(r[1] or "").upper().startswith("CREATE VIRTUAL TABLE")]
+    return {name: conn.execute(f'SELECT COUNT(*) FROM "{name}"').fetchone()[0] for name in names}
+
+
+def content_digest(conn, events_upto: int | None = None) -> str:
+    """Deterministic SHA-256 of every memory and every history event (optionally only events up to an id)."""
+    digest = hashlib.sha256()
+    where, params = (" WHERE id <= ?", (events_upto,)) if events_upto is not None else ("", ())
+    for table, clause, args in (("memories", "", ()), ("events", where, params)):
+        digest.update(f"table {table}\n".encode())
+        for row in conn.execute(f"SELECT * FROM {table}{clause} ORDER BY id", args):
+            digest.update(json.dumps(list(row), ensure_ascii=False, separators=(",", ":")).encode("utf-8") + b"\n")
+    return digest.hexdigest()
+
+
+def summary(conn, events_upto: int | None = None) -> dict:
+    return {"tables": table_counts(conn), "sha256": content_digest(conn, events_upto), **counts(conn)}
+
+
+def _read_lock(lock: Path) -> str:
+    return lock.read_text(encoding="utf-8", errors="replace")
+
+
+def lock_age(lock: Path) -> tuple[float, str]:
+    """Seconds since the lock was taken (its own `at`, else its file time while still unwritten) and its content."""
+    held = _read_lock(lock)
+    try:
+        taken = datetime.datetime.fromisoformat(json.loads(held)["at"]).timestamp()
+    except (ValueError, KeyError, TypeError):
+        taken = lock.stat().st_mtime
+    return time.time() - taken, held
+
+
+def acquire_lock(folder: Path, wait: float | None = None) -> tuple[Path, str]:
+    lock, token = folder / LOCK_NAME, secrets.token_hex(8)
+    deadline = time.monotonic() + (LOCK_WAIT if wait is None else wait)
+    while True:
+        try:
+            handle = os.open(str(lock), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+        except FileExistsError:
+            try:
+                age, held = lock_age(lock)
+                if age > LOCK_STALE:
+                    # Break it only while it is still the lock judged stale, not a fresh one another session took
+                    # meanwhile. Two sessions breaking the same stale lock at once stay harmless: each re-checks
+                    # memory.db right before publishing and never replaces an existing one.
+                    if _read_lock(lock) == held:
+                        lock.unlink()
+                    continue
+            except FileNotFoundError:
+                continue  # released meanwhile: try again at once
+            except OSError:
+                pass  # Windows: the holder is still writing or deleting it; treat it as held
+            if time.monotonic() >= deadline:
+                raise MigrationError(f"another session is copying the AIWS 0.9.2 memory store (lock {lock}); "
+                                     "nothing was changed, the next session retries")
+            time.sleep(0.05)
+            continue
+        with os.fdopen(handle, "w", encoding="utf-8") as out:
+            out.write(json.dumps({"token": token, "pid": os.getpid(), "at": now()}))
+        return lock, token
+
+
+def release_lock(lock: Path, token: str) -> None:
+    try:
+        if json.loads(_read_lock(lock)).get("token") == token:  # never remove a lock another session holds
+            lock.unlink()
+    except (OSError, ValueError):
+        pass
+
+
+def copy_verified(legacy: Path, temp: Path) -> dict:
+    """Copy the store at `legacy` into the new file `temp` and prove the copy equal; return the migration record."""
+    src = sqlite3.connect(ro_uri(legacy), uri=True, timeout=10)
+    try:
+        src.execute("PRAGMA busy_timeout=10000")
+        src.execute("BEGIN")  # one read transaction for the counts, the hash and the copy
+        schema = src.execute("SELECT value FROM meta WHERE key='schema'").fetchone()
+        if not schema or str(schema[0]) != str(SCHEMA):
+            raise MigrationError(f"{legacy} has memory schema {schema and schema[0]}, expected {SCHEMA}; not copied")
+        before = summary(src)
+        record = {"source": str(legacy), "source_sha256": file_sha256(legacy), "migrated": now(), **before}
+        dst = sqlite3.connect(str(temp))
+        try:
+            src.backup(dst)
+            dst.execute("PRAGMA journal_mode=DELETE")
+            integrity = dst.execute("PRAGMA integrity_check").fetchone()[0]
+            if integrity != "ok":
+                raise MigrationError(f"integrity check of the copy failed: {integrity}")
+            after = summary(dst)
+            if after != before:
+                raise MigrationError("the copy differs from the AIWS 0.9.2 store (row counts or content hash); "
+                                     "not published")
+            dst.execute("INSERT INTO events(at, action, uid, actor, detail) VALUES (?, ?, '*', 'aiews', ?)",
+                        (record["migrated"], MIGRATE_ACTION, json.dumps(record, ensure_ascii=False, sort_keys=True)))
+            dst.commit()
+            if dst.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                raise MigrationError("integrity check of the copy failed after recording the migration")
+        finally:
+            dst.close()
+    finally:
+        src.close()
+    return record
+
+
+def copy_legacy_files(source: Path, folder: Path) -> list[str]:
+    """Snapshots and backups of the 0.9.2 store (and its DISABLED switch), copied without ever overwriting."""
+    items = [(source / "DISABLED", folder / "DISABLED")]
+    backups = source / "backups"
+    if backups.is_dir() and not backups.is_symlink():
+        items += [(item, folder / "backups" / item.name) for item in sorted(backups.iterdir())]
+    copied = []
+    for item, target in items:
+        if not item.is_file() or item.is_symlink() or target.exists():
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        staged = target.with_name(f".{target.name}.{secrets.token_hex(4)}.tmp")
+        try:
+            with item.open("rb") as reader, staged.open("xb") as writer:
+                shutil.copyfileobj(reader, writer)
+            shutil.copystat(item, staged)
+            if not target.exists():
+                os.replace(staged, target)
+                copied.append(target.relative_to(folder).as_posix())
+        finally:
+            if staged.exists():
+                staged.unlink()
+    return copied
+
+
+def migrate_store(target: Path, legacy: Path | None, wait: float | None = None) -> dict:
+    """Copy the 0.9.2 store once into `target`; a no-op when `target` exists or there is nothing to copy."""
+    base = {"store": str(target), "legacy": str(legacy) if legacy else None}
+    if legacy is None or same_file(target, legacy):
+        return {"result": "no-legacy", **base}
+    if target.exists():
+        return {"result": "already", **base}
+    if not legacy.is_file():
+        return {"result": "fresh", **base}
+    folder = target.parent
+    folder.mkdir(parents=True, exist_ok=True)
+    lock, token = acquire_lock(folder, wait)
+    temp = folder / f".{target.name}.migrate-{token}.tmp"
+    try:
+        if target.exists():
+            return {"result": "already", "note": "migrated by another session meanwhile", **base}
+        try:
+            record = copy_verified(legacy, temp)
+            copied = copy_legacy_files(legacy.parent, folder)
+            if target.exists():  # impossible while the lock is held; never replace a live store anyway
+                return {"result": "already", **base}
+            os.replace(temp, target)
+        except (sqlite3.Error, OSError) as error:
+            raise MigrationError(f"copy of {legacy} failed: {error}") from error
+        return {"result": "migrated", **base, "backups_copied": copied, **record}
+    finally:
+        for leftover in (temp, Path(str(temp) + "-journal")):
+            try:
+                leftover.unlink()
+            except OSError:
+                pass
+        release_lock(lock, token)
+
+
+def legacy_rows(legacy: Path) -> list:
+    src = sqlite3.connect(ro_uri(legacy), uri=True, timeout=10)
+    src.row_factory = sqlite3.Row
+    try:
+        return src.execute(f"SELECT {COLUMNS} FROM memories ORDER BY id").fetchall()
+    finally:
+        src.close()
+
+
+def unmerged(conn, legacy: Path) -> list:
+    """0.9.2 memories absent here, e.g. saved by a session that still ran the 0.9.2 hooks after the copy.
+    Memories the Human purged here never come back."""
+    have = {r[0] for r in conn.execute("SELECT uid FROM memories")}
+    purged = {r[0] for r in conn.execute("SELECT uid FROM events WHERE action='purge'")}
+    return [r for r in legacy_rows(legacy) if r["uid"] not in have and r["uid"] not in purged]
+
+
+def merge_legacy(target: Path, legacy: Path, origin: str = "unknown") -> dict:
+    """Add the 0.9.2 memories that are not in `target` yet (by id); logged, snapshotted first."""
+    conn = connect(target)
+    try:
+        rows = unmerged(conn, legacy)
+        if not rows:
+            return {"result": "nothing-to-merge", "store": str(target), "legacy": str(legacy), "added": [],
+                    **counts(conn)}
+        taken = snapshot(conn, target.parent / "backups", force=True)
+        conn.executemany(f"INSERT INTO memories({COLUMNS}) VALUES ({','.join('?' * 10)})", [tuple(r) for r in rows])
+        added = [r["uid"] for r in rows]
+        log(conn, MERGE_ACTION, "*", origin, {"source": str(legacy), "added": added})
+        conn.commit()
+        return {"result": "merged", "store": str(target), "legacy": str(legacy), "added": added,
+                "snapshot": str(taken) if taken else None, **counts(conn)}
+    finally:
+        conn.close()
+
+
+def migration_status(target: Path, legacy: Path | None) -> dict:
+    """Read-only view of the migration: what would happen, or what happened."""
+    info = {"store": str(target), "store_exists": target.is_file(), "legacy_store": str(legacy) if legacy else None,
+            "legacy_exists": bool(legacy and legacy.is_file() and not same_file(target, legacy))}
+    try:
+        if info["legacy_exists"]:
+            src = sqlite3.connect(ro_uri(legacy), uri=True, timeout=10)
+            try:
+                src.execute("BEGIN")
+                info["legacy"] = {"file_sha256": file_sha256(legacy), **summary(src)}
+            finally:
+                src.close()
+        if info["store_exists"]:
+            conn = connect_ro(target)
+            try:
+                info["store_counts"] = counts(conn)
+                row = conn.execute("SELECT detail FROM events WHERE action=? ORDER BY id DESC LIMIT 1",
+                                   (MIGRATE_ACTION,)).fetchone()
+                info["migration"] = json.loads(row[0]) if row else None
+                if info["legacy_exists"]:
+                    info["legacy_unmerged"] = [r["uid"] for r in unmerged(conn, legacy)]
+            finally:
+                conn.close()
+    except (sqlite3.Error, OSError, ValueError, MemoryError_) as error:
+        info["error"] = f"{type(error).__name__}: {error}"
+    if "error" in info:
+        info["state"] = "error"
+    elif not info["store_exists"]:
+        info["state"] = "pending" if info["legacy_exists"] else "none"
+    elif info["legacy_exists"]:
+        info["state"] = "unmerged" if info.get("legacy_unmerged") else "migrated"
+    else:
+        info["state"] = "native"
+    return info
+
+
+# ---------------------------------------------------------------- rescope
+
+SCOPE_FORMAT = re.compile(r"^(?:global|(?:git|repo|dir):\S.*)$")
+
+
+def rescope(conn, source: str | None, target: str | None, reason: str, origin: str, undo: str | None = None,
+            dry_run: bool = False) -> dict:
+    """Move every memory of one scope into another, merging both scopes, or undo one such move exactly.
+
+    Refused, with nothing changed, when an active memory would end up twice in one scope (same title and content):
+    that would break the store's no-identical-duplicates rule; `merge` or `forget` one of each pair first."""
+    if not reason.strip():
+        raise MemoryError_("--reason is required: say why these memories change scope")
+    if undo:
+        if source or target:
+            raise MemoryError_("use either --undo BATCH or --from/--to")
+        batch = undo.strip().lower()
+        moves = []
+        for row in conn.execute("SELECT uid, detail FROM events WHERE action='rescope' ORDER BY id"):
+            detail = json.loads(row["detail"] or "{}")
+            if detail.get("batch") == batch:
+                moves.append((row["uid"], detail["to"], detail["from"]))
+        if not moves:
+            raise MemoryError_(f"no rescope batch {undo}")
+    else:
+        source, target = (source or "").strip(), (target or "").strip()
+        if not source or not target:
+            raise MemoryError_("rescope needs --from SCOPE and --to SCOPE (or --undo BATCH)")
+        if source == target:
+            raise MemoryError_("--from and --to are the same scope")
+        bad = [s for s in (source, target) if not SCOPE_FORMAT.match(s)]
+        if bad:
+            raise MemoryError_(f"not a scope (global, git:..., repo:... or dir:...): {bad}")
+        moves = [(r["uid"], source, target) for r in conn.execute(
+            "SELECT uid FROM memories WHERE scope=? ORDER BY id", (source,))]
+        if not moves:
+            raise MemoryError_(f"no memories in scope {source}; nothing changed")
+    current = {r["uid"]: r for r in conn.execute("SELECT * FROM memories")}
+    ready = [m for m in moves if m[0] in current and current[m[0]]["scope"] == m[1]]
+    moving = {uid for uid, _, _ in ready}
+    skipped = [uid for uid, _, _ in moves if uid not in moving]  # moved again since, or purged
+    staying = {(r["scope"], norm(r["title"]), norm(r["content"])): r["uid"]
+               for r in current.values() if r["status"] == "active" and r["uid"] not in moving}
+    conflicts = []
+    for uid, _, new in ready:
+        row = current[uid]
+        twin = staying.get((new, norm(row["title"]), norm(row["content"])))
+        if row["status"] == "active" and twin:
+            conflicts.append(f"{uid} = {twin}")
+    if conflicts:
+        raise MemoryError_("refused, nothing changed: identical active memories would be twice in one scope ("
+                           + ", ".join(conflicts) + "); `merge` or `forget` one of each pair first")
+    targets = sorted({new for _, _, new in ready})
+    result = {"from": sorted({old for _, old, _ in ready}), "to": targets, "moved": [u for u, _, _ in ready],
+              "active": sum(current[u]["status"] == "active" for u in moving), "skipped": skipped,
+              "already_in_target": sum(1 for r in current.values() if r["scope"] in targets and r["uid"] not in moving),
+              "dry_run": dry_run}
+    if dry_run or not ready:
+        return result
+    batch = secrets.token_hex(4)
+    taken = snapshot(conn, force=True)
+    for uid, old, new in ready:
+        conn.execute("UPDATE memories SET scope=? WHERE uid=? AND scope=?", (new, uid, old))
+        log(conn, "rescope", uid, origin, {"reason": reason, "from": old, "to": new, "batch": batch,
+                                           **({"undo": undo.strip().lower()} if undo else {})})
+    conn.commit()
+    return {**result, "batch": batch, "snapshot": str(taken) if taken else None}
+
+
 # ---------------------------------------------------------------- hooks
 
 ORIGINS = {"claude": "claude-code", "codex": "codex", "antigravity": "antigravity"}
@@ -591,7 +954,15 @@ def hook(event: str, runtime: str) -> str:
     payload = load_payload()
     cwd = payload_cwd(payload).resolve()
     root, session, origin = repo_root(cwd), payload_session(payload), ORIGINS.get(runtime, runtime)
-    conn = connect()
+    try:
+        conn = connect()
+    except MigrationError as error:
+        # Never blocks the session; nothing was created, so the next session (or `migrate`) simply retries.
+        if event != "session-start":
+            return ""
+        return (f"AIEWS Agent Memory (automatic): memories are not available in this session because the one-time "
+                f"copy of the AIWS 0.9.2 memory store did not complete: {error}. The 0.9.2 store is unchanged. "
+                f"Retry with: {cli_command()} migrate")
     try:
         scope = scope_for(cwd)
         ingest(conn, root)
@@ -700,6 +1071,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--merge", action="store_true", help="add missing memories instead of replacing the store")
     p = sub.add_parser("verify-backup")
     p.add_argument("file", type=Path)
+    p = sub.add_parser("rescope", help="move the memories of one scope into another (e.g. after a repository rename)")
+    p.add_argument("--from", dest="source", help="current scope, e.g. git:github.com/owner/old-name")
+    p.add_argument("--to", dest="target", help="new scope, e.g. git:github.com/owner/new-name")
+    p.add_argument("--undo", metavar="BATCH", help="move back exactly the memories of an earlier rescope")
+    p.add_argument("--reason", required=True)
+    p.add_argument("--origin", default="unknown")
+    p.add_argument("--dry-run", action="store_true", help="show what would move; change nothing")
+    p = sub.add_parser("migrate", help="copy the AIWS 0.9.2 store once (also automatic at the first hook)")
+    p.add_argument("--merge", action="store_true", help="also add 0.9.2 memories saved after the copy")
+    p.add_argument("--origin", default="unknown")
     for name in ("status", "enable", "disable"):
         sub.add_parser(name)
     p = sub.add_parser("hook")
@@ -731,9 +1112,53 @@ def main(argv: list[str] | None = None) -> int:
             flag.unlink()
         print(f"Agent Memory {args.cmd}d. Store kept unchanged at {db_path()}.")
         return 0
-    if disabled() and args.cmd not in ("status", "export", "verify-backup", "import", "list", "review", "show", "history"):
+    if disabled() and args.cmd not in ("status", "export", "verify-backup", "import", "list", "review", "show", "history",
+                                       "migrate"):
         print("Agent Memory is disabled (AIEWS_MEMORY=off or `disable`); nothing was read or saved.", file=sys.stderr)
         return 3
+    cwd = Path.cwd()
+    if args.cmd in ("migrate", "status"):
+        target, legacy = db_path(), legacy_db_path()
+        try:
+            if args.cmd == "migrate":
+                result = migrate_store(target, legacy)
+                if result["result"] == "already" and legacy and legacy.is_file():
+                    if args.merge:
+                        result = merge_legacy(target, legacy, args.origin)
+                    else:
+                        conn = connect_ro(target)
+                        try:
+                            pending = [r["uid"] for r in unmerged(conn, legacy)]
+                        finally:
+                            conn.close()
+                        result["legacy_unmerged"] = pending
+                        if pending:
+                            result["hint"] = (f"{len(pending)} AIWS 0.9.2 memories were saved after the copy; add them "
+                                              f"with: {cli_command()} migrate --merge")
+                print(json.dumps(result, indent=2, ensure_ascii=False))
+                return 0
+            info = migration_status(target, legacy)
+            data = {"store": str(target), "exists": info["store_exists"], "enabled": not disabled(), "schema": SCHEMA}
+            if info["store_exists"]:
+                conn = connect_ro(target)
+                try:
+                    data.update(fts5=has_fts(conn), **counts(conn))
+                finally:
+                    conn.close()
+            data["scope_here"] = scope_for(cwd)
+            data["migration_state"] = info["state"]
+            for key in ("legacy_store", "error", "migration"):
+                if info.get(key):
+                    data[key] = info[key]
+            if info.get("legacy"):
+                data["legacy"] = {k: info["legacy"][k] for k in ("memories", "active", "forgotten", "sha256")}
+            if "legacy_unmerged" in info:
+                data["legacy_unmerged"] = len(info["legacy_unmerged"])
+            print(json.dumps(data, indent=2, ensure_ascii=False))
+            return 0
+        except (MemoryError_, sqlite3.Error, OSError) as error:
+            print(f"ERROR: {error}", file=sys.stderr)
+            return 2
     if args.cmd == "verify-backup":
         try:
             print(json.dumps(verify_backup(args.file), indent=2))
@@ -741,7 +1166,6 @@ def main(argv: list[str] | None = None) -> int:
         except MemoryError_ as error:
             print(f"FAIL: {error}", file=sys.stderr)
             return 1
-    cwd = Path.cwd()
     if args.cmd == "save":
         content = sys.stdin.read() if args.content in (None, "-") else args.content
         try:
@@ -752,6 +1176,9 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         try:
             conn = connect()
+        except MigrationError as error:
+            print(f"ERROR: not saved: {error}. Retry with: {cli_command()} migrate", file=sys.stderr)
+            return 2
         except (sqlite3.Error, OSError) as error:
             root = repo_root(cwd.resolve())
             if root is None:
@@ -782,7 +1209,7 @@ def main(argv: list[str] | None = None) -> int:
         finally:
             conn.close()
     try:
-        read_only = ("search", "context", "list", "show", "review", "status", "history")
+        read_only = ("search", "context", "list", "show", "review", "history")
         conn = connect_ro() if args.cmd in read_only else connect()
     except (sqlite3.Error, OSError, MemoryError_) as error:
         print(f"ERROR: memory store unavailable: {error}", file=sys.stderr)
@@ -876,10 +1303,20 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(export(conn, args.out), indent=2))
         elif args.cmd == "import":
             print(json.dumps(import_backup(conn, args.file, args.merge), indent=2))
-        elif args.cmd == "status":
-            print(json.dumps({"store": str(db_path()), "enabled": not disabled(), "fts5": has_fts(conn),
-                              "schema": SCHEMA, **counts(conn),
-                              "scope_here": scope_for(cwd)}, indent=2))
+        elif args.cmd == "rescope":
+            result = rescope(conn, args.source, args.target, args.reason, args.origin, args.undo, args.dry_run)
+            pairs = f"{', '.join(result['from'])} -> {', '.join(result['to'])}"
+            if result["dry_run"]:
+                print(f"dry run, nothing changed: would move {len(result['moved'])} memories ({result['active']} active) "
+                      f"{pairs}; the destination already holds {result['already_in_target']}.")
+            elif not result["moved"]:
+                print(f"nothing to move (skipped, already moved or purged: {', '.join(result['skipped']) or '-'})")
+            else:
+                print(f"rescoped {len(result['moved'])} memories ({result['active']} active) {pairs}; batch "
+                      f"{result['batch']} (logged per memory; snapshot {result['snapshot']}). Exact undo: "
+                      f'{cli_command()} rescope --undo {result["batch"]} --reason "<why>" --origin {args.origin}')
+            if result["skipped"]:
+                print(f"skipped (no longer in the expected scope): {', '.join(result['skipped'])}")
         return 0
     except (MemoryError_, sqlite3.Error) as error:
         print(f"ERROR: {error}", file=sys.stderr)
