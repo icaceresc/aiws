@@ -1,6 +1,6 @@
 # AIE-WS (AIEWS) — current context
 
-**Adopted version: AIEWS 0.9.300 — AIE's first product, fully integrated with Orca**, released under the Human's GO (JP-AIEWS-09300) at [v0.9.300](https://github.com/icaceresc/aie-ws/releases/tag/v0.9.300) (fast-forward of `main`, annotated tag). [Plan](plans/jp-aiews-09300.md), release note `distribution/RELEASE-0.9.300.md`. The repository is `icaceresc/aie-ws` (renamed from `icaceresc/ai-work-system`; GitHub redirects the old name) and stays private. AIE (Analytics, Intelligence and Engineering) is the startup; AIEWS (AIE-WS, the AIE Work System) is its first product: the AI work system that produces reliable, verifiable results. Previous releases: [v0.9.203](https://github.com/icaceresc/aie-ws/releases/tag/v0.9.203) (`eb427a5`), v0.9.202 (`5872286`), v0.9.201 (`945df5c`); the former 0.9.202 candidate branches are recoverable from the verified bundle `C:/Users/<user>/.aiws/backups/aiews-09202-final-branches-20261121.bundle` (`git clone --mirror <bundle>`; sha256 beside it).
+**Adopted version: AIEWS 0.9.300 — AIE's first product, fully integrated with Orca**, released under the Human's GO (JP-AIEWS-09300) at [v0.9.300](https://github.com/icaceresc/aie-ws/releases/tag/v0.9.300), annotated tag on `457314dfe439c67be0e82181d6368be6f0c71a48` (fast-forward of `main`); control-only closure follows it. Only `main` remains locally and on GitHub. [Plan](plans/jp-aiews-09300.md), release note `distribution/RELEASE-0.9.300.md`. The repository is `icaceresc/aie-ws` (renamed from `icaceresc/ai-work-system`; GitHub redirects the old name) and stays private. AIE (Analytics, Intelligence and Engineering) is the startup; AIEWS (AIE-WS, the AIE Work System) is its first product: the AI work system that produces reliable, verifiable results. Previous releases: [v0.9.203](https://github.com/icaceresc/aie-ws/releases/tag/v0.9.203) (`eb427a5`), v0.9.202 (`5872286`), v0.9.201 (`945df5c`); the former 0.9.202 candidate branches are recoverable from the verified bundle `C:/Users/<user>/.aiws/backups/aiews-09202-final-branches-20261121.bundle` (`git clone --mirror <bundle>`; sha256 beside it).
 
 ## How we work (permanent, Human decision 2026-11-20)
 
@@ -30,7 +30,7 @@ The first integral fire test is **FAIL**, preserved in `evals/four-pillars/jp092
 
 The setup engine owns `~/.aiews` (state, backups, reports, channels, `memory/`). The 0.9.203 home `~/.aiws` is kept untouched and read-only for AIEWS (it holds the 0.9.203 channels used by rollback, the protected backups — including `C:/Users/<user>/.aiws/backups/renaissance-final-20261115-a7d3`, never to be published — and the frozen 0.9.203 memory store); removing it is the Human's decision. Return to 0.9.203 only with `aiews_setup.py rollback --backup <id>` for every apply, in reverse order, each with its `CODEX_HOME`. Codex runs the renamed hooks only after the Human trusts them with `/hooks` in each Codex home (system `~/.codex` and Orca's managed account home). Historical decisions are in `project/plans/` and Git.
 
-active_plan: project/plans/jp-aiews-09300.md
+active_plan: none
 
 ## Optional external DLC — diagram-design (Human authorization: 2026-11-16)
 
