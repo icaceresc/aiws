@@ -1222,6 +1222,7 @@ class FakeAgents:
         self.claude = {"markets": {}, "plugins": {}}
         self.codex = {}
         self.agy = {}
+        self.orca_tool = None  # "orca" to have an Orca CLI (status and guide only)
 
     def home(self, env):
         home = env.vars["CODEX_HOME"]
@@ -1235,8 +1236,13 @@ class FakeAgents:
         if args == ["--version"] or tool == "git":
             return (0, "fake 1.0.0\n", "")
         self.calls.append((tool, env.vars.get("CODEX_HOME"), " ".join(args)))
-        handler = {"claude": self.run_claude, "codex": self.run_codex, "agy": self.run_agy}.get(tool)
+        handler = {"claude": self.run_claude, "codex": self.run_codex, "agy": self.run_agy, "orca": self.run_orca}.get(tool)
         return handler(args, env) if handler else (1, "", "unsupported")
+
+    def run_orca(self, args, env):
+        if args in (["status"], ["skills", "get", "orchestration"]):
+            return (0, "runtimeReachable: true\n", "")
+        return (1, "", "unsupported")  # `bot list` describes the real machine: never called under --root
 
     def copy(self, source: Path, target: Path):
         if target.exists():
@@ -1351,7 +1357,7 @@ class FakeAgents:
         return (0, "{}", "")
 
     def patches(self, extra=()):
-        tools = {"claude": "claude", "codex": "codex", "agy": "agy", "opencode": "opencode", "orca": None}
+        tools = {"claude": "claude", "codex": "codex", "agy": "agy", "opencode": "opencode", "orca": self.orca_tool}
         return [mock.patch.object(setup, "find_tool", side_effect=lambda name: tools.get(name)),
                 mock.patch.object(setup, "run", side_effect=self.run), *extra]
 
@@ -1523,7 +1529,7 @@ class LegacyMigrationTest(TempEnvCase):
         states = self.states(after)
         self.assertEqual({k: v for k, v in states.items() if v != setup.PASS},
                          {"legacy:codex": setup.UPDATE, "trust:codex": setup.MANUAL, "split-brain": setup.FAIL,
-                          "orca": setup.UNAVAILABLE})
+                          "orca": setup.UNAVAILABLE, "orca-companion": setup.UNAVAILABLE})
         waiting = next(c for c in after["components"] if c["id"] == "legacy:codex")["evidence"]
         self.assertIn("trusted in every Codex home", waiting)
         self.assertIsNone(apply(self.env, everyone)["backup"])  # idempotent
@@ -1555,7 +1561,8 @@ class LegacyMigrationTest(TempEnvCase):
         self.assertEqual(done_orca_codex["applied"], ["legacy:codex"])
         final = detect()
         states = self.states(final)
-        self.assertEqual({k: v for k, v in states.items() if v != setup.PASS}, {"orca": setup.UNAVAILABLE})
+        self.assertEqual({k: v for k, v in states.items() if v != setup.PASS},
+                         {"orca": setup.UNAVAILABLE, "orca-companion": setup.UNAVAILABLE})
         self.assertIn("inert", next(c for c in final["components"] if c["id"] == "split-brain")["evidence"])
         self.assertEqual(setup.tree(self.env.legacy), legacy_before)
         new_store = self.env.memory_db.read_bytes()
@@ -1805,6 +1812,388 @@ class LegacyMigrationTest(TempEnvCase):
             setup.apply(overlapping, self.report("codex"), allow_repoint=False)
         with self.assertRaisesRegex(setup.SetupError, "read-only"):
             setup.Backup(self.env).save(self.env.legacy / "state.json")
+
+    # ------------------------------------------------------------ 0.9.301 `install`
+
+    EVERYONE = ["codex", "claude", "antigravity", "opencode"]
+
+    def orca_account(self, shared_cache=False):
+        home = self.env.orca_accounts / "acct-1" / "home"
+        home.mkdir(parents=True)
+        (home / "config.toml").write_text("", encoding="utf-8")
+        if shared_cache:
+            self.link_dir(home / "plugins", self.env.codex / "plugins")
+        return home
+
+    def installing(self, fake, run=None):
+        """Agent CLIs faked; one package build shared by every detect of the run."""
+        return [*fake.patches([mock.patch.object(setup, "Packages", return_value=self.pkgs),
+                               mock.patch.object(self.pkgs, "close")]),
+                *([mock.patch.object(setup, "run", side_effect=run)] if run else [])]
+
+    def install(self, fake, env, choice=None):
+        chunks = []
+        with contextlib.ExitStack() as stack:
+            for patch in self.installing(fake):
+                stack.enter_context(patch)
+            result = setup.install(env, self.EVERYONE, choice, False, chunks.append)
+        return result, "\n".join(chunks)
+
+    def main(self, fake, *argv, run=None):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.ExitStack() as stack:
+            for patch in self.installing(fake, run):
+                stack.enter_context(patch)
+            stack.enter_context(contextlib.redirect_stdout(out))
+            stack.enter_context(contextlib.redirect_stderr(err))
+            code = setup.main(["install", "--root", self.temp.name, *argv])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_install_applies_each_home_in_order_and_ends_with_what_is_left(self):
+        orca_home = self.orca_account()
+        fake = FakeAgents(self.env)
+        fake.orca_tool = "orca"
+        bots = self.env.home / ".orca" / "bots"
+        write_files(bots, {"punky/bot.json": {"id": "p1", "name": "Punky"}, "punky/SOUL.md": "I am Punky.\n",
+                           "other/bot.json": {"id": "o1", "name": "Other"}, "other/SOUL.md": "I am Other.\n"})
+        other, punky = ((bots / name / "SOUL.md").read_bytes() for name in ("other", "punky"))
+        system = self.env.codex
+        # An agent session inside Orca exports its own CODEX_HOME: install still starts with the system home.
+        result, text = self.install(fake, self.orca_env(orca_home), "punky")
+        self.assertEqual([(a["codex_home"], a["agents"]) for a in result["applies"]],
+                         [(str(system), self.EVERYONE), (str(orca_home), ["codex"]), (str(system), ["codex"])])
+        first_change = next(c for c in fake.calls if c[0] == "codex" and c[2].startswith("plugin marketplace add"))
+        self.assertEqual(first_change[1], str(system))
+        backups = [a["backup"] for a in result["applies"]]
+        self.assertTrue(backups[0] and backups[1])
+        self.assertIsNone(backups[2])  # nothing left for the system home: already-PASS components are skipped
+        self.assertEqual(result["exit"], 0)  # trust:codex is MANUAL, the rest PASS or UNAVAILABLE
+        states = {(v["codex_home"], c["id"]): c["state"] for v in result["verify"] for c in v["components"]}
+        self.assertEqual({k: v for k, v in states.items() if v != setup.PASS},
+                         {(str(home), "trust:codex"): setup.MANUAL for home in (system, orca_home)})
+        self.assertEqual(states[(str(system), "orca-companion:punky")], setup.PASS)
+        self.assertIn(setup.COMPANION_END, (bots / "punky" / "SOUL.md").read_text(encoding="utf-8"))
+        self.assertEqual((bots / "other" / "SOUL.md").read_bytes(), other)  # never another bot
+        for section in ("# AIEWS", "## Apply", "## Verify (structural)", "## Steps only you can do", "## How to check"):
+            self.assertIn(section, text)
+        steps = text.split("## Steps only you can do")[1].split("## How to check")[0]
+        self.assertIn(f"Codex home `{system}`: open a Codex session in that home", steps)
+        self.assertIn(f"Codex home `{orca_home}`: open a Codex terminal in Orca, type `/hooks`", steps)
+        self.assertIn("trust this folder", steps)
+        self.assertIn("Restart the agent sessions", steps)
+        self.assertNotIn("--orca-bot", steps)  # a bot was chosen
+        check = text.split("## How to check")[1]
+        self.assertIn(f"`{setup.SETUP} verify --root {self.env.root}` exits 0", check)
+        undo = [setup.rollback_command(self.env, backups[1], orca_home), setup.rollback_command(self.env, backups[0], system)]
+        self.assertEqual(result["check"]["rollback"], undo)  # reverse order, each with its own CODEX_HOME
+        self.assertIn(f"1. `{undo[0]}`", check)
+        self.assertIn(f"2. `{undo[1]}`", check)
+
+        # Again, from the command line: idempotent, and the chosen bot is checked without the flag.
+        code, out, _ = self.main(fake, "--json")
+        again = json.loads(out)
+        self.assertEqual((code, [a["backup"] for a in again["applies"]]), (0, [None, None, None]))
+        self.assertIn("orca-companion:punky", {c["id"] for c in again["verify"][0]["components"]})
+        self.assertFalse(any("Restart" in s for s in again["steps"]))
+        self.assertTrue(list((self.env.aiews / "reports").glob("*-install.md")))
+        code, out, _ = self.main(fake, "--orca-bot", "nobody")
+        self.assertEqual(code, 2)  # a CONFLICT is not an installation that works
+        self.assertIn("orca-companion (left untouched): no bot named nobody; bots: Other, Punky", out)
+        code, out, _ = self.main(fake, "--orca-bot", "none")
+        self.assertEqual(code, 0)
+        self.assertNotIn("orca-companion:punky", out)
+        self.assertIn("skipped by the member's choice", out)
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            setup.main(["install", "--live", "--root", self.temp.name])  # live checks keep their own consent
+
+        # The listed rollbacks, in that order, undo the install.
+        for backup, home in ((backups[1], orca_home), (backups[0], system)):
+            results = self.go(fake, setup.rollback, setup.scoped_env(self.env, home), backup)
+            self.assertEqual([r for r in results if r["result"] in ("FAILED", "SKIPPED")], [])
+        self.assertEqual((bots / "punky" / "SOUL.md").read_bytes(), punky)
+        self.assertFalse(setup.open_backups(self.env))
+
+    def test_install_without_a_choice_asks_for_the_bot(self):
+        fake = FakeAgents(self.env)
+        fake.orca_tool = "orca"
+        soul = self.env.home / ".orca" / "bots" / "punky" / "SOUL.md"
+        write_files(soul.parent.parent, {"punky/bot.json": {"id": "p1", "name": "Punky"}, "punky/SOUL.md": "I am Punky.\n"})
+        original = soul.read_bytes()
+        result, text = self.install(fake, self.env)
+        self.assertEqual(result["exit"], 0)  # MANUAL: optional, never chosen by default
+        self.assertEqual(soul.read_bytes(), original)
+        self.assertIn("Tell your agent which Orca bot should be your Strategic Companion (`--orca-bot <name>`; "
+                      "bots: Punky), or `--orca-bot none`.", result["steps"])
+        self.assertEqual([a["codex_home"] for a in result["applies"]], [str(self.env.codex)])  # one Codex home
+
+    def test_install_retires_a_shared_cache_legacy_install_on_the_second_system_pass(self):
+        """Homes sharing one plugin cache: 0.9.203 leaves the system home only once Orca's home has AIEWS, which is
+        why install applies the system home again after the other homes."""
+        self.legacy_home()
+        orca_home = self.orca_account(shared_cache=True)
+        fake = FakeAgents(self.env)
+        fake.codex[str(orca_home)] = {"markets": {}, "plugins": {}, "extra": ""}
+        self.install_legacy(fake, orca_home)
+        before = self.snapshot_agents(fake, orca_home)
+        for home in (self.env.codex, orca_home):  # trusted earlier (trust entries survive a rollback)
+            fake.codex[str(home)]["trust"] = setup.codex_trust_hashes()
+            fake.write_codex_config(str(home))
+        first, _ = self.install(fake, self.env, "none")
+        self.assertIn("legacy:codex", first["applies"][0]["blocked"])
+        self.assertIn("legacy:codex", first["applies"][1]["blocked"])
+        self.assertEqual(first["applies"][2]["applied"], ["legacy:codex"])
+        self.assertEqual(first["exit"], 2)  # Orca's home still has 0.9.203: one more install retires it
+        second, text = self.install(fake, self.env, "none")
+        self.assertEqual([a["applied"] for a in second["applies"]], [[], ["legacy:codex"], []])
+        self.assertEqual(second["exit"], 0)
+        self.assertNotIn("/hooks", text)
+        self.assertEqual(self.states({"components": [c for v in second["verify"] for c in v["components"]]})
+                         ["split-brain"], setup.PASS)
+        applies = [a for run in (first, second) for a in run["applies"] if a["backup"]]
+        for a in reversed(applies):
+            results = self.go(fake, setup.rollback, setup.scoped_env(self.env, Path(a["codex_home"])), a["backup"])
+            self.assertEqual([r for r in results if r["result"] in ("FAILED", "SKIPPED")], [])
+        self.assertEqual(self.snapshot_agents(fake, orca_home), before)
+
+    def test_install_stops_at_a_failing_apply_and_names_its_recovery(self):
+        orca_home = self.orca_account()
+        fake = FakeAgents(self.env)
+
+        def failing(cmd, env, **kwargs):  # Orca's home: the first CLI change fails, after its AGENTS.md was written
+            if cmd[0] == "codex" and env.vars.get("CODEX_HOME") == str(orca_home) and cmd[1:4] == ["plugin", "marketplace", "add"]:
+                return (1, "", "simulated failure")
+            return fake.run(cmd, env, **kwargs)
+        code, out, err = self.main(fake, run=failing)
+        self.assertEqual(code, 1)
+        pending = setup.pending_path(self.env).read_text(encoding="utf-8").strip()
+        self.assertIn("## Apply", out)  # the plan and the system apply were printed before the failure
+        self.assertIn(f"Recovery: run `{setup.rollback_command(self.env, pending, orca_home)}`", err)
+        results = self.go(fake, setup.rollback, setup.scoped_env(self.env, orca_home), pending)
+        self.assertIn({"path": str(orca_home / "AGENTS.md"), "result": "RESTORED"}, results)
+        following = next(r for r in results if r["result"] == "NEXT")
+        self.assertIn(str(self.env.codex), following["reason"])  # the system apply, with its own CODEX_HOME
+        self.go(fake, setup.rollback, self.env, following["path"])
+        self.assertFalse(setup.pending_path(self.env).exists() or setup.open_backups(self.env))
+        self.assertFalse((orca_home / "AGENTS.md").exists() or self.env.core_path("codex").exists())
+
+
+class CompanionTest(unittest.TestCase):
+    """0.9.301: the official Strategic Companion block in the SOUL.md of the Orca bot the member chose."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.env = setup.Env(Path(self.temp.name))
+        self.block = setup.companion_block()
+        self.version = setup.canonical_version()
+        self.stack = contextlib.ExitStack()
+        self.stack.enter_context(mock.patch.object(setup, "find_tool", side_effect=lambda n: "orca" if n == "orca" else None))
+        # Under --root the bot folders are scanned: any CLI call fails the test.
+        self.stack.enter_context(mock.patch.object(setup, "run", side_effect=AssertionError("no CLI call expected")))
+
+    def tearDown(self):
+        self.stack.close()
+        self.temp.cleanup()
+
+    def bot(self, name, soul, folder=None, bot_id=None):
+        folder = self.env.home / ".orca" / "bots" / (folder or name.lower())
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "bot.json").write_text(json.dumps({"id": bot_id or "id-" + name, "name": name}), encoding="utf-8")
+        for other in ("MEMORY.md", "AGENTS.md", "CLAUDE.md"):
+            (folder / other).write_bytes(b"owned by Orca or the bot\r\n")
+        if soul is not None:
+            (folder / "SOUL.md").write_bytes(soul)
+        return folder / "SOUL.md"
+
+    def marked(self, version=None, inside=None, nl="\n"):
+        return (setup.COMPANION_BEGIN.format(version or self.version) + "\n" + (inside or self.block)
+                + setup.COMPANION_END + "\n").replace("\n", nl).encode()
+
+    def others(self):
+        """Every bot file except SOUL.md, by content: setup never writes them."""
+        return {p: p.read_bytes() for p in (self.env.home / ".orca").rglob("*") if p.is_file() and p.name != "SOUL.md"}
+
+    def detect(self, choice=None):
+        return setup.detect_companion(self.env, {"orca": "orca"}, setup.load_state(self.env), choice)
+
+    def state(self, choice="punky"):
+        return [c["state"] for c in self.detect(choice)]
+
+    def apply(self, choice="punky"):
+        return setup.apply(self.env, {"facts": {"source_head": "test"}, "_pkgs": None, "components": self.detect(choice)},
+                           allow_repoint=False)
+
+    def roundtrip(self, original, expected, choice="punky"):
+        """Apply, check the bytes, idempotence and PASS, roll back to the exact original bytes."""
+        soul = self.bot("Punky", original)
+        untouched = self.others()
+        done = self.apply(choice)
+        self.assertEqual(done["applied"], ["orca-companion:punky"])
+        self.assertEqual(soul.read_bytes(), expected)
+        self.assertEqual(self.state(), [setup.PASS])
+        self.assertEqual(self.state(None), [setup.PASS])  # without a choice: the bots that have the block
+        self.assertIsNone(self.apply()["backup"])
+        results = setup.rollback(self.env, done["backup"])
+        self.assertIn({"path": str(soul), "result": "RESTORED"}, results)
+        self.assertTrue(any(r["result"] == "REFERENCE" and r["path"] == str(soul) for r in results))
+        self.assertEqual(soul.read_bytes(), original)
+        self.assertEqual(self.others(), untouched)
+        return done
+
+    def test_fresh_block_is_appended_after_one_blank_line(self):
+        for original, sep in ((b"I am Punky.\n", b"\n"), (b"I am Punky.", b"\n\n"), (b"I am Punky.\n\n", b""),
+                              (b"", b"")):
+            with self.subTest(original=original):
+                self.bot("Punky", original)
+                self.assertEqual(self.state("PUNKY"), [setup.MISSING])  # names in any case
+                self.roundtrip(original, original + sep + self.marked())
+
+    def test_crlf_file_keeps_crlf(self):
+        original = b"Line 1\r\nLine 2\r\n"
+        self.roundtrip(original, original + b"\r\n" + self.marked(nl="\r\n"))
+        self.bot("Punky", original)
+        self.apply()
+        data = (self.env.home / ".orca" / "bots" / "punky" / "SOUL.md").read_bytes()
+        self.assertNotIn(b"\n", data.replace(b"\r\n", b""))
+
+    def test_hand_pasted_block_is_wrapped_in_place_without_duplicating_it(self):
+        begin, end = setup.COMPANION_BEGIN.format(self.version), setup.COMPANION_END
+        for nl in ("\n", "\r\n"):
+            with self.subTest(nl=repr(nl)):
+                original = ("# Punky\n\nMy personality.\n\n" + self.block + "\n## Later section\n").replace("\n", nl).encode()
+                self.bot("Punky", original)
+                self.assertEqual(self.state(), [setup.UPDATE])
+                self.assertIn("pasted by hand", self.detect("punky")[0]["evidence"])
+                soul = self.env.home / ".orca" / "bots" / "punky" / "SOUL.md"
+                done = self.apply()
+                after = soul.read_bytes().decode().split(nl)
+                added = [line for line in after if line in (begin, end)]
+                self.assertEqual(added, [begin, end])  # exactly the two marker lines
+                self.assertEqual([line for line in after if line not in (begin, end)], original.decode().split(nl))
+                self.assertEqual(soul.read_text(encoding="utf-8").count("## AIEWS Strategic Companion"), 1)
+                self.assertEqual(self.state(), [setup.PASS])
+                setup.rollback(self.env, done["backup"])
+                self.assertEqual(soul.read_bytes(), original)  # the unmarked block, as it was
+        tail = b"Me.\n\n" + self.block.rstrip("\n").encode()  # pasted at the very end, no final newline
+        self.roundtrip(tail, b"Me.\n\n" + self.marked())
+
+    def test_older_block_is_updated_in_place(self):
+        soul = self.bot("Punky", None)
+        old = "Old official text.\n"
+        self.env.aiews.mkdir(parents=True)
+        (self.env.aiews / "state.json").write_text(json.dumps({"files": {f"orca-companion:{soul}": setup.sha(old.encode())}}),
+                                                   encoding="utf-8")
+        original = b"Top.\n\n" + self.marked("0.9.299", old) + b"\nBottom.\n"
+        soul.write_bytes(original)
+        self.assertEqual(self.state(), [setup.UPDATE])
+        self.roundtrip(original, b"Top.\n\n" + self.marked() + b"\nBottom.\n")
+        # Official content under another version needs no record; unrecorded content is someone's edit.
+        self.roundtrip(self.marked("0.9.299"), self.marked())
+        soul.write_bytes(self.marked("0.9.299", "Someone else's text.\n"))
+        self.assertEqual(self.state(), [setup.CONFLICT])
+
+    def test_conflicts_are_reported_and_never_touched(self):
+        begin = setup.COMPANION_BEGIN.format(self.version).encode()
+        cases = {"edited inside": self.marked(inside=self.block + "My own line.\n"),
+                 "BEGIN without END": begin + b"\n" + self.block.encode(),
+                 "END without BEGIN": self.block.encode() + setup.COMPANION_END.encode() + b"\n",
+                 "END before BEGIN": setup.COMPANION_END.encode() + b"\n" + begin + b"\n",
+                 "two blocks": self.marked() + b"\n" + self.marked(),
+                 "edited marker": self.marked().replace(b"(managed by", b"(owned by"),
+                 "official block twice": self.block.encode() + b"\n" + self.block.encode(),
+                 "different unmarked section": b"## AIEWS Strategic Companion\n\nMy older version.\n",
+                 "not UTF-8": b"\xff\xfe broken\n"}
+        for name, data in cases.items():
+            with self.subTest(case=name):
+                soul = self.bot("Punky", data)
+                self.assertEqual(self.state(), [setup.CONFLICT])
+                self.assertIn("left untouched", self.detect("punky")[0]["evidence"])
+                self.assertIsNone(self.apply()["backup"])
+                self.assertEqual(soul.read_bytes(), data)
+        self.assertEqual([(c["id"], c["state"]) for c in self.detect("nobody")], [("orca-companion", setup.CONFLICT)])
+        self.assertIn("no bot named nobody; bots: Punky", self.detect("nobody")[0]["evidence"])
+        self.bot("Ghost", None)
+        self.assertEqual(self.state("ghost"), [setup.CONFLICT])  # no SOUL.md: nothing is created
+        self.assertFalse((self.env.home / ".orca" / "bots" / "ghost" / "SOUL.md").exists())
+        soul = self.bot("Punky", b"Me.\n")
+        original = setup.is_link
+        with mock.patch.object(setup, "is_link", side_effect=lambda p: Path(p) == soul.parent or original(p)):
+            self.assertEqual(self.state(), [setup.CONFLICT])  # linked bot folder
+
+    def test_choice_none_and_no_choice(self):
+        self.assertEqual(self.detect()[0]["evidence"], "no Orca bots")
+        self.assertEqual(self.state(None), [setup.UNAVAILABLE])
+        self.bot("Punky", b"Me.\n")
+        self.bot("Other", b"Other.\n")
+        comp = self.detect()[0]
+        self.assertEqual((comp["id"], comp["state"]), ("orca-companion", setup.MANUAL))
+        self.assertIn("--orca-bot <name> (bots: Other, Punky), or --orca-bot none", comp["evidence"])
+        for choice in ("none", "None"):
+            comp = self.detect(choice)[0]
+            self.assertEqual((comp["state"], comp["evidence"]),
+                             (setup.UNAVAILABLE, "skipped by the member's choice (--orca-bot none)"))
+        self.assertIsNone(self.apply("none")["backup"])
+        with mock.patch.object(setup, "find_tool", return_value=None):
+            self.assertEqual(setup.detect_companion(self.env, {"orca": None}, {}, "punky")[0]["state"], setup.UNAVAILABLE)
+
+    def test_rollback_keeps_later_edits_elsewhere_and_refuses_an_edited_block(self):
+        soul = self.bot("Punky", b"Intro.\n")
+        done = self.apply()
+        installed = soul.read_bytes()
+        soul.write_bytes(b"Edited intro.\n" + installed + b"Later notes.\n")
+        results = setup.rollback(self.env, done["backup"])
+        self.assertIn({"path": str(soul), "result": "RESTORED"}, results)
+        self.assertEqual(soul.read_bytes(), b"Edited intro.\nIntro.\nLater notes.\n")
+
+        soul.write_bytes(b"Intro.\n")
+        done = self.apply()
+        installed = soul.read_bytes()
+        edited = installed.replace(setup.COMPANION_END.encode(), b"My own line.\n" + setup.COMPANION_END.encode())
+        soul.write_bytes(edited)
+        results = setup.rollback(self.env, done["backup"])
+        self.assertEqual([r["result"] for r in results if r["path"] == str(soul)], ["SKIPPED"])
+        self.assertEqual(soul.read_bytes(), edited)  # nothing was changed anywhere
+        self.assertFalse(setup.pending_path(self.env).exists())
+        soul.write_bytes(b"Intro.\n")  # put back by hand: the rollback then finds it done
+        results = setup.rollback(self.env, done["backup"])
+        self.assertIn({"path": str(soul), "result": "ALREADY"}, results)
+        self.assertFalse(setup.open_backups(self.env))
+
+    def test_apply_refuses_a_file_changed_since_diagnosis(self):
+        soul = self.bot("Punky", b"Me.\n")
+        report = {"facts": {"source_head": "test"}, "_pkgs": None, "components": self.detect("punky")}
+        soul.write_bytes(b"Me, edited.\n")
+        with self.assertRaisesRegex(setup.SetupError, "changed since diagnosis"):
+            setup.apply(self.env, report, allow_repoint=False)
+        self.assertEqual(soul.read_bytes(), b"Me, edited.\n")
+        setup.rollback(self.env, None)  # the interrupted apply wrote nothing in SOUL.md
+        self.assertEqual(soul.read_bytes(), b"Me, edited.\n")
+
+    def test_root_scans_bot_folders_by_their_bot_json(self):
+        soul = self.bot("Alpha", b"A.\n", folder="f1")
+        (self.env.home / ".orca" / "bots" / "broken").mkdir()  # no bot.json: not a bot
+        comps = self.detect("alpha")
+        self.assertEqual([(c["id"], c["path"]) for c in comps], [("orca-companion:f1", str(soul))])
+
+    def test_cli_bots_map_to_folders_by_id(self):
+        punky = self.bot("Punky", b"P.\n", folder="custom-dir", bot_id="abc")
+        other = self.env.home / ".orca" / "bots" / "other" / "SOUL.md"  # a folder without bot.json: the name
+        other.parent.mkdir(parents=True)
+        other.write_bytes(b"O.\n")
+        self.env.root = None  # the real machine: Orca's CLI lists the bots
+        listing = {"id": "1", "ok": True, "result": {"bots": [{"id": "abc", "name": "Punky", "agent": "claude"},
+                                                              {"id": "zzz", "name": "Other"}], "unreachable": []}}
+        untouched = self.others()
+        with mock.patch.object(setup, "run", return_value=(0, json.dumps(listing, indent=2), "")) as cli:
+            self.assertEqual(self.detect("punky")[0]["path"], str(punky))
+            self.assertEqual(self.detect("other")[0]["path"], str(other))
+        self.assertEqual(cli.call_args[0][0], ["orca", "bot", "list", "--json"])
+        self.assertEqual(self.others(), untouched)
+        for output in ((1, "", "runtime not reachable"), (0, '{"ok": false}', "")):
+            with self.subTest(output=output), mock.patch.object(setup, "run", return_value=output):
+                comp = self.detect("punky")[0]
+                self.assertEqual(comp["state"], setup.UNKNOWN)
+        with mock.patch.object(setup, "run", return_value=(1, "", "runtime not reachable")):
+            self.assertIn("runtime not reachable", self.detect()[0]["evidence"])
 
 
 class ProjectInitTest(unittest.TestCase):

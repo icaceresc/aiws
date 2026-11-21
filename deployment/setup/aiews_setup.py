@@ -13,6 +13,12 @@ once per home with CODEX_HOME set (system ~/.codex and Orca's managed account ho
 Homes that share one plugin cache (Orca junctions plugins/ to ~/.codex) retire 0.9.2 only
 once all of them have AIEWS: apply the system home, then Orca's, then the system home again.
 Roll back in reverse order, each with the CODEX_HOME of its apply.
+
+`install` does all of that in one run: plan, apply for every detected agent in the system Codex home (CODEX_HOME
+explicit, never inherited), `--agents codex` in every other Codex home, the system home again, a structural verify of
+each home, and the steps only the Human can do. With Orca, the `orca-companion` component writes the official
+Strategic Companion block, between markers, into the SOUL.md of the bot chosen with `--orca-bot`; rollback replaces
+exactly that block and leaves the rest of the file as it is.
 """
 from __future__ import annotations
 
@@ -640,6 +646,177 @@ def detect_orca(env: Env, tools: dict) -> dict:
     return component("orca", PASS if guide[0] == 0 else UNKNOWN, evidence)
 
 
+# ---------------------------------------------------------------- Orca Strategic Companion
+
+COMPANION_SOURCE = REPO / "deployment" / "orca" / "companion" / "SOUL-block.md"
+COMPANION_BEGIN = "<!-- BEGIN AIEWS Strategic Companion {} (managed by AIEWS setup; edit outside these markers) -->"
+COMPANION_END = "<!-- END AIEWS Strategic Companion -->"
+COMPANION_BEGIN_RE = re.compile(r"<!-- BEGIN AIEWS Strategic Companion (\S+) "
+                                r"\(managed by AIEWS setup; edit outside these markers\) -->")
+
+
+def companion_block() -> str:
+    """The official block (the text between the markers): LF line endings, exactly one trailing newline."""
+    return normalize(COMPANION_SOURCE.read_bytes()).decode("utf-8").rstrip("\n") + "\n"
+
+
+def bare_line(line: str) -> str:
+    """A line without its line ending (LF or CRLF) and without a leading byte order mark."""
+    line = line[:-1] if line.endswith("\n") else line
+    return (line[:-1] if line.endswith("\r") else line).lstrip("\ufeff")
+
+
+def companion_edit(text: str, recorded: str | None) -> tuple:
+    """Diagnose one SOUL.md: (state, evidence, start, before, after). Writing replaces the exact text `before` found
+    at offset `start` with `after` (`before` "" = appended at the end); the rest of the file never changes."""
+    block, version = companion_block(), canonical_version()
+    nl = "\r\n" if "\r\n" in text else "\n"
+    begin, end = COMPANION_BEGIN.format(version), COMPANION_END
+    lines = re.findall(r"[^\n]*\n|[^\n]+\Z", text)
+    bare = [bare_line(line) for line in lines]
+    at = lambda i: sum(len(line) for line in lines[:i])  # offset of line i
+    first = lambda i: at(i) + len(lines[i]) - len(lines[i].lstrip("\ufeff"))  # line i after a byte order mark
+    begins = [i for i, line in enumerate(bare) if "<!-- BEGIN AIEWS Strategic Companion" in line]
+    ends = [i for i, line in enumerate(bare) if "<!-- END AIEWS Strategic Companion" in line]
+    if begins or ends:
+        if len(begins) != 1 or len(ends) != 1 or ends[0] < begins[0]:
+            return (CONFLICT, f"{len(begins)} BEGIN and {len(ends)} END markers (one block needs exactly one of each, "
+                              "in order); left untouched", None, None, None)
+        b, e = begins[0], ends[0]
+        match = COMPANION_BEGIN_RE.fullmatch(bare[b])
+        if not match or bare[e] != end:
+            return CONFLICT, "the marker lines were edited; left untouched", None, None, None
+        inside = "".join(lines[b + 1:e]).replace("\r\n", "\n")
+        if match.group(1) == version and inside == block:
+            return PASS, f"marked block {version} equals the official block", None, None, None
+        if inside != block and sha(inside.encode("utf-8")) != recorded:
+            return (CONFLICT, "the marked block was edited (content AIEWS setup never wrote); left untouched",
+                    None, None, None)
+        start = first(b)
+        return (UPDATE, f"marked block {match.group(1)} to replace in place with {version}", start,
+                text[start:at(e + 1)], (begin + "\n" + block + end + "\n").replace("\n", nl))
+    want = block.split("\n")[:-1]
+    hits = [i for i in range(len(lines) - len(want) + 1) if bare[i:i + len(want)] == want]
+    if len(hits) > 1:
+        return CONFLICT, f"the official block appears {len(hits)} times without markers; left untouched", None, None, None
+    if hits:
+        start = first(hits[0])
+        before = text[start:at(hits[0] + len(want))]
+        after = begin + nl + before + ("" if before.endswith("\n") else nl) + end + nl
+        return UPDATE, "the official block without markers (pasted by hand): to wrap in markers in place", start, before, after
+    if want[0] in bare:
+        return (CONFLICT, f"a different '{want[0]}' section without markers; merge it by hand (or remove it), then run "
+                          "setup again; left untouched", None, None, None)
+    tail = text.replace("\r\n", "\n")
+    sep = "" if not tail or tail.endswith("\n\n") else nl if tail.endswith("\n") else nl + nl
+    return (MISSING, "no Strategic Companion block: to append at the end", len(text), "",
+            sep + (begin + "\n" + block + end + "\n").replace("\n", nl))
+
+
+def read_soul(path: Path) -> str:
+    try:
+        return path.read_bytes().decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise SetupError(f"{path} is not UTF-8 text: {error}") from None
+
+
+def orca_bots(env: Env, tool: str) -> list[dict]:
+    """Orca bots as {name, id, folder}. With --root the bot folders under the root are scanned: the CLI describes the
+    real machine. Otherwise `orca bot list --json`, each bot in the folder whose bot.json has its id (read only),
+    else the folder named after it in lowercase."""
+    root = env.home / ".orca" / "bots"
+    found = []
+    for folder in sorted(root.iterdir()) if root.is_dir() else []:
+        try:
+            meta = json.loads((folder / "bot.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(meta, dict):
+            found.append({"name": str(meta.get("name") or folder.name), "id": meta.get("id"), "folder": folder})
+    if env.root:
+        return found
+    folders = {bot["id"]: bot["folder"] for bot in found if bot["id"]}
+    return [{"name": str(bot["name"]), "id": bot.get("id"),
+             "folder": folders.get(bot.get("id"), root / str(bot["name"]).lower())}
+            for bot in run_json([tool, "bot", "list", "--json"], env)["result"]["bots"]]
+
+
+def detect_companion_bot(env: Env, bot: dict, state: dict) -> dict:
+    path = bot["folder"] / "SOUL.md"
+    cid, where = f"orca-companion:{bot['folder'].name}", f"{bot['name']}, {path}"
+    if linked_ancestor(path, env.home):
+        return component(cid, CONFLICT, f"{where}: linked path; left untouched", path=str(path), bot=bot["name"])
+    if not path.is_file():
+        return component(cid, CONFLICT, f"{where}: no SOUL.md; nothing is created", path=str(path), bot=bot["name"])
+    try:
+        text = read_soul(path)
+    except SetupError as error:
+        return component(cid, CONFLICT, f"{where}: {error}; left untouched", path=str(path), bot=bot["name"])
+    found, evidence, *_ = companion_edit(text, state.get("files", {}).get(f"orca-companion:{path}"))
+    return component(cid, found, f"{where}: {evidence}", ["companion_block"] if found in ACTIONABLE else [],
+                     path=str(path), bot=bot["name"], expected=fingerprint(path))
+
+
+def has_companion_marker(path: Path) -> bool:
+    try:
+        data = path.read_bytes() if path.is_file() else b""
+    except OSError:
+        return False  # unreadable: not evaluated without an explicit --orca-bot
+    return any(m in data for m in (b"<!-- BEGIN AIEWS Strategic Companion", b"<!-- END AIEWS Strategic Companion"))
+
+
+def detect_companion(env: Env, tools: dict, state: dict, choice: str | None) -> list[dict]:
+    """The Strategic Companion block in the SOUL.md of the bot the member chose (`--orca-bot`), or, without a
+    choice, of the bots that already have a marked block. Never every bot by default."""
+    cid = "orca-companion"
+    if not tools.get("orca"):
+        return [component(cid, UNAVAILABLE, "Orca not found")]
+    if choice and choice.lower() == "none":
+        return [component(cid, UNAVAILABLE, "skipped by the member's choice (--orca-bot none)")]
+    try:
+        bots = orca_bots(env, tools["orca"])
+    except (SetupError, OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        return [component(cid, UNKNOWN, f"Orca bot inventory failed: {type(error).__name__}: {error}")]
+    names = [bot["name"] for bot in bots]
+    if choice:
+        chosen = [bot for bot in bots if bot["name"].lower() == choice.lower()]
+        if not chosen:
+            return [component(cid, CONFLICT, f"no bot named {choice}; bots: {', '.join(names) or 'none'}", bots=names)]
+    else:
+        if not bots:
+            return [component(cid, UNAVAILABLE, "no Orca bots")]
+        chosen = [bot for bot in bots if has_companion_marker(bot["folder"] / "SOUL.md")]
+        if not chosen:
+            return [component(cid, MANUAL, "optional: choose the bot that becomes your Strategic Companion with "
+                                           f"--orca-bot <name> (bots: {', '.join(names)}), or --orca-bot none",
+                              bots=names)]
+    return [detect_companion_bot(env, bot, state) for bot in chosen]
+
+
+def write_companion(env: Env, comp: dict, backup: "Backup", files: dict):
+    """Write one bot's block in place. The whole SOUL.md is kept as a reference copy (never restored wholesale); the
+    exact segments replaced and written are recorded, so rollback undoes only them."""
+    path = guard_write(env, Path(comp["path"]))
+    key = f"orca-companion:{path}"
+    if linked_ancestor(path, env.home) or fingerprint(path) != comp["expected"]:
+        raise SetupError(f"{path} changed since diagnosis; preserve and review it before installing")
+    copy = backup.reference(path)
+    if not copy or fingerprint(Path(copy)) != comp["expected"]:
+        raise SetupError(f"{path} changed during backup or its reference copy differs; review it")
+    text = read_soul(path)
+    found, _, start, before, after = companion_edit(text, files.get(key))
+    if found != comp["state"] or sha(text.encode("utf-8")) != comp["expected"]:
+        raise SetupError(f"{path} changed since diagnosis; preserve and review it before installing")
+    entry = {"path": str(path), "before": comp["expected"], "before_segment": before, "after_segment": after,
+             "copy": copy}
+    backup.blocks.append(entry)
+    backup.write()
+    write_atomic(path, (text[:start] + after + text[start + len(before):]).encode("utf-8"))
+    entry["after"] = fingerprint(path)
+    backup.write()
+    files[key] = sha(companion_block().encode("utf-8"))
+
+
 # ---------------------------------------------------------------- AIWS 0.9.2 retirement and Agent Memory
 
 def load_legacy_files(env: Env) -> dict:
@@ -926,9 +1103,7 @@ def codex_features(home: Path, env: Env, tool: str | None) -> dict | None:
     or None when they cannot be read."""
     if not tool:
         return None
-    scoped = copy.copy(env)
-    scoped.vars = {**env.vars, "CODEX_HOME": str(home)}
-    code, out, _ = run([tool, "features", "list"], scoped, timeout=60)
+    code, out, _ = run([tool, "features", "list"], scoped_env(env, home), timeout=60)
     if code != 0:
         return None
     found = {}
@@ -995,14 +1170,29 @@ def setup_command(home: Path) -> str:
     return with_codex_home(home, f"{SETUP} apply --agents codex --yes")
 
 
+def rollback_command(env: Env, backup_id: str, home=None) -> str:
+    command = f"{SETUP} rollback --backup {backup_id}" + (f" --root {env.root}" if env.root else "")
+    return with_codex_home(home, command) if home else command
+
+
+def scoped_env(env: Env, home) -> Env:
+    """A copy of `env` acting on one Codex home, with CODEX_HOME set for the agent CLIs as well."""
+    scoped = copy.copy(env)
+    scoped.vars = {**env.vars, "CODEX_HOME": str(home)}
+    scoped.codex = Path(home)
+    return scoped
+
+
 def detect_trust_codex(env: Env, tools: dict) -> dict:
     """Codex runs the (renamed) Project Persistence hooks only after the Human trusts them with /hooks, per home."""
     cid = "trust:codex"
     if not tools.get("codex"):
         return component(cid, UNAVAILABLE, "codex not found")
-    results = [codex_home_trust(home, env, tools.get("codex")) for home in codex_homes(env)]
+    homes = codex_homes(env)
+    results = [codex_home_trust(home, env, tools.get("codex")) for home in homes]
     state = PASS if results and all(ok for ok, _ in results) else MANUAL
-    return component(cid, state, "; ".join(note for _, note in results) or "no Codex home found")
+    return component(cid, state, "; ".join(note for _, note in results) or "no Codex home found",
+                     homes=[{"home": str(home), "trusted": ok, "note": note} for home, (ok, note) in zip(homes, results)])
 
 
 def norm_text(value) -> str:
@@ -1113,7 +1303,7 @@ def detect_split_brain(env: Env, agents: list[str]) -> dict:
                                           f"{LEGACY_IDS[0]} or {env.legacy / 'memory'}{note}{limit}", scanned=scanned)
 
 
-def detect(env: Env, agents: list[str]) -> dict:
+def detect(env: Env, agents: list[str], orca_bot: str | None = None) -> dict:
     tools = {agent: find_tool(AGENT_TOOLS[agent]) for agent in agents}
     tools["orca"] = find_tool("orca")
     state = load_state(env)
@@ -1142,6 +1332,7 @@ def detect(env: Env, agents: list[str]) -> dict:
             components.append(detect_trust_codex(env, tools))
         components.append(detect_split_brain(env, agents))
         components.append(detect_orca(env, tools))
+        components += detect_companion(env, tools, state, orca_bot)
         facts = {
             "os": f"{platform.system()} {platform.release()} {platform.machine()}",
             "python": platform.python_version(),
@@ -1184,6 +1375,8 @@ class Backup:
         self.entries: list[dict] = []
         self.references: list[dict] = []
         self.agents: dict[str, dict] = {}
+        # Blocks written inside a file someone else owns (an Orca bot's SOUL.md): exact segments, undone surgically.
+        self.blocks: list[dict] = []
 
     def _copy(self, path: Path, folder: str, index: int) -> str | None:
         if not path.exists():
@@ -1231,6 +1424,7 @@ class Backup:
 
     def write(self):
         data = {"id": self.id, "entries": self.entries, "references": self.references, "agents": self.agents,
+                **({"blocks": self.blocks} if self.blocks else {}),
                 **({"memory": self.memory} if self.memory else {}),
                 **({"codex_home": self.codex_home} if self.codex_home else {})}
         guard_write(self.env, self.root / "manifest.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
@@ -1240,6 +1434,21 @@ def require_owned(path: Path, files: dict):
     """AIEWS replaces a path under its home only if it created it and nobody changed it since."""
     if path.exists() and files.get(str(path)) != fingerprint(path):
         raise SetupError(f"{path} exists but is not unchanged AIEWS output; review it before installing")
+
+
+def write_atomic(path: Path, data: bytes):
+    """Replace one file through a temporary sibling and os.replace: readers see the old file or the new one."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle, staged = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".new", dir=path.parent)
+    try:
+        with os.fdopen(handle, "wb") as out:
+            out.write(data)
+        if path.exists():
+            shutil.copymode(path, staged)
+        os.replace(staged, path)
+    except BaseException:
+        Path(staged).unlink(missing_ok=True)
+        raise
 
 
 RENAME_ATTEMPTS = 6
@@ -1613,18 +1822,12 @@ def apply(env: Env, report: dict, allow_repoint: bool) -> dict:
                         require_owned(entry, files)
                         backup.save(entry)
                         try:
-                            entry.parent.mkdir(parents=True, exist_ok=True)
-                            handle, staged = tempfile.mkstemp(prefix=f".{OPENCODE_ENTRY}.", suffix=".new", dir=entry.parent)
-                            try:
-                                with os.fdopen(handle, "wb") as out:
-                                    out.write(source.read_bytes())
-                                os.replace(staged, entry)
-                            except BaseException:
-                                Path(staged).unlink(missing_ok=True)
-                                raise
+                            write_atomic(entry, source.read_bytes())
                             files[str(entry)] = fingerprint(entry)
                         finally:
                             backup.mark(entry)
+                elif action == "companion_block":
+                    write_companion(env, comp, backup, files)
                 elif action == "opencode_skills":
                     # Recheck the whole migration before writing any new Skill; unchanged 0.9.2 output counts as owned.
                     owned = {**legacy_files, **files}
@@ -1780,13 +1983,12 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
     pending_backups = open_backups(env)
     if pending_backups and pending_backups[-1][0] != backup_id:
         newest, home = pending_backups[-1]
-        command = f"{SETUP} rollback --backup {newest}" + (f" --root {env.root}" if env.root else "")
-        raise SetupError(f"roll back the newest apply first: `{with_codex_home(home, command) if home else command}`; "
+        raise SetupError(f"roll back the newest apply first: `{rollback_command(env, newest, home)}`; "
                          "rollbacks undo applies in reverse order, all of them; nothing was changed")
     if manifest.get("codex_home") and not same_path(manifest["codex_home"], env.codex):
-        command = f"{SETUP} rollback --backup {backup_id}" + (f" --root {env.root}" if env.root else "")
         raise SetupError(f"backup {backup_id} changed the Codex home {manifest['codex_home']} (this run acts on "
-                         f"{env.codex}); run `{with_codex_home(manifest['codex_home'], command)}`; nothing was changed")
+                         f"{env.codex}); run `{rollback_command(env, backup_id, manifest['codex_home'])}`; "
+                         "nothing was changed")
     tools = {agent: find_tool(tool) for agent, tool in AGENT_TOOLS.items()}
     agents = manifest.get("agents", {})
     seen = manifest.setdefault("rollback_seen", {})
@@ -1904,6 +2106,23 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
                 verified_backup(entry)
             except SetupError as error:
                 return refuse(entry["path"], str(error))
+    # A block written inside another owner's file: the exact segment written must be there once, to put the exact
+    # segment it replaced back; or the file is as before the apply (or as an earlier attempt of this rollback left it).
+    blocks = []
+    for block in manifest.get("blocks", []):
+        path = Path(block["path"])
+        try:
+            found = -1 if linked_ancestor(path, env.home) else read_soul(path).count(block["after_segment"])
+        except (SetupError, OSError):
+            found = -1
+        if found == 1:
+            blocks.append((block, True))
+        elif found == 0 and fingerprint(path) in {block["before"], block.get("restored")} - {None}:
+            blocks.append((block, False))
+        else:
+            return refuse(block["path"], "the AIEWS Strategic Companion block changed after apply (or the file is "
+                                         "missing or linked); restore it by hand, compare with the reference copy "
+                                         f"{block['copy']}")
 
     def order(item) -> tuple:
         # The retired AIWS 0.9.2 plugins come back first (main plugin and marketplace, then its hooks), so no session
@@ -1935,6 +2154,20 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
     try:
         ok = run_phase("registration")
         if ok:
+            for block, restore in blocks:
+                path = Path(block["path"])
+                if not restore:
+                    results.append({"path": str(path), "result": "ALREADY"})
+                    continue
+                text = read_soul(path)
+                if linked_ancestor(path, env.home) or text.count(block["after_segment"]) != 1:
+                    raise SetupError(f"{path} changed during rollback; compare it with the reference copy {block['copy']}")
+                # Only that segment: whatever else changed in the file since the apply stays as it is now.
+                write_atomic(guard_write(env, path),
+                             text.replace(block["after_segment"], block["before_segment"], 1).encode("utf-8"))
+                block["restored"] = fingerprint(path)
+                save()
+                results.append({"path": str(path), "result": "RESTORED"})
             state_path = env.aiews / "state.json"
             for entry, restore in sorted(plan, key=lambda item: same_path(item[0]["path"], state_path)):
                 path = Path(entry["path"])
@@ -1975,9 +2208,8 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
     if remaining:
         newest, home = remaining[-1]
         shared = any(rec.endswith(":codex") for rec in agents) and codex_cache_shared(env)
-        command = f"{SETUP} rollback --backup {newest}" + (f" --root {env.root}" if env.root else "")
         results.append({"path": newest, "result": "NEXT", "reason": (
-            f"continue with `{with_codex_home(home, command) if home else command}` until every apply is undone"
+            f"continue with `{rollback_command(env, newest, home)}` until every apply is undone"
             + ("; until then a Codex home sharing this plugin cache may list AIEWS without its files" if shared else ""))})
     if manifest.get("memory"):
         results.append({"path": manifest["memory"]["store"], "result": "REFERENCE",
@@ -2029,29 +2261,36 @@ def project_check(repo: Path) -> tuple[int, str]:
     return done.returncode, (done.stdout + done.stderr).strip()
 
 
-def markdown(report: dict, extra: dict) -> str:
+def table_lines(components: list[dict]) -> list[str]:
+    return ["| Component | State | Evidence |", "|---|---|---|"] + \
+        [f"| {c['id']} | {c['state']} | {c['evidence'].replace('|', '/')} |" for c in components]
+
+
+def memory_line(memory: dict) -> str:
+    return (f"Agent Memory: {memory['result']}; before (AIWS 0.9.2 `{memory.get('legacy_store')}`): "
+            f"{memory_brief(memory.get('before'))}; after (`{memory['store']}`): "
+            f"{memory_brief(memory.get('after'))}" + (f", copy sha256 {memory['after']['copy_sha256'][:16]}"
+                                                      if (memory.get('after') or {}).get('copy_sha256') else "")
+            + (f"; added later: {memory['late_added']}" if memory.get("late_added") else "")
+            + (f"; late merge failed: {memory['late_error']}" if memory.get("late_error") else "") + ".")
+
+
+def markdown(report: dict, extra: dict, title: str | None = None) -> str:
     facts = report["facts"]
-    lines = [f"# AIEWS {facts['aiews_version']} installation report", "",
+    lines = [title or f"# AIEWS {facts['aiews_version']} installation report", "",
              f"- System: {facts['os']}; Python {facts['python']}",
              f"- Source: `{facts['source']}` at `{facts['source_head'][:12]}`",
              f"- AIEWS home: `{facts['aiews_home']}`" + (f" (redirected root `{facts['isolated_root']}`; native CLI state may remain outside it)" if facts["isolated_root"] else ""),
              *([f"- AIWS 0.9.2 home (read-only): `{facts['legacy_home']}`"] if facts.get("legacy_home") else []),
              *([f"- Acting on CODEX_HOME: `{facts['codex_home']}`"] if facts.get("codex_home") else []),
              *([f"- Codex homes: " + ", ".join(f"`{h}`" for h in facts["codex_homes"])] if facts.get("codex_homes") else []),
-             "", "| Component | State | Evidence |", "|---|---|---|"]
-    lines += [f"| {c['id']} | {c['state']} | {c['evidence'].replace('|', '/')} |" for c in report["components"]]
+             "", *table_lines(report["components"])]
     if extra.get("apply"):
         a = extra["apply"]
         lines += ["", f"Applied: {', '.join(a['applied']) or 'nothing'}. Blocked (awaiting consent or a prerequisite, "
                       f"see Evidence): {', '.join(a['blocked']) or 'none'}."]
-        memory = a.get("memory")
-        if memory:
-            lines += [f"Agent Memory: {memory['result']}; before (AIWS 0.9.2 `{memory.get('legacy_store')}`): "
-                      f"{memory_brief(memory.get('before'))}; after (`{memory['store']}`): "
-                      f"{memory_brief(memory.get('after'))}" + (f", copy sha256 {memory['after']['copy_sha256'][:16]}"
-                                                                if (memory.get('after') or {}).get('copy_sha256') else "")
-                      + (f"; added later: {memory['late_added']}" if memory.get("late_added") else "")
-                      + (f"; late merge failed: {memory['late_error']}" if memory.get("late_error") else "") + "."]
+        if a.get("memory"):
+            lines += [memory_line(a["memory"])]
         if a["backup"]:
             command = f"{SETUP} rollback --backup {a['backup']}" + \
                 (f" --root {facts['isolated_root']}" if facts["isolated_root"] else "")
@@ -2075,9 +2314,105 @@ def public(report: dict) -> dict:
     return {k: v for k, v in report.items() if not k.startswith("_")}
 
 
+def plan_of(report: dict) -> list[dict]:
+    return [{"id": c["id"], "state": c["state"], "actions": c["actions"], "consent": c["consent"]}
+            for c in report["components"] if c["state"] in ACTIONABLE]
+
+
+def human_steps(env: Env, comps: list[dict], applies: list[dict]) -> list[str]:
+    """What only the member can do after an install, in plain words; only the lines that apply."""
+    steps: list[str] = []
+    add = lambda text: None if text in steps else steps.append(text)
+    again = f"`{SETUP} install" + (f" --root {env.root}" if env.root else "") + "`"
+    for home in [h for c in comps if c["id"] == "trust:codex" for h in c.get("homes", []) if not h["trusted"]]:
+        note = home["note"][len(home["home"]) + 2:] if home["note"].startswith(home["home"] + ": ") else home["note"]
+        if "not trusted" in note:
+            orca = env.orca_accounts and same_path(Path(home["home"]).parent.parent, env.orca_accounts)
+            where = "a Codex terminal in Orca" if orca else \
+                f"a Codex session in that home (`{with_codex_home(home['home'], 'codex')}`)"
+            add(f"Codex home `{home['home']}`: open {where}, type `/hooks`, trust the `{CONTINUITY}` hooks, then run "
+                f"{again} again.")
+        else:
+            add(f"Codex home `{home['home']}`: {note}")
+    if any(c["id"] == "plugin:codex" and c["state"] != UNAVAILABLE for c in comps):
+        add("When Codex asks whether to trust this folder, trust it.")
+    if any(a["backup"] for a in applies):
+        add("Restart the agent sessions that were open during the install: only new sessions load what it installed.")
+    for c in comps:
+        if c["id"] == "orca-companion" and c["state"] == MANUAL:
+            add("Tell your agent which Orca bot should be your Strategic Companion (`--orca-bot <name>`; bots: "
+                f"{', '.join(c.get('bots', []))}), or `--orca-bot none`.")
+        elif c["state"] == REPOINT:
+            add(f"{c['id']}: {c['consent']} If you agree, run {again} again with `--allow-repoint`.")
+        elif c["state"] == CONFLICT:
+            add(f"{c['id']} (left untouched): {c['evidence']}")
+        elif c["state"] == MANUAL and c["id"] != "trust:codex":
+            add(f"{c['id']}: {c['evidence']}")
+    return steps
+
+
+def install(env: Env, agents: list[str], orca_bot: str | None, allow_repoint: bool, say=lambda text: None) -> dict:
+    """Plan, apply and verify for every detected agent and every Codex home, then the steps only the member can do.
+
+    The system home first, with CODEX_HOME explicit (Codex and Orca sessions export their own), then each other Codex
+    home with `--agents codex`, then the system home again: homes sharing one plugin cache retire AIWS 0.9.2 only once
+    all of them have AIEWS. Each apply keeps its own backup; a failing apply stops the run with its PENDING guard."""
+    system = scoped_env(env, env.home / ".codex")
+    others = [home for home in codex_homes(env) if not same_path(home, system.codex)] if "codex" in agents else []
+    homes = [(system, agents)] + [(scoped_env(env, home), ["codex"]) for home in others]
+    result: dict = {"plan": None, "applies": [], "verify": []}
+    for target, names in homes + ([(system, ["codex"])] if others else []):
+        report = detect(target, names, orca_bot)
+        try:
+            if result["plan"] is None:
+                result["plan"] = {**public(report), "plan": plan_of(report)}
+                say(markdown(report, {}, title=f"# AIEWS {canonical_version()} install: plan"))
+                say("## Apply\n")
+            done = apply(target, report, allow_repoint)
+        finally:
+            report["_pkgs"].close()
+        result["applies"].append({"codex_home": str(target.codex), "agents": names, **done})
+        say(f"- CODEX_HOME `{target.codex}`, {', '.join(names)}: applied {', '.join(done['applied']) or 'nothing'}; "
+            f"blocked {', '.join(done['blocked']) or 'none'}" + (f"; backup `{done['backup']}`" if done["backup"] else "")
+            + (f". {memory_line(done['memory'])}" if done.get("memory") else "."))
+    say("\n## Verify (structural)\n")
+    for target, names in homes:
+        report = detect(target, names, orca_bot)
+        report["_pkgs"].close()
+        result["verify"].append({"codex_home": str(target.codex), "agents": names, **public(report)})
+        say("\n".join([f"CODEX_HOME `{target.codex}`, {', '.join(names)}:", "", *table_lines(report["components"])]) + "\n")
+    comps = [c for v in result["verify"] for c in v["components"]]
+    result["exit"] = 0 if {c["state"] for c in comps} <= {PASS, UNAVAILABLE, MANUAL} else 2
+    result["steps"] = human_steps(env, comps, result["applies"])
+    recorded = dict(open_backups(env))
+    result["check"] = {"verify": f"{SETUP} verify" + (f" --root {env.root}" if env.root else ""),
+                       "rollback": [rollback_command(env, a["backup"], recorded.get(a["backup"]))
+                                    for a in reversed(result["applies"]) if a["backup"]]}
+    lines = ["Result: " + ("installed (exit 0)." if result["exit"] == 0 else
+                           "not complete (exit 2): see the rows that are not PASS, UNAVAILABLE or MANUAL."),
+             "", "## Steps only you can do", "", *([f"- {s}" for s in result["steps"]] or ["- None."]),
+             "", "## How to check", "",
+             f"- `{result['check']['verify']}` exits 0 (structural; live checks only with `verify --live`, which asks "
+             "the agents and uses quota)."]
+    if result["check"]["rollback"]:
+        lines += ["- To undo this install, run in this order:",
+                  *[f"  {i}. `{command}`" for i, command in enumerate(result["check"]["rollback"], 1)]]
+    say("\n".join(lines) + "\n")
+    return result
+
+
+def save_report(env: Env, command: str, text: str):
+    require_unlinked_aiews(env)
+    require_outside_legacy(env)
+    reports = guard_write(env, env.aiews / "reports")
+    reports.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    guard_write(env, reports / f"{stamp}-{command}.md").write_text(text, encoding="utf-8")
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=("detect", "plan", "apply", "verify", "rollback", "init", "check"))
+    parser.add_argument("command", choices=("detect", "plan", "apply", "verify", "rollback", "init", "check", "install"))
     parser.add_argument("--repo", type=Path, default=Path.cwd(), help="init/check: repository root (default: cwd)")
     parser.add_argument("--root", type=Path, help="redirect setup-owned paths; native CLI state may remain outside this root")
     parser.add_argument("--agents", default=",".join(AGENT_TOOLS), help="comma-separated subset of " + ",".join(AGENT_TOOLS))
@@ -2085,6 +2420,8 @@ def main(argv=None) -> int:
     parser.add_argument("--allow-repoint", action="store_true", help="consent to move AIEWS marketplaces to the stable channel")
     parser.add_argument("--live", action="store_true", help="verify: run fresh headless agent sessions (uses quota)")
     parser.add_argument("--backup", help="rollback: backup id (default: latest)")
+    parser.add_argument("--orca-bot", help="the Orca bot that becomes your Strategic Companion (name, any case), "
+                                           "or none; without it only bots that already have the block are checked")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     agents = [a for a in args.agents.split(",") if a]
@@ -2109,28 +2446,36 @@ def main(argv=None) -> int:
             return 2 if any(r["result"] in ("SKIPPED", "FAILED") for r in results) else 0
         if args.command == "apply" and not args.yes:
             parser.error("apply changes the installation: review `plan` first, then pass --yes")
-        report = detect(env, agents)
+        if args.command == "install":
+            if args.live:
+                parser.error("install verifies structurally; run `verify --live` separately, with consent")
+            chunks = []
+
+            def say(text):
+                chunks.append(text)
+                if not args.json:
+                    print(text, flush=True)
+            result = install(env, agents, args.orca_bot, args.allow_repoint, say)
+            save_report(env, "install", "\n".join(chunks) + "\n")
+            if args.json:
+                print(json.dumps(result, indent=2))
+            return result["exit"]
+        report = detect(env, agents, args.orca_bot)
         extra = {}
         try:
             if args.command == "apply":
                 extra["apply"] = apply(env, report, args.allow_repoint)
                 report["_pkgs"].close()
-                report = detect(env, agents)
+                report = detect(env, agents, args.orca_bot)
             if args.command == "verify" and args.live:
                 extra["live"] = [live_probe(a, env) for a in agents]
         finally:
             report["_pkgs"].close()
         if args.command == "plan":
-            extra["plan"] = [{"id": c["id"], "state": c["state"], "actions": c["actions"], "consent": c["consent"]}
-                             for c in report["components"] if c["state"] in ACTIONABLE]
+            extra["plan"] = plan_of(report)
         text = markdown(report, extra)
         if args.command in ("apply", "verify"):
-            require_unlinked_aiews(env)
-            require_outside_legacy(env)
-            reports = guard_write(env, env.aiews / "reports")
-            reports.mkdir(parents=True, exist_ok=True)
-            stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-            guard_write(env, reports / f"{stamp}-{args.command}.md").write_text(text, encoding="utf-8")
+            save_report(env, args.command, text)
         print(json.dumps({**public(report), **extra}, indent=2) if args.json else text)
         states = {c["state"] for c in report["components"]}
         live_ok = all(p["result"] in (PASS, UNAVAILABLE) for p in extra.get("live", []))
@@ -2141,6 +2486,10 @@ def main(argv=None) -> int:
         if args.command == "apply" and pending_path(env).is_file():
             print("Recovery: run `python -B deployment/setup/aiews_setup.py rollback` "
                   "with the same --root, if used; review any skipped paths and backup copies.", file=sys.stderr)
+        if args.command == "install" and pending_path(env).is_file():
+            pending = pending_path(env).read_text(encoding="utf-8").strip()
+            print(f"Recovery: run `{rollback_command(env, pending, dict(open_backups(env)).get(pending))}`, then each "
+                  "rollback it lists as NEXT, in that order; review any skipped paths and backup copies.", file=sys.stderr)
         return 1
 
 
