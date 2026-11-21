@@ -36,9 +36,11 @@ nothing: it reports the OS, the agents found, Orca, the existing AIEWS installat
 Summarize the plan in plain language, then ask in **one** message only the questions that apply:
 
 1. **Which Orca bot becomes the member's Strategic Companion.** When Orca is installed, setup lists the
-   member's bots (it uses `orca bot list`). Always ask, even with a single bot: the choice changes how that
-   bot works (see [The `orca-companion` component](#the-orca-companion-component)). The answer is a bot
-   name, or `none`. Never pick for the user and never apply it to all bots by default.
+   member's bots (it uses `orca bot list`; if that fails, for example because Orca is not running, it reads
+   the bot folders under `~/.orca/bots/` instead and says so). Without a choice the `orca-companion` row of
+   the plan is `MANUAL`, which asks you to choose. Always ask, even with a single bot: the choice changes
+   how that bot works (see [The `orca-companion` component](#the-orca-companion-component)). The answer is
+   a bot name, or `none`. Never pick for the user and never apply it to all bots by default.
 2. **For each `REPOINT`:** may AIEWS move its own marketplace to the stable channel `~/.aiews/channels`?
    The previous folder is left untouched.
 3. **May you run live checks?** They open one fresh headless session per agent and use a little quota.
@@ -52,21 +54,28 @@ python -B deployment/setup/aiews_setup.py install --orca-bot <choice> [--allow-r
 ```
 
 Pass `--allow-repoint` only with the user's consent. Without Orca, or when the user chose no bot, pass
-`--orca-bot none` (or omit the flag). `install` prints the plan again, applies it for every detected agent
-in the system homes, applies Codex in each Orca-managed Codex home (`CODEX_HOME` is set per home
-automatically) and again in the system home, verifies every home (structural checks only), and ends with
-the two lists in Step 3. Running it again is safe: an installed, current component is skipped. Every
-apply has a backup, and the output prints the rollback commands.
+`--orca-bot none` (or omit the flag). `install` runs these stages and prints them as sections: the plan
+(the same report as `plan`); `## Apply`, one line per apply (applied components, blocked ones, the backup id);
+`## Verify (structural)`, a table per Codex home; `Result:`; `## Steps only you can do`; and
+`## How to check`. It applies for every detected agent in the system homes, applies Codex in each
+Orca-managed Codex home (`CODEX_HOME` is set per home automatically) and, only when another Codex home
+exists, applies Codex in the system home again. It needs no `--yes`. Running it again is safe: an installed,
+current component is skipped. Every apply has a backup. The Markdown report is also saved as
+`~/.aiews/reports/<stamp>-install.md`. The exit code is 0 when every final state is `PASS`, `UNAVAILABLE`
+or `MANUAL`, and 2 otherwise.
+
+`install --live` is refused: live checks keep their own consent through `verify --live`.
 
 The engine must be able to write the user's agent homes. If your own harness runs commands in a
 restricted sandbox, request the user's approval to run `install` outside it; agent CLIs may otherwise
-refuse (for example, Claude Code rejects a marketplace folder it "couldn't check"). If `install` fails,
-it stops and records the attempt: report the error, then `rollback` before trying again.
+refuse (for example, Claude Code rejects a marketplace folder it "couldn't check"). If an apply fails,
+`install` stops, leaves `~/.aiews/PENDING` and exits 1 after printing a `Recovery:` line with the exact
+`rollback` command (backup id and `CODEX_HOME`) and then each `NEXT:` rollback. Report the error, run that
+recovery, and only then try again.
 
 ### Step 3. Hand over to the member
 
-Give the user the Markdown report (also saved under `~/.aiews/reports/`) and the two lists `install`
-printed, in plain language:
+Give the user the Markdown report and the two lists `install` printed, in plain language:
 
 - **Steps only you can do:**
   - In a Codex session of **each** Codex home (the system one and each Orca-managed one), type `/hooks`
@@ -76,8 +85,11 @@ printed, in plain language:
   - Choose the Orca bot, if it was not chosen yet.
   - Give consent for each `REPOINT`.
   - Any `CONFLICT`: setup left it untouched; the user decides what to do with it.
-- **How to check:** `python -B deployment/setup/aiews_setup.py verify` exits 0 when everything is in place.
-  The rollback commands are listed in reverse order (see [Report, undo and roll back](#report-undo-and-roll-back)).
+  - Other `MANUAL` items setup lists with their evidence (for example an Agent Memory conflict), and, for a
+    Codex home blocked by something other than trust, setup's own note instead of the `/hooks` line.
+- **How to check:** `python -B deployment/setup/aiews_setup.py verify` exits 0 (structural; live checks only
+  with `verify --live`). The rollbacks of this install follow, newest first, each with its `CODEX_HOME`
+  (see [Report, undo and roll back](#report-undo-and-roll-back)).
 
 If the user consented to live checks, run `python -B deployment/setup/aiews_setup.py verify --live --json`
 (see [Verify for real](#verify-for-real)). Orca is AIEWS's official home: its bots, orchestrators and
@@ -93,7 +105,7 @@ permission settings are left as they are.
 | `PASS` | Installed and equal to this release | Nothing |
 | `MISSING` / `UPDATE` | Absent, or a known previous AIEWS version | `install` handles it |
 | `REPOINT` | An AIEWS marketplace points elsewhere (for example a development checkout) | Ask the user (Step 1) |
-| `CONFLICT` | User or unknown content, or a plugin the user disabled | Never change it; explain and leave it to the user |
+| `CONFLICT` | User or unknown content, a plugin the user disabled, or an `orca-companion` case below | Never change it; explain and leave it to the user |
 | `UNAVAILABLE` | The agent is not installed | Report it; install it only if the user asks (see below) |
 | `UNKNOWN` | A CLI failed or answered unexpectedly | Report the evidence; do not retry blindly |
 
@@ -115,18 +127,26 @@ so setup edits the file):
 <!-- END AIEWS Strategic Companion -->
 ```
 
+- **Component ids.** Each bot setup evaluates is its own component, `orca-companion:<bot folder>`
+  (for example `orca-companion:punky`). A plain `orca-companion` row is used when there is no bot to
+  evaluate: no Orca; `--orca-bot none` (`UNAVAILABLE`, "skipped by the member's choice"); Orca without
+  bots; no choice yet (`MANUAL`); or a name that matches no bot (`CONFLICT`).
 - A later `install` updates the block in place. A block pasted by hand without markers is adopted: it is
   wrapped in place, not duplicated.
 - `rollback` removes exactly that block (or restores the hand-pasted text) and leaves the rest of
   `SOUL.md` as it is. `verify` checks that the block matches the installed version.
-- A block edited inside the markers is a `CONFLICT` and is not touched.
+- These are a `CONFLICT` and are never touched: a block edited inside the markers; a malformed marker; an
+  unmarked `## AIEWS Strategic Companion` section that differs from the official block; and the official block
+  pasted more than once without markers.
 - Setup backs up `SOUL.md` first and never touches `MEMORY.md`, `AGENTS.md`, `CLAUDE.md`, `bot.json` or the
   rest of `SOUL.md`.
 - `--orca-bot none` skips it. Profile and adoption by hand: [companion/README.md](deployment/orca/companion/README.md).
 
 ## What install does (manual fallback)
 
-`install` runs the sequence below for you. Use the separate commands only to do it step by step. Codex
+`install` runs steps 1, 2 and 6 of the sequence below for you (and applies Codex in the system home once
+more, only when another Codex home exists); steps 3 to 5 are the member's, after which `install` runs again.
+Use the separate commands only to do it step by step. Codex
 keeps one home per account: the system `~/.codex` and, on a workstation with Orca, Orca's managed Codex
 account home (under Orca's app data). The 0.9.203 Codex plugin is retired only after the user trusts the
 renamed hooks with `/hooks` in each Codex home, so the order is:
