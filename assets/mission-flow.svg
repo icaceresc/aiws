@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="520" height="776" viewBox="0 0 440 656" role="img" aria-labelledby="mission-flow-title mission-flow-desc">
-<title id="mission-flow-title">A.I.W.S. mission flow</title>
-<desc id="mission-flow-desc">Two routes start from the Human. Direct route: an AIWS Worker executes the task and returns its result and evidence. Coordinated route: AIWS Orchestration plans the mission, works itself or may delegate to a Worker, and verifies the evidence. Both routes end at a Human Gate that reviews the evidence and accepts or redirects.</desc>
+<title id="mission-flow-title">AIEWS mission flow</title>
+<desc id="mission-flow-desc">Two routes start from the Human. Direct route: an AIEWS Worker executes the task and returns its result and evidence. Coordinated route: AIEWS Orchestration plans the mission, works itself or may delegate to a Worker, and verifies the evidence. Both routes end at a Human Gate that reviews the evidence and accepts or redirects.</desc>
 <defs>
 <marker id="mf-ink" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 4L0 8Z" fill="#292b3a"/></marker>
 </defs>
@@ -38,22 +38,22 @@
 <text x="220" y="70" font-size="15" fill="#505a6e">Sets the goal and boundaries</text>
 
 <rect x="244" y="148" width="172" height="88" rx="8" fill="#ffffff" stroke="#292b3a" stroke-width="2"/>
-<text x="330" y="172" font-size="14" font-weight="600" fill="#505a6e">AIWS Orchestration</text>
+<text x="330" y="172" font-size="14" font-weight="600" fill="#505a6e">AIEWS Orchestration</text>
 <text x="330" y="198" font-size="16" font-weight="700">Plans the mission</text>
 <text x="330" y="221" font-size="14" fill="#505a6e">works or delegates</text>
 
 <rect x="24" y="284" width="172" height="88" rx="8" fill="#ffffff" stroke="#292b3a" stroke-width="2"/>
-<text x="110" y="308" font-size="14" font-weight="600" fill="#505a6e">AIWS Worker</text>
+<text x="110" y="308" font-size="14" font-weight="600" fill="#505a6e">AIEWS Worker</text>
 <text x="110" y="334" font-size="16" font-weight="700">Executes the task</text>
 <text x="110" y="357" font-size="14" fill="#505a6e">within its boundaries</text>
 
 <rect x="244" y="284" width="172" height="88" rx="8" fill="#ffffff" stroke="#292b3a" stroke-width="2" stroke-dasharray="7 5"/>
-<text x="330" y="308" font-size="14" font-weight="600" fill="#505a6e">AIWS Worker</text>
+<text x="330" y="308" font-size="14" font-weight="600" fill="#505a6e">AIEWS Worker</text>
 <text x="330" y="334" font-size="16" font-weight="700">Executes the task</text>
 <text x="330" y="357" font-size="14" fill="#505a6e">only if delegated</text>
 
 <rect x="244" y="420" width="172" height="88" rx="8" fill="#ffffff" stroke="#292b3a" stroke-width="2"/>
-<text x="330" y="444" font-size="14" font-weight="600" fill="#505a6e">AIWS Orchestration</text>
+<text x="330" y="444" font-size="14" font-weight="600" fill="#505a6e">AIEWS Orchestration</text>
 <text x="330" y="470" font-size="16" font-weight="700">Verifies evidence</text>
 <text x="330" y="493" font-size="14" fill="#505a6e">across the mission</text>
 

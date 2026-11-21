@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="520" height="709" viewBox="0 0 440 600" role="img" aria-labelledby="aiws-architecture-title aiws-architecture-desc">
-<title id="aiws-architecture-title">A.I.W.S. architecture</title>
-<desc id="aiws-architecture-desc">The Human keeps authority and can give a task directly to an AIWS Worker or a mission to AIWS Orchestration, which coordinates or works and may delegate to a Worker. Canonical Skills and optional external DLC provide methods to both agents without adding authority; an optional Environment Adapter provides local context to the Worker.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="709" viewBox="0 0 440 600" role="img" aria-labelledby="aiews-architecture-title aiews-architecture-desc">
+<title id="aiews-architecture-title">AIEWS architecture</title>
+<desc id="aiews-architecture-desc">The Human keeps authority and can give a task directly to an AIEWS Worker or a mission to AIEWS Orchestration, which coordinates or works and may delegate to a Worker. Canonical Skills and optional external DLC provide methods to both agents without adding authority; an optional Environment Adapter provides local context to the Worker.</desc>
 <defs>
 <marker id="aa-ink" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 4L0 8Z" fill="#292b3a"/></marker>
 <marker id="aa-soft" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 4L0 8Z" fill="#697589"/></marker>
@@ -40,17 +40,17 @@
 <!-- Agents: coordination and execution. -->
 <rect x="132" y="164" width="184" height="104" rx="8" fill="#ffffff" stroke="#292b3a" stroke-width="2"/>
 <g transform="translate(144 176)" fill="none" stroke="#505a6e" stroke-width="1.8" stroke-linecap="round"><circle cx="4" cy="10" r="2.6"/><circle cx="16" cy="4" r="2.6"/><circle cx="16" cy="16" r="2.6"/><path d="M6.6 9L13.4 5M6.6 11L13.4 15"/></g>
-<text x="224" y="192" font-size="14" font-weight="600" letter-spacing="0.14em" fill="#697589">AIWS</text>
+<text x="224" y="192" font-size="14" font-weight="600" letter-spacing="0.14em" fill="#697589">AIEWS</text>
 <text x="224" y="220" font-size="21" font-weight="700">Orchestration</text>
 <text x="224" y="248" font-size="15" fill="#505a6e">Coordinates or works</text>
 
 <rect x="132" y="348" width="184" height="104" rx="8" fill="#ffffff" stroke="#292b3a" stroke-width="2"/>
 <g transform="translate(144 360)" fill="none" stroke="#505a6e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="2" width="18" height="15" rx="2.5"/><path d="M5 7.5L8 10L5 12.5M10 13H14"/></g>
-<text x="224" y="376" font-size="14" font-weight="600" letter-spacing="0.14em" fill="#697589">AIWS</text>
+<text x="224" y="376" font-size="14" font-weight="600" letter-spacing="0.14em" fill="#697589">AIEWS</text>
 <text x="224" y="404" font-size="21" font-weight="700">Worker</text>
 <text x="224" y="432" font-size="14" fill="#505a6e">Executes bounded tasks</text>
 
-<!-- Canonical Skills ship with A.I.W.S.; DLC is selected per mission and stays external. -->
+<!-- Canonical Skills ship with AIEWS; DLC is selected per mission and stays external. -->
 <rect x="12" y="168" width="84" height="128" rx="8" fill="#ffffff" stroke="#697589" stroke-width="1.5"/>
 <g transform="translate(44 182)" fill="none" stroke="#505a6e" stroke-width="1.8" stroke-linejoin="round"><path d="M1 4Q5.5 1.5 10 4V18Q5.5 15.5 1 18Z"/><path d="M10 4Q14.5 1.5 19 4V18Q14.5 15.5 10 18"/></g>
 <text x="54" y="230" font-size="19" font-weight="700">Skills</text>

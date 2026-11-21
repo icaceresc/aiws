@@ -1,17 +1,17 @@
 # Workstation Bootstrap v1 — Windows
 
-Procedimiento para preparar un usuario de Windows con AIWS y, opcionalmente, el [entorno de coordinación Orca](../orca/README.md).
+Procedimiento para preparar un usuario de Windows con AIEWS y, opcionalmente, el [entorno de coordinación Orca](../orca/README.md).
 Un único punto de entrada: `bootstrap.ps1`. Funciona desde PowerShell sin Orca instalado.
 No cambia las Skills, el Worker Core canónico, permisos, modelos ni licencias.
 
 ## Inicio mínimo
 
 1. Obtenga Git para Windows desde [su sitio oficial](https://git-scm.com/install/windows)
-   y un checkout de AIWS autorizado por AIE. Puede usar una copia privada entregada por
+   y un checkout de AIEWS autorizado por AIE. Puede usar una copia privada entregada por
    el equipo antes de tener Git. No inserte tokens en URLs o comandos.
 2. Abra **Windows PowerShell 5.1 o PowerShell 7**, como el usuario que utilizará los
    agentes, sin elevar a administrador. Entre al checkout revisado. Use la revisión
-   aprobada por el equipo; el bootstrap no clona, cambia ramas ni actualiza AIWS.
+   aprobada por el equipo; el bootstrap no clona, cambia ramas ni actualiza AIEWS.
 3. Elija los proveedores que ese integrante tiene autorizados. Ejemplo con Codex:
 
    ```powershell
@@ -55,7 +55,7 @@ revisar/firmar/permitir el archivo. El script y los instaladores hijos no usan `
 | Claude Code | Igual, mediante instalador nativo oficial | Login; Git Bash es opcional según la documentación actual |
 | Antigravity | Usa `agy`; instalador oficial con `--skip-aliases --skip-path` | Configuración inicial y login manuales; el script encuentra la ruta por usuario sin editar PATH |
 | Worker Core | Crea la copia canónica si falta; acepta LF/CRLF/BOM equivalentes sin reescribir | Una diferencia desconocida se conserva; la actualización opcional solo admite versiones anteriores verificadas, como se explica abajo |
-| Plugin AIWS para Codex | Opcional, con `-CodexPlugin`; builder existente y CLI oficial de Codex | Python 3.13 solo si necesita construir; conflictos de canal/marketplace/versión quedan para revisión |
+| Plugin AIEWS para Codex | Opcional, con `-CodexPlugin`; builder existente y CLI oficial de Codex | Python 3.13 solo si necesita construir; conflictos de canal/marketplace/versión quedan para revisión |
 | Skills de Orca | Comprueba acceso a `orca skills get orchestration` y `orca skills get orca-cli` | Instalar descubrimiento de Skills es opcional; la guía incluida se puede consultar directamente |
 
 `Check` es el modo predeterminado; `Check` y `Verify` no ejecutan rutas de instalación.
@@ -94,7 +94,7 @@ en `CONFLICT`. La ruta de actualización fue probada con fixtures, no con una
 instalación real anterior.
 
 Al usar `-UpdateCore` para una huella reconocida, el script conserva un respaldo
-`<archivo>.aiws-backup`, verifica el resultado y no sobrescribe un
+`<archivo>.aiews-backup`, verifica el resultado y no sobrescribe un
 respaldo existente. Ante `UNKNOWN` o una interrupción, revise el destino y el
 respaldo antes de reintentar; la recuperación es manual. No elimina ni modifica
 Environment Adapters o configuraciones personales.
@@ -106,10 +106,10 @@ su descubrimiento por Orca. Si `agy` no resuelve en PATH, puede invocarlo como
 mediante la configuración soportada de Orca. El bootstrap no modifica perfiles para
 resolver ese paso ni promete que un proceso Orca ya abierto herede un PATH nuevo.
 
-## Plugin AIWS opcional
+## Plugin AIEWS opcional
 
-Solo corresponde a quien usará AIWS desde Codex. No publica ni importa nada en una
-cuenta ChatGPT o en un workspace remoto:
+Solo corresponde a quien usará AIEWS desde Codex. No publica ni importa nada en un
+workspace remoto:
 
 ```powershell
 .\deployment\windows\bootstrap.ps1 -Mode Check -Agents Codex -CodexPlugin
@@ -117,11 +117,11 @@ cuenta ChatGPT o en un workspace remoto:
 .\deployment\windows\bootstrap.ps1 -Mode Install -Agents Codex -CodexPlugin
 ```
 
-Reutiliza `tools/build_openai_plugin.py`, sin otra implementación del empaquetado.
+Reutiliza `tools/build_codex_plugin.py`, sin otra implementación del empaquetado.
 Si el paquete local no existe, requiere el Python 3.13 adoptado por este repositorio
 ([instalación oficial](https://www.python.org/downloads/windows/)). Un paquete/archive/staging
 preexistente que requiera regeneración queda para revisión, protegiendo marketplaces
-en uso. El catálogo estándar de Codex se crea bajo `dist/openai/.agents/plugins/marketplace.json`
+en uso. El catálogo estándar de Codex se crea bajo `dist/codex/.agents/plugins/marketplace.json`
 solo si falta; un catálogo incompatible no se sobrescribe. `dist/` sigue siendo salida
 generada, no fuente canónica ni distribución publicada. No mueva/elimine el checkout
 después de registrar su marketplace local.
@@ -130,14 +130,14 @@ La instalación usa únicamente:
 
 ```text
 codex plugin marketplace list --json
-codex plugin marketplace add <checkout>/dist/openai --json
-codex plugin add ai-work-system@aiws-local --json
+codex plugin marketplace add <checkout>/dist/codex --json
+codex plugin add aiews@aiews-local --json
 codex plugin list --json
 ```
 
 Antes de instalar, verifica el inventario. Un plugin existente deshabilitado, desincronizado
 o presente únicamente en otro canal requiere decisión del dueño; no se habilita,
-reemplaza ni duplica automáticamente. Un `aiws-local` que apunta a otro checkout se
+reemplaza ni duplica automáticamente. Un `aiews-local` que apunta a otro checkout se
 conserva. La verificación exige estado habilitado, versión canónica, campos portables
 del manifiesto, membresía de archivos y hashes de las Skills/logo instalados. Solo
 admite la extensión OpenAI de presentación; no atribuye identidad byte por byte a sus
