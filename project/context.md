@@ -28,7 +28,7 @@ See `distribution/RELEASE-0.9.2.md` and [the completed final-release plan](plans
 
 ChatGPT requires updating the existing Plugin, preserving its identity, permissions and integrations. Local preparation does not establish account installation. Historical decisions are in `project/plans/` and Git; prior context is preserved in Git at `58fba88:project/context.md`.
 
-active_plan: none
+active_plan: project/plans/jp-aiews-09300.md
 
 ## Optional external DLC — diagram-design (Human authorization: 2026-11-16)
 
