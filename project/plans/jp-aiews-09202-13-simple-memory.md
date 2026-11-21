@@ -16,5 +16,7 @@ Authorizations recorded by the Human: research, implementation, tests, branch, c
 - [x] KISS demonstration, 9 scenarios with real agents: all PASS with declared limits (`evals/aiews-09202-13/REPORT.md`)
 - [x] Return to 0.9.201: rollback and apply-over both verified PASS in an isolated root (`evals/aiews-09202-13/rollback-isolated.txt`); real Codex/Claude settings hashes unchanged
 - [x] Regression battery, release note `distribution/RELEASE-0.9.202.md`, CI steps, push of the candidate branch
+- [x] Follow-up, Codex in Orca: effective CODEX_HOME diagnosed (managed account home, plugins junctioned to ~/.codex, own trust); Human trusted the 5 hooks with /hooks; fresh Orca Codex session recalled Claude's c20d2b7f without memory instructions (REPORT.md, second part)
+- [x] Follow-up, maintenance autonomy: tag, merge and forget by agents with history, automatic snapshots and restore; purge only in a Human's interactive terminal; 15 memory tests OK; live merge and replacement of obsolete memories by Claude
 
-Pending outside this mission's DONE, for the Human: the GO for publication; trusting the new Codex hooks once with `/hooks` and, after the Codex quota resets (2026-11-21 22:39), one live check of automatic Codex recall; deciding whether to keep, forget or purge the demo memories (scopes under `scratch/tmp-jp13-21010/demo/`) in `~/.aiws/memory/memory.db`.
+Pending outside this mission's DONE, for the Human: the GO for publication; trusting the hooks with `/hooks` in the system Codex home too, if it is used outside Orca; deciding whether to keep, forget or purge the demo memories (scopes under `scratch/tmp-jp13-21010/demo/`) in `~/.aiws/memory/memory.db`.

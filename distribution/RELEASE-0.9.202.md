@@ -21,7 +21,7 @@
 |---|---|---|---|
 | Claude Code | hook | hook | automatic after install |
 | Antigravity | hook | hook; the save goes through the queue because its shell sandbox cannot write | automatic after install |
-| Codex | hook | hook | after the user trusts the hooks once with `/hooks` **in each Codex home that is used**: the system `~/.codex` and, for Orca-launched sessions, Orca's managed account home (`%APPDATA%\orca\codex-accounts\<id>\home`). Every hook change needs a new trust. |
+| Codex | hook | hook | after the user trusts the hooks once with `/hooks` in each Codex home in use (system `~/.codex`; Orca's managed account home `%APPDATA%\orca\codex-accounts\<id>\home`, which shares `plugins/` with `~/.codex` but has its own trust). Verified live in an Orca-launched session. |
 | OpenCode | — | — | CLI only (its adapter calls only the continuity core) |
 
 ## Activate, review, disable
@@ -41,7 +41,7 @@
 
 - Experimental; one functional run per scenario and no statistics. Whether a model saves or uses a memory depends on the model. In the demo, Claude Sonnet saved three learnings as one memory despite the instruction to save each separately.
 - Agents may forget on their own judgment. That is reversible and audited, but a wrong forget hides a memory until someone restores it. The interactive purge path was not exercised by an agent run (agents correctly get the refusal).
-- Codex hooks need the user's `/hooks` trust in each Codex home; Orca's Codex sessions use the managed account home, which shares the AIWS plugin channel but has its own trust.
+- Codex hooks need the user's `/hooks` trust in each Codex home, again after any change to `hooks/codex-hooks.json`. Orca starts workers in the coordinator's workspace, so their session-start recall shows that scope; a recall for another repository comes from the agent's own `search` there.
 - Inside Antigravity's sandbox the shell can neither read the store nor write, so mid-task `search` is unavailable there and saves go through the queue and the agent's file tool.
 - Review hints are word-overlap heuristics. Scope is a convention for one workstation user, not a security boundary.
 - Not exercised: macOS/Linux sessions, real compaction, OpenCode automation, concurrent heavy writes, the new CI steps on Linux.

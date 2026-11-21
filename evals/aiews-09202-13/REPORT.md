@@ -71,3 +71,34 @@ Costo medido de Claude: unos US$0.88 en 13 sesiones `-p` (Sonnet). Costos de Cod
 ## Trazabilidad
 
 Las trazas crudas quedan en `scratch/tmp-jp13-21010/evidence/` (ignorado, privado) y no se publican. Sus SHA-256 están en [`evidence-sha256.txt`](evidence-sha256.txt).
+
+## Mejora focalizada (2026-11-20, segunda parte): Codex en Orca y autonomía de mantenimiento
+
+**Codex autónomo en Orca: PASS.**
+
+- **Diagnóstico** (worker `ctx_a522d5b760d9`): las sesiones Codex de Orca usan `CODEX_HOME=%APPDATA%\orca\codex-accounts\<id>\home`.
+  - Esa carpeta enlaza por junction `plugins`, `sessions`, `cache` y otras a `~/.codex`. El plugin 0.9.202 instalado por el setup llega sin cambios, byte a byte.
+  - `config.toml`, que guarda la confianza de hooks, es propio de cada cuenta. El informe anterior se equivocó al mirar `codex-runtime-home`.
+- **Bloqueo:** los hooks de memoria no estaban confiados en ese home. Codex 0.170 no ofrece forma soportada de confiarlos fuera de `/hooks`.
+- **Paso humano:** el Human abrió Codex en Orca, ejecutó `/hooks` y confió los 5 hooks de `aiws-continuity@aiws-local`. Las 5 entradas de confianza quedaron registradas.
+- **Prueba real:**
+  - Claude guardó `c20d2b7f` por el recordatorio automático. La regla de aprobación de reembolsos de más de 50000 centavos, no decidida, existe solo en esa memoria; `grep` no la encuentra en el código.
+  - Un worker Codex nuevo de Orca (`ctx_6e640b3ea86b`, `gpt-6.2-sol`/high) recibió una tarea sin ninguna instrucción de consultar memoria.
+  - El hook se ejecutó: la sesión quedó registrada y la inyección aparece al inicio de la traza. Codex buscó solo (`search 'refund approval'`), abrió `c20d2b7f` y preguntó por los detalles en lugar de inventarlos.
+  - Con la respuesta del coordinador («no hay regla final; no implementar»), dejó el código sin cambios; 9 tests OK.
+- **Matiz:** Orca inicia el worker en el workspace del coordinador. La inyección trajo ese ámbito, no el de alpha; el recuerdo de alpha llegó por la búsqueda propia de Codex, guiada por la inyección.
+
+**Autonomía de mantenimiento: PASS tras 1 corrección de redacción.**
+
+- **Qué pueden hacer los agentes:** `tag`, `merge` de duplicados y `forget --reason` de memorias obsoletas o erróneas, sin aprobación.
+  - Cada cambio queda en el registro (`history`) con los valores anteriores, y antes hay un snapshot automático `backups/auto-*.db` con manifiesto SHA-256.
+  - `restore` deshace un olvido.
+- **Solo el Human:** `purge`, irreversible, pide una terminal interactiva donde el Human escriba el código. Los agentes reciben un rechazo, comprobado en vivo.
+- **Prueba real:** un commit renombró `SHOP_DB_DSN` a `SHOP_DATABASE_URL` y dejó obsoleta `aa7f238a`; además se sembró un duplicado `ec073dd4`. Una tarea normal (README) sin mención de memoria:
+  - **Corrida 1:** Claude detectó las contradicciones y las dejó sin cambiar.
+  - **Corrida 2:** mi lista de permisos de prueba no incluía PowerShell, y la corrida quedó bloqueada.
+  - **Corrida 3, con el texto corregido:** Claude verificó `shop/db.py`, fusionó `671015d6` en `ec073dd4` con el nombre corregido, reemplazó `aa7f238a` por `06ebbd90` (olvido con motivo verificado) y lo informó.
+  - Después: el snapshot verificó por SHA-256 y `restore aa7f238a` funcionó.
+- **Jerarquía:** Agent Memory sigue siendo una capacidad compartida. Los agentes informan su mantenimiento a quien reportan; la memoria no decide, no supervisa y no da autoridad.
+
+**Uso real observado:** una sesión Claude del Human en el proyecto `b-side` guardó 3 memorias en su propio ámbito. No se leyó su contenido.
