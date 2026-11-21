@@ -10,7 +10,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="AIEWS 0.9.203 The Software Garden：Human、Orchestrator、Workers と、それらに共通する Project Persistence、Agent Memory、Evidence Loop" width="100%">
+    <img src="docs/hero-light.svg" alt="AIEWS 0.9.300 AIE 初のプロダクト：Human、Orchestrator、Workers と、それらに共通する Project Persistence、Agent Memory、Evidence Loop" width="100%">
   </picture>
 </p>
 
@@ -18,8 +18,9 @@
 
 **Human Driven · AI Powered · Evidence Verified**
 
-AIEWS は、プロバイダーに依存しない AI エージェントとの働き方です。目標を決め、判断を持つのはあなたです。
-オーケストレーターのエージェントが目標を範囲の明確な作業に分け、実行エージェント（Claude Code、Codex、
+AIEWS は AIE（AIE = Analytics, Intelligence and Engineering）の最初のプロダクトで、信頼でき検証可能な結果を
+生み出す AI ワークシステムです。プロバイダーに依存しない AI エージェントとの働き方で、目標を決め、判断を持つのは
+あなたです。オーケストレーターのエージェントが目標を範囲の明確な作業に分け、実行エージェント（Claude Code、Codex、
 Antigravity、OpenCode）が作業して証拠を返します。すでに使っているエージェントに、指示・Skills・小さな
 フックとしてインストールされます。新しいアプリやサービスではありません。
 
@@ -30,6 +31,10 @@ Human ──目標・制約・判断──▶ Orchestrator ──範囲を定め
   ▲                                                                    │
   └──────────── 証拠付きの結果：テスト、差分、レポート ◀───────────────┘
 ```
+
+Orca では Orchestrator 側が 2 つの役割に分かれます。**Strategic Companion**（Orca のボット）があなたの
+アイデアを練り上げて Job Packet を書き、ミッションごとに 1 つの **Project Orchestrator** がそれを実行します
+（[Orca での拠点](deployment/orca/README.md)を参照）。
 
 3 つの機能が、すべてのセッションとすべてのエージェントの下で動きます（**Software Garden**）：
 
@@ -45,7 +50,7 @@ Human ──目標・制約・判断──▶ Orchestrator ──範囲を定め
 
 ## 対応エージェント
 
-0.9.202 の実セッションで動作を確認した内容：
+0.9.202 の実セッションで動作を確認した内容（0.9.300 は機能を維持し、プラグイン名を変更します）：
 
 | エージェント | Worker Core と Skills | Project Persistence | Agent Memory |
 |---|---|---|---|
@@ -54,8 +59,24 @@ Human ──目標・制約・判断──▶ Orchestrator ──範囲を定め
 | Antigravity | はい | 自動 | 自動（サンドボックスのため保存は小さなキューを経由） |
 | OpenCode | はい | 自動（ターン終了時の確認は次のターンで届く） | コマンドラインのみ |
 
-[Orca](https://github.com/stablyai/orca) は任意です。ワークスペースと管理されたワーカーを追加します。ChatGPT は、あなたが
-ChatGPT 上でアップロードする AIWS プラグインを通じて同じ Skills を使えます。
+## Orca での拠点
+
+[Orca](https://github.com/stablyai/orca) は AIEWS の公式な拠点であり、主要なチャネルです。Orca がエージェントの CLI を
+起動し、それぞれがインストーラーの配置した AIEWS プラグインと Worker Core を読み込むので、Orca のすべてのボット、
+オーケストレーター、ワーカーが Orca 固有のコードなしで AIEWS を使えます。Core は可搬性を保ち、Orca なしでも同じように動きます。
+
+```text
+Human（CEO：判断し、責任を負う）
+  └─ Strategic Companion（あなたが設定する Orca のボット。短い SOUL ブロックで採用）
+       └─ Project Orchestrator（ミッションごとに 1 つの Orca ワーカー）
+            └─ Workers（Claude Code、Codex、Antigravity、OpenCode）
+```
+
+Companion は Job Packet を書き、各判断を Needs-you ボタン付きのアイテムに載せ、あなたの GO の後にミッションごとに
+ちょうど 1 つの Orchestrator を委任し、そのゲートの質問に答え、報告を証拠と突き合わせて確認します。作業そのものは
+決して実行しません。**Smart Routing** の表（保守される経験則）が、作業の種類ごとにエージェント、モデル、労力、
+セッションを提案します。ガイド：[deployment/orca](deployment/orca/README.md) ·
+[Companion プロファイル](deployment/orca/companion/README.md) · [Smart Routing](deployment/orca/smart-routing.md)。
 
 ## クイックスタート
 
@@ -63,19 +84,19 @@ Git、Python 3.9 以降（Evidence Loop には 3.13）、およびサインイ�
 リポジトリは非公開のため、アクセス権が必要です。
 
 ```text
-git clone --branch v0.9.203 https://github.com/icaceresc/ai-work-system.git
-cd ai-work-system
-python -B deployment/setup/aiws_setup.py plan
-python -B deployment/setup/aiws_setup.py apply --yes
-python -B deployment/setup/aiws_setup.py verify
+git clone --branch v0.9.300 https://github.com/icaceresc/aie-ws.git
+cd aie-ws
+python -B deployment/setup/aiews_setup.py plan
+python -B deployment/setup/aiews_setup.py apply --yes
+python -B deployment/setup/aiews_setup.py verify
 ```
 
 `plan` は何も変更せず、エージェントごとに何をインストールするかを表示します。`apply` は先にバックアップを取り、
 ロールバック ID を表示します。その後、エージェントの新しいセッションを開始してください。Codex では一度だけ
-`/hooks` と入力し、`aiws-continuity` のフックを信頼します。エージェントに「INSTALL.md に従って AIEWS を
+`/hooks` と入力し、使用する各 Codex ホームで `aiews-continuity` のフックを信頼します。エージェントに「INSTALL.md に従って AIEWS を
 インストールして」と頼むこともできます。詳細：[INSTALL.md](INSTALL.md)。
 
-リポジトリの採用：`python -B deployment/setup/aiws_setup.py init --repo <パス>`。
+リポジトリの採用：`python -B deployment/setup/aiews_setup.py init --repo <パス>`。
 
 ## 作業の一日
 
@@ -104,7 +125,9 @@ python -B deployment/setup/aiws_setup.py verify
   モデル次第です。エージェントは自分の判断で記憶を忘れることがあります。記録され元に戻せますが、誤った忘却は
   誰かが復元するまでその記憶を隠します。
 - Codex は、使用する各 Codex ホームで `/hooks` によってフックを信頼した後、またフックファイルが変わるたびに
-  信頼し直した後にのみ、フックを実行します。
+  信頼し直した後にのみ、フックを実行します（0.9.300 でフックの名前が変わったため、信頼し直してください）。
+- Smart Routing は経験則であり、最適性や節約は測定されていません。Orca に関する記述は Orca 1.4.265 で確認したもので、
+  Orca とともに変わる可能性があります。
 - 記憶はコンピューター間で同期されません。エクスポートとインポートで移します。プロジェクトごとのスコープは
   1 人のユーザーのための約束事であり、セキュリティ境界ではありません。
 - 正しい結果、完全な自律、測定された節約は約束しません。エージェントは間違えることがあります。AIEWS は
@@ -113,24 +136,24 @@ python -B deployment/setup/aiws_setup.py verify
 
 ## 復旧とロールバック
 
-- **Agent Memory を一時停止**：`python -B ~/.aiws/channels/claude/aiws-continuity/hooks/aiews_memory.py disable`（`enable` で元に戻す）。
-- **記憶の変更を取り消す**：`aiews_memory.py history` の後に `restore <id>`、または `~/.aiws/memory/backups/` の
+- **Agent Memory を一時停止**：`python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py disable`（`enable` で元に戻す）。
+- **記憶の変更を取り消す**：`aiews_memory.py history` の後に `restore <id>`、または `~/.aiews/memory/backups/` の
   自動スナップショットを `import`。
 - **別のコンピューターへ移行**：`aiews_memory.py export --out <ファイル>`、移行先で `import <ファイル>`。
-- **インストールを取り消す**：`python -B deployment/setup/aiws_setup.py rollback`（apply 1 回につき 1 回）。
-- **0.9.202 に戻す**：`git checkout v0.9.202` の後に `python -B deployment/setup/aiws_setup.py apply --yes`。記憶は `~/.aiws/memory/` に残ります。
+- **インストールを取り消す**：`python -B deployment/setup/aiews_setup.py rollback`（apply 1 回につき 1 回）。
+- **0.9.203 に戻す**：`python -B deployment/setup/aiews_setup.py rollback`、または `git checkout v0.9.203` の後に `python -B deployment/setup/aiws_setup.py apply --yes`。0.9.300 で書かれた記憶は `~/.aiews/memory/` にあり、`export` と `import` で持ち帰れます。古い `~/.aiws` はそのまま残り、削除するかどうかはあなたが決めます。
 
-詳しくは[リリースノート](distribution/RELEASE-0.9.203.md)と [deployment/continuity](deployment/continuity/README.md) を参照してください。
+詳しくは[リリースノート](distribution/RELEASE-0.9.300.md)と [deployment/continuity](deployment/continuity/README.md) を参照してください。
 
 ## リポジトリの中身
 
-[Orchestration](skills/aiws-orchestration/SKILL.md) · [Worker Core](worker/aiws-worker.md) · [Skills](skills/) ·
+[Orchestration](skills/aiews-orchestration/SKILL.md) · [Worker Core](worker/aiews-worker.md) · [Skills](skills/) · [Orca](deployment/orca/README.md) ·
 [Project Persistence と Agent Memory](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) ·
 [ディストリビューション](distribution/README.md)
 
 ## クレジットとライセンス
 
-- AIEWS：[MIT ライセンス](LICENSE)。技術的な識別子は `ai-work-system` のままなので、既存のプラグインと
-  インストールはそのまま動作します。
+- AIEWS：[MIT ライセンス](LICENSE)。0.9.203 まではリポジトリとプラグインの名前が `ai-work-system` でした。
+  0.9.300 で改名します（[リリースノート](distribution/RELEASE-0.9.300.md)を参照）。
 - 国旗アイコン：[lipis/flag-icons](https://github.com/lipis/flag-icons)、[MIT ライセンス](docs/flags/LICENSE)。
 - Project Persistence は [Planning with Files](https://github.com/OthmanAdi/planning-with-files)（MIT）のアイデアを応用しています。[deployment/continuity](deployment/continuity/README.md#provenance) を参照。

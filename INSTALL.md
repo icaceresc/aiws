@@ -1,31 +1,31 @@
-# Install AIEWS (A.I.W.S.) — runbook for agents
+# Install AIEWS — runbook for agents
 
-Use this when a user asks you to install, update, repair or verify A.I.W.S. ("Install A.I.W.S.",
-"Instalame A.I.W.S."). You are acting for the user on their own machine. Work from this checkout;
+Use this when a user asks you to install, update, repair or verify AIEWS ("Install AIEWS",
+"Instalame AIEWS"). You are acting for the user on their own machine. Work from this checkout;
 do not copy its files by hand. One engine does the work:
 
 ```text
-python -B deployment/setup/aiws_setup.py <detect|plan|apply|verify|rollback> [--json]
+python -B deployment/setup/aiews_setup.py <detect|plan|apply|verify|rollback> [--json]
 ```
 
 It needs Python 3.9+ and only the standard library. It builds the packages from this checkout in a
 temporary directory, uses official CLIs for plugin installation, and writes OpenCode Skills directly
-to its global Skills directory; it writes only AIWS-owned files,
-backs up everything it changes under `~/.aiws/backups/`, and never overwrites unknown content.
+to its global Skills directory; it writes only AIEWS-owned files,
+backs up everything it changes under `~/.aiews/backups/`, and never overwrites unknown content.
 
 ## 1. Detect and plan (no changes)
 
 Run `plan --json`. It reports the OS, the agents found (Codex, Claude Code, Antigravity, OpenCode),
-Orca, the existing AIWS installation and one state per component:
+Orca, the existing AIEWS installation (including a legacy 0.9.203-or-earlier `~/.aiws` one) and one
+state per component:
 
 | State | Meaning | What you do |
 |---|---|---|
 | `PASS` | Installed and equal to this release | Nothing |
-| `MISSING` / `UPDATE` | Absent, or a known previous AIWS version | Install in step 3 |
-| `REPOINT` | An AIWS marketplace points elsewhere (for example a development checkout) | Ask the user (step 2) |
+| `MISSING` / `UPDATE` | Absent, or a known previous AIEWS version | Install in step 3 |
+| `REPOINT` | An AIEWS marketplace points elsewhere (for example a development checkout) | Ask the user (step 2) |
 | `CONFLICT` | User or unknown content, or a plugin the user disabled | Never change it; explain and leave it to the user |
 | `UNAVAILABLE` | The agent is not installed | Report it; install it only if the user asks (see below) |
-| `MANUAL` | ChatGPT: no local API | Give the user the steps from the report |
 | `UNKNOWN` | A CLI failed or answered unexpectedly | Report the evidence; do not retry blindly |
 
 If Python is missing, tell the user and point to the official installer; on Windows the Worker
@@ -36,7 +36,7 @@ Core can alternatively be installed with `deployment/windows/README.md`.
 Summarize the plan in plain language, then ask in **one** message, only the questions that apply:
 
 1. Which detected agents to configure (default: all detected).
-2. For each `REPOINT`: may AIWS move its own marketplace to the stable channel `~/.aiws/channels`?
+2. For each `REPOINT`: may AIEWS move its own marketplace to the stable channel `~/.aiews/channels`?
    The previous folder is left untouched.
 3. May you run live checks? They open one fresh headless session per agent and use a little quota.
 
@@ -51,7 +51,7 @@ never run commands that print credentials, such as `opencode auth export`.
 ## 3. Apply
 
 ```text
-python -B deployment/setup/aiws_setup.py apply --yes [--allow-repoint] [--agents codex,claude,antigravity,opencode] --json
+python -B deployment/setup/aiews_setup.py apply --yes [--allow-repoint] [--agents codex,claude,antigravity,opencode] --json
 ```
 
 Pass `--allow-repoint` only with the user's consent. The command prints the backup id and the
@@ -65,8 +65,8 @@ fails, it stops and records the attempt: report the error, then `rollback` befor
 ## 4. Verify for real
 
 ```text
-python -B deployment/setup/aiws_setup.py verify --json            # structural: installed bytes
-python -B deployment/setup/aiws_setup.py verify --live --json     # fresh sessions, with consent
+python -B deployment/setup/aiews_setup.py verify --json            # structural: installed bytes
+python -B deployment/setup/aiews_setup.py verify --live --json     # fresh sessions, with consent
 ```
 
 A live `PASS` means the headless command exited successfully and its stdout contained the requested
@@ -76,34 +76,34 @@ but this check does not inspect tool events to prove compliance. Report `FAIL`, 
 `UNKNOWN` honestly; the report records checks and counts, not the quoted instruction text.
 Do not claim loading from file presence alone.
 
-If Orca is present and you are running inside it, you may additionally start one small,
-reversible managed Worker per agent (see `deployment/orca/README.md`) to show that it works as a
-managed Worker. Orca's own Skills and permission settings are left as they are.
+Orca is AIEWS's official home: its bots, orchestrators and workers launch these same agents, so
+this installation is all they need (see `deployment/orca/README.md`). If you are running inside Orca,
+you may additionally start one small, reversible managed Worker per agent to show that it works as a managed Worker. Orca's own Skills and permission settings are left as they are.
 
 ## 5. Report to the user
 
-Give the user the Markdown report (also saved under `~/.aiws/reports/`): what is installed and
-verified, what is unavailable or needs their action (ChatGPT upload, conflicts), and how to undo:
+Give the user the Markdown report (also saved under `~/.aiews/reports/`): what is installed and
+verified, what is unavailable or needs their action (conflicts, the Codex `/hooks` trust), and how to undo:
 
 ```text
-python -B deployment/setup/aiws_setup.py rollback [--backup <id>]
+python -B deployment/setup/aiews_setup.py rollback [--backup <id>]
 ```
 
-Rollback first checks everything and changes nothing if an agent or AIWS file differs from what
+Rollback first checks everything and changes nothing if an agent or AIEWS file differs from what
 the install left (reported as `SKIPPED`). Otherwise it returns each agent to its recorded pre-install
-state through the agent's own CLI, restores AIWS files and verifies the result. Agent settings files
+state through the agent's own CLI, restores AIEWS files and verifies the result. Agent settings files
 are never written back wholesale, so unrelated user changes survive; pre-install copies are listed
 as `REFERENCE` for manual recovery. Ask the user to start new agent sessions afterwards.
 
 Recovery boundary: do not use the agents or edit their settings while `apply` or `rollback` runs.
-In particular, pause other writers to native instruction files during `apply`: AIWS rechecks
+In particular, pause other writers to native instruction files during `apply`: AIEWS rechecks
 the diagnosed file immediately before an update, but that check and replacement are not atomic,
 so a concurrent edit in the remaining interval may still be overwritten. Backups support review
 and recovery; backup copies are checked during creation and before restoration, and rollback
 refuses a mismatched copy before changing the destination. These checks are not atomic against
 concurrent path, symlink or backup substitution; keep other writers stopped, preserve later edits
 and inspect any rollback refusal and its named backup copy before retrying.
-If either fails or is interrupted, `~/.aiws/PENDING` blocks new installs; running `rollback` again
+If either fails or is interrupted, `~/.aiews/PENDING` blocks new installs; running `rollback` again
 rechecks the real current state. Restoration first copies and verifies a staging item alongside
 the destination; if copying fails, the current destination and backup remain available for a
 retry. Replacing directories needs a separate rename of the current directory, so a crash or a
@@ -121,76 +121,85 @@ changes, process termination or system failure.
 The Python setup engine installs OpenCode Skills in the user's global OpenCode directory;
 the OpenCode and Antigravity archives instead target a selected project's `.opencode/skills/`
 and `.agents/skills/` directories. Review both project and global sources for precedence and
-duplicates. AIWS packages do not declare runtime aliases for the old Skill IDs: update old
+duplicates. AIEWS packages do not declare runtime aliases for the old Skill IDs: update old
 explicit invocations and path links to the new canonical IDs. Setup can migrate unchanged, state-managed legacy
 OpenCode directories; unknown or locally changed directories remain conflicts for manual review.
 Plugin cache upgrade and actual runtime discovery remain dependent on the relevant CLI.
 
-The replacements are `ai-work-system-orchestrator` → `aiws-orchestration`,
+The replacements are `ai-work-system-orchestrator` → `aiews-orchestration`,
 `model-development` → `data-science`, and `semantic-data-dictionary` → `data-dictionary`.
 The earlier candidate IDs `development`, `infrastructure`, and `cybersecurity` become
-`aiws-development`, `aiws-infrastructure`, and `aiws-cybersecurity` respectively.
+`aiews-development`, `aiews-infrastructure`, and `aiews-cybersecurity` respectively.
+
+**0.9.300 renamed AIWS to AIEWS.** The Skills `aiws-*` are now `aiews-*`, the plugins `ai-work-system`
+and `aiws-continuity` are now `aiews` and `aiews-continuity` in the `aiews-local` marketplace, and the
+runtime home `~/.aiws` is now `~/.aiews` (`AIEWS_HOME`; the legacy `AIWS_HOME` is still read).
+Running `apply` on a machine with 0.9.203 or earlier installs the renamed plugins, retires the legacy
+ones and migrates the Agent Memory store once, verified and safe against concurrent sessions; `~/.aiws`
+is left untouched. After it, check that no legacy hook still writes to `~/.aiws/memory`,
+and have the user trust the renamed Codex hooks with `/hooks` in each Codex home. The ChatGPT channel
+no longer exists; Codex has its own plugin.
 
 The Windows bootstrap and Python setup are distinct installation paths. For Worker comparison,
 the Windows bootstrap normalizes lone CR and trailing newlines as well as CRLF and leading BOMs;
 Python normalizes CRLF and one leading BOM only, so the same file may have different states.
 Windows recognizes its allowlisted 0.8.3 normalized fingerprint for an explicit `-UpdateCore`;
 Python uses `worker/core_fingerprints.json` and unchanged setup-owned files. Unknown content is
-preserved by both. For Codex, Windows bootstrap registers the checkout's `dist/openai` marketplace;
-Python setup uses the AIWS channel under `~/.aiws/channels/openai`. When `aiws-local` already
+preserved by both. For Codex, Windows bootstrap registers the checkout's `dist/codex` marketplace;
+Python setup uses the AIEWS channel under `~/.aiews/channels/codex`. When `aiews-local` already
 points to the other location, inspect ownership; Python reports `REPOINT` and requires consent,
 while the Windows plugin installation path refuses a different marketplace root for manual
 reconciliation. A successful Windows plugin-state check alone does not establish that root.
 
 ## Project Persistence (0.9.201)
 
-Setup also installs `aiws-continuity`, a separate hook plugin from the same `aiws-local` channels
+Setup also installs `aiews-continuity`, a separate hook plugin from the same `aiews-local` channels
 (`continuity:*` components). At session start it gives the agent the repository's active
 `project/plans/` mission; at turn end it warns once about inconsistent project control. Its hooks
 only read; they never write, close or approve a plan. Codex runs the hooks only after the user
 reviews and trusts them with `/hooks`; ask the user to do that once after install.
 
-- Initialize a repository (idempotent, never overwrites): `python -B deployment/setup/aiws_setup.py init --repo <path>`.
-  Check one: `python -B deployment/setup/aiws_setup.py check --repo <path>`.
-- Disable without uninstalling: `AIWS_CONTINUITY=off` in the agent's environment, or the agent's own
-  plugin disable (`claude plugin disable aiws-continuity@aiws-local`, `agy plugin disable aiws-continuity`;
-  Codex: leave its hooks untrusted in `/hooks`); for OpenCode rename `~/.config/opencode/plugins/aiws-continuity.js`
-  to `aiws-continuity.js.off`. Setup reports a disabled plugin as CONFLICT and never re-enables it.
+- Initialize a repository (idempotent, never overwrites): `python -B deployment/setup/aiews_setup.py init --repo <path>`.
+  Check one: `python -B deployment/setup/aiews_setup.py check --repo <path>`.
+- Disable without uninstalling: `AIEWS_CONTINUITY=off` in the agent's environment, or the agent's own
+  plugin disable (`claude plugin disable aiews-continuity@aiews-local`, `agy plugin disable aiews-continuity`;
+  Codex: leave its hooks untrusted in `/hooks`); for OpenCode rename `~/.config/opencode/plugins/aiews-continuity.js`
+  to `aiews-continuity.js.off`. Setup reports a disabled plugin as CONFLICT and never re-enables it.
 - Remove everything installed by an apply: `rollback --backup <recorded-id>`.
 
 See `deployment/continuity/README.md` for runtime details and limits.
 
 ## Agent Memory (0.9.202, experimental)
 
-The same `aiws-continuity` plugin carries AIEWS Agent Memory: one local SQLite store per workstation
-(`~/.aiws/memory/memory.db`) that Claude Code, Codex and Antigravity share. At session start the agent
+The same `aiews-continuity` plugin carries AIEWS Agent Memory: one local SQLite store per workstation
+(`~/.aiews/memory/memory.db`) that Claude Code, Codex and Antigravity share. At session start the agent
 receives this project's most recent memories as data; at turn end, once per session and only after the
 repository changed, it is reminded to save reusable learnings. Agents may merge duplicates and forget
 obsolete memories themselves (logged, snapshotted, `restore` undoes it); only the Human can `purge`.
 It also completes `project/context.md` or `project/plans/` in a repository that already has one of them.
 
-- Status, review and the CLI: `python -B ~/.aiws/channels/claude/aiws-continuity/hooks/aiews_memory.py status|review|search ...`
+- Status, review and the CLI: `python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py status|review|search ...`
   (or ask the agent: "review the memory").
 - Codex: trust the hooks once with `/hooks` in every Codex home in use. Orca-launched Codex uses Orca's
   managed account home, so open a Codex terminal in Orca and run `/hooks` there too.
 - Pause: `aiews_memory.py disable` (persistent; `enable` undoes it) or `AIEWS_MEMORY=off`. Memories are kept.
 - Move to another computer: `export --out <file>` there, copy the file and its `.json` manifest, then
   `import <file>` (or `import <file> --merge`). Never sync the live `memory.db` through Git, OneDrive or a share.
-- Back to an earlier release: see `distribution/RELEASE-0.9.203.md` (0.9.202) and `distribution/RELEASE-0.9.202.md` (0.9.201).
+- Back to an earlier release: see `distribution/RELEASE-0.9.300.md` (0.9.203), `distribution/RELEASE-0.9.203.md` (0.9.202) and `distribution/RELEASE-0.9.202.md` (0.9.201).
 
 ## Never
 
 - Overwrite, merge or delete user content, other plugins, Skills or settings.
 - Install agent products or Orca unless the user asked; log in for the user; change permission modes.
 - Read credential stores, or print instruction files' contents into chat.
-- Pretend to automate ChatGPT: the user uploads the package in ChatGPT's own interface.
+- Delete the legacy `~/.aiws` folder: setup keeps it untouched, and removing it is the user's decision.
 
 `--root <empty-dir>` redirects the setup engine's own home paths and sets HOME, USERPROFILE,
-AIWS_HOME, CODEX_HOME and CLAUDE_CONFIG_DIR for child processes. It is **not a sandbox**: other
+AIEWS_HOME, CODEX_HOME and CLAUDE_CONFIG_DIR for child processes. It is **not a sandbox**: other
 variables, including APPDATA, LOCALAPPDATA and XDG paths, remain inherited; executable discovery
 uses the real environment, and native CLIs may access other locations, caches or credentials.
 The existing JSON field `isolated_root` identifies that redirected root for compatibility; its
 name does not mean the native CLI is isolated.
 Do not run real CLI apply/live operations under `--root` on the assumption that the user's real
 state is isolated. For agent-free checks, use the mocked temporary fixtures in
-`deployment/setup/test_aiws_setup.py`; real CLI trials require an independently isolated environment.
+`deployment/setup/test_aiews_setup.py`; real CLI trials require an independently isolated environment.

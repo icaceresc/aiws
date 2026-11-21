@@ -10,7 +10,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="AIEWS 0.9.203, The Software Garden: Human, Orchestrator and Workers, with Project Persistence, Agent Memory and Evidence Loop across them" width="100%">
+    <img src="docs/hero-light.svg" alt="AIEWS 0.9.300, AIE's first product: Human, Orchestrator and Workers, with Project Persistence, Agent Memory and Evidence Loop across them" width="100%">
   </picture>
 </p>
 
@@ -18,10 +18,12 @@
 
 **Human Driven · AI Powered · Evidence Verified**
 
-AIEWS is a provider-independent way of working with AI agents. You set the goal and keep the
-decisions; an orchestrating agent turns the goal into bounded work; worker agents (Claude Code,
-Codex, Antigravity, OpenCode) carry it out and return evidence. It is installed into the agents
-you already use: instructions, Skills and a few small hooks. It is not a new app or service.
+AIEWS is AIE's first product (AIE = Analytics, Intelligence and Engineering): the AI work system
+that produces reliable, verifiable results. It is a provider-independent way of working with AI
+agents. You set the goal and keep the decisions; an orchestrating agent turns the goal into
+bounded work; worker agents (Claude Code, Codex, Antigravity, OpenCode) carry it out and return
+evidence. It is installed into the agents you already use: instructions, Skills and a few small
+hooks. It is not a new app or service.
 
 ## How it works
 
@@ -30,6 +32,10 @@ Human ──goal, limits, decisions──▶ Orchestrator ──bounded Job Pack
   ▲                                                                       │
   └──────────────── results with evidence: tests, diffs, reports ◀────────┘
 ```
+
+In Orca the Orchestrator side has two roles: a **Strategic Companion** (an Orca bot) matures your
+ideas and writes the Job Packet, and one **Project Orchestrator** per mission carries it out
+(see [At home in Orca](#at-home-in-orca)).
 
 Three capabilities run under every session and every agent (the **Software Garden**):
 
@@ -45,7 +51,7 @@ Skills for development, infrastructure, security, data and presentations.
 
 ## Supported agents
 
-What was seen working in real sessions for 0.9.202:
+What was seen working in real sessions for 0.9.202 (0.9.300 keeps the capabilities and renames the plugins):
 
 | Agent | Worker Core and Skills | Project Persistence | Agent Memory |
 |---|---|---|---|
@@ -54,8 +60,26 @@ What was seen working in real sessions for 0.9.202:
 | Antigravity | Yes | Automatic | Automatic (saves go through a small queue because of its sandbox) |
 | OpenCode | Yes | Automatic (turn-end checks arrive at the next turn) | Command line only |
 
-[Orca](https://github.com/stablyai/orca) is optional: it adds workspaces and managed workers. ChatGPT can use the same
-Skills through the AIWS plugin, which you upload in ChatGPT yourself.
+## At home in Orca
+
+[Orca](https://github.com/stablyai/orca) is AIEWS's official home and primary channel. Orca
+launches the agent CLIs, and each one loads the AIEWS plugins and Worker Core that the installer
+put in place, so every Orca bot, orchestrator and worker gets AIEWS with no Orca-specific code.
+The Core stays portable: it works the same without Orca.
+
+```text
+Human (CEO: decides, is responsible)
+  └─ Strategic Companion (an Orca bot you configure; adopted with a short SOUL block)
+       └─ Project Orchestrator (one Orca worker per mission)
+            └─ Workers (Claude Code, Codex, Antigravity, OpenCode)
+```
+
+The Companion writes the Job Packet, puts each decision on an item with Needs-you buttons,
+delegates one Orchestrator per mission after your GO, answers its gate questions and reviews its
+reports against evidence. It never executes the work. A **Smart Routing** table (a maintained
+heuristic) suggests the agent, model, effort and session for each kind of task. Guide:
+[deployment/orca](deployment/orca/README.md) · [Companion profile](deployment/orca/companion/README.md) ·
+[Smart Routing](deployment/orca/smart-routing.md).
 
 ## Quick start
 
@@ -63,19 +87,19 @@ You need Git, Python 3.9 or later (3.13 for the Evidence Loop) and at least one 
 already signed in. The repository is private, so you need access to it.
 
 ```text
-git clone --branch v0.9.203 https://github.com/icaceresc/ai-work-system.git
-cd ai-work-system
-python -B deployment/setup/aiws_setup.py plan
-python -B deployment/setup/aiws_setup.py apply --yes
-python -B deployment/setup/aiws_setup.py verify
+git clone --branch v0.9.300 https://github.com/icaceresc/aie-ws.git
+cd aie-ws
+python -B deployment/setup/aiews_setup.py plan
+python -B deployment/setup/aiews_setup.py apply --yes
+python -B deployment/setup/aiews_setup.py verify
 ```
 
 `plan` changes nothing and lists what it would install for each agent. `apply` backs up first
 and prints a rollback id. Start new agent sessions afterwards. In Codex, type `/hooks` once and
-trust the `aiws-continuity` hooks. You can also just ask your agent: *"Install AIEWS following
+trust the `aiews-continuity` hooks, in every Codex home you use. You can also just ask your agent: *"Install AIEWS following
 INSTALL.md"*. Details: [INSTALL.md](INSTALL.md).
 
-To adopt a repository: `python -B deployment/setup/aiws_setup.py init --repo <path>`.
+To adopt a repository: `python -B deployment/setup/aiews_setup.py init --repo <path>`.
 
 ## What a working day looks like
 
@@ -104,7 +128,9 @@ checked by the verifier's own suite and a release check.
   whether it uses a memory depend on the model. Agents may forget memories on their own judgment;
   that is logged and reversible, but a wrong forget hides a memory until someone restores it.
 - Codex runs the hooks only after you trust them with `/hooks`, in each Codex home you use,
-  and again after the hooks file changes.
+  and again after the hooks file changes (0.9.300 renamed them, so trust them again).
+- Smart Routing is a heuristic: no measured optimality or savings. Orca details were verified on
+  Orca 1.4.265 and may change with it.
 - Memories are never synchronized between computers: export and import them. Scopes per project
   are a convention for one user, not a security boundary.
 - No promise of correct results, full autonomy or measured savings. Agents can still be wrong;
@@ -113,24 +139,24 @@ checked by the verifier's own suite and a release check.
 
 ## Recover and roll back
 
-- **Pause Agent Memory**: `python -B ~/.aiws/channels/claude/aiws-continuity/hooks/aiews_memory.py disable` (`enable` undoes it).
+- **Pause Agent Memory**: `python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py disable` (`enable` undoes it).
 - **Undo a memory change**: `aiews_memory.py history`, then `restore <id>`, or `import` one of the
-  automatic snapshots in `~/.aiws/memory/backups/`.
+  automatic snapshots in `~/.aiews/memory/backups/`.
 - **Move to another computer**: `aiews_memory.py export --out <file>`, then `import <file>` there.
-- **Undo an installation**: `python -B deployment/setup/aiws_setup.py rollback` (once per apply).
-- **Back to 0.9.202**: `git checkout v0.9.202`, then `python -B deployment/setup/aiws_setup.py apply --yes`. Your memories stay in `~/.aiws/memory/`.
+- **Undo an installation**: `python -B deployment/setup/aiews_setup.py rollback` (once per apply).
+- **Back to 0.9.203**: `python -B deployment/setup/aiews_setup.py rollback`, or `git checkout v0.9.203` and `python -B deployment/setup/aiws_setup.py apply --yes`. Memories written under 0.9.300 live in `~/.aiews/memory/`; carry them back with `export` and `import`. The old `~/.aiws` is kept untouched; removing it is your decision.
 
-More in [the release notes](distribution/RELEASE-0.9.203.md) and [deployment/continuity](deployment/continuity/README.md).
+More in [the release notes](distribution/RELEASE-0.9.300.md) and [deployment/continuity](deployment/continuity/README.md).
 
 ## Inside the repository
 
-[Orchestration](skills/aiws-orchestration/SKILL.md) · [Worker Core](worker/aiws-worker.md) · [Skills](skills/) ·
+[Orchestration](skills/aiews-orchestration/SKILL.md) · [Worker Core](worker/aiews-worker.md) · [Skills](skills/) · [Orca](deployment/orca/README.md) ·
 [Project Persistence and Agent Memory](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) ·
 [Distributions](distribution/README.md)
 
 ## Credits and license
 
-- AIEWS: [MIT License](LICENSE). Its technical identifier remains `ai-work-system`, so existing
-  plugins and installations keep working.
+- AIEWS: [MIT License](LICENSE). Through 0.9.203 the repository and plugin were named
+  `ai-work-system`; 0.9.300 renames them (see the [release notes](distribution/RELEASE-0.9.300.md)).
 - Flag icons: [lipis/flag-icons](https://github.com/lipis/flag-icons), [MIT License](docs/flags/LICENSE).
 - Project Persistence adapts ideas from [Planning with Files](https://github.com/OthmanAdi/planning-with-files) (MIT); see [deployment/continuity](deployment/continuity/README.md#provenance).
