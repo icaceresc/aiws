@@ -36,7 +36,9 @@ nothing: it reports the OS, the agents found, Orca, the existing AIEWS installat
 `plan` exits 2 whenever something is to be installed (`MISSING`, `UPDATE`, …): on a fresh machine that is
 normal, not an error, so read the table instead of the exit code. Under `--root` (see
 [Test profiles with `--root`](#test-profiles-with---root)) it creates the redirected home folders inside the
-root, and nothing outside it.
+root, and nothing outside it. With more than one Codex home (Orca's managed account homes), `plan` prints one
+plan per home: the system home first, then `## Plan for the Codex home …` for each other home (`--json`:
+`plans`, one entry per home).
 
 Summarize the plan in plain language, then ask in **one** message only the questions that apply:
 
@@ -50,8 +52,10 @@ Summarize the plan in plain language, then ask in **one** message only the quest
    [The `orca-companion` component](#the-orca-companion-component)). The answer is a bot name, or `none`.
    Never pick for the user and never apply it to all bots by default. Ask the member to keep the chosen bot
    idle (no chat running) during the install.
-2. **For each `REPOINT`:** may AIEWS move its own marketplace to the stable channel `~/.aiews/channels`?
-   The previous folder is left untouched.
+2. **For each `REPOINT`, in any home's plan:** may AIEWS move its own marketplace from the folder that row
+   shows to the stable channel `~/.aiews/channels`? `--allow-repoint` covers exactly the folders the plans
+   show; if a source moved after the plan, setup blocks that move and reports it, and nothing is moved. The
+   previous folder is left untouched.
 3. **May you run live checks?** They open one fresh headless session per agent and use a little quota.
 
 Do not ask about anything the plan already resolves. Never ask for passwords, tokens or keys.
