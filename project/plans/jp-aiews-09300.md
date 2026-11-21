@@ -19,8 +19,9 @@ Rename map: AIWS/A.I.W.S. → AIEWS in live text (historical evals, plans and RE
 
 ## Steps
 
-- [ ] F0 Plan and context recorded; Codex availability checked; bot-template check (≤15 min)
-- [ ] F1 W1 mechanical rename: Skills, plugin ids, builders/tools, CI, validators, Worker Core, ChatGPT retirement in builders; builders and validators green
+- [x] F0 Plan and context recorded; Codex availability checked; bot-template check (≤15 min): plan 07a8d4a; system Codex quota exhausted (until 22:39), Orca's managed Codex account answers (`gpt-6.2-sol`, effort high); bot templates are a built-in array in the Orca 1.4.265 bundle (no user/repo templates) → SOUL adoption block plus optional `orca bot create --offer`
+- Workers: W1 codex `ctx_bd955cbda069` (rename); W2 claude-opus-5-5 xhigh (migration); W3 claude-sonnet-5-5 high (docs); W4 codex (review). Specs in `scratch/tmp-jp09300/` (ephemeral; contents summarized here).
+- [x] F1 W1 mechanical rename: Skills, plugin ids, builders/tools, CI, validators, Worker Core, ChatGPT retirement in builders; builders and validators green: commit 2088d24 (58 files, 24 `git mv`); W1 reported validators 9/9, builders 5/5, package checks 8/8, Evidence Loop 47 tests, bootstrap 68 assertions, `git diff --check` clean (5 symlink cases skipped on Windows for lack of privilege; CI Linux runs them); 9 remaining grep hits are intentional legacy handling
 - [ ] F2a W2 setup engine + migration (home, legacy retirement, rollback) + bootstrap.ps1 + Agent Memory (home resolution, race-safe one-time migration, `rescope`) + tests
 - [ ] F2b W3 docs: six READMEs, INSTALL, deployment/orca channel (Companion profile, JP template, SOUL block or bot template), references strategic-companion / orca-loop / routing table, RELEASE-0.9.300.md
 - [ ] F3 W4 independent review of the full diff; fixes routed; Orchestrator global verification
