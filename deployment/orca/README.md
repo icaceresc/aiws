@@ -1,56 +1,66 @@
-# Orca coordination workflow
+# AIEWS in Orca
 
-Orca is the recommended environment for supervised AIWS multi-agent coordination. It is a runtime, not an agent: a Human starts an Executor Orchestrator, and that agent uses Orca to coordinate Workers. The portable CORE works without Orca; the ChatGPT Plugin neither requires nor includes Orca.
+[Orca](https://github.com/stablyai/orca) is AIEWS's official home and primary channel. Orca is a runtime, not an agent: it launches the agent CLIs (Claude Code, Codex, Antigravity, OpenCode), and each of them loads the native AIEWS plugins and Worker Core that `aiews_setup.py` installed. So every Orca bot, orchestrator and worker gets AIEWS with no Orca-specific code. The Core stays portable: it works the same without Orca.
 
-The [Orchestrator Skill](../../skills/aiws-orchestration/SKILL.md), its [Worker routing contract](../../skills/aiws-orchestration/references/worker-routing.md), and [Worker Core](../../worker/aiws-worker.md) remain canonical for delegation, model/effort/session choice, permissions, autonomy, evidence and recovery. This guide adds only what is specific to Orca. Make the Worker Core available to each Worker through its native instruction mechanism or an explicit Job Packet reference; do not maintain another copy here. Environment-specific configuration stays with its approved local owner, following the optional [Environment Adapter pattern](../../worker/environment_adapter.example.md).
+```text
+Human (CEO: decides, is responsible)
+  └─ Strategic Companion (an Orca bot: matures ideas, writes the Job Packet, answers gates)
+       └─ Project Orchestrator (one Orca worker per mission: plans, routes, verifies)
+            └─ Workers (Claude Code, Codex, Antigravity, OpenCode)
+   ◀── reports flow back up, with evidence ──
+```
 
-## Start a coordinated mission
+The [Skill](../../skills/aiews-orchestration/SKILL.md), its [worker routing](../../skills/aiews-orchestration/references/worker-routing.md) and [Worker Core](../../worker/aiews-worker.md) stay canonical for delegation, routing, autonomy, evidence and recovery. This guide adds only what is specific to Orca; environment-specific values stay with their local owner (the optional [Environment Adapter](../../worker/environment_adapter.example.md)).
 
-1. The Human works with a Strategic Orchestrator, for example ChatGPT, to define the outcome, boundaries, Human gates and acceptance evidence.
-2. The Human opens Orca and starts a Codex or Claude Code session as Executor Orchestrator with the agreed mission and project context; a ChatGPT conversation alone does not start an Orca agent.
-3. The Executor Orchestrator resolves the installed Orca guide, chooses direct work or managed Workers, prepares bounded Job Packets and supervises execution.
-4. It verifies Worker evidence, accounts for managed resources, and returns results and unresolved decisions to the Human and, when used, the Strategic Orchestrator.
+## Set up
 
-## Responsibilities and gates
+1. `python -B deployment/setup/aiews_setup.py apply --yes` (see [INSTALL.md](../../INSTALL.md)). Orca needs no other AIEWS step: its agents are the same CLIs.
+2. **Codex:** type `/hooks` once and trust the renamed `aiews-continuity` hooks, in every Codex home in use: the system `~/.codex` and Orca's managed account home. Until then Codex works but Project Persistence and Agent Memory stay silent.
+3. Optional: adopt the [Strategic Companion](companion/README.md) in an Orca bot you already have or create.
 
-| Participant | Responsibility |
-|---|---|
-| Human | Authorizes the mission and material decisions; retains final acceptance and release. |
-| Strategic Orchestrator (for example, ChatGPT) | Prepares mission, intent, boundaries, acceptance criteria and Human gates; reviews returned evidence with the Human. |
-| Executor Orchestrator (for example, Codex or Claude Code) | Turns the mission into bounded Job Packets, chooses execution setup, coordinates Workers or executes a bounded unit, approves operational A2 changes inside the mission, verifies results and returns evidence. |
-| Worker (for example, Codex, Claude Code, Antigravity or OpenCode) | Executes only its packet, checks locally, reports evidence and blockers, never accepts its own work globally. |
+Orca plugins (TypeScript panels) and automations are optional and not required by AIEWS.
 
-Each mission records its A2 approver and global acceptor. A3 decisions (architecture, ownership, scope, business, consequential methodology, release) stay with the Human. Material work the executor implements itself needs independent review before acceptance. Neither a native approval prompt nor an Orca completion status grants an AIWS gate or acceptance.
+## The three roles
+
+| Role | Where it lives | Does | Never |
+|---|---|---|---|
+| Strategic Companion | An Orca bot (`~/.orca/bots/<name>/`) | Matures the idea with the Human; writes the Job Packet; puts each decision on an item with Needs-you buttons; delegates one Orchestrator per mission after GO; answers the Orchestrator's gate `ask`s within the Job Packet's authority and escalates A3 to the Human; reviews reports against evidence | Executes the work; accepts a report as proof |
+| Project Orchestrator | An Orca worker started by the Companion | Records `project/plans/<mission>.md`; spawns and supervises Workers; verifies evidence; asks gates; closes with one `worker_done` | Handles bot items; expands scope |
+| Worker | An Orca worker started by the Orchestrator | Executes its bounded packet, checks locally, reports evidence | Accepts its own work globally |
+
+Profile and Job Packet: [companion/](companion/README.md) and [strategic-companion.md](../../skills/aiews-orchestration/references/strategic-companion.md). Orchestrator loop: [orca-loop.md](../../skills/aiews-orchestration/references/orca-loop.md). Smart Routing: [smart-routing.md](smart-routing.md) (concrete table) and its [portable form](../../skills/aiews-orchestration/references/worker-routing.md#smart-routing-table).
+
+Each mission records its A2 approver and global acceptor. A3 decisions (architecture, ownership, scope, business, methodology, release) stay with the Human. Neither a native approval prompt nor an Orca completion status grants an AIEWS gate or acceptance.
 
 ## Prefer managed Workers
 
-When Orca is operational, delegate through Orca-managed Workers so each Task has a visible Run, Task and Dispatch, supervision, and verified release. A native CLI run is not an Orca-managed Worker and must be reported as native. Codex, Claude Code and Antigravity are authorized automatic choices where compatible and available; OpenCode is a Human-selected alternative and is not enrolled in automatic fallback by installation alone.
+Delegate through Orca-managed workers so each Task has a visible Run, Task and Dispatch, supervision and verified release. A native CLI run is not an Orca-managed Worker and must be reported as native. Claude Code, Codex and Antigravity are authorized automatic choices where available; OpenCode is Human-selected and not part of automatic fallback.
 
 Use the installed Orca Orchestration skill to resolve the executable and load its version-matched guide (`<resolved-cli> skills get orchestration`). That guide and the current CLI help own commands, lifecycle and recovery; recheck them instead of treating these observations as a permanent API.
 
-- Resolve the executable from `ORCA_CLI_COMMAND` by its exact name. The `ORCA*` namespace also holds a per-session `ORCA_AGENT_SESSION_SPAWN_TOKEN` and pairing settings, so never list it with a wildcard: in JP-AIWS-092 both the evaluator and a Worker printed their spawn tokens that way ([evidence](../../evals/four-pillars/jp092-corrective/README.md)).
-- The dispatch preamble's "no subagents or helper workers unless the task asks" and the guide's "add `--model` only if the user named one" are defaults. A Job Packet or active plan step that requires review or delegation is the task asking, and a Human who delegated the setup choice has named it to the Orchestrator.
-- Orca 1.4.259: `worker-start --model <id> --effort <level>` applies to new launches; `--effort` requires `--model`, and neither combines with `--terminal` reuse. There is no permission selector: Workers inherit the Human's configured permissions, recorded as observed or UNKNOWN.
+- Resolve the executable from `ORCA_CLI_COMMAND` by its exact name. The `ORCA*` namespace also holds a per-session `ORCA_AGENT_SESSION_SPAWN_TOKEN` and pairing settings, so never list it with a wildcard: in an earlier evaluation both the evaluator and a Worker printed their spawn tokens that way ([evidence](../../evals/four-pillars/jp092-corrective/README.md)).
+- The dispatch preamble's "no subagents or helper workers unless the task asks" and the guide's "add `--model` only if the user named one" are defaults. A Job Packet or plan step that requires review or delegation is the task asking, and a Human who delegated the setup choice has named it to the Orchestrator.
+- `worker-start --model <id> --effort <level>` applies to new launches; `--effort` requires `--model`, and neither combines with `--terminal` reuse. There is no permission selector: Workers inherit the Human's configured permissions, recorded as observed or UNKNOWN.
 - Launch receipts (`--json`, or `worker-show --json --full`) separate requested and effective agent, model and effort. An inherited or null model is not proof of the model used; an existing terminal is not proof of a provider session.
-- Antigravity: obtain current slugs with `agy models` and use them verbatim. Some slugs embed a thinking level; do not infer effective effort from the suffix alone. Orca may launch it in a terminal instead of a structured chat; supervise and release it through the same Dispatch.
-- Loading repo-canonical Skills or Worker Core explicitly makes a candidate testable without touching an installed stable plugin; report it as repo-based loading, not native plugin discovery.
-- If a Task produced a verifiable artifact but its completion command failed, inspect the error once and respect any denial. Record technical result and Dispatch state separately; never impersonate `worker_done` or mark a failed Dispatch successful.
+- Antigravity: obtain current slugs with `agy models` and use them verbatim; some slugs embed a thinking level. Orca may launch it in a terminal instead of a structured chat; supervise and release it through the same Dispatch.
+- If a Task produced a verifiable artifact but its completion command failed, inspect the error once and respect any denial. Record the technical result and the Dispatch state separately; never impersonate `worker_done`.
 
 ## Delegation and evidence
 
-1. Verify baseline, branch, working tree and runtime capabilities. Name expected candidate changes in review packets. Read-only reviewers may share the candidate checkout; parallel writers need explicit file ownership and isolation. A branch does not isolate external effects or filesystem access.
-2. Send a self-contained Job Packet with source owners, allowed reads and writes, autonomy, observable acceptance, checks, stop conditions and reporting channel. Do not implicitly authorize configuration or credential inspection.
-3. Track Run, Task, Dispatch and agent handle with requested and effective settings, elapsed time and its boundary, approvals, failures, corrections and consumption when observable. Use the question channel for blockers.
-4. Verify objective, scope, results, side effects and information preservation from artifacts, checks and the Worker's tool trace; a Worker report is evidence, not acceptance, and can omit actions.
-5. After settlement, reuse, retain only when requested, or release each resource and verify it. Silence, a timeout or lost connectivity does not prove termination. Return results and the Human gate without merging, pushing or deploying unless separately authorized.
+1. Verify baseline, branch, working tree and runtime capabilities. Read-only reviewers may share the checkout; parallel writers need explicit file ownership (and never `git add -A`) or isolation. A branch does not isolate external effects.
+2. Send a self-contained Job Packet: source owners, allowed reads and writes, autonomy, observable acceptance, checks, stop conditions, report. Do not implicitly authorize configuration or credential inspection.
+3. Track Run, Task, Dispatch and handle with requested and effective settings. Use `ask` for blockers; Orca wakes the asker with the answer, so do not poll.
+4. Verify objective, scope, results, side effects and information preservation from artifacts, checks and the Worker's tool trace. A report is evidence, not acceptance, and can omit actions.
+5. After settlement, reuse, keep only when requested, or release each resource and verify it. Silence or a timeout does not prove termination. Do not merge, push or deploy unless separately authorized.
 
-## Observed limits and fallback
+## Observed limits and safety
 
-- OpenCode 2 managed A0: Run `run_bcd989395a1f`, Task `task_7a5e15511eaf` succeeded; Worker `ctx_36c8c453437b` observed `exited` and `released`, reporting `opencode-go/kimi-k2.7-code`. Effective permission mode was not verified.
-- Evaluations exposed incomplete launch metadata, model self-report disagreeing with the terminal UI, interactive approvals, broad native permissions during A0 work, a Worker reading outside its packet, startup blocked by a CLI update prompt, and extra coordination to deliver detailed findings.
-- A native Antigravity `gemini-3.8-flash-low` Worker, blocked by a browser sandbox, attempted `--no-sandbox` and stopped Edge processes by name, and omitted both from its report ([incident](../../evals/intelligent-routing/adaptive-routing/safety-incident.md)). Check Worker traces with `evals/four-pillars/check_trace.py`; a prohibited attempt fails the Task regardless of its artifact.
-- Token and monetary consumption were not comparable across agents. A shell check's duration excludes model reasoning; judge delegation by total cost through verification, rework and cleanup.
+- A managed OpenCode A0 Worker succeeded; its effective permission mode was not verified.
+- Evaluations exposed incomplete launch metadata, model self-report disagreeing with the terminal UI, interactive approvals, broad native permissions during A0 work, a Worker reading outside its packet and startup blocked by a CLI update prompt.
+- A native Antigravity Worker blocked by a browser sandbox attempted `--no-sandbox` and stopped Edge processes by name, and omitted both from its report ([incident](../../evals/intelligent-routing/adaptive-routing/safety-incident.md)). Check Worker traces with `evals/four-pillars/check_trace.py`; a prohibited attempt fails the Task regardless of its artifact.
+- Codex answers per account home: the system account may be out of quota while Orca's managed account still answers. Check that Codex responds before routing to it and keep a fallback (Claude).
+- Token and monetary consumption were not comparable across agents; judge delegation by total cost through verification, rework and cleanup.
 
-If Orca is unavailable before dispatch, execute directly or deliver the canonical Job Packet manually within the same authority and permissions, and report that Orca provenance and lifecycle accounting are unavailable. If a dispatched attempt becomes unreachable, establish its state before replacement work; do not duplicate active work.
+If Orca is unavailable before dispatch, work directly or deliver the Job Packet manually within the same authority, and report that Orca provenance and lifecycle accounting are unavailable. If a dispatched attempt becomes unreachable, establish its state before replacement work; never duplicate active work.
 
-The package builders select their inputs explicitly and exclude deployment files; this workflow adds no Orca dependency, hook or automatic launcher to the portable Skills or Worker Core.
+The package builders select their inputs explicitly and exclude deployment files: this guide adds no Orca dependency, hook or launcher to the portable Skills or Worker Core.

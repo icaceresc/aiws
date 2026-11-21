@@ -2,7 +2,7 @@
 
 ## Decide whether to delegate
 
-The Worker is a technical execution role, not a product; `worker/aiews-worker.md` owns Worker-side behavior and this reference owns the Orchestrator's delegation. A deployment may split coordination into a Strategic Orchestrator, which matures the mission and protects Human decisions, and an Executor Orchestrator, which coordinates authorized technical work or executes a bounded unit directly. These are assignments of the same responsibilities, not mandatory layers; one Orchestrator may do both. The executor cannot expand scope or authorize architecture, ownership or integration. Material work it authors requires independent technical review before acceptance, as the [development reference](development-and-model-work.md) specifies.
+The Worker is a technical execution role, not a product; `worker/aiews-worker.md` owns Worker-side behavior and this reference owns the Orchestrator's delegation. A deployment may split coordination into a Strategic Orchestrator, which matures the mission and protects Human decisions, and an Executor Orchestrator, which coordinates authorized technical work or executes a bounded unit directly. These are assignments of the same responsibilities, not mandatory layers; one Orchestrator may do both. The executor cannot expand scope or authorize architecture, ownership or integration. Material work it authors requires independent technical review before acceptance, as the [development reference](development-and-model-work.md) specifies. In Orca the strategic layer is the [Strategic Companion](strategic-companion.md) and the executor is the Project Orchestrator ([Orca loop](orca-loop.md)).
 
 Direct execution is a first-class path. Do the work yourself when you already have the context and tools and a handoff would cost more than it saves. Delegate a self-contained unit when real-environment execution, a different capability, independent review or useful parallelism improves the verified result or total time after packet, startup, supervision, verification and cleanup costs. Use one sufficient Worker before adding more; keep sequential diagnosis in one place rather than splitting it into a swarm. Never delegate unresolved intent, a judgment-only decision, or a task missing information only the Human can provide.
 
@@ -52,3 +52,22 @@ Escalation is not a mandatory ladder. Keep artifacts and checks that remain vali
 Use the existing task trace, not a new permanent ledger; for a trivial direct action a brief result and check is enough. For delegated or consequential work record: the direct-versus-Worker rationale; requested and effective agent, model, effort, session and permissions with sources or UNKNOWN; runtime identities and launch evidence; result, checks, failure classes, retries, Human interventions, elapsed time with its boundary, and final resource release; and observable consumption. Keep input, cached input, output, reasoning tokens, quota and money separate, with units and source, without double-counting subsets or converting API prices into subscription quota; missing consumption is UNKNOWN. A failed completion transport is distinct from a verified task result; never fabricate native completion.
 
 When comparing policies or setups, match task, inputs, model, effort, tools and acceptance checks where feasible and disclose differences and overhead. A small synthetic sample is not proof of general reliability, Human utility or savings.
+
+## Smart Routing table
+
+A maintained **heuristic**, not a measured optimum: a defensible first choice that the rules above override with evidence (capability, quota, sufficiency, rework). Savings and optimality are unmeasured. This table is provider-neutral and stays in the portable Skill; the deployment's concrete agents, model slugs and runtime flags live with the deployment (for Orca: [smart-routing.md](../../../deployment/orca/smart-routing.md)). Never invent a model identifier: obtain it from the runtime.
+
+| Task | Setup | Effort | Session |
+|---|---|---|---|
+| Strategic companion chat | Strongest general model | high | Long-lived: the strategic agent's own |
+| Project orchestration (one mission) | Strongest general model | high | New per mission, kept open until closed |
+| Data-risky, migration or security-sensitive code | Strongest model of a capable agent; independent review afterwards | highest, only where the risk justifies it | New, given the verified findings only |
+| Ordinary implementation (bounded, multi-file) | Mid-tier or frontier coding model | medium–high | Reuse for the same context and worktree |
+| Mechanical broad edits (rename, formatting, replace) | Small or fast model | low | New; disjoint file ownership if parallel |
+| Docs and translation | Mid-tier model | medium–high | Reuse across the documents of one mission |
+| Independent review | **A different agent from the author**, strong model | high | Always new; read-only; gets the diff and criteria, not the author's reasoning |
+| Quick lookup or small question | Smallest sufficient model, or answer directly | low | New and short |
+| Images and visual generation | An agent with native image generation | per model | New per asset set |
+| Free or low-cost bulk | A Human-selected free or low-cost agent; never automatic fallback | model default | New; small packets |
+
+Rules: record requested and effective settings; reuse a settled session for the same context and worktree, start a new one for a different domain, stale context or an independent review; on quota exhaustion or an unavailable model fall back to another authorized agent without changing provider settings or accounts; check that an agent responds before routing to it.
