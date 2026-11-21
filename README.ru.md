@@ -238,3 +238,4 @@ python -B deployment/setup/aiews_setup.py verify
   `ai-work-system`; в 0.9.300 их переименовали (см. [примечания к релизу](distribution/RELEASE-0.9.300.md)).
 - Иконки флагов: [lipis/flag-icons](https://github.com/lipis/flag-icons), [MIT License](docs/flags/LICENSE).
 - Project Persistence развивает идеи [Planning with Files](https://github.com/OthmanAdi/planning-with-files) (MIT); см. [deployment/continuity](deployment/continuity/README.md#provenance).
+- Agent Memory вдохновлена проектом [Engram](https://github.com/Gentleman-Programming/engram) (MIT) — постоянной памятью для ИИ-агентов программирования на SQLite + FTS5. Только вдохновение: AIEWS не зависит от Engram и не содержит его кода.

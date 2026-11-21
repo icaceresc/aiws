@@ -31,3 +31,7 @@ The release attaches `aiews-0.9.300-{antigravity,claude,codex,continuity,opencod
 ## Known limits
 
 The 0.9.202 and 0.9.203 limits still apply (see [RELEASE-0.9.202.md](RELEASE-0.9.202.md)): Agent Memory is experimental; Codex needs `/hooks` trust per Codex home; macOS and Linux agent sessions are not exercised. During the multi-home reverse rollback sequence, an intermediate step leaves the other Codex home listing AIEWS without its cache until the full sequence ends: run every step. `migrate --merge` divergence detection does not cover a store that was not created by migration, nor an import-replace of the legacy store from an older snapshot. Smart Routing is a heuristic and quota or cost savings are unmeasured. Orca facts were verified on Orca 1.4.265 and may change with it; Orca plugins and automations are optional and not used. Bot templates are built into Orca, so the Companion is adopted with a SOUL block, not a template.
+
+## Credits
+
+Agent Memory was inspired by [Engram](https://github.com/Gentleman-Programming/engram) (MIT), persistent memory for AI coding agents with SQLite + FTS5. Inspiration only: AIEWS neither depends on Engram nor contains its code.

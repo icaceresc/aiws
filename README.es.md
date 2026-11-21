@@ -237,3 +237,4 @@ Más en [las notas de release](distribution/RELEASE-0.9.300.md) y en [deployment
   `ai-work-system`; 0.9.300 los renombra (ver las [notas de release](distribution/RELEASE-0.9.300.md)).
 - Íconos de banderas: [lipis/flag-icons](https://github.com/lipis/flag-icons), [Licencia MIT](docs/flags/LICENSE).
 - Project Persistence adapta ideas de [Planning with Files](https://github.com/OthmanAdi/planning-with-files) (MIT); ver [deployment/continuity](deployment/continuity/README.md#provenance).
+- Agent Memory se inspiró en [Engram](https://github.com/Gentleman-Programming/engram) (MIT), memoria persistente para agentes de código con SQLite + FTS5. Es solo inspiración: AIEWS no depende de Engram ni contiene su código.

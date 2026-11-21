@@ -235,3 +235,4 @@ Codex では、名前が変わったフックを `/hooks` で信頼し、その�
 - 国旗アイコン：[lipis/flag-icons](https://github.com/lipis/flag-icons)、[MIT License](docs/flags/LICENSE)。
 - Project Persistence は [Planning with Files](https://github.com/OthmanAdi/planning-with-files)（MIT）の
   アイデアを取り入れています。[deployment/continuity](deployment/continuity/README.md#provenance) を参照。
+- Agent Memory は [Engram](https://github.com/Gentleman-Programming/engram)（MIT、SQLite + FTS5 を使った AI コーディングエージェント向けの永続メモリ）から着想を得ています。着想のみであり、AIEWS は Engram に依存せず、そのコードも含みません。

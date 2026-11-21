@@ -232,3 +232,4 @@ python -B deployment/setup/aiews_setup.py verify
   `ai-work-system`；0.9.300 对它们重命名（见[发布说明](distribution/RELEASE-0.9.300.md)）。
 - 国旗图标：[lipis/flag-icons](https://github.com/lipis/flag-icons)，[MIT License](docs/flags/LICENSE)。
 - Project Persistence 借鉴了 [Planning with Files](https://github.com/OthmanAdi/planning-with-files)（MIT）的思路；见 [deployment/continuity](deployment/continuity/README.md#provenance)。
+- Agent Memory 的灵感来自 [Engram](https://github.com/Gentleman-Programming/engram)（MIT，基于 SQLite + FTS5 的 AI 编程智能体持久记忆）。仅为灵感来源：AIEWS 不依赖 Engram，也不包含其代码。
