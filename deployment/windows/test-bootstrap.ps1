@@ -30,6 +30,7 @@ function Reset-Scenario {
     $script:PluginInstalls = 0
     $script:PluginInstalled = $false
     $script:PluginEnabled = $true
+    $script:LegacyInstalled = $false
     $script:RuntimeReady = $true
     $script:ProbeFails = $false
     $script:InventoryFails = $false
@@ -54,6 +55,7 @@ function Invoke-Tool([string]$Executable, [string[]]$Arguments) {
         if ($script:InventoryFails) { return [pscustomobject]@{ Code = 1; Text = 'unsupported command' } }
         if ($script:InventoryMalformed) { return [pscustomobject]@{ Code = 0; Text = '{}' } }
         $entries = @()
+        if ($script:LegacyInstalled) { $entries += @{ pluginId = 'aiws-continuity@aiws-local'; installed = $true; enabled = $true; version = '0.9.203' } }
         if ($script:PluginInstalled) {
             $version = (Get-Content (Join-Path $script:RepoRoot 'distribution/plugin.json') -Raw | ConvertFrom-Json).version
             $entries = @(@{ pluginId = 'aiews@aiews-local'; installed = $true; enabled = $script:PluginEnabled; version = $version })
@@ -229,6 +231,11 @@ try {
     $InventoryFails = $false; $InventoryMalformed = $true
     $rows = @(Invoke-Bootstrap -Mode Install -Agents Codex -CodexPlugin)
     Assert ((Row $rows 'AIEWS Codex plugin').Status -eq 'UNKNOWN' -and $PluginInstalls -eq 0) 'Unknown CLI JSON schema is rejected'
+    $InventoryMalformed = $false; $PluginInstalled = $false; $LegacyInstalled = $true
+    $rows = @(Invoke-Bootstrap -Mode Install -Agents Codex -CodexPlugin)
+    Assert ((Row $rows 'AIEWS Codex plugin').Status -eq 'MANUAL' -and $PluginInstalls -eq 0) 'AIWS 0.9.2 install is never doubled by bootstrap'
+    Assert ((Row $rows 'AIEWS Codex plugin').Action -match 'aiews_setup.py') 'AIWS 0.9.2 install points to the setup engine upgrade'
+    $LegacyInstalled = $false
 
     # Run the real plugin installation function with simulated native commands, in a fake repo.
     $originalRepo = $script:RepoRoot

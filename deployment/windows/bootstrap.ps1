@@ -211,6 +211,9 @@ function Get-PluginState([string]$Codex) {
     if ($reply.Code -ne 0) { throw [InvalidOperationException]::new('Codex plugin inventory failed or is unsupported.') }
     $inventory = $reply.Text | ConvertFrom-Json
     if ($null -eq $inventory.PSObject.Properties['installed']) { throw [InvalidOperationException]::new('Unrecognized Codex plugin inventory.') }
+    # AIWS 0.9.2 still installed: only the setup engine upgrades it (memory copy, retirement, rollback).
+    $legacy = @($inventory.installed | Where-Object { $_.pluginId -in @('ai-work-system@aiws-local', 'aiws-continuity@aiws-local') -and $_.installed })
+    if ($legacy.Count) { return 'LEGACY' }
     $entries = @($inventory.installed | Where-Object { $_.pluginId -eq 'aiews@aiews-local' -and $_.installed })
     if ($entries.Count -eq 0) {
         if (@($inventory.installed | Where-Object { $_.name -eq 'aiews' -and $_.installed }).Count) { return 'CONFLICT' }
@@ -374,7 +377,12 @@ function Invoke-Bootstrap {
                 Install-Plugin $codex
                 $state = Get-PluginState $codex
             }
-            $rows.Add([pscustomobject]@{ Component = 'AIEWS Codex plugin'; Status = $state; Evidence = 'CLI enabled state and canonical Skill/logo bytes in installed cache'; Action = $(if ($state -eq 'PASS') { '' } else { 'Review disabled/stale plugin or marketplace; use supported Codex UI/CLI with owner consent.' }) })
+            $action = switch ($state) {
+                'PASS' { '' }
+                'LEGACY' { 'AIWS 0.9.2 is installed: upgrade with python -B deployment/setup/aiews_setup.py plan, then apply --yes (copies Agent Memory once, retires 0.9.2, keeps rollback). Bootstrap never installs AIEWS beside it.' }
+                default { 'Review disabled/stale plugin or marketplace; use supported Codex UI/CLI with owner consent.' }
+            }
+            $rows.Add([pscustomobject]@{ Component = 'AIEWS Codex plugin'; Status = $(if ($state -eq 'LEGACY') { 'MANUAL' } else { $state }); Evidence = 'CLI enabled state and canonical Skill/logo bytes in installed cache'; Action = $action })
         } catch {
             $detail = if ($_.Exception -is [InvalidOperationException]) { $_.Exception.Message } else { 'Plugin check/install could not complete' }
             $rows.Add([pscustomobject]@{ Component = 'AIEWS Codex plugin'; Status = 'UNKNOWN'; Evidence = $detail; Action = 'Check CLI compatibility, Python 3.13 and marketplace ownership using README.md. No automatic retry.' })

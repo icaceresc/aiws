@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -1201,6 +1202,449 @@ class ProjectPersistenceTest(TempEnvCase):
             cmds = setup.converge("continuity:claude", {"market": None, "plugin": None}, self.env,
                                   {"claude": "claude"}, None, "registration")
         self.assertEqual(cmds, [["claude", "plugin", "uninstall", setup.CONTINUITY_ID, "--scope", "user"]])
+
+
+def manifest_of(folder: Path) -> dict:
+    for rel in (".claude-plugin/plugin.json", "plugin.json", ".codex-plugin/plugin.json", ".antigravity-plugin/plugin.json"):
+        if (folder / rel).is_file():
+            return json.loads((folder / rel).read_text(encoding="utf-8"))
+    raise AssertionError(f"no plugin manifest in {folder}")
+
+
+class FakeAgents:
+    """Stateful Claude, Codex (one state per CODEX_HOME) and Antigravity CLIs. Like the real ones they copy plugins
+    into their own caches and keep their configuration files current, so the split-brain scan sees what they leave.
+    As verified with the real Codex CLI: `plugin remove` deletes the plugin's cache, `plugin list` hides a registered
+    plugin whose cache is gone, and `plugin remove` still succeeds then."""
+
+    def __init__(self, env):
+        self.env, self.calls = env, []
+        self.claude = {"markets": {}, "plugins": {}}
+        self.codex = {}
+        self.agy = {}
+
+    def home(self, env):
+        home = env.vars["CODEX_HOME"]
+        return home, self.codex.setdefault(home, {"markets": {}, "plugins": {}, "extra": ""})
+
+    def run(self, cmd, env, **kwargs):
+        tool, args = cmd[0], [a for a in cmd[1:] if a != "--json"]
+        if args == ["--version"] or tool == "git":
+            return (0, "fake 1.0.0\n", "")
+        self.calls.append((tool, env.vars.get("CODEX_HOME"), " ".join(args)))
+        handler = {"claude": self.run_claude, "codex": self.run_codex, "agy": self.run_agy}.get(tool)
+        return handler(args, env) if handler else (1, "", "unsupported")
+
+    def copy(self, source: Path, target: Path):
+        if target.exists():
+            shutil.rmtree(target)
+        shutil.copytree(source, target)
+
+    @staticmethod
+    def remove(target: Path, root: Path):
+        """Delete an installed copy and the folders it leaves empty, as the real CLIs tidy their caches."""
+        if not target.exists():
+            return
+        shutil.rmtree(target)
+        for parent in target.parents:
+            if parent == root or any(parent.iterdir()):
+                break
+            parent.rmdir()
+
+    def run_claude(self, args, env):
+        st, cache = self.claude, env.claude / "plugins" / "cache"
+        if args[:3] == ["plugin", "marketplace", "list"]:
+            return (0, json.dumps([{"name": n, "path": p} for n, p in st["markets"].items()]), "")
+        if args[:2] == ["plugin", "list"]:
+            return (0, json.dumps([{"id": i, "scope": "user", **v} for i, v in st["plugins"].items()]), "")
+        if args[:3] == ["plugin", "marketplace", "add"]:
+            name = json.loads((Path(args[3]) / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))["name"]
+            st["markets"][name] = args[3]
+        elif args[:3] == ["plugin", "marketplace", "remove"]:
+            st["markets"].pop(args[3])
+        elif args[:3] == ["plugin", "marketplace", "update"]:
+            pass
+        elif args[:2] in (["plugin", "install"], ["plugin", "update"]):
+            name, market = args[2].split("@")
+            if market not in st["markets"]:
+                return (1, "", "unknown marketplace")
+            source = Path(st["markets"][market]) / name
+            version = manifest_of(source)["version"]
+            target = cache / market / name / version
+            self.copy(source, target)
+            st["plugins"][args[2]] = {"version": version, "enabled": True, "installPath": str(target)}
+        elif args[:2] == ["plugin", "uninstall"]:
+            self.remove(Path(st["plugins"].pop(args[2])["installPath"]), cache)
+        else:
+            return (1, "", "unsupported")
+        env.claude.mkdir(parents=True, exist_ok=True)
+        (env.claude / "settings.json").write_text(json.dumps({
+            "theme": "dark", "enabledPlugins": {i: True for i in st["plugins"]},
+            "extraKnownMarketplaces": {n: {"source": {"source": "directory", "path": p}} for n, p in st["markets"].items()}}),
+            encoding="utf-8")
+        cache.mkdir(parents=True, exist_ok=True)
+        (cache.parent / "installed_plugins.json").write_text(json.dumps({"version": 2, "plugins": {
+            i: [{"scope": "user", **v}] for i, v in st["plugins"].items()}}), encoding="utf-8")
+        return (0, "{}", "")
+
+    def run_codex(self, args, env):
+        home, st = self.home(env)
+        if args[:3] == ["plugin", "marketplace", "list"]:
+            return (0, json.dumps({"marketplaces": [{"name": n, "root": "\\\\?\\" + p}
+                                                    for n, p in st["markets"].items()]}), "")
+        cache = Path(home) / "plugins" / "cache"
+        if args[:2] == ["plugin", "list"]:
+            return (0, json.dumps({"installed": [{"pluginId": i, "installed": True, "enabled": True, "version": v}
+                                                 for i, v in st["plugins"].items()
+                                                 if (cache / i.split("@")[1] / i.split("@")[0] / v).is_dir()]}), "")
+        if args[:3] == ["plugin", "marketplace", "add"]:
+            catalog = Path(args[3]) / ".agents" / "plugins" / "marketplace.json"
+            st["markets"][json.loads(catalog.read_text(encoding="utf-8"))["name"]] = args[3]
+        elif args[:3] == ["plugin", "marketplace", "remove"]:
+            st["markets"].pop(args[3])
+        elif args[:2] == ["plugin", "add"]:
+            name, market = args[2].split("@")
+            if market not in st["markets"]:
+                return (1, "", "unknown marketplace")
+            source = Path(st["markets"][market]) / name
+            version = manifest_of(source)["version"]
+            self.copy(source, cache / market / name / version)
+            st["plugins"][args[2]] = version
+        elif args[:2] == ["plugin", "remove"]:
+            name, market = args[2].split("@")
+            self.remove(cache / market / name / st["plugins"].pop(args[2]), cache)
+        else:
+            return (1, "", "unsupported")
+        self.write_codex_config(home)
+        return (0, "{}", "")
+
+    def write_codex_config(self, home):
+        st = self.codex[home]
+        text = st["extra"]
+        text += "".join(f'\n[plugins."{i}"]\nenabled = true\n' for i in st["plugins"])
+        text += "".join(f"\n[marketplaces.{n}]\nsource_type = \"local\"\nsource = '\\\\?\\{p}'\n"
+                        for n, p in st["markets"].items())
+        Path(home).mkdir(parents=True, exist_ok=True)
+        (Path(home) / "config.toml").write_text(text, encoding="utf-8")
+
+    def run_agy(self, args, env):
+        plugins = env.gemini / "plugins"
+        if args[:2] == ["plugin", "list"]:
+            return (0, json.dumps([{"name": n, "enabled": True, **v} for n, v in self.agy.items()]), "")
+        if args[:2] == ["plugin", "install"]:
+            meta = manifest_of(Path(args[2]))
+            self.copy(Path(args[2]), plugins / meta["name"])
+            self.agy[meta["name"]] = {"version": meta["version"], "path": str(plugins / meta["name"])}
+        elif args[:2] == ["plugin", "uninstall"]:
+            shutil.rmtree(self.agy.pop(args[2])["path"])
+        else:
+            return (1, "", "unsupported")
+        (env.gemini / "import_manifest.json").write_text(json.dumps({"plugins": [{"name": n} for n in self.agy]}),
+                                                          encoding="utf-8")
+        return (0, "{}", "")
+
+    def patches(self, extra=()):
+        tools = {"claude": "claude", "codex": "codex", "agy": "agy", "opencode": "opencode", "orca": None}
+        return [mock.patch.object(setup, "find_tool", side_effect=lambda name: tools.get(name)),
+                mock.patch.object(setup, "run", side_effect=self.run), *extra]
+
+
+def write_files(root: Path, files: dict):
+    for rel, content in files.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(content if isinstance(content, str) else json.dumps(content), encoding="utf-8")
+
+
+class LegacyMigrationTest(TempEnvCase):
+    """0.9.300: retire an AIWS 0.9.203 install, migrate its Agent Memory once, and roll everything back."""
+
+    LEGACY_VERSION = "0.9.203"
+
+    def go(self, fake, func, *args, extra=()):
+        with contextlib.ExitStack() as stack:
+            for patch in fake.patches(extra):
+                stack.enter_context(patch)
+            return func(*args)
+
+    def legacy_home(self):
+        """A 0.9.203-shaped ~/.aiws: channels, memory store with a snapshot, and OpenCode ownership in state.json."""
+        legacy, v = self.env.legacy, self.LEGACY_VERSION
+        hooks = {"hooks": {"SessionStart": [{"hooks": [{"command": "python -B hooks/aiews_memory.py hook session-start"}]}]}}
+        write_files(legacy / "channels" / "claude", {
+            ".claude-plugin/marketplace.json": {"name": setup.LEGACY_MARKETPLACE},
+            "ai-work-system/.claude-plugin/plugin.json": {"name": setup.LEGACY_PLUGIN, "version": v},
+            "ai-work-system/skills/aiws-orchestration/SKILL.md": "---\nname: aiws-orchestration\n---\n0.9.203\n",
+            "aiws-continuity/.claude-plugin/plugin.json": {"name": setup.LEGACY_CONTINUITY, "version": v},
+            "aiws-continuity/hooks/hooks.json": hooks})
+        write_files(legacy / "channels" / "openai", {
+            ".agents/plugins/marketplace.json": {"name": setup.LEGACY_MARKETPLACE},
+            "ai-work-system/plugin.json": {"name": setup.LEGACY_PLUGIN, "version": v},
+            "ai-work-system/skills/aiws-orchestration/SKILL.md": "---\nname: aiws-orchestration\n---\n0.9.203\n",
+            "aiws-continuity/.codex-plugin/plugin.json": {"name": setup.LEGACY_CONTINUITY, "version": v},
+            "aiws-continuity/.antigravity-plugin/plugin.json": {"name": setup.LEGACY_CONTINUITY, "version": v},
+            "aiws-continuity/hooks/codex-hooks.json": hooks})
+        memory = setup.load_memory_module()
+        conn = memory.connect(legacy / "memory" / "memory.db")
+        try:
+            for i in range(3):
+                memory.save(conn, f"Legacy {i}", f"Learning {i} saved under 0.9.203.", "", "git:github.com/a/b", "codex", "")
+        finally:
+            conn.close()
+        write_files(legacy / "memory" / "backups", {"auto-20261120T000000000000Z.db": "snapshot bytes"})
+        opencode = self.env.opencode
+        write_files(opencode, {"skills/aiws-orchestration/SKILL.md": "---\nname: aiws-orchestration\n---\nold\n",
+                               "skills/data-analysis/SKILL.md": "---\nname: data-analysis\n---\nold\n",
+                               "plugins/aiws-continuity.js": "// AIWS 0.9.203\n",
+                               "aiws-continuity/hooks/aiews_continuity.py": "# 0.9.203\n"})
+        owned = [opencode / "skills" / "aiws-orchestration", opencode / "skills" / "data-analysis",
+                 opencode / "plugins" / "aiws-continuity.js", opencode / "aiws-continuity"]
+        (legacy / "state.json").write_text(json.dumps({"version": v, "files": {
+            str(p): setup.fingerprint(p) for p in owned}}), encoding="utf-8")
+
+    def install_legacy(self, fake, orca_home):
+        claude, codex = str(self.env.legacy / "channels" / "claude"), str(self.env.legacy / "channels" / "openai")
+        fake.run(["claude", "plugin", "marketplace", "add", claude, "--scope", "user"], self.env)
+        for name in setup.LEGACY_IDS:
+            fake.run(["claude", "plugin", "install", name, "--scope", "user"], self.env)
+        for env in (self.env, self.orca_env(orca_home)):
+            fake.run(["codex", "plugin", "marketplace", "add", codex], env)
+            for name in setup.LEGACY_IDS:
+                fake.run(["codex", "plugin", "add", name], env)
+        for name in (setup.LEGACY_PLUGIN, setup.LEGACY_CONTINUITY):
+            fake.run(["agy", "plugin", "install", str(Path(codex) / name)], self.env)
+        fake.calls.clear()
+
+    def orca_env(self, home):
+        env = setup.Env(Path(self.temp.name))
+        env.codex, env.vars["CODEX_HOME"] = home, str(home)
+        return env
+
+    def states(self, report):
+        return {c["id"]: c["state"] for c in report["components"]}
+
+    def snapshot_agents(self, fake, orca_home):
+        cache = lambda base: setup.tree(base) if base.is_dir() else None
+        return {"claude": json.loads(json.dumps(fake.claude)), "codex": json.loads(json.dumps(fake.codex)),
+                "agy": json.loads(json.dumps(fake.agy)), "claude-cache": cache(self.env.claude / "plugins" / "cache"),
+                "codex-cache": cache(self.env.codex / "plugins" / "cache"), "orca-cache": cache(orca_home / "plugins" / "cache"),
+                "gemini": cache(self.env.gemini / "plugins")}
+
+    def link_dir(self, link: Path, target: Path):
+        target.mkdir(parents=True, exist_ok=True)
+        try:
+            link.symlink_to(target, target_is_directory=True)
+        except OSError:
+            if os.name != "nt" or subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)],
+                                                 capture_output=True).returncode != 0:
+                self.skipTest("cannot create directory links here")
+
+    def test_retire_migrate_verify_idempotent_and_roll_back_everything(self):
+        self.story(shared_cache=False)
+
+    def test_same_story_when_orca_shares_the_codex_plugin_cache(self):
+        """This workstation: Orca's managed Codex home junctions plugins/ to ~/.codex, so retiring 0.9.2 in one home
+        deletes the cache the other home still registers; both homes must still converge and roll back."""
+        self.story(shared_cache=True)
+
+    def story(self, shared_cache):
+        self.legacy_home()
+        orca_home = self.env.orca_accounts / "acct-1" / "home"
+        orca_home.mkdir(parents=True)
+        (orca_home / "config.toml").write_text("", encoding="utf-8")  # a managed account home has its own config
+        if shared_cache:
+            self.link_dir(orca_home / "plugins", self.env.codex / "plugins")
+            self.assertTrue(setup.codex_cache_shared(self.env) and setup.codex_cache_shared(self.orca_env(orca_home)))
+        fake = FakeAgents(self.env)
+        fake.codex[str(orca_home)] = {"markets": {}, "plugins": {}, "extra": (
+            '[hooks.state."aiws-continuity@aiws-local:hooks/codex-hooks.json:session_start:0:0"]\n'
+            'trusted_hash = "sha256:00"\n')}
+        self.install_legacy(fake, orca_home)
+        legacy_before = setup.tree(self.env.legacy)
+        legacy_db = (self.env.legacy / "memory" / "memory.db").read_bytes()
+        agents_before = self.snapshot_agents(fake, orca_home)
+        opencode_before = setup.tree(self.env.opencode)
+        everyone = ["codex", "claude", "antigravity", "opencode"]
+        real_migrate = setup.migrate_memory
+        order = mock.patch.object(setup, "migrate_memory",
+                                  side_effect=lambda env: fake.calls.append(("memory",)) or real_migrate(env))
+
+        planned = self.go(fake, setup.detect, self.env, everyone)
+        planned["_pkgs"].close()
+        states = self.states(planned)
+        self.assertEqual(states["memory"], setup.MISSING)
+        self.assertEqual({states[f"legacy:{a}"] for a in everyone}, {setup.UPDATE})
+        self.assertEqual((states["split-brain"], states["trust:codex"]), (setup.FAIL, setup.MANUAL))
+
+        report = self.go(fake, setup.detect, self.env, everyone)
+        try:
+            done = self.go(fake, setup.apply, self.env, report, False, extra=[order])
+        finally:
+            report["_pkgs"].close()
+        # With a shared plugin cache, retiring 0.9.2 in ~/.codex would delete what Orca's home still runs.
+        self.assertEqual(done["blocked"], ["legacy:codex"] if shared_cache else [])
+        self.assertEqual(done["memory"]["result"], "migrated")
+        self.assertEqual(done["memory"]["before"]["sha256"], done["memory"]["after"]["copy_sha256"])
+        self.assertEqual((done["memory"]["before"]["memories"], done["memory"]["after"]["memories"]), (3, 3))
+        # Memory first; every AIEWS plugin is installed before any 0.9.2 plugin leaves.
+        calls = [" ".join(str(x) for x in c) for c in fake.calls if " list" not in " ".join(str(x) for x in c)]
+        first_new = min(i for i, c in enumerate(calls) if "@aiews-local" in c or str(self.env.aiews) in c)
+        first_retire = min(i for i, c in enumerate(calls) if any(w in c for w in ("uninstall", "remove")))
+        self.assertEqual(calls[0], "memory")
+        self.assertLess(first_new, first_retire)
+        retired = [f"legacy:{a}" for a in ("claude", "codex", "antigravity", "opencode") if not shared_cache or a != "codex"]
+        self.assertEqual([c for c in done["applied"] if c.startswith("legacy:")], retired)
+
+        after = self.go(fake, setup.detect, self.env, everyone)
+        after["_pkgs"].close()
+        states = self.states(after)
+        pending = {"trust:codex": setup.MANUAL, "split-brain": setup.FAIL, "orca": setup.UNAVAILABLE}
+        if shared_cache:
+            pending["legacy:codex"] = setup.UPDATE
+            waiting = next(c for c in after["components"] if c["id"] == "legacy:codex")["evidence"]
+            self.assertIn("waits until", waiting)
+            self.assertIn(setup.setup_command(orca_home), waiting)
+        self.assertEqual({k: v for k, v in states.items() if v != setup.PASS}, pending)
+        brain = next(c for c in after["components"] if c["id"] == "split-brain")
+        self.assertIn(str(orca_home), brain["evidence"])  # the Orca home is not applied yet
+        if not shared_cache:
+            self.assertNotIn(str(self.env.codex), brain["evidence"].replace(str(orca_home), ""))
+        again = self.go(fake, setup.detect, self.env, everyone)
+        try:
+            self.assertIsNone(self.go(fake, setup.apply, self.env, again, False)["backup"])  # idempotent
+        finally:
+            again["_pkgs"].close()
+
+        # Orca's managed Codex home: the same mechanism as 0.9.2, CODEX_HOME=<home> apply --agents codex.
+        orca = self.orca_env(orca_home)
+        report = self.go(fake, setup.detect, orca, ["codex"])
+        try:
+            self.assertEqual(self.states(report)["memory"], setup.PASS)  # one store per workstation, already copied
+            done_orca = self.go(fake, setup.apply, orca, report, False)
+        finally:
+            report["_pkgs"].close()
+        self.assertIn("legacy:codex", done_orca["applied"])
+        applies = [(self.env, done), (orca, done_orca)]
+        if shared_cache:  # then the system home again: every home sharing the cache has AIEWS now
+            report = self.go(fake, setup.detect, self.env, ["codex"])
+            try:
+                done_again = self.go(fake, setup.apply, self.env, report, False)
+            finally:
+                report["_pkgs"].close()
+            self.assertEqual(done_again["applied"], ["legacy:codex"])
+            applies.append((self.env, done_again))
+        final = self.go(fake, setup.detect, self.env, everyone)
+        final["_pkgs"].close()
+        states = self.states(final)
+        self.assertEqual({k: v for k, v in states.items() if v != setup.PASS},
+                         {"trust:codex": setup.MANUAL, "orca": setup.UNAVAILABLE})
+        self.assertIn("inert", next(c for c in final["components"] if c["id"] == "split-brain")["evidence"])
+        self.assertTrue(set(states.values()) <= {setup.PASS, setup.UNAVAILABLE, setup.MANUAL})  # exit code 0
+        trust = next(c for c in final["components"] if c["id"] == "trust:codex")["evidence"]
+        self.assertEqual(trust.count("not trusted yet"), 2)  # one MANUAL /hooks step per Codex home
+        self.assertEqual(setup.tree(self.env.legacy), legacy_before)
+        new_store = self.env.memory_db.read_bytes()
+
+        # Rollback, latest apply first, each with its own CODEX_HOME: the 0.9.2 plugins come back, AIEWS leaves.
+        with self.assertRaisesRegex(setup.SetupError, "CODEX_HOME"):
+            self.go(fake, setup.rollback, self.env, done_orca["backup"])  # wrong Codex home: refused, nothing changed
+        for env, applied in reversed(applies):
+            results = self.go(fake, setup.rollback, env, applied["backup"])
+            self.assertEqual([r for r in results if r["result"] in ("FAILED", "SKIPPED")], [])
+        self.assertTrue(any(r["result"] == "REFERENCE" and r["path"] == str(self.env.memory_db) for r in results))
+        self.assertEqual(self.snapshot_agents(fake, orca_home), agents_before)
+        self.assertEqual(setup.tree(self.env.opencode), opencode_before)
+        self.assertEqual(setup.tree(self.env.legacy), legacy_before)
+        self.assertEqual((self.env.legacy / "memory" / "memory.db").read_bytes(), legacy_db)
+        self.assertEqual(self.env.memory_db.read_bytes(), new_store)  # data is kept, never rolled back
+        restored = self.go(fake, setup.detect, self.env, everyone)
+        restored["_pkgs"].close()
+        self.assertEqual(self.states(restored)["split-brain"], setup.FAIL)  # 0.9.2 is back in charge
+        self.assertEqual(self.states(restored)["memory"], setup.PASS)
+
+    def test_retirement_waits_for_its_replacement_and_for_memory(self):
+        legacy = {"id": "legacy:claude", "state": setup.UPDATE, "actions": ["retire_legacy"], "evidence": "",
+                  "consent": None, "records": ["legacy-continuity:claude", "legacy-plugin:claude"],
+                  "after": ["plugin:claude", "continuity:claude", "memory"]}
+        base = lambda cid, state: {"id": cid, "state": state, "actions": [], "evidence": "", "consent": None}
+        for blocker in ("continuity:claude", "memory"):
+            with self.subTest(blocker=blocker):
+                comps = [base(c, setup.PASS) for c in legacy["after"]]
+                comps[legacy["after"].index(blocker)]["state"] = setup.CONFLICT if blocker != "memory" else setup.UNKNOWN
+                report = {"facts": {"source_head": "test"}, "_pkgs": self.pkgs, "components": comps + [dict(legacy)]}
+                result = setup.apply(self.env, report, allow_repoint=False)
+                self.assertEqual((result["backup"], result["blocked"]), (None, ["legacy:claude"]))
+        # A requirement that is itself blocked (consent) blocks the retirement too.
+        main = {"id": "plugin:claude", "state": setup.REPOINT, "actions": ["claude_remove"], "evidence": "", "consent": "x"}
+        report = {"facts": {"source_head": "test"}, "_pkgs": self.pkgs,
+                  "components": [main, base("continuity:claude", setup.PASS), base("memory", setup.PASS), dict(legacy)]}
+        self.assertEqual(setup.apply(self.env, report, allow_repoint=False)["blocked"], ["plugin:claude", "legacy:claude"])
+
+    def test_corrupt_legacy_memory_is_unknown_and_never_copied(self):
+        db = self.env.legacy / "memory" / "memory.db"
+        db.parent.mkdir(parents=True)
+        db.write_bytes(b"garbage" * 50)
+        comp = setup.detect_memory(self.env)
+        self.assertEqual(comp["state"], setup.UNKNOWN)
+        self.assertIn("0.9.2 hooks are kept", comp["evidence"])
+        with self.assertRaises(setup.SetupError):
+            setup.migrate_memory(self.env)
+        self.assertFalse(self.env.memory_db.exists())
+        self.assertEqual(db.read_bytes(), b"garbage" * 50)
+
+    def test_split_brain_scan_and_inert_trust(self):
+        orca = self.env.orca_accounts / "acct" / "home"
+        write_files(orca, {"config.toml": '[plugins."aiws-continuity@aiws-local"]\nenabled = false\n'
+                                          '[hooks.state."aiws-continuity@aiws-local:hooks/codex-hooks.json:stop:0:0"]\n'
+                                          'trusted_hash = "sha256:1"\n'})
+        write_files(self.env.claude, {"settings.json": {"enabledPlugins": {"ai-work-system@aiws-local": False}}})
+        clean = setup.detect_split_brain(self.env, ["claude", "codex", "antigravity", "opencode"])
+        self.assertEqual(clean["state"], setup.PASS)  # disabled entries and trust records run nothing
+        self.assertIn("1 inert", clean["evidence"])
+        self.assertIn("2 Codex homes", clean["evidence"])
+        write_files(self.env.codex, {"hooks.json": {"Stop": [{"command": "python C:\\Users\\x\\.aiws\\memory\\x.py"}]}})
+        write_files(self.env.claude, {"settings.json": {"hooks": {"Stop": [{"command": "aiws-continuity"}]}}})
+        write_files(self.env.opencode, {"plugins/aiws-continuity.js": "//"})
+        dirty = setup.detect_split_brain(self.env, ["claude", "codex", "antigravity", "opencode"])
+        self.assertEqual(dirty["state"], setup.FAIL)
+        for where in ("hooks.json", "settings.json", "aiws-continuity.js"):
+            self.assertIn(where, dirty["evidence"])
+
+    def test_codex_trust_is_manual_per_home_and_never_a_failure(self):
+        keys = setup.codex_trust_keys()
+        self.assertEqual(len(keys), 5)
+        self.assertTrue(all(k.startswith(setup.CONTINUITY_ID + ":hooks/codex-hooks.json:") for k in keys))
+        tools = {"codex": "codex"}
+        registered = f'[plugins."{setup.CONTINUITY_ID}"]\nenabled = true\n'
+        write_files(self.env.codex, {"config.toml": registered})
+        self.assertEqual(setup.detect_trust_codex(self.env, tools)["state"], setup.MANUAL)
+        trusted = "".join(f'[hooks.state."{k}"]\ntrusted_hash = "sha256:1"\n' for k in keys)
+        write_files(self.env.codex, {"config.toml": registered + trusted})
+        self.assertEqual(setup.detect_trust_codex(self.env, tools)["state"], setup.PASS)
+        report = {"facts": {"aiews_version": "t", "os": "t", "python": "t", "source": "t", "source_head": "t",
+                            "aiews_home": "t", "isolated_root": None},
+                  "components": [setup.component("trust:codex", setup.MANUAL, "run /hooks")], "_pkgs": mock.Mock()}
+        with mock.patch.object(setup, "detect", return_value=report), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(setup.main(["verify", "--root", self.temp.name]), 0)
+
+    def test_changed_legacy_opencode_files_are_preserved(self):
+        write_files(self.env.opencode, {"plugins/aiws-continuity.js": "// mine\n"})
+        comp = setup.detect_legacy_opencode(self.env, {"opencode": "opencode"}, {})
+        self.assertEqual(comp["state"], setup.CONFLICT)
+        self.assertEqual((self.env.opencode / "plugins" / "aiws-continuity.js").read_text(encoding="utf-8"), "// mine\n")
+
+    def test_new_home_never_falls_back_to_the_legacy_one(self):
+        with mock.patch.dict(os.environ, {"AIWS_HOME": str(Path(self.temp.name) / "legacy")}):
+            os.environ.pop("AIEWS_HOME", None)
+            env = setup.Env(None)
+        self.assertEqual(env.legacy, Path(self.temp.name) / "legacy")
+        self.assertFalse(setup.same_path(env.aiews, env.legacy))
+        self.assertEqual(self.env.legacy, self.env.home / ".aiws")  # --root redirects the 0.9.2 home as well
+        overlapping = setup.Env(Path(self.temp.name))
+        overlapping.aiews = overlapping.legacy
+        with self.assertRaisesRegex(setup.SetupError, "overlaps"):
+            setup.apply(overlapping, self.report("codex"), allow_repoint=False)
+        with self.assertRaisesRegex(setup.SetupError, "read-only"):
+            setup.Backup(self.env).save(self.env.legacy / "state.json")
 
 
 class ProjectInitTest(unittest.TestCase):
