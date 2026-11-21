@@ -786,8 +786,7 @@ def copy_legacy_files(source: Path, folder: Path) -> list[str]:
             with item.open("rb") as reader, staged.open("xb") as writer:
                 shutil.copyfileobj(reader, writer)
             shutil.copystat(item, staged)
-            if not target.exists():
-                os.replace(staged, target)
+            if publish(staged, target):  # never replaces a file another session already put there
                 copied.append(target.relative_to(folder).as_posix())
         finally:
             if staged.exists():
