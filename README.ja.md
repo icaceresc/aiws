@@ -10,12 +10,12 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.302、AIE Work System：Human Driven、AI Powered、Evidence Verified" width="100%">
+    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.303、AIE Work System：Human Driven、AI Powered、Evidence Verified" width="100%">
   </picture>
 </p>
 
 <p align="center">
-  <img alt="Version 0.9.302" src="https://img.shields.io/badge/version-0.9.302-AC009B?style=flat-square">
+  <img alt="Version 0.9.303" src="https://img.shields.io/badge/version-0.9.303-AC009B?style=flat-square">
   <img alt="Home: Orca" src="https://img.shields.io/badge/home-Orca-CF02C0?style=flat-square">
   <img alt="Agents: Claude Code, Codex, Antigravity, OpenCode" src="https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20OpenCode-6B4A78?style=flat-square">
   <img alt="Ten Skills" src="https://img.shields.io/badge/Skills-10-0338E0?style=flat-square">
@@ -166,7 +166,7 @@ Git、Python 3.9 以降（Evidence Loop には 3.13）、そしてサインイ�
 リポジトリは非公開なので、アクセス権が必要です。
 
 ```text
-git clone --branch v0.9.302 https://github.com/icaceresc/aie-ws.git
+git clone --branch v0.9.303 https://github.com/icaceresc/aie-ws.git
 cd aie-ws
 python -B deployment/setup/aiews_setup.py plan
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
@@ -186,7 +186,7 @@ python -B deployment/setup/aiews_setup.py verify
 
 ```text
 git fetch --tags
-git checkout v0.9.302
+git checkout v0.9.303
 python -B deployment/setup/aiews_setup.py plan
 # the wrapper keeps open Codex sessions working (it only runs the command if none is open); see INSTALL.md
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
@@ -208,7 +208,7 @@ Codex では、名前が変わったフックを `/hooks` で信頼し、その�
 - **インストールを取り消す**：`python -B deployment/setup/aiews_setup.py rollback`（apply ごとに 1 回）。
 - **0.9.203 に戻す**：すべての apply について、逆順に、すべて、`python -B deployment/setup/aiews_setup.py rollback --backup <id>` を実行し（Orca ホームの apply のロールバックは同じ `CODEX_HOME` で）、その後 `verify`。Setup は順序違いのロールバックを拒否し、次のバックアップとその `CODEX_HOME` を示す `NEXT` を表示します。v0.9.203 のチェックアウトから再インストールしても 0.9.300 は元に**戻りません**：そのインストーラーが管理するのは `aiws-local` だけなので、2 つのプラグインセットが両方有効なままになります。`~/.aiws` にある 0.9.203 のストアには手が加わっていません。0.9.300 で書かれた記憶を持ち帰るには、`aiews_memory.py export --out <file>` を実行してから `import --merge <file>` を実行します（ストアを置き換えてしまう単なる `import` は決して使わないでください）。`~/.aiws` を削除するかどうかはあなたの判断です。
 
-詳細は[リリースノート](distribution/RELEASE-0.9.302.md)と [deployment/continuity](deployment/continuity/README.md) にあります。
+詳細は[リリースノート](distribution/RELEASE-0.9.303.md)と [deployment/continuity](deployment/continuity/README.md) にあります。
 
 ## 私たちの働き方
 
@@ -238,7 +238,7 @@ Codex では、名前が変わったフックを `/hooks` で信頼し、その�
 
 [Orchestration](skills/aiews-orchestration/SKILL.md) · [Worker Core](worker/aiews-worker.md) · [Skills](skills/) · [Orca](deployment/orca/README.md) ·
 [Project Persistence と Agent Memory](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) ·
-[配布物](distribution/README.md) · [インストール手順書](INSTALL.md) · [リリースノート](distribution/RELEASE-0.9.302.md)
+[配布物](distribution/README.md) · [インストール手順書](INSTALL.md) · [リリースノート](distribution/RELEASE-0.9.303.md)
 
 ## クレジットとライセンス
 

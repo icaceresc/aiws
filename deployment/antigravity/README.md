@@ -1,4 +1,21 @@
-# Antigravity native Skill distribution and Worker Core — project-local
+# Antigravity channel (global plugins, Worker Core) and project-local Skills
+
+## Global channel (0.9.303, installed by the setup engine)
+
+The setup `install` (run through `tools/retain_previous_plugins.py`; see [INSTALL.md](../../INSTALL.md#antigravity-agy)) installs, when
+`agy` is present: the Worker Core as `~/.gemini/config/AGENTS.md`, the plugin `aiews` (ten Skills) and the plugin
+`aiews-continuity` (root `hooks.json`: `SessionStart`, `Stop`; Agent Memory shared with Claude Code and Codex) with
+`agy plugin install`. Verified on `agy` 1.5.14 and 1.5.15 (Windows): fresh isolated `--root` install, idempotent
+rerun and rollback PASS; `verify --live` PASS (the session quoted the Core's A2 gate and listed the ten Skills); a
+real session received the Agent Memory block from the hook with no approval step; with `agy` absent the install
+skips Antigravity (`UNAVAILABLE`) and still passes for the other agents. Orca starts `--agent antigravity` workers
+(verified 2026-11-23 with `gemini-3.8-flash-low`). An earlier `runtimeNotInstalled` could not be reproduced: `agy`
+was on the user PATH; a `.old` copy beside `agy.exe` shows a self-update replaced the binary at some point (timing
+not known), a possible but unproven cause, so the cause is UNKNOWN; check `agy --version` in a new terminal and retry
+(restarting Orca is a suggestion, not verified) before looking further. Orca owns its
+agent detection and was not changed.
+
+## Project-local distribution
 
 Antigravity discovers project-local Skills under `.agents/skills/<name>/SKILL.md` by
 walking from the current working directory up to the repository root (`.git`), with

@@ -10,12 +10,12 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.302, AIE Work System: Human Driven, AI Powered, Evidence Verified" width="100%">
+    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.303, AIE Work System: Human Driven, AI Powered, Evidence Verified" width="100%">
   </picture>
 </p>
 
 <p align="center">
-  <img alt="Version 0.9.302" src="https://img.shields.io/badge/version-0.9.302-AC009B?style=flat-square">
+  <img alt="Version 0.9.303" src="https://img.shields.io/badge/version-0.9.303-AC009B?style=flat-square">
   <img alt="Home: Orca" src="https://img.shields.io/badge/home-Orca-CF02C0?style=flat-square">
   <img alt="Agents: Claude Code, Codex, Antigravity, OpenCode" src="https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20OpenCode-6B4A78?style=flat-square">
   <img alt="Ten Skills" src="https://img.shields.io/badge/Skills-10-0338E0?style=flat-square">
@@ -168,7 +168,7 @@ Companion или Orchestrator в том канале, который у вас �
 который уже выполнен вход. Репозиторий приватный, поэтому нужен доступ к нему.
 
 ```text
-git clone --branch v0.9.302 https://github.com/icaceresc/aie-ws.git
+git clone --branch v0.9.303 https://github.com/icaceresc/aie-ws.git
 cd aie-ws
 python -B deployment/setup/aiews_setup.py plan
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
@@ -188,7 +188,7 @@ Codex. Можно и просто попросить агента: *"Install AIE
 
 ```text
 git fetch --tags
-git checkout v0.9.302
+git checkout v0.9.303
 python -B deployment/setup/aiews_setup.py plan
 # the wrapper keeps open Codex sessions working (it only runs the command if none is open); see INSTALL.md
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
@@ -211,7 +211,7 @@ python -B deployment/setup/aiews_setup.py verify
 - **Отменить установку**: `python -B deployment/setup/aiews_setup.py rollback` (один раз на каждый apply).
 - **Вернуться к 0.9.203**: `python -B deployment/setup/aiews_setup.py rollback --backup <id>` для каждого apply, в обратном порядке, для всех (откат apply домашнего каталога Orca — с тем же `CODEX_HOME`), затем `verify`. Setup отказывает в откате не по порядку и печатает `NEXT` со следующей резервной копией и её `CODEX_HOME`. Переустановка из чекаута v0.9.203 **не** отменяет 0.9.300: тот установщик управляет только `aiws-local`, поэтому оба набора плагинов остались бы активны. Хранилище 0.9.203 в `~/.aiws` не затронуто; чтобы перенести назад воспоминания, записанные в 0.9.300, выполните `aiews_memory.py export --out <file>`, а затем `import --merge <file>` (никогда не простой `import`, который заменяет хранилище). Удалять ли `~/.aiws` — решаете вы.
 
-Подробнее — в [примечаниях к релизу](distribution/RELEASE-0.9.302.md) и [deployment/continuity](deployment/continuity/README.md).
+Подробнее — в [примечаниях к релизу](distribution/RELEASE-0.9.303.md) и [deployment/continuity](deployment/continuity/README.md).
 
 ## Как мы работаем
 
@@ -242,7 +242,7 @@ python -B deployment/setup/aiews_setup.py verify
 
 [Orchestration](skills/aiews-orchestration/SKILL.md) · [Worker Core](worker/aiews-worker.md) · [Skills](skills/) · [Orca](deployment/orca/README.md) ·
 [Project Persistence и Agent Memory](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) ·
-[Дистрибутивы](distribution/README.md) · [Руководство по установке](INSTALL.md) · [Примечания к релизу](distribution/RELEASE-0.9.302.md)
+[Дистрибутивы](distribution/README.md) · [Руководство по установке](INSTALL.md) · [Примечания к релизу](distribution/RELEASE-0.9.303.md)
 
 ## Благодарности и лицензия
 

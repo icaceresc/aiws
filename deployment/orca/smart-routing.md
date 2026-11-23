@@ -26,6 +26,7 @@ The strongest setup is `claude-opus-5-5` · high for Claude; Codex has no larger
 - Keep a mission-local view of what each provider reports: remaining share, reset time or UNKNOWN (UNKNOWN is not spare capacity). Before a spawn, prefer the sufficient setup whose provider has the most headroom; below about a fifth of a window, route new work elsewhere unless it is the only sufficient option.
 - Default split of one mission: orchestration on Claude (medium), implementation alternating Claude and Codex by headroom, review always on the other family, bulk reading, first drafts and images on Antigravity.
 - Do less before routing more: do direct work when a handoff costs more than it saves, one Worker before several (at most three in parallel unless the packet says otherwise), reuse settled sessions, small packets.
+- An Antigravity worker starts in Orca 1.4.269 with `--agent antigravity --model gemini-3.8-flash-low` (verified 2026-11-23); if Orca answers `runtimeNotInstalled`, see [deployment/antigravity/README.md](../antigravity/README.md).
 - `agy models` also lists Claude (Opus, Sonnet) and `gpt-oss-120b` slugs. Whether they draw on the Antigravity quota or on the Claude plan is UNKNOWN until observed: check before relying on them as a spill-over route.
 
 ## Facts and rules
