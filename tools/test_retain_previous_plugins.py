@@ -195,6 +195,30 @@ class Retain(unittest.TestCase):
         self.assertIn("watching 2 AIEWS plugin folder(s)", done.stdout)
         subprocess.run(["cmd", "/c", "rmdir", str(other / "plugins")], check=False, capture_output=True)
 
+    def test_a_redirected_install_is_watched_where_setup_redirects_its_codex_home(self):
+        root = self.tmp / "profile"
+        home = root / "home" / ".codex" / "plugins" / "cache" / "aiews-local" / "aiews-continuity" / "0.9.301"
+        (home / "hooks").mkdir(parents=True)
+        (home / "hooks" / "aiews_continuity.py").write_text("old", encoding="utf-8")
+        done = subprocess.run([sys.executable, "-B", str(TOOL), "--", sys.executable, "-c", "pass", "--root", str(root)],
+                              capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn(str(root / "home" / ".codex"), done.stdout)  # the redirected home, not the machine's own
+        self.assertIn("watching 1 AIEWS plugin folder(s) in 1 Codex home(s)", done.stdout)
+
+    def test_no_document_tells_the_reader_to_run_a_bare_install_or_apply(self):
+        import re
+        files = [REPO / "INSTALL.md", REPO / "AGENTS.md", REPO / "distribution" / "RELEASE-0.9.302.md",
+                 *REPO.glob("README*.md"), *(REPO / "deployment").rglob("*.md")]
+        bare = []
+        for path in files:
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                for match in re.finditer(r"aiews_setup\.py\s+(install|apply)", line):
+                    if "retain_previous_plugins.py" in line[: match.start()] or "bare engine command" in line:
+                        continue  # wrapped, or the one sentence that restricts the bare command to closed sessions
+                    bare.append(f"{path.relative_to(REPO)}:{number}: {line.strip()[:100]}")
+        self.assertEqual(bare, [], "every install/apply command must run through tools/retain_previous_plugins.py")
+
     def test_a_rerun_with_the_active_version_present_lists_nothing_for_deletion(self):
         for plugin in ("aiews", "aiews-continuity"):
             (self.cache / plugin / "0.9.302" / "hooks").mkdir(parents=True)  # the active version, from an earlier install

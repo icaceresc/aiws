@@ -15,7 +15,7 @@ alternative with no gap.
 Usage (from the repository root; PowerShell or bash):
   python -B tools/retain_previous_plugins.py [--codex-home DIR]... [--poll-ms 1] -- python -B deployment/setup/aiews_setup.py install --orca-bot <name>|none
 
-Homes watched: every `--codex-home` given, else the system home (`~/.codex`), `$CODEX_HOME` when set (a Codex or
+Homes watched: every `--codex-home` given; with `install --root DIR` the redirected home `DIR/home/.codex` only; else the system home (`~/.codex`), `$CODEX_HOME` when set (a Codex or
 Orca session exports its own) and Orca's managed account homes (`%APPDATA%/orca/codex-accounts/*/home`), each once.
 Standard library only; the snapshot lives in a new scratch/tmp-retain-<random> folder removed at the end.
 """
@@ -108,13 +108,20 @@ class Retainer:
     still exists is never written into, whatever state it is in: it belongs to the updater until the command ends."""
 
     def __init__(self, homes: list[Path], scratch: Path, poll: float):
+        self.stage_roots: set[Path] = set()
+        try:
+            self.build(homes, scratch, poll)
+        except BaseException:
+            self.cleanup()  # a failure part way through staging leaves no staging copy behind
+            raise
+
+    def build(self, homes: list[Path], scratch: Path, poll: float) -> None:
         self.entries: list[tuple[Path, Path, Path]] = []  # (live path, snapshot, stage)
         self.before: dict[Path, set[str]] = {}  # plugin cache folder -> its version folders before the command
         self.poll, self.restored, self.errors, self.partial = poll, [], [], []
         self.uncovered: list[Path] = []  # version folders behind a link that no watched folder covers
         self.partial_paths: set[Path] = set()
         self.repaired: list[str] = []
-        self.stage_roots: set[Path] = set()
         self.skipped: list[Path] = []
         self.stop = threading.Event()
         for n, home in enumerate(homes):
@@ -224,7 +231,12 @@ def main(argv: list[str]) -> int:
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
     if not command:
         ap.error("give the command to run after --")
-    homes = unique_homes([Path(h) for h in args.codex_home]) if args.codex_home else default_homes()
+    if args.codex_home:
+        homes = unique_homes([Path(h) for h in args.codex_home])
+    elif "--root" in command[:-1]:  # `install --root DIR` redirects HOME and CODEX_HOME inside DIR: watch that, not the real homes
+        homes = unique_homes([Path(command[command.index("--root") + 1]) / "home" / ".codex"])
+    else:
+        homes = default_homes()
     scratch = REPO / "scratch" / f"tmp-retain-{secrets.token_hex(4)}"
     scratch.mkdir(parents=True)
     retainer = None

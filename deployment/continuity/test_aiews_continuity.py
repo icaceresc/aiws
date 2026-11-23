@@ -807,6 +807,26 @@ class OneProcessPerEvent(unittest.TestCase):
         self.assertGreater(len(calls), 1, "the narrowing pass was attempted")
         self.assertIn("Active plan", json.loads(stdout.getvalue())["hookSpecificOutput"]["additionalContext"])
 
+    def test_a_stalled_ensure_does_not_cost_the_readers_their_time(self):
+        runner = Path(self.tmp.name) / "stalled-ensure.py"
+        runner.write_text(
+            "import sys, time\n"
+            f"sys.path.insert(0, {str(PLUGIN / 'hooks')!r})\n"
+            "import aiews_hook, aiews_project\n"
+            "aiews_hook.BUDGET = 6.0\n"
+            "aiews_hook.ENSURE_MAX = 0.3\n"
+            "aiews_project.ensure = lambda root: time.sleep(60)  # a slow or synced disk\n"
+            "aiews_hook.main(['aiews_hook.py', 'session-start'])\n", encoding="utf-8")
+        started = time.monotonic()
+        done = subprocess.run([sys.executable, "-B", str(runner)], input=json.dumps({"cwd": str(self.root), "session_id": "e"}),
+                              capture_output=True, text=True, timeout=30,
+                              env={**{k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")},
+                                   "AIEWS_MEMORY_DB": str(self.db)})
+        self.assertLess(time.monotonic() - started, 5)  # not the 60 s of ensure, not the whole budget
+        text = json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("Active plan", text)  # the readers still ran
+        self.assertIn("AIEWS Agent Memory", text)
+
     def test_a_long_plain_notice_is_cut_to_fit(self):
         spec = importlib.util.spec_from_file_location("aiews_hook_fit_test", self.ENTRY)
         hook = importlib.util.module_from_spec(spec)

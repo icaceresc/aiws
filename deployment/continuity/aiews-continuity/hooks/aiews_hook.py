@@ -30,6 +30,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 DEBUG = os.environ.get("AIEWS_CONTINUITY_DEBUG") == "1" or os.environ.get("AIEWS_MEMORY_DEBUG") == "1"
 BUDGET = 11.0  # seconds for the whole event; the hook files give 15
+ENSURE_MAX = 2.0  # seconds the project ensure may take before the readers go on without waiting for it
 MEMORY_MIN = 2.0  # memory is skipped (with a note) when less than this is left
 LIMIT = 9800  # UTF-16 units of one merged answer: Claude Code caps a hook's context at 10,000 characters
 MEMORY_FIXED = 1600  # what the memory part always needs (header, CLI line, how-to, hint), so the plan is framed to fit
@@ -163,7 +164,9 @@ def main(argv: list[str]) -> int:
                 continuity.MAX_OUTPUT = min(continuity.MAX_OUTPUT, LIMIT - MEMORY_FIXED)
             return continuity.session_start(root) if event == "session-start" else continuity.stop(root, payload)
 
-        guarded("project ensure", ensure_part)  # its failure or a race never costs the continuity read
+        ensurer = threading.Thread(target=lambda: guarded("project ensure", ensure_part), daemon=True)
+        ensurer.start()
+        ensurer.join(ENSURE_MAX)  # a stalled ensure (slow or synced disk) never costs the readers their time
         answer.continuity = guarded("continuity", continuity_part)
 
     def memory_part() -> str:

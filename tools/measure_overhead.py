@@ -135,7 +135,7 @@ def measure_runtime(plugin: Path, runtime: str, cwd: Path, runs: int, concurrent
         specs = commands.get(event, [])
         rows = []
         for spec in specs:
-            times, sizes, texts, failed = [], [], [], 0
+            times, sizes, texts, failed, bad = [], [], [], 0, 0
             for i in range(runs):
                 payload = {"session_id": f"measure-{secrets.token_hex(4)}", "cwd": str(cwd), "hook_event_name": event,
                            "source": "startup"}
@@ -143,15 +143,20 @@ def measure_runtime(plugin: Path, runtime: str, cwd: Path, runs: int, concurrent
                     for s in commands["SessionStart"]:
                         run_hook(s, payload)
                 ms, out, code = run_hook(spec, payload)
+                bad += code != 0 or ms > min(spec.get("timeout") or 1e9, WATCHDOG_S) * 1000 or (
+                    bool(spec.get("expects_output")) and not out.strip())  # the union: one invocation, counted once
                 failed += code != 0
                 times.append(ms)
                 sizes.append(len(out.encode("utf-8")))
                 texts.append(injected(out))
-            spec["expects_output"] = max(sizes) > 0  # this hook prints something on a normal run (ensure and idle continuity do not)
+            # what a normal SessionStart run must print: Agent Memory's recall always does (0.9.301's memory hook, the merged
+            # entry); project ensure and an idle continuity core legitimately print nothing. Declared, not learned from
+            # the samples, so an always-blank hook is a failure too.
+            spec["expects_output"] = event == "SessionStart" and any(k in spec["name"].lower() for k in ("memor", "context"))
             rows.append({"hook": spec["name"], "p50_ms": round(statistics.median(times)), "p95_ms": round(percentile(times, .95)),
                          "stdout_bytes": max(sizes), "context_tokens": tokens(texts[-1]), "failed_runs": failed,
                          "over_deadline_runs": sum(ms > min(spec.get("timeout") or 1e9, WATCHDOG_S) * 1000 for ms in times),
-                         "empty_runs": sum(s == 0 for s in sizes) if max(sizes) > 0 else 0,
+                         "empty_runs": sum(s == 0 for s in sizes) if spec.get("expects_output") else 0, "bad_runs": bad,
                          "deadline_s": spec.get("timeout")})
         walls, contexts, parallel_failed, parallel_over = [], [], 0, 0
         for _ in range(runs):
@@ -168,10 +173,11 @@ def measure_runtime(plugin: Path, runtime: str, cwd: Path, runs: int, concurrent
                 futures = [pool.submit(run_hook, s, p) for p in payloads for s in specs]
                 outputs = [f.result() for f in futures]
             walls.append((time.perf_counter() - started) * 1000)
-            parallel_failed += sum(o[2] != 0 or (specs[i % len(specs)].get("expects_output") and event == "SessionStart"
-                                                 and not o[1].strip()) for i, o in enumerate(outputs))  # each once
-            parallel_over += sum(o[0] > min(specs[i % len(specs)].get('timeout') or 1e9, WATCHDOG_S) * 1000
-                                 for i, o in enumerate(outputs))
+            parallel_failed += sum(
+                o[2] != 0 or o[0] > min(specs[i % len(specs)].get("timeout") or 1e9, WATCHDOG_S) * 1000
+                or (bool(specs[i % len(specs)].get("expects_output")) and not o[1].strip())
+                for i, o in enumerate(outputs))  # the union per invocation: failed, late or blank-when-it-must-speak
+            parallel_over = 0  # folded into parallel_failed above: one count per invocation
             contexts.append(sum(tokens(injected(o[1])) for o in outputs[:len(specs)]))
         result["events"][event] = {
             "hooks": rows, "processes_per_event": len(specs),
@@ -249,8 +255,7 @@ def main() -> int:
             plan = measure_runtime(plugin, runtime, scenario(tmp, True, args.remote), max(3, args.runs // 2), 1, tmp)
             entry["with_active_plan_injected_tokens"] = plan["events"]["SessionStart"]["injected_tokens"]
             entry["with_active_plan_failed_or_late_runs"] = sum(
-                h["failed_runs"] + h["over_deadline_runs"] + h["empty_runs"]
-                for ev in plan["events"].values() for h in ev["hooks"]) + sum(
+                h["bad_runs"] for ev in plan["events"].values() for h in ev["hooks"]) + sum(
                 ev["parallel_failed_runs"] + ev["parallel_over_deadline_runs"] for ev in plan["events"].values())
             agents[runtime] = entry
         out["agents"] = agents

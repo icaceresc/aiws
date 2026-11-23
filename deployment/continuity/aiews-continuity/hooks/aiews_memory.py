@@ -79,6 +79,10 @@ DATA_HEADER = ("AIEWS Agent Memory (automatic; one store shared by this workstat
 OFF = ("0", "off", "false", "disabled")
 
 
+class LinkRefused(OSError):
+    """The inbox or its .gitignore is a link: nothing is queued through it, and nothing is written by hand either."""
+
+
 class MemoryError_(Exception):
     pass
 
@@ -285,11 +289,11 @@ def prepare_inbox(root: Path) -> Path:
     """The inbox folder and its own `.gitignore` (`*`), never through a link."""
     inbox = writable(root / INBOX)
     if link_like(inbox):
-        raise OSError(f"{INBOX}/ is a link; nothing is queued through it")
+        raise LinkRefused(f"{INBOX}/ is a link; nothing is queued through it")
     inbox.mkdir(exist_ok=True)
     ignore = writable(inbox / ".gitignore")
     if link_like(ignore):
-        raise OSError(f"{INBOX}/.gitignore is a link; nothing is queued here")
+        raise LinkRefused(f"{INBOX}/.gitignore is a link; nothing is queued here")
     if not ignore.exists():
         ignore.write_text("*\n", encoding="utf-8")
     return inbox
@@ -344,11 +348,11 @@ def ingest(conn, root: Path | None) -> list[str]:
     inbox = root / INBOX if root else None
     if inbox is None or not inbox.is_dir() or link_like(inbox):
         return []
-    listing = git(root, "-c", "core.quotepath=off", "ls-files", "-z", "--", INBOX, strict=True)
+    listing = git(root, "-c", "core.quotepath=off", "ls-files", "-z", "--", ":(icase)" + INBOX, strict=True)
     if listing is None:  # git did not answer: never ingest a file a clone could plant
         note_skip("ingest", f"{INBOX}/ not read: git did not answer, queued saves stay where they are")
         return []
-    tracked = {os.path.normcase(name.replace("\\", "/")) for name in listing.split("\0") if name}
+    tracked = {os.path.normcase(name.replace("\\", "/")) for name in listing.split("\0") if name}  # icase: any spelling
     filed = []
     candidates, noted = [], False
     for item in sorted(inbox.glob("*.json")):
@@ -1598,6 +1602,9 @@ def main(argv: list[str] | None = None) -> int:
             target = root / INBOX / f"{secrets.token_hex(8)}.json"
             try:
                 prepare_inbox(root)
+            except LinkRefused as refusal:
+                print(f"ERROR: not saved: {refusal}. Retry the save later.", file=sys.stderr)
+                return 2
             except OSError:
                 # This shell may write nothing at all (seen in Antigravity); the agent's own file tool still can.
                 print(f"NOT SAVED YET: this sandbox can write neither the shared store nor {INBOX}/. To save it, "
