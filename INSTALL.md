@@ -53,12 +53,12 @@ that is not the latest version. The last line prints the version you will instal
 
 If the member names a branch (for example a release candidate that is not merged yet), use these lines instead of
 the `git switch main` and `git pull` ones (the explicit refspec creates `origin/<branch>` even in a single-branch
-clone, and `git switch <branch>` then creates the local branch from it when the clone does not have it yet):
+clone, and `git switch -C` creates or resets the local branch to exactly that fetched tip; it is meant for a clean clone,
+so do not use it where that branch holds local work):
 
 ```text
 git fetch origin refs/heads/<branch>:refs/remotes/origin/<branch>
-git switch <branch>
-git merge --ff-only origin/<branch>
+git switch -C <branch> --no-track origin/<branch>
 git rev-parse HEAD
 git rev-parse origin/<branch>
 ```

@@ -45,6 +45,20 @@ SCHEMA = 1
 BACKUP_FORMAT = "aiews-memory-backup/1"
 MAX_TITLE, MAX_CONTENT, MAX_TAGS = 160, 2000, 8
 CONTEXT_ITEMS, CONTEXT_BUDGET, EXCERPT = 5, 1800, 160  # session-start recall: a few recent, short; `show <id>` has the rest
+_DEADLINE: float | None = None  # monotonic time by which a hook's blocking SQLite steps must be done
+
+
+def lock_budget(conn) -> None:
+    """In a hook every blocking SQLite step shares one deadline: each waits only for what is left of it (SQLite's own
+    busy timeout is per statement), and a spent budget raises at once instead of waiting again."""
+    if _DEADLINE is None:
+        return
+    left = _DEADLINE - time.monotonic()
+    if left <= 0:
+        raise sqlite3.OperationalError("hook lock budget spent")
+    conn.execute(f"PRAGMA busy_timeout={max(1, int(left * 1000))}")
+
+
 HINT_MAX_MEMORIES = 300  # the duplicate/contradiction hint compares all pairs: skipped for a larger store (`review` has it)
 CONTEXT_ROOM = None  # the hook entry may lower the characters the recalled memories may use (a shared output cap)
 HOOK_LOCK_SECONDS = 3  # a hook never waits for the store longer than this: the harness gives it 10 s, and it fails open
@@ -263,7 +277,8 @@ def link_like(path: Path) -> bool:
         return False
 
 
-def queue(root: Path, item: dict) -> Path:
+def prepare_inbox(root: Path) -> Path:
+    """The inbox folder and its own `.gitignore` (`*`), never through a link."""
     inbox = writable(root / INBOX)
     if link_like(inbox):
         raise OSError(f"{INBOX}/ is a link; nothing is queued through it")
@@ -273,7 +288,12 @@ def queue(root: Path, item: dict) -> Path:
         raise OSError(f"{INBOX}/.gitignore is a link; nothing is queued here")
     if not ignore.exists():
         ignore.write_text("*\n", encoding="utf-8")
-    target = writable(inbox / f"{secrets.token_hex(8)}.json")
+    return inbox
+
+
+def queue(root: Path, item: dict, target: Path | None = None) -> Path:
+    inbox = prepare_inbox(root)
+    target = writable(target or inbox / f"{secrets.token_hex(8)}.json")
     partial = writable(target.with_name(target.name + ".part"))  # `*.json.part` is never ingested
     partial.write_text(json.dumps(item, ensure_ascii=False), encoding="utf-8")
     os.replace(partial, target)  # atomic publish: a reader sees the whole item or no item, never half of it
@@ -295,7 +315,8 @@ def note_skip(event: str, reason: str) -> None:
             try:
                 os.replace(log, log.with_name(SKIP_LOG + ".1"))  # rotate by rename: no read, no rewrite, no lost note
             except OSError:
-                pass  # blocked just now (another writer has it open): append to the big file instead of dropping the note
+                if log.stat().st_size > 256 * 1024:
+                    log.write_text("", encoding="utf-8")  # rotation keeps failing: stay bounded, keep the new note
         with log.open("a", encoding="utf-8") as handle:
             handle.write(f"{now()} {event}: {' '.join(str(reason).split())[:200]}\n")
     except Exception:
@@ -346,6 +367,7 @@ def ingest(conn, root: Path | None) -> list[str]:
             if not young:  # a young file may be half written: leave it for the next hook instead of rejecting it
                 reject(item, f"malformed ({type(error).__name__})")
             continue
+        lock_budget(conn)
         try:
             uid, _ = save(conn, *args)
         except (MemoryError_, ValueError) as error:  # lock and I/O errors (sqlite3.OperationalError) stay retryable
@@ -469,6 +491,7 @@ def save(conn, title: str, content: str, tags: str, scope: str, origin: str, ses
     title, content = title.strip(), content.strip()
     check_text(title, content)
     if not conn.in_transaction:
+        lock_budget(conn)
         conn.execute("BEGIN IMMEDIATE")  # the duplicate check and the insert are one write: two hooks cannot both insert
     for row in conn.execute("SELECT uid, title, content FROM memories WHERE scope=? AND status='active'", (scope,)):
         if norm(row["title"]) == norm(title) and norm(row["content"]) == norm(content):
@@ -482,6 +505,7 @@ def save(conn, title: str, content: str, tags: str, scope: str, origin: str, ses
     conn.execute("INSERT INTO memories(uid, scope, title, content, tags, origin, session, created, updated) "
                  "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (uid, scope, title, content, tags, origin, session, stamp, stamp))
     log(conn, "save", uid, origin)
+    lock_budget(conn)
     conn.commit()
     return uid, True
 
@@ -1254,6 +1278,15 @@ def legacy_baseline(root: Path) -> str:
 
 
 def hook(event: str, runtime: str, payload: dict | None = None) -> str:
+    global _DEADLINE
+    _DEADLINE = time.monotonic() + HOOK_LOCK_SECONDS
+    try:
+        return hook_body(event, runtime, payload)
+    finally:
+        _DEADLINE = None
+
+
+def hook_body(event: str, runtime: str, payload: dict | None = None) -> str:
     payload = load_payload() if payload is None else payload
     cwd = payload_cwd(payload).resolve()
     root, session, origin = repo_root(cwd), payload_session(payload), ORIGINS.get(runtime, runtime)
@@ -1279,9 +1312,12 @@ def hook(event: str, runtime: str, payload: dict | None = None) -> str:
         if event == "session-start":
             scope = scope_for(cwd)
             if session:
+                start_baseline = baseline(root)
+                lock_budget(conn)
                 conn.execute("INSERT OR REPLACE INTO sessions(session, runtime, scope, root, baseline, started, nudged) "
                              "VALUES (?, ?, ?, ?, ?, ?, 0)",
-                             (session, runtime, scope, str(root or ""), baseline(root), now()))
+                             (session, runtime, scope, str(root or ""), start_baseline, now()))
+                lock_budget(conn)
                 conn.commit()
             return context_text(conn, scope, origin, session)
         if payload.get("stop_hook_active") or payload.get("continuation_active") or payload.get("continuationActive"):
@@ -1293,7 +1329,9 @@ def hook(event: str, runtime: str, payload: dict | None = None) -> str:
             return ""  # unknown session, already reminded (no git needed), or nothing changed in the repository
         saved = conn.execute("SELECT 1 FROM memories WHERE session=? OR (scope=? AND created>=?)",
                              (session, row["scope"], row["started"])).fetchone()
+        lock_budget(conn)
         conn.execute("UPDATE sessions SET nudged=1 WHERE session=?", (session,))
+        lock_budget(conn)
         conn.commit()
         if saved:
             return ""
@@ -1537,25 +1575,29 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"ERROR: not saved: the store is not writable right now ({error}) and this item is too large "
                       f"to queue ({INBOX_MAX_BYTES} bytes at most). Retry the save later.", file=sys.stderr)
                 return 2
+            target = root / INBOX / f"{secrets.token_hex(8)}.json"
             try:
-                queued_file = queue(root, item)
+                prepare_inbox(root)
             except OSError:
                 # This shell may write nothing at all (seen in Antigravity); the agent's own file tool still can.
-                target = root / INBOX / f"{secrets.token_hex(8)}.json"
                 print(f"NOT SAVED YET: this sandbox can write neither the shared store nor {INBOX}/. To save it, "
-                      f"create this file with your file-writing tool, exactly as below; the next AIEWS hook files "
-                      f"it and deletes it.\nFile: {target}\nContent: {json.dumps(item, ensure_ascii=False)}")
+                      f"create {INBOX}/.gitignore containing the single line * (so Git ignores the inbox), then create "
+                      f"this file with your file-writing tool, exactly as below; the next AIEWS hook files it and "
+                      f"deletes it.\nFile: {target}\nContent: {json.dumps(item, ensure_ascii=False)}")
                 return 5
-            if git(root, "check-ignore", "-q", "--", f"{INBOX}/{queued_file.name}", strict=True) is None:
-                # The inbox's own .gitignore does not ignore this item (an existing, different one): a later `git add`
-                # would make ingest refuse the whole inbox. Take the item back and say so instead of promising.
-                try:
-                    queued_file.unlink()
-                except OSError:
-                    pass
+            if git(root, "check-ignore", "-q", "--", f"{INBOX}/{target.name}", strict=True) is None:
+                # An existing inbox .gitignore that does not ignore this item: a later `git add` would make ingest
+                # refuse the whole inbox. Decided BEFORE the item exists, so it is never staged. Say so, do not promise.
                 print(f"ERROR: not saved: the store is not writable right now ({error}) and Git would not ignore "
                       f"{INBOX}/ items here. Retry the save later.", file=sys.stderr)
                 return 2
+            try:
+                queue(root, item, target)
+            except OSError:
+                print(f"NOT SAVED YET: {INBOX}/ is not writable from this sandbox. Create this file with your "
+                      f"file-writing tool, exactly as below; the next AIEWS hook files it and deletes it.\n"
+                      f"File: {target}\nContent: {json.dumps(item, ensure_ascii=False)}")
+                return 5
             note_skip("save", f"store not writable now ({error}); the save was queued in {INBOX}/")
             print(f"queued: the shared store is not writable right now ({error}); the next AIEWS hook "
                   f"files it from {INBOX}/")

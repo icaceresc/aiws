@@ -50,6 +50,21 @@ def fit(text: str, room: int) -> str:
     return keep + CUT
 
 
+def note(event: str, reason: str, wait: float = 0.3) -> None:
+    """Write a line to Agent Memory's skip log, but never wait for the disk longer than `wait` seconds."""
+    def write() -> None:
+        try:
+            import aiews_memory as memory
+            if not memory.disabled():
+                memory.note_skip(event, reason)
+        except Exception:
+            pass
+
+    worker = threading.Thread(target=write, daemon=True)
+    worker.start()
+    worker.join(wait)
+
+
 def guarded(label: str, part):
     try:
         return part()
@@ -79,8 +94,9 @@ class Answer:
         self.lock, self.printed, self.dropped = threading.Lock(), False, False
 
     def text(self) -> str:
-        cont = fit(self.continuity, LIMIT - 400) if self.continuity else ""
         mem = self.memory
+        framed = "===BEGIN AIEWS-" in self.continuity  # framed plan blocks are bounded by the core and never cut here
+        cont = self.continuity if framed else fit(self.continuity, LIMIT - (units(mem) + 2 if mem else 0))
         if mem and units(cont) + units(mem) + 2 > LIMIT:
             self.dropped = True  # never exceed the cap: the memory part goes, the continuity answer stays
             mem = ""
@@ -108,21 +124,17 @@ def main(argv: list[str]) -> int:
     runtime = args[args.index("--runtime") + 1] if "--runtime" in args[:-1] else "claude"
     if event not in ("session-start", "stop"):
         return 0
-    payload = read_payload()
     answer, done = Answer(event), threading.Event()
 
-    def watchdog() -> None:  # the whole event, not just memory, answers to the deadline
+    def watchdog() -> None:  # the whole event, from the first read of stdin on, answers to the deadline
         if done.wait(max(0.5, BUDGET - (time.monotonic() - started))):
             return  # the event finished in time
         answer.emit()
-        try:
-            import aiews_memory as memory
-            memory.note_skip(event, f"event budget of {BUDGET:.0f} s reached; the answer ready so far was printed")
-        except Exception:
-            pass
+        note(event, f"event budget of {BUDGET:.0f} s reached; the answer ready so far was printed")
         os._exit(0)
 
     threading.Thread(target=watchdog, daemon=True).start()
+    payload = read_payload()
 
     if os.environ.get("AIEWS_CONTINUITY", "").strip().lower() not in ("0", "off", "false", "disabled"):
         def continuity_root():
@@ -153,7 +165,7 @@ def main(argv: list[str]) -> int:
         if memory.disabled():
             return ""
         if left < MEMORY_MIN:
-            memory.note_skip(event, f"hook budget used up by continuity ({BUDGET - left:.1f} s), memory skipped")
+            note(event, f"hook budget used up by continuity ({BUDGET - left:.1f} s), memory skipped")
             return ""
         memory.GIT_SECONDS = max(1, min(memory.GIT_SECONDS, left / 4))  # each git process fits the rest of the budget
         memory.HOOK_LOCK_SECONDS = max(1, min(memory.HOOK_LOCK_SECONDS, int(left / 4)))
@@ -162,18 +174,14 @@ def main(argv: list[str]) -> int:
         try:
             return memory.hook(event, runtime, payload)
         except Exception as error:  # fail open, but leave a note: nothing is skipped in silence
-            memory.note_skip(event, f"{type(error).__name__}: {error}")
+            note(event, f"{type(error).__name__}: {error}")
             raise
 
     answer.memory = guarded("memory", memory_part)
-    answer.emit()
+    answer.emit()  # the answer first: nothing below can delay it
     done.set()
     if answer.dropped:
-        try:
-            import aiews_memory as memory
-            memory.note_skip(event, "merged answer would exceed the output cap; the memory part was dropped")
-        except Exception:
-            pass
+        note(event, "merged answer would exceed the output cap; the memory part was dropped")
     return 0
 
 

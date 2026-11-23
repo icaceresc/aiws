@@ -717,6 +717,38 @@ class OneProcessPerEvent(unittest.TestCase):
         self.assertNotIn("AIEWS Agent Memory", text)
         self.assertIn("output cap", (self.db.parent / "hook-skips.log").read_text(encoding="utf-8"))
 
+    def test_a_stop_reminder_is_never_squeezed_out_by_a_long_continuity_notice(self):
+        spec = importlib.util.spec_from_file_location("aiews_hook_squeeze_test", self.ENTRY)
+        hook = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hook)
+        answer = hook.Answer("stop")
+        answer.continuity = "A long continuity notice. " * 400  # about 10,400 units on its own
+        answer.memory = "AIEWS Agent Memory (automatic, once per session): save what you learned. " * 12
+        text = answer.text()
+        self.assertLessEqual(hook.units(text), hook.LIMIT)
+        self.assertIn("once per session", text)  # the reminder is delivered, the plain notice is what is cut
+        self.assertFalse(answer.dropped)
+
+    def test_the_deadline_is_armed_before_stdin_is_read(self):
+        runner = Path(self.tmp.name) / "stuck-stdin.py"
+        runner.write_text(
+            "import sys\n"
+            f"sys.path.insert(0, {str(PLUGIN / 'hooks')!r})\n"
+            "import aiews_hook\n"
+            "aiews_hook.BUDGET = 1.0\n"
+            "aiews_hook.main(['aiews_hook.py', 'session-start'])\n", encoding="utf-8")
+        started = time.monotonic()
+        proc = subprocess.Popen([sys.executable, "-B", str(runner)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True,
+                                env={**{k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")},
+                                     "AIEWS_MEMORY_DB": str(self.db)})
+        try:
+            proc.wait(timeout=15)  # stdin is open and silent: only the watchdog can end the process
+        finally:
+            proc.stdin.close()
+        self.assertLess(time.monotonic() - started, 10)
+        self.assertEqual(proc.returncode, 0)
+
     def test_a_long_plain_notice_is_cut_to_fit(self):
         spec = importlib.util.spec_from_file_location("aiews_hook_fit_test", self.ENTRY)
         hook = importlib.util.module_from_spec(spec)

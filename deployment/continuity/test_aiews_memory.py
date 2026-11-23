@@ -423,6 +423,32 @@ class Hooks(Base):
         git(self.alpha, "fetch", "-q", "origin")  # the branch now trails its upstream: tracking metadata changed only
         self.assertEqual(module.baseline(self.alpha), before)
 
+    def test_every_blocking_step_of_a_hook_shares_one_lock_deadline(self):
+        module = load_memory()
+        self.save("Seed", "A memory so the store exists.")
+        conn = module.connect(self.tmp / "store" / "memory.db")
+        try:
+            module._DEADLINE = time.monotonic() + 0.2
+            module.lock_budget(conn)  # time is left: fine, and the busy timeout shrinks to what is left
+            time.sleep(0.3)
+            with self.assertRaises(sqlite3.OperationalError):
+                module.lock_budget(conn)  # spent: the next step fails at once instead of waiting again
+        finally:
+            module._DEADLINE = None
+            conn.close()
+
+    def test_a_skip_log_whose_rotation_keeps_failing_stays_bounded(self):
+        module = load_memory()
+        store = self.tmp / "store"
+        store.mkdir(parents=True, exist_ok=True)
+        (store / "hook-skips.log.1").mkdir()  # an archive path that can never be replaced by a file
+        (store / "hook-skips.log").write_text("old line\n" * 40000, encoding="utf-8")  # over 256 KiB
+        with mock.patch.dict(os.environ, {"AIEWS_MEMORY_DB": str(store / "memory.db")}):
+            module.note_skip("stop", "still noted")
+        text = (store / "hook-skips.log").read_text(encoding="utf-8")
+        self.assertIn("still noted", text)
+        self.assertLess(len(text), 1000)
+
     def test_an_unstorable_item_is_quarantined_and_the_next_one_is_filed(self):
         inbox = self.alpha / ".aiews-inbox"
         inbox.mkdir()

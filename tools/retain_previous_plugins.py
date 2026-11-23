@@ -88,7 +88,11 @@ class Retainer:
         self.stop = threading.Event()
         for n, home in enumerate(homes):
             for live in version_dirs(home):
-                if any(reparse(part) for part in (live, live.parent, home / "plugins")):
+                chain, cur = [], live
+                while cur != home and cur != cur.parent:  # every component from the home down to the version folder
+                    chain.append(cur)
+                    cur = cur.parent
+                if any(reparse(part) for part in chain):
                     continue  # a link or junction is never watched, copied or restored through
                 snap = scratch / str(n) / live.parent.name / live.name
                 shutil.copytree(live, snap, symlinks=True)
@@ -147,8 +151,11 @@ class Retainer:
         delete later (the caller lists them only after a successful command)."""
         kept = []
         for live, _, _ in self.entries:
-            appeared = {d for d in live.parent.iterdir() if d.is_dir() and d.name not in self.before[live.parent]}
-            if live.exists() and any(any(d.rglob("*")) for d in appeared):
+            appeared = [d for d in live.parent.iterdir() if d.is_dir() and d.name not in self.before[live.parent]]
+            old_top = {c.name for c in live.iterdir()} if live.exists() else set()
+            # evidence of a complete replacement: files, and every top-level entry the old version had
+            if live.exists() and any(any(f.is_file() for f in d.rglob("*")) and old_top <= {c.name for c in d.iterdir()}
+                                     for d in appeared):
                 kept.append(live)
         return kept
 

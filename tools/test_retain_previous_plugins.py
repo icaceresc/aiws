@@ -132,6 +132,28 @@ class Retain(unittest.TestCase):
         self.assertFalse((outside / "hooks" / "keep.py").exists())  # nothing was restored outside the cache
         subprocess.run(["cmd", "/c", "rmdir", str(junction)], check=False, capture_output=True)  # the link only
 
+    def test_a_new_sibling_holding_only_an_empty_folder_is_not_evidence(self):
+        script = (
+            "import sys\n"
+            "from pathlib import Path\n"
+            "(Path(sys.argv[1]) / 'aiews-continuity' / '0.9.302' / 'hooks').mkdir(parents=True)\n"
+        )
+        done = self.run_tool(sys.executable, "-c", script, str(self.cache))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("no previous version to keep", done.stdout)
+
+    @unittest.skipUnless(os.name == "nt", "directory junctions are a Windows feature")
+    def test_a_junction_anywhere_above_the_version_folder_is_not_followed(self):
+        elsewhere = self.tmp / "elsewhere-home"
+        (elsewhere / "plugins").mkdir(parents=True)
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(elsewhere / "plugins" / "cache"),
+                        str(self.home / "plugins" / "cache")], check=True, capture_output=True)
+        done = subprocess.run([sys.executable, "-B", str(TOOL), "--codex-home", str(elsewhere), "--", sys.executable,
+                               "-c", "pass"], capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("watching 0 AIEWS plugin folder(s)", done.stdout)
+        subprocess.run(["cmd", "/c", "rmdir", str(elsewhere / "plugins" / "cache")], check=False, capture_output=True)
+
     def test_a_rerun_with_the_active_version_present_lists_nothing_for_deletion(self):
         for plugin in ("aiews", "aiews-continuity"):
             (self.cache / plugin / "0.9.302" / "hooks").mkdir(parents=True)  # the active version, from an earlier install
