@@ -149,7 +149,8 @@ Give the user the Markdown report and the two lists `install` printed, in plain 
 
 - **Steps only you can do:**
   - In a Codex session of **each** Codex home (the system one and each Orca-managed one), type `/hooks`
-    and trust the renamed `aiews-continuity` hooks; then run `install` again.
+    and trust the renamed `aiews-continuity` hooks (Codex asks again after every update that changes the plugin's
+    files, even if the hook command is the same: until then a hook shows `Failed`); then run `install` again.
   - Trust this folder in Codex when it asks.
   - Restart the agent sessions that were open during the install.
   - Choose the Orca bot, if it was not chosen yet.
