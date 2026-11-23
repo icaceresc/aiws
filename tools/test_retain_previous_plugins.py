@@ -73,8 +73,21 @@ class Retain(unittest.TestCase):
         self.assertEqual(old[1].read_text(encoding="utf-8"), "old aiews-continuity")
         self.assertTrue((self.cache / "aiews-continuity" / "0.9.302" / "hooks" / "aiews_hook.py").is_file())
         self.assertIn("restored 2 time(s)", done.stdout)
-        self.assertLess(max(gaps or [0]), 0.25, gaps)  # a few milliseconds in practice; never a whole install
+        self.assertLess(max(gaps or [0]), 0.1, gaps)  # milliseconds in practice; never a whole install
         self.assertFalse(list((REPO / "scratch").glob("tmp-retain-????????")), "the snapshot folder is removed")
+
+    def test_a_folder_left_half_deleted_is_made_whole(self):
+        half = (
+            "import sys\n"
+            "from pathlib import Path\n"
+            "f = Path(sys.argv[1]) / 'aiews-continuity' / '0.9.301' / 'hooks' / 'aiews_continuity.py'\n"
+            "f.unlink()  # the directory stays, a hook script is gone\n"
+        )
+        done = self.run_tool(sys.executable, "-c", half, str(self.cache))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        script = self.cache / "aiews-continuity" / "0.9.301" / "hooks" / "aiews_continuity.py"
+        self.assertEqual(script.read_text(encoding="utf-8"), "old aiews-continuity")
+        self.assertFalse(list((self.home / "plugins").glob(".aiews-retain-*")), "the stages are removed")
 
     def test_the_command_exit_code_is_returned_and_nothing_is_written_into_an_existing_folder(self):
         marker = self.cache / "aiews" / "0.9.301" / "hooks" / "aiews_continuity.py"

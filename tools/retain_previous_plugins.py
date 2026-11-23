@@ -10,7 +10,7 @@ outside `<codex home>/plugins/cache/aiews-local/{aiews,aiews-continuity}/<versio
 you delete them after those sessions end; the script prints them.
 
 Usage (from the repository root):
-  python -B tools/retain_previous_plugins.py [--codex-home DIR]... [--poll-ms 5] -- \\
+  python -B tools/retain_previous_plugins.py [--codex-home DIR]... [--poll-ms 1] -- \\
       python -B deployment/setup/aiews_setup.py install --orca-bot <name>|none
 
 Default homes: $CODEX_HOME (else ~/.codex) and Orca's managed account homes (%APPDATA%/orca/codex-accounts/*/home).
@@ -51,25 +51,52 @@ def version_dirs(home: Path) -> list[Path]:
 
 
 class Retainer:
+    """For each AIEWS plugin version folder: a `snapshot` (full copy, scratch) and a `stage` (a second copy next to the
+    Codex plugin cache, on the same volume). A vanished folder comes back by renaming the stage into place, which is
+    atomic and takes about a millisecond; a fresh stage is then prepared from the snapshot."""
+
     def __init__(self, homes: list[Path], scratch: Path, poll: float):
-        self.entries: list[tuple[Path, Path]] = []  # (live path, snapshot)
+        self.entries: list[tuple[Path, Path, Path]] = []  # (live path, snapshot, stage)
         self.poll, self.restored, self.errors = poll, [], []
         self.stop = threading.Event()
         for n, home in enumerate(homes):
             for live in version_dirs(home):
                 snap = scratch / str(n) / live.parent.name / live.name
                 shutil.copytree(live, snap)
-                self.entries.append((live, snap))
+                stage = home / "plugins" / f".aiews-retain-{scratch.name}" / f"{n}-{live.parent.name}-{live.name}"
+                stage.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copytree(snap, stage)
+                self.entries.append((live, snap, stage))
         self.thread = threading.Thread(target=self.watch, daemon=True)
 
     def restore_missing(self) -> None:
-        for live, snap in self.entries:
-            if not live.exists():  # only a folder that is gone: never write into one Codex may still be deleting
+        for live, snap, stage in self.entries:
+            if live.exists():  # never write into a folder Codex may still be deleting
+                continue
+            try:
                 try:
-                    shutil.copytree(snap, live)
-                    self.restored.append((str(live), time.monotonic()))
-                except OSError as error:
-                    self.errors.append(f"{live}: {error}")
+                    os.rename(stage, live)  # atomic: the folder is complete the instant it exists
+                except OSError:
+                    shutil.copytree(snap, live)  # no stage left, or another volume
+                self.restored.append((str(live), time.monotonic()))
+                if not stage.exists():
+                    shutil.copytree(snap, stage)  # ready for a second removal
+            except OSError as error:
+                self.errors.append(f"{live}: {error}")
+
+    def verify_whole(self) -> None:
+        """After the command: a folder that exists but lost files (a deletion that stopped half way) is replaced."""
+        for live, snap, stage in self.entries:
+            files = [f.relative_to(snap) for f in snap.rglob("*") if f.is_file()]
+            if live.exists() and all((live / f).is_file() for f in files):
+                continue
+            try:
+                if live.exists():
+                    shutil.rmtree(live)
+                shutil.copytree(snap, live)
+                self.restored.append((str(live), time.monotonic()))
+            except OSError as error:
+                self.errors.append(f"{live}: {error}")
 
     def watch(self) -> None:
         while not self.stop.is_set():
@@ -84,12 +111,15 @@ class Retainer:
         self.stop.set()
         self.thread.join()
         self.restore_missing()
+        self.verify_whole()
+        for home in {stage.parent for _, _, stage in self.entries}:
+            shutil.rmtree(home, ignore_errors=True)  # the stages of this run only
 
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--codex-home", action="append", default=[], help="a Codex home (repeatable)")
-    ap.add_argument("--poll-ms", type=float, default=5)
+    ap.add_argument("--poll-ms", type=float, default=1)
     ap.add_argument("command", nargs=argparse.REMAINDER, help="-- then the command to run")
     args = ap.parse_args(argv)
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
@@ -103,7 +133,7 @@ def main(argv: list[str]) -> int:
         print(f"retain: watching {len(retainer.entries)} AIEWS plugin folder(s) in {len(homes)} Codex home(s)")
         with retainer:
             code = subprocess.run(command).returncode
-        for live, _ in retainer.entries:
+        for live, _, _ in retainer.entries:
             print(f"retain: {live} {'present' if live.exists() else 'MISSING'}")
         print(f"retain: restored {len(retainer.restored)} time(s) while the command ran; "
               f"{len(retainer.errors)} restore error(s)")
