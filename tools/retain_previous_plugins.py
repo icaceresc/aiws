@@ -56,6 +56,16 @@ def default_homes() -> list[Path]:
     return unique_homes(candidates)
 
 
+def redirected_root(command: list[str]) -> str:
+    """The DIR of `--root DIR` or `--root=DIR` in the wrapped command, else ''."""
+    for i, word in enumerate(command):
+        if word == "--root" and i + 1 < len(command):
+            return command[i + 1]
+        if word.startswith("--root="):
+            return word.split("=", 1)[1]
+    return ""
+
+
 def unique_homes(candidates: list[Path]) -> list[Path]:
     seen, homes = set(), []
     for home in candidates:
@@ -233,8 +243,8 @@ def main(argv: list[str]) -> int:
         ap.error("give the command to run after --")
     if args.codex_home:
         homes = unique_homes([Path(h) for h in args.codex_home])
-    elif "--root" in command[:-1]:  # `install --root DIR` redirects HOME and CODEX_HOME inside DIR: watch that, not the real homes
-        homes = unique_homes([Path(command[command.index("--root") + 1]) / "home" / ".codex"])
+    elif redirected_root(command):  # `install --root DIR` redirects HOME and CODEX_HOME inside DIR: watch that, not the real homes
+        homes = unique_homes([Path(redirected_root(command)) / "home" / ".codex"])
     else:
         homes = default_homes()
     scratch = REPO / "scratch" / f"tmp-retain-{secrets.token_hex(4)}"

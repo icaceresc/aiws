@@ -415,6 +415,20 @@ class Hooks(Base):
         self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "c1"})
         self.assertIn("no matching", self.mem("search", "case", "rename"))
 
+    def test_a_store_whose_fts_setup_was_interrupted_is_repaired_and_searchable(self):
+        module = load_memory()
+        db = self.tmp / "store" / "memory.db"
+        self.save("Seed", "A memory so the store exists.")
+        raw = sqlite3.connect(str(db))
+        raw.execute("DROP TRIGGER memories_ai")  # what an interruption after CREATE VIRTUAL TABLE leaves: fewer triggers
+        raw.commit()
+        raw.close()
+        self.save("After the interruption", "Findable once the store is repaired.")
+        conn = module.connect(db)  # the fast path no longer accepts the store: it is rebuilt in one transaction
+        conn.close()
+        self.assertIn("After the interruption", self.mem("search", "interruption"))
+        self.assertIn("Seed", self.mem("search", "seed"))
+
     def test_one_invalid_inbox_file_does_not_block_the_valid_saves_after_it(self):
         inbox = self.alpha / ".aiews-inbox"
         inbox.mkdir()

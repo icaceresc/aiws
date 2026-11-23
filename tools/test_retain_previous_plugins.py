@@ -5,6 +5,7 @@ Run: python -B tools/test_retain_previous_plugins.py
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -206,18 +207,34 @@ class Retain(unittest.TestCase):
         self.assertIn(str(root / "home" / ".codex"), done.stdout)  # the redirected home, not the machine's own
         self.assertIn("watching 1 AIEWS plugin folder(s) in 1 Codex home(s)", done.stdout)
 
+    BARE = re.compile(r"aiews_setup\.py\s+(install|apply)(?![A-Za-z0-9_-])")
+
+    def bare_commands(self, text: str) -> list[str]:
+        found = []
+        for number, line in enumerate(text.splitlines(), 1):
+            for match in self.BARE.finditer(line):
+                if "retain_previous_plugins.py" in line[: match.start()] or "bare engine command" in line:
+                    continue  # wrapped, or the one sentence that restricts the bare command to closed sessions
+                found.append(f"{number}: {line.strip()[:100]}")
+        return found
+
+    def test_the_bare_install_guard_really_matches(self):
+        self.assertEqual(len(self.bare_commands("run python -B deployment/setup/aiews_setup.py install --orca-bot none")), 1)
+        self.assertEqual(len(self.bare_commands("python -B deployment/setup/aiews_setup.py apply --yes")), 1)
+        self.assertEqual(self.bare_commands("python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install"), [])
+
     def test_no_document_tells_the_reader_to_run_a_bare_install_or_apply(self):
-        import re
         files = [REPO / "INSTALL.md", REPO / "AGENTS.md", REPO / "distribution" / "RELEASE-0.9.302.md",
                  *REPO.glob("README*.md"), *(REPO / "deployment").rglob("*.md")]
-        bare = []
-        for path in files:
-            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-                for match in re.finditer(r"aiews_setup\.py\s+(install|apply)", line):
-                    if "retain_previous_plugins.py" in line[: match.start()] or "bare engine command" in line:
-                        continue  # wrapped, or the one sentence that restricts the bare command to closed sessions
-                    bare.append(f"{path.relative_to(REPO)}:{number}: {line.strip()[:100]}")
+        bare = [f"{path.relative_to(REPO)}:{hit}" for path in files for hit in self.bare_commands(path.read_text(encoding="utf-8"))]
         self.assertEqual(bare, [], "every install/apply command must run through tools/retain_previous_plugins.py")
+
+    def test_both_spellings_of_the_redirected_root_are_recognized(self):
+        sys.path.insert(0, str(REPO / "tools"))
+        import retain_previous_plugins as tool
+        self.assertEqual(tool.redirected_root(["python", "x.py", "install", "--root", "C:/p"]), "C:/p")
+        self.assertEqual(tool.redirected_root(["python", "x.py", "install", "--root=C:/p"]), "C:/p")
+        self.assertEqual(tool.redirected_root(["python", "x.py", "install"]), "")
 
     def test_a_rerun_with_the_active_version_present_lists_nothing_for_deletion(self):
         for plugin in ("aiews", "aiews-continuity"):

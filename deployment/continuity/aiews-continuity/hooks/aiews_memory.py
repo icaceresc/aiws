@@ -188,6 +188,13 @@ def now() -> str:
     return datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat()
 
 
+def fts_complete(conn: sqlite3.Connection) -> bool:
+    """The FTS table and all three triggers that keep it in step (a store whose FTS setup was interrupted has fewer)."""
+    marks = conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN "
+                         "('memories_ai', 'memories_ad', 'memories_au')").fetchone()[0]
+    return has_fts(conn) and marks == 3
+
+
 def has_fts(conn: sqlite3.Connection) -> bool:
     return conn.execute("SELECT 1 FROM sqlite_master WHERE name='memories_fts'").fetchone() is not None
 
@@ -210,7 +217,7 @@ def connect(path: Path | None = None, lock_seconds: int = 10) -> sqlite3.Connect
     try:  # fast path: a current store needs no DDL and no write, so concurrent sessions do not queue on the lock
         lock_budget(conn)
         current = conn.execute("SELECT value FROM meta WHERE key='schema'").fetchone()
-        if current is not None and current[0] == str(SCHEMA) and has_fts(conn):
+        if current is not None and current[0] == str(SCHEMA) and fts_complete(conn):
             return conn
     except sqlite3.OperationalError as error:
         if "lock" in str(error).lower() or "busy" in str(error).lower():
@@ -231,9 +238,12 @@ def connect(path: Path | None = None, lock_seconds: int = 10) -> sqlite3.Connect
             root TEXT NOT NULL, baseline TEXT NOT NULL, started TEXT NOT NULL, nudged INTEGER NOT NULL DEFAULT 0);
     """)
     conn.execute("INSERT OR IGNORE INTO meta(key, value) VALUES ('schema', ?)", (str(SCHEMA),))
-    if not has_fts(conn):
+    if not fts_complete(conn):
         try:
             conn.executescript("""
+                BEGIN IMMEDIATE;
+                DROP TRIGGER IF EXISTS memories_ai; DROP TRIGGER IF EXISTS memories_ad; DROP TRIGGER IF EXISTS memories_au;
+                DROP TABLE IF EXISTS memories_fts;
                 CREATE VIRTUAL TABLE memories_fts USING fts5(title, content, tags, content='memories',
                     content_rowid='id', tokenize='unicode61 remove_diacritics 2');
                 CREATE TRIGGER memories_ai AFTER INSERT ON memories BEGIN
@@ -249,9 +259,16 @@ def connect(path: Path | None = None, lock_seconds: int = 10) -> sqlite3.Connect
                     INSERT INTO memories_fts(rowid, title, content, tags) VALUES (new.id, new.title, new.content, new.tags);
                 END;
                 INSERT INTO memories_fts(memories_fts) VALUES ('rebuild');
+                COMMIT;
             """)
-        except sqlite3.OperationalError:
-            pass  # no FTS5 in this SQLite build: search falls back to LIKE
+        except sqlite3.OperationalError as error:
+            try:
+                conn.execute("ROLLBACK")  # nothing of a half-made FTS stays: all or none
+            except sqlite3.OperationalError:
+                pass
+            if "fts5" not in str(error).lower():
+                raise  # a lock or I/O error is not "no FTS5": the next connection tries again
+            # no FTS5 in this SQLite build: search falls back to LIKE
     conn.commit()
     return conn
 
@@ -353,6 +370,9 @@ def ingest(conn, root: Path | None) -> list[str]:
         note_skip("ingest", f"{INBOX}/ not read: git did not answer, queued saves stay where they are")
         return []
     tracked = {os.path.normcase(name.replace("\\", "/")) for name in listing.split("\0") if name}  # icase: any spelling
+    if os.path.normcase(INBOX) in tracked:  # the inbox root itself is indexed (a submodule, say): nothing under it is ours
+        note_skip("ingest", f"{INBOX} is itself tracked by Git; nothing was ingested")
+        return []
     filed = []
     candidates, noted = [], False
     for item in sorted(inbox.glob("*.json")):

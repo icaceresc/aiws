@@ -58,6 +58,9 @@ locally advanced `main` cannot pass for the latest version, and it also works in
 branch. It is meant for a clean clone: do not use it where `main` holds local work. The last line prints the version
 you will install.
 
+If the branch you need is already checked out in another worktree of the same repository (common for Orca-managed
+repositories; `git switch` refuses it), work from that worktree after the same fetch, or use a separate clone.
+
 If the member names a branch (for example a release candidate that is not merged yet), use these lines instead of
 the `git fetch` and `git switch -C main` ones (the explicit refspec creates `origin/<branch>` even in a single-branch
 clone, and `git switch -C` creates or resets the local branch to exactly that fetched tip; it is meant for a clean clone,
@@ -118,8 +121,7 @@ a fresh machine for example, it simply runs the install:
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <choice> [--allow-repoint]
 ```
 
-Only when the member has closed every Codex session, or has no Codex, may the bare engine command be used instead:
-`python -B deployment/setup/aiews_setup.py install --orca-bot <choice> [--allow-repoint]`.
+Only when the member has closed every Codex session, or has no Codex, may the bare engine command (`python -B deployment/setup/aiews_setup.py install ...`, without the wrapper) be used instead.
 
 Pass `--allow-repoint` only with the user's consent. Without Orca, or when the user chose no bot, pass
 `--orca-bot none` (or omit the flag). `install` runs these stages and prints them as sections: the plan
@@ -263,7 +265,7 @@ renamed hooks with `/hooks` in each Codex home, so the order is:
    with the home it used.
 3. The Human types `/hooks` in a Codex session of **each** Codex home and trusts the renamed
    `aiews-continuity` hooks. Codex trust counts as effective only when the recorded hashes match the hooks' current content, the `aiews-continuity` files are present in that home's plugin cache, and `codex features list` shows `hooks` and `plugins` true there; 0.9.203 is retired in a home only then.
-4. Run `apply --agents codex --yes` again in each home (with `CODEX_HOME` set explicitly, as in step 2).
+4. Run the step 2 command again in each home (with `CODEX_HOME` set explicitly, through the same retention wrapper).
    This retires the 0.9.203 Codex plugin in each home whose trust is effective.
 5. Memory migrated automatically in step 1, but sessions of 0.9.203 that were still open may have saved
    memories since. After restarting them, run `python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py migrate --merge`.

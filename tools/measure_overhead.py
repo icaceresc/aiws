@@ -135,6 +135,10 @@ def measure_runtime(plugin: Path, runtime: str, cwd: Path, runs: int, concurrent
         specs = commands.get(event, [])
         rows = []
         for spec in specs:
+            # what a normal SessionStart run must print: Agent Memory's recall always does (0.9.301's memory hook, the merged
+            # entry); project ensure and an idle continuity core legitimately print nothing. Declared, not learned from
+            # the samples, so an always-blank hook is a failure too.
+            spec["expects_output"] = event == "SessionStart" and any(k in spec["name"].lower() for k in ("memor", "context"))
             times, sizes, texts, failed, bad = [], [], [], 0, 0
             for i in range(runs):
                 payload = {"session_id": f"measure-{secrets.token_hex(4)}", "cwd": str(cwd), "hook_event_name": event,
@@ -149,10 +153,6 @@ def measure_runtime(plugin: Path, runtime: str, cwd: Path, runs: int, concurrent
                 times.append(ms)
                 sizes.append(len(out.encode("utf-8")))
                 texts.append(injected(out))
-            # what a normal SessionStart run must print: Agent Memory's recall always does (0.9.301's memory hook, the merged
-            # entry); project ensure and an idle continuity core legitimately print nothing. Declared, not learned from
-            # the samples, so an always-blank hook is a failure too.
-            spec["expects_output"] = event == "SessionStart" and any(k in spec["name"].lower() for k in ("memor", "context"))
             rows.append({"hook": spec["name"], "p50_ms": round(statistics.median(times)), "p95_ms": round(percentile(times, .95)),
                          "stdout_bytes": max(sizes), "context_tokens": tokens(texts[-1]), "failed_runs": failed,
                          "over_deadline_runs": sum(ms > min(spec.get("timeout") or 1e9, WATCHDOG_S) * 1000 for ms in times),
@@ -285,9 +285,9 @@ def main() -> int:
         print(f"- **fixed tokens per session (contract + skills + hook context): ~{fixed}**")
         for name, event in (("SessionStart", start), ("Stop", stop)):
             if event["parallel_failed_runs"] or event["parallel_over_deadline_runs"]:
-                print(f"- WARNING {name}: {event['parallel_failed_runs']} parallel run(s) exited non-zero and "
-                      f"{event['parallel_over_deadline_runs']} passed the hook deadline with {event['concurrent_agents']} "
-                      "agent(s): the wall times above include failures")
+                print(f"- WARNING {name}: {event['parallel_failed_runs']} parallel invocation(s) failed (non-zero exit, past "
+                      f"{WATCHDOG_S} s, or blank when the hook must speak) with {event['concurrent_agents']} agent(s): the wall "
+                      "times above include them")
             bad = [h for h in event["hooks"] if h["failed_runs"] or h["over_deadline_runs"] or h["empty_runs"]]
             for h in bad:
                 print(f"- WARNING {name} hook '{h['hook']}': {h['failed_runs']} run(s) exited non-zero, "
