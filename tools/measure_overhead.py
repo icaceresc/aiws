@@ -265,7 +265,7 @@ def main() -> int:
         print("- hooks on tool calls (per call): " + (", ".join(f"{k}={v}" for k, v in entry["tool_call_events"].items()) or "none"))
     if args.json:
         Path(args.json).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.json).write_text(json.dumps(out, indent=2), encoding="utf-8")
+        Path(args.json).write_bytes((json.dumps(out, indent=2) + "\n").encode("utf-8"))  # LF on every OS
     return 0
 
 
