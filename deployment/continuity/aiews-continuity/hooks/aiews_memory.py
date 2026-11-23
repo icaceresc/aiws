@@ -255,7 +255,9 @@ def queue(root: Path, item: dict) -> Path:
     if not ignore.exists():
         ignore.write_text("*\n", encoding="utf-8")
     target = writable(inbox / f"{secrets.token_hex(8)}.json")
-    target.write_text(json.dumps(item, ensure_ascii=False), encoding="utf-8")
+    partial = writable(target.with_name(target.name + ".part"))  # `*.json.part` is never ingested
+    partial.write_text(json.dumps(item, ensure_ascii=False), encoding="utf-8")
+    os.replace(partial, target)  # atomic publish: a reader sees the whole item or no item, never half of it
     return target
 
 
@@ -276,6 +278,18 @@ def note_skip(event: str, reason: str) -> None:
         pass
 
 
+INBOX_SETTLE = 5.0  # seconds: a younger unreadable file may still be being written (an agent's own file tool is not atomic)
+
+
+def reject(item: Path, reason: str) -> None:
+    """A queued save that can never be filed is set aside as .rejected and the reason is noted: never silent."""
+    try:
+        item.replace(item.with_suffix(".rejected"))
+    except OSError:
+        pass
+    note_skip("ingest", f"{item.name} rejected, kept as .rejected: {reason}")
+
+
 def ingest(conn, root: Path | None) -> list[str]:
     inbox = root / INBOX if root else None
     if inbox is None or not inbox.is_dir() or inbox.is_symlink():
@@ -285,13 +299,31 @@ def ingest(conn, root: Path | None) -> list[str]:
     filed = []
     for item in sorted(inbox.glob("*.json"))[:50]:
         try:
-            data = json.loads(item.read_text(encoding="utf-8"))
-            uid, _ = save(conn, str(data["title"]), str(data["content"]), parse_tags(data.get("tags", "")),
-                          str(data["scope"]), str(data.get("origin", "unknown")), str(data.get("session", "")))
-            filed.append(uid)
+            raw = item.read_text(encoding="utf-8")
+        except OSError:
+            continue  # gone (another hook filed it first) or not readable right now: the next hook looks again
+        try:
+            data = json.loads(raw)
+            args = (str(data["title"]), str(data["content"]), parse_tags(data.get("tags", "")), str(data["scope"]),
+                    str(data.get("origin", "unknown")), str(data.get("session", "")))
+        except (ValueError, KeyError, TypeError, AttributeError, MemoryError_) as error:
+            try:
+                young = time.time() - item.stat().st_mtime < INBOX_SETTLE
+            except OSError:
+                continue
+            if not young:  # a young file may be half written: leave it for the next hook instead of rejecting it
+                reject(item, f"malformed ({type(error).__name__})")
+            continue
+        try:
+            uid, _ = save(conn, *args)
+        except MemoryError_ as error:
+            reject(item, str(error))
+            continue
+        filed.append(uid)
+        try:
             item.unlink()
-        except (ValueError, KeyError, TypeError, MemoryError_):
-            item.replace(item.with_suffix(".rejected"))
+        except OSError:
+            pass  # another hook filed and removed it too; `save` is idempotent for an identical memory
     return filed
 
 

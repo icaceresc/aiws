@@ -334,6 +334,33 @@ class Hooks(Base):
         finally:
             check.close()
 
+    def test_queue_publishes_whole_items_only(self):
+        module = load_memory()
+        target = module.queue(self.alpha, {"title": "T", "content": "C", "scope": "global"})
+        self.assertEqual(json.loads(target.read_text(encoding="utf-8"))["title"], "T")
+        self.assertEqual(list((self.alpha / ".aiews-inbox").glob("*.part")), [])  # published by atomic rename
+
+    def test_ingest_leaves_a_half_written_item_and_notes_a_real_rejection(self):
+        inbox = self.alpha / ".aiews-inbox"
+        inbox.mkdir()
+        start = {"cwd": str(self.alpha), "session_id": "i1"}
+        young = inbox / "young.json"
+        young.write_text("", encoding="utf-8")  # a writer has created the file and not written it yet
+        self.hook("session-start", "claude", start)
+        self.assertTrue(young.exists())  # not rejected: it may still be being written
+        self.assertFalse((inbox / "young.rejected").exists())
+        young.write_text(json.dumps({"title": "Finished later", "content": "Written after the first hook.",
+                                     "scope": "global", "origin": "claude-code"}), encoding="utf-8")
+        old = inbox / "old.json"
+        old.write_text("{not json", encoding="utf-8")
+        os.utime(old, (time.time() - 60, time.time() - 60))  # malformed and settled: it will never parse
+        self.hook("session-start", "claude", {**start, "session_id": "i2"})
+        self.assertFalse(young.exists())  # filed
+        self.assertIn("Finished later", self.mem("search", "finished"))
+        self.assertTrue((inbox / "old.rejected").exists())
+        note = (self.tmp / "store" / "hook-skips.log").read_text(encoding="utf-8")
+        self.assertIn("old.json rejected", note)  # never silent
+
     def test_hook_fails_open(self):
         self.env["AIEWS_MEMORY_DB"] = str(self.alpha / "README.md" / "not-a-dir" / "memory.db")
         self.assertEqual(self.mem("hook", "session-start", stdin="{}"), "")
