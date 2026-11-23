@@ -15,7 +15,7 @@
               "--runtime",
               "claude"
             ],
-            "timeout": 10,
+            "timeout": 15,
             "statusMessage": "Loading AIEWS context"
           }
         ]
@@ -34,7 +34,7 @@
               "--runtime",
               "claude"
             ],
-            "timeout": 10,
+            "timeout": 15,
             "statusMessage": "Checking AIEWS project control"
           }
         ]

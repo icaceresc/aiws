@@ -6,8 +6,12 @@ Usage: aiews_hook.py session-start|stop [--runtime claude|codex]   (hook payload
 It runs, in this order and in one Python process, the three read-mostly parts that used to be three separate hook
 processes: Project Persistence ensure (`aiews_project`), the continuity core (`aiews_continuity`) and Agent Memory
 (`aiews_memory`), and prints one merged hook answer. Fewer processes matter most on Windows, where each Codex hook is a
-PowerShell start and several agents starting at once multiplied them. Each part fails open on its own: an error in one
-never hides the others, and nothing here blocks the session. The parts keep their own switches: `AIEWS_CONTINUITY=off`
+PowerShell start and several agents starting at once multiplied them.
+
+Every part, and every import, fails open on its own: an error in one never hides the others, and nothing here blocks
+the session. The event has a budget (BUDGET seconds, inside the 15 s the hook files grant): the continuity answer is
+produced first; Agent Memory runs only with what is left, and its lock and git waits are cut to fit, so a slow `git`
+never makes the harness discard an answer that was ready. The parts keep their own switches: `AIEWS_CONTINUITY=off`
 pauses ensure and continuity, `AIEWS_MEMORY=off` (or `aiews_memory.py disable`) pauses memory. The individual scripts
 remain the CLI and the entry for Antigravity and OpenCode.
 """
@@ -16,11 +20,14 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 DEBUG = os.environ.get("AIEWS_CONTINUITY_DEBUG") == "1" or os.environ.get("AIEWS_MEMORY_DEBUG") == "1"
+BUDGET = 11.0  # seconds for the whole event; the hook files give 15
+MEMORY_MIN = 2.0  # memory is skipped (with a note) when less than this is left
 
 
 def guarded(label: str, part):
@@ -45,6 +52,7 @@ def read_payload() -> dict:
 
 
 def main(argv: list[str]) -> int:
+    started = time.monotonic()
     args = argv[1:]
     event = args[0] if args else ""
     runtime = args[args.index("--runtime") + 1] if "--runtime" in args[:-1] else "claude"
@@ -54,25 +62,37 @@ def main(argv: list[str]) -> int:
     texts: list[str] = []
 
     if os.environ.get("AIEWS_CONTINUITY", "").strip().lower() not in ("0", "off", "false", "disabled"):
-        import aiews_continuity as continuity
+        def continuity_root():
+            import aiews_continuity as continuity
+            return continuity, continuity.repo_root(continuity.payload_start(payload).resolve())
+
+        def ensure_part() -> str:  # complete project/ first, so the read below sees the final state
+            if event == "session-start":
+                import aiews_project as project
+                _, root = continuity_root()
+                if root is not None:
+                    project.ensure(root)
+            return ""
 
         def continuity_part() -> str:
-            root = continuity.repo_root(continuity.payload_start(payload).resolve())
+            continuity, root = continuity_root()
             if root is None:
                 return ""
-            if event == "session-start":
-                import aiews_project as project  # only at session start: Stop never needs it
-                project.ensure(root)  # complete project/ first, so the read below sees the final state
-                return continuity.session_start(root)
-            return continuity.stop(root, payload)
+            return continuity.session_start(root) if event == "session-start" else continuity.stop(root, payload)
 
+        guarded("project ensure", ensure_part)  # its failure or a race never costs the continuity read
         texts.append(guarded("continuity", continuity_part))
 
-    import aiews_memory as memory
-
     def memory_part() -> str:
+        left = BUDGET - (time.monotonic() - started)
+        import aiews_memory as memory  # a missing or broken module costs only this part
         if memory.disabled():
             return ""
+        if left < MEMORY_MIN:
+            memory.note_skip(event, f"hook budget used up by continuity ({BUDGET - left:.1f} s), memory skipped")
+            return ""
+        memory.GIT_SECONDS = max(1, min(memory.GIT_SECONDS, left / 4))  # each git process fits the rest of the budget
+        memory.HOOK_LOCK_SECONDS = max(1, min(memory.HOOK_LOCK_SECONDS, int(left / 4)))
         try:
             return memory.hook(event, runtime, payload)
         except Exception as error:  # fail open, but leave a note: nothing is skipped in silence

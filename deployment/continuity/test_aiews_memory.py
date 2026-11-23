@@ -351,6 +351,67 @@ class Hooks(Base):
             blocker.rollback()
             blocker.close()
 
+    def test_one_invalid_inbox_file_does_not_block_the_valid_saves_after_it(self):
+        inbox = self.alpha / ".aiews-inbox"
+        inbox.mkdir()
+        bad = inbox / "a-bad.json"
+        bad.write_bytes(b"\xff\xfe\x00 not utf-8")
+        os.utime(bad, (time.time() - 60, time.time() - 60))
+        (inbox / "z-good.json").write_text(json.dumps({"title": "Behind a bad file", "content": "Still filed.",
+                                                        "scope": "global", "origin": "claude-code"}), encoding="utf-8")
+        self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "u1"})
+        self.assertIn("Behind a bad file", self.mem("search", "behind", "bad"))
+        self.assertTrue((inbox / "a-bad.rejected").exists())
+        self.assertIn("a-bad.json rejected", (self.tmp / "store" / "hook-skips.log").read_text(encoding="utf-8"))
+
+    def test_concurrent_saves_of_one_memory_insert_it_once(self):
+        self.save("Seed", "A memory so the store exists.")
+        procs = [subprocess.Popen([sys.executable, "-B", str(MEMORY), "save", "--origin", "claude-code", "--title",
+                                   "Same learning", "--content", "Identical text from two hooks."], cwd=self.alpha,
+                                  env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                 for _ in range(6)]
+        outputs = [p.communicate(timeout=120)[0] for p in procs]
+        self.assertTrue(all(p.returncode == 0 for p in procs), outputs)
+        db = sqlite3.connect(str(self.tmp / "store" / "memory.db"))
+        try:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM memories WHERE title='Same learning'").fetchone()[0], 1)
+        finally:
+            db.close()
+
+    def test_a_linked_inbox_is_never_written_through_or_read(self):
+        module = load_memory()
+        outside = self.tmp / "outside"
+        outside.mkdir()
+        inbox = self.alpha / ".aiews-inbox"
+        if os.name == "nt":
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(inbox), str(outside)], check=True, capture_output=True)
+        else:
+            inbox.symlink_to(outside, target_is_directory=True)
+        with self.assertRaises(OSError):
+            module.queue(self.alpha, {"title": "T", "content": "C", "scope": "global"})
+        self.assertEqual(list(outside.iterdir()), [])  # nothing was written through the link
+        (outside / "planted.json").write_text(json.dumps({"title": "P", "content": "C", "scope": "global"}), "utf-8")
+        conn = module.connect(self.tmp / "store" / "memory.db")
+        try:
+            self.assertEqual(module.ingest(conn, self.alpha), [])  # nor read through it
+        finally:
+            conn.close()
+        self.assertTrue((outside / "planted.json").exists())
+
+    def test_a_session_started_by_0_9_301_hooks_is_not_nudged_on_a_clean_repository(self):
+        module = load_memory()
+        self.save("Seed", "A memory so the store exists.")
+        db = sqlite3.connect(str(self.tmp / "store" / "memory.db"))
+        db.execute("INSERT INTO sessions(session, runtime, scope, root, baseline, started, nudged) VALUES (?,?,?,?,?,?,0)",
+                   ("old301", "claude", module.scope_for(self.alpha), str(self.alpha), module.legacy_baseline(self.alpha),
+                    "2999-01-01T00:00:00+00:00"))  # started after the seed: no memory saved "during" the session
+        db.commit()
+        db.close()
+        stop = {"cwd": str(self.alpha), "session_id": "old301"}
+        self.assertIsNone(self.hook("stop", "claude", stop))  # nothing changed: no false reminder across versions
+        (self.alpha / "changed.py").write_text("x = 1\n", encoding="utf-8")
+        self.assertEqual(self.hook("stop", "claude", stop)["decision"], "block")  # a real change still reminds
+
     def test_queue_publishes_whole_items_only(self):
         module = load_memory()
         target = module.queue(self.alpha, {"title": "T", "content": "C", "scope": "global"})

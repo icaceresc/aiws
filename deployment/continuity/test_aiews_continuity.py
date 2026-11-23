@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.util
+import io
 import json
 import os
 import re
@@ -9,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -544,7 +547,7 @@ class ContinuityHook(unittest.TestCase):
                 self.assertIn(f"{root_var}/hooks/aiews_hook.py", line)
                 self.assertTrue((PLUGIN / "hooks" / "aiews_hook.py").is_file())
                 self.assertRegex(line, ("session-start" if event == "SessionStart" else "stop") + r" --runtime \w+$")
-                self.assertLessEqual(hooks[0]["timeout"], 10)
+                self.assertEqual(hooks[0]["timeout"], 15)  # the event budget (BUDGET 11 s) sits inside it
         for entries in claude["hooks"].values():
             self.assertEqual(entries[0]["hooks"][0]["command"], "python")  # exec form: no shell
         for event, arg in (("SessionStart", "session-start"), ("Stop", "stop")):
@@ -635,6 +638,32 @@ class OneProcessPerEvent(unittest.TestCase):
         out = self.run_entry("stop", "--runtime", "codex", payload={"cwd": str(self.root), "session_id": "s"})
         self.assertEqual(out["decision"], "block")
         self.assertIn("AIEWS VERIFY", out["reason"])
+
+    def test_a_missing_memory_module_costs_only_memory(self):
+        folder = Path(self.tmp.name) / "partial-hooks"
+        folder.mkdir()
+        for name in ("aiews_hook.py", "aiews_continuity.py", "aiews_project.py"):  # aiews_memory.py is absent
+            (folder / name).write_text((PLUGIN / "hooks" / name).read_text(encoding="utf-8"), encoding="utf-8")
+        done = subprocess.run([sys.executable, "-B", str(folder / "aiews_hook.py"), "session-start"],
+                              input=json.dumps({"cwd": str(self.root), "session_id": "p"}), capture_output=True,
+                              text=True, timeout=60, env={k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")})
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("Active plan: project/plans/x.md", json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"])
+
+    def test_memory_gets_only_what_is_left_of_the_budget(self):
+        spec = importlib.util.spec_from_file_location("aiews_hook_under_test", self.ENTRY)
+        hook = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hook)
+        hook.BUDGET = 0.0  # the continuity part "used it all"
+        os.environ["AIEWS_MEMORY_DB"] = str(self.db)
+        self.addCleanup(os.environ.pop, "AIEWS_MEMORY_DB", None)
+        stdin, stdout = io.StringIO(json.dumps({"cwd": str(self.root), "session_id": "b"})), io.StringIO()
+        with mock.patch.object(sys, "stdin", stdin), mock.patch.object(sys, "stdout", stdout):
+            hook.main(["aiews_hook.py", "session-start"])
+        text = json.loads(stdout.getvalue())["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("Active plan", text)  # the answer that was ready is delivered
+        self.assertNotIn("AIEWS Agent Memory", text)
+        self.assertIn("memory skipped", (self.db.parent / "hook-skips.log").read_text(encoding="utf-8"))
 
     def test_unknown_event_and_missing_payload_do_nothing(self):
         self.assertIsNone(self.run_entry("nonsense"))

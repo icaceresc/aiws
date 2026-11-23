@@ -13,6 +13,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[1]
 TOOL = REPO / "tools" / "retain_previous_plugins.py"
@@ -73,6 +74,8 @@ class Retain(unittest.TestCase):
         self.assertEqual(old[1].read_text(encoding="utf-8"), "old aiews-continuity")
         self.assertTrue((self.cache / "aiews-continuity" / "0.9.302" / "hooks" / "aiews_hook.py").is_file())
         self.assertIn("restored 2 time(s)", done.stdout)
+        self.assertIn("old versions kept for open sessions", done.stdout)
+        self.assertIn("0.9.301", done.stdout.split("old versions kept")[1])
         self.assertLess(max(gaps or [0]), 0.1, gaps)  # milliseconds in practice; never a whole install
         self.assertFalse(list((REPO / "scratch").glob("tmp-retain-????????")), "the snapshot folder is removed")
 
@@ -89,12 +92,37 @@ class Retain(unittest.TestCase):
         self.assertEqual(script.read_text(encoding="utf-8"), "old aiews-continuity")
         self.assertFalse(list((self.home / "plugins").glob(".aiews-retain-*")), "the stages are removed")
 
+    def test_a_folder_left_incomplete_is_completed_while_the_command_still_runs(self):
+        lingering = (
+            "import sys, time\n"
+            "from pathlib import Path\n"
+            "f = Path(sys.argv[1]) / 'aiews-continuity' / '0.9.301' / 'hooks' / 'aiews_continuity.py'\n"
+            "f.unlink()\n"
+            "time.sleep(1.5)\n"
+            "sys.exit(0 if f.is_file() else 9)  # the watcher completed it long before the command ended\n"
+        )
+        done = self.run_tool(sys.executable, "-c", lingering, str(self.cache))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    def test_homes_are_the_system_home_the_exported_one_and_orcas_each_once(self):
+        sys.path.insert(0, str(REPO / "tools"))
+        import retain_previous_plugins as tool
+        system, managed = self.tmp / "u" / ".codex", self.tmp / "appdata" / "orca" / "codex-accounts" / "abc" / "home"
+        system.mkdir(parents=True)
+        managed.mkdir(parents=True)
+        env = {"USERPROFILE": str(self.tmp / "u"), "HOME": str(self.tmp / "u"), "APPDATA": str(self.tmp / "appdata"),
+               "CODEX_HOME": str(managed)}  # a Codex or Orca session exports the managed home as CODEX_HOME
+        with mock.patch.dict(os.environ, env):
+            homes = [str(h) for h in tool.default_homes()]
+        self.assertEqual(sorted(homes), sorted([str(system), str(managed)]))  # both, and the managed one only once
+
     def test_the_command_exit_code_is_returned_and_nothing_is_written_into_an_existing_folder(self):
         marker = self.cache / "aiews" / "0.9.301" / "hooks" / "aiews_continuity.py"
         done = self.run_tool(sys.executable, "-c", "import sys; sys.exit(7)")
         self.assertEqual(done.returncode, 7)
         self.assertEqual(marker.read_text(encoding="utf-8"), "old aiews")  # untouched
         self.assertIn("restored 0 time(s)", done.stdout)
+        self.assertIn("no previous version to keep", done.stdout)  # the active version is never listed for deletion
 
 
 if __name__ == "__main__":

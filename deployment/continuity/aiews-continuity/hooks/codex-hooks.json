@@ -9,7 +9,7 @@
             "type": "command",
             "command": "python -B \"${PLUGIN_ROOT}/hooks/aiews_hook.py\" session-start --runtime codex",
             "commandWindows": "$ProgressPreference='SilentlyContinue'; & python -B (Join-Path $env:PLUGIN_ROOT 'hooks/aiews_hook.py') session-start --runtime codex",
-            "timeout": 10,
+            "timeout": 15,
             "statusMessage": "Loading AIEWS context"
           }
         ]
@@ -22,7 +22,7 @@
             "type": "command",
             "command": "python -B \"${PLUGIN_ROOT}/hooks/aiews_hook.py\" stop --runtime codex",
             "commandWindows": "$ProgressPreference='SilentlyContinue'; & python -B (Join-Path $env:PLUGIN_ROOT 'hooks/aiews_hook.py') stop --runtime codex",
-            "timeout": 10,
+            "timeout": 15,
             "statusMessage": "Checking AIEWS project control"
           }
         ]

@@ -131,7 +131,7 @@ def measure_runtime(plugin: Path, runtime: str, cwd: Path, runs: int, concurrent
         specs = commands.get(event, [])
         rows = []
         for spec in specs:
-            times, sizes, texts = [], [], []
+            times, sizes, texts, failed = [], [], [], 0
             for i in range(runs):
                 payload = {"session_id": f"measure-{secrets.token_hex(4)}", "cwd": str(cwd), "hook_event_name": event,
                            "source": "startup"}
@@ -139,11 +139,14 @@ def measure_runtime(plugin: Path, runtime: str, cwd: Path, runs: int, concurrent
                     for s in commands["SessionStart"]:
                         run_hook(s, payload)
                 ms, out, code = run_hook(spec, payload)
+                failed += code != 0
                 times.append(ms)
                 sizes.append(len(out.encode("utf-8")))
                 texts.append(injected(out))
             rows.append({"hook": spec["name"], "p50_ms": round(statistics.median(times)), "p95_ms": round(percentile(times, .95)),
-                         "stdout_bytes": max(sizes), "context_tokens": tokens(texts[-1])})
+                         "stdout_bytes": max(sizes), "context_tokens": tokens(texts[-1]), "failed_runs": failed,
+                         "over_deadline_runs": sum(ms > (spec.get("timeout") or 1e9) * 1000 for ms in times),
+                         "deadline_s": spec.get("timeout")})
         walls, contexts = [], []
         for _ in range(runs):
             sid = f"measure-{secrets.token_hex(4)}"
@@ -258,6 +261,10 @@ def main() -> int:
               f"plan and this repository's context.md: ~{entry['with_active_plan_injected_tokens']})")
         print(f"- **fixed tokens per session (contract + skills + hook context): ~{fixed}**")
         for name, event in (("SessionStart", start), ("Stop", stop)):
+            bad = [h for h in event["hooks"] if h["failed_runs"] or h["over_deadline_runs"]]
+            for h in bad:
+                print(f"- WARNING {name} hook '{h['hook']}': {h['failed_runs']} run(s) exited non-zero, "
+                      f"{h['over_deadline_runs']} over its {h['deadline_s']} s deadline: this row is not a clean sample")
             print(f"- {name}: {event['processes_per_event']} process(es); each hook p50/p95 ms: "
                   + ", ".join(f"{h['p50_ms']}/{h['p95_ms']}" for h in event["hooks"])
                   + f"; event wall (parallel) p50 {event['wall_parallel_p50_ms']} ms, p95 {event['wall_parallel_p95_ms']} ms"

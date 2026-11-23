@@ -248,8 +248,20 @@ def connect_ro(path: Path | None = None) -> sqlite3.Connection:
 INBOX = ".aiews-inbox"
 
 
+def link_like(path: Path) -> bool:
+    """A symbolic link or, on Windows, any reparse point (a directory junction): never followed for the inbox."""
+    try:
+        if path.is_symlink():
+            return True
+        return bool(getattr(path.lstat(), "st_file_attributes", 0) & 0x400)
+    except OSError:
+        return False
+
+
 def queue(root: Path, item: dict) -> Path:
     inbox = writable(root / INBOX)
+    if link_like(inbox):
+        raise OSError(f"{INBOX}/ is a link; nothing is queued through it")
     inbox.mkdir(exist_ok=True)
     ignore = writable(inbox / ".gitignore")
     if not ignore.exists():
@@ -270,6 +282,8 @@ def note_skip(event: str, reason: str) -> None:
     try:
         log = writable(db_path().parent / SKIP_LOG)
         log.parent.mkdir(parents=True, exist_ok=True)
+        if log.exists() and (link_like(log) or log.stat().st_nlink > 1):
+            return  # never append through a link or a hard link to some other file
         if log.exists() and log.stat().st_size > 64 * 1024:
             log.write_bytes(log.read_bytes()[-32 * 1024:])
         with log.open("a", encoding="utf-8") as handle:
@@ -292,18 +306,19 @@ def reject(item: Path, reason: str) -> None:
 
 def ingest(conn, root: Path | None) -> list[str]:
     inbox = root / INBOX if root else None
-    if inbox is None or not inbox.is_dir() or inbox.is_symlink():
+    if inbox is None or not inbox.is_dir() or link_like(inbox):
         return []
-    if git(root, "ls-files", "--", INBOX):
+    tracked = git(root, "ls-files", "--", INBOX, strict=True)
+    if tracked is None or tracked:  # tracked by Git, or git did not answer: never ingest a file a clone could plant
         return []
     filed = []
     for item in sorted(inbox.glob("*.json"))[:50]:
         try:
-            raw = item.read_text(encoding="utf-8")
+            raw = item.read_bytes()
         except OSError:
             continue  # gone (another hook filed it first) or not readable right now: the next hook looks again
         try:
-            data = json.loads(raw)
+            data = json.loads(raw.decode("utf-8"))  # UnicodeDecodeError is a ValueError: same path as bad JSON
             args = (str(data["title"]), str(data["content"]), parse_tags(data.get("tags", "")), str(data["scope"]),
                     str(data.get("origin", "unknown")), str(data.get("session", "")))
         except (ValueError, KeyError, TypeError, AttributeError, MemoryError_) as error:
@@ -334,13 +349,21 @@ def log(conn, action: str, uid: str, actor: str = "", detail: dict | None = None
 
 # ---------------------------------------------------------------- scope
 
-def git(root: Path, *args: str) -> str:
+GIT_SECONDS = 5  # per git process; the hook entry lowers it to fit the event's overall budget
+
+
+def git(root: Path, *args: str, strict: bool = False) -> str | None:
+    """Stdout of one git command; "" on any failure, or None on failure when `strict` (a security decision must tell
+    "git said nothing" from "git did not answer")."""
     try:
         done = subprocess.run(["git", "-C", str(root), "--no-optional-locks", *args], capture_output=True,
-                              text=True, encoding="utf-8", errors="replace", timeout=5, stdin=subprocess.DEVNULL)
+                              text=True, encoding="utf-8", errors="replace", timeout=GIT_SECONDS,
+                              stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired):
-        return ""
-    return done.stdout.strip() if done.returncode == 0 else ""
+        return None if strict else ""
+    if done.returncode != 0:
+        return None if strict else ""
+    return done.stdout.strip()
 
 
 def repo_root(start: Path) -> Path | None:
@@ -426,8 +449,11 @@ def check_text(title: str, content: str) -> None:
 def save(conn, title: str, content: str, tags: str, scope: str, origin: str, session: str) -> tuple[str, bool]:
     title, content = title.strip(), content.strip()
     check_text(title, content)
+    if not conn.in_transaction:
+        conn.execute("BEGIN IMMEDIATE")  # the duplicate check and the insert are one write: two hooks cannot both insert
     for row in conn.execute("SELECT uid, title, content FROM memories WHERE scope=? AND status='active'", (scope,)):
         if norm(row["title"]) == norm(title) and norm(row["content"]) == norm(content):
+            conn.rollback()
             return row["uid"], False
     while True:
         uid = secrets.token_hex(4)
@@ -1195,6 +1221,12 @@ def baseline(root: Path | None) -> str:
         return ""
     # One git process: the v2 branch header carries HEAD (`# branch.oid`), then every changed or untracked path.
     state = git(root, "status", "--porcelain=v2", "--branch")
+    return "v2:" + hashlib.sha256(state.encode("utf-8")).hexdigest()
+
+
+def legacy_baseline(root: Path) -> str:
+    """The 0.9.301 form (two git processes), still compared while a session that started under 0.9.301 drains."""
+    state = git(root, "rev-parse", "HEAD") + "\n" + git(root, "status", "--porcelain")
     return hashlib.sha256(state.encode("utf-8")).hexdigest()
 
 
@@ -1232,7 +1264,7 @@ def hook(event: str, runtime: str, payload: dict | None = None) -> str:
         if payload.get("stop_hook_active") or payload.get("continuation_active") or payload.get("continuationActive"):
             return ""
         row = conn.execute("SELECT * FROM sessions WHERE session=?", (session,)).fetchone() if session else None
-        if row is None or row["nudged"] or row["baseline"] == baseline(root):
+        if row is None or row["nudged"] or row["baseline"] == baseline(root) or                 (not row["baseline"].startswith("v2:") and root is not None and row["baseline"] == legacy_baseline(root)):
             return ""  # unknown session, already reminded (no git needed), or nothing changed in the repository
         saved = conn.execute("SELECT 1 FROM memories WHERE session=? OR (scope=? AND created>=?)",
                              (session, row["scope"], row["started"])).fetchone()
@@ -1466,7 +1498,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"ERROR: the memory store is not writable here ({error}) and this is not a Git repository",
                       file=sys.stderr)
                 return 2
-            if (root / INBOX).is_symlink() or git(root, "ls-files", "--", INBOX):
+            tracked = git(root, "ls-files", "--", INBOX, strict=True)
+            if link_like(root / INBOX) or tracked is None or tracked:
                 # Ingest refuses an inbox Git tracks (a cloned repository must not plant memories): queueing here
                 # would be a promise nothing keeps. Say so instead of acknowledging.
                 print(f"ERROR: not saved: the store is not writable right now ({error}) and {INBOX}/ in this repository "

@@ -24,9 +24,10 @@ changes under `~/.aiews/backups/`, and never overwrites unknown content.
   so `python --version` must work in a new terminal (on Windows the Microsoft Store alias does not count; the
   python.org installer has an "Add to PATH" option). If it is missing, tell the user and point to the official
   installer; on Windows the Worker Core can alternatively be installed with `deployment/windows/README.md`.
-- **Access to the repository.** It is private: the member needs access first (on Windows, Git Credential
-  Manager opens a browser sign-in at the first clone; `gh auth login` also works). Then get the latest version
-  into a folder of its own (see below) and work from it.
+- **Access to the repository.** It is private: the member needs access first. Git over HTTPS needs a credential:
+  on Windows, Git Credential Manager opens a browser sign-in at the first clone; with GitHub CLI, run `gh auth login`
+  and then `gh auth setup-git` (login alone does not configure Git). Sign-in is the member's step. Then get the
+  latest version into a folder of its own (see below) and work from it.
 - **At least one supported agent**, installed and signed in (Claude Code, Codex, Antigravity or
   OpenCode). Signing in is always the user's step.
 
@@ -39,14 +40,22 @@ from the checkout, so a stale checkout installs a stale AIEWS. Releases are anno
 git clone https://github.com/icaceresc/aie-ws.git <folder>      # new machine
 cd <folder>
 git fetch --tags origin                                          # existing clone: start here
-git switch main && git pull --ff-only origin main
-python -c "import json; print(json.load(open('distribution/plugin.json'))['version'])"   # the version you will install
+git switch main
+git pull --ff-only origin main
+git rev-parse HEAD
+git ls-remote origin refs/heads/main
+python -c "import json; print(json.load(open('distribution/plugin.json'))['version'])"
 ```
 
+Run these one per line (they also work in Windows PowerShell 5.1, which has no `&&`) and check each exit code.
+The two hashes must be equal: a clean local `main` that is ahead of `origin` still passes `pull --ff-only`, and
+that is not the latest version. The last line prints the version you will install.
+
 If the member names a branch (for example a release candidate that is not merged yet), use
-`git switch <branch>` (after `git fetch origin <branch>`) instead of `main`, and tell the member which branch
-and version you installed. Never install from a detached or dirty checkout without saying so. On an existing
-clone with local changes, do not stash or reset them: clone into a new folder instead.
+`git fetch origin <branch>` and `git switch <branch>` instead of `main` (compare with
+`git ls-remote origin refs/heads/<branch>`), and tell the member which branch and version you installed. Never
+install from a detached or dirty checkout without saying so. On an existing clone with local changes, do not stash
+or reset them: clone into a new folder instead.
 
 ### Step 1. Plan, then ask once
 
