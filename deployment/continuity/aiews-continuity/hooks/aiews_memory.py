@@ -44,16 +44,9 @@ from pathlib import Path
 SCHEMA = 1
 BACKUP_FORMAT = "aiews-memory-backup/1"
 MAX_TITLE, MAX_CONTENT, MAX_TAGS = 160, 2000, 8
-CONTEXT_ITEMS, CONTEXT_BUDGET, EXCERPT = 5, 1800, 160  # session-start recall: a few recent, short; `show <id>` has the rest
+CONTEXT_ITEMS, CONTEXT_BUDGET, EXCERPT = 5, 1800, 280
+RECALL_EXCERPT = 160  # the automatic session-start recall only: a few recent, short; `show <id>` has the rest
 _DEADLINE: float | None = None  # monotonic time by which a hook's blocking SQLite steps must be done
-
-
-def arm_lock_budget() -> None:
-    """(Re)start the hook's lock allowance: called at the start and after each git step, so Git's time (bounded by its
-    own timeout and by the event deadline) never eats the time the database steps after it are allowed to wait."""
-    global _DEADLINE
-    if _DEADLINE is not None:
-        _DEADLINE = time.monotonic() + HOOK_LOCK_SECONDS
 
 
 def lock_budget(conn) -> None:
@@ -355,13 +348,17 @@ def ingest(conn, root: Path | None) -> list[str]:
     if listing is None:  # git did not answer: never ingest a file a clone could plant
         note_skip("ingest", f"{INBOX}/ not read: git did not answer, queued saves stay where they are")
         return []
-    tracked = {name.replace("\\", "/") for name in listing.split("\0") if name}
-    arm_lock_budget()  # the git step above is done: the saves below get their full allowance
+    tracked = {os.path.normcase(name.replace("\\", "/")) for name in listing.split("\0") if name}
     filed = []
-    for item in sorted(inbox.glob("*.json"))[:50]:
-        if f"{INBOX}/{item.name}" in tracked:  # a tracked item could have been planted by a clone: never ingested
-            note_skip("ingest", f"{item.name} is tracked by Git and was not ingested")
+    candidates, noted = [], False
+    for item in sorted(inbox.glob("*.json")):
+        if os.path.normcase(f"{INBOX}/{item.name}") in tracked:  # a tracked item could have been planted by a clone
+            if not noted:  # one line for the first, not one per item
+                note_skip("ingest", f"{item.name} is tracked by Git and was not ingested (and so on for others)")
+                noted = True
             continue
+        candidates.append(item)
+    for item in candidates[:50]:  # the work limit applies to what can be ingested, not to what is skipped
         try:
             info = item.lstat()
             if link_like(item) or not stat.S_ISREG(info.st_mode) or info.st_nlink > 1 or info.st_size > INBOX_MAX_BYTES:
@@ -413,12 +410,17 @@ GIT_SECONDS = 5  # per git process; the hook entry lowers it to fit the event's 
 def git(root: Path, *args: str, strict: bool = False) -> str | None:
     """Stdout of one git command; "" on any failure, or None on failure when `strict` (a security decision must tell
     "git said nothing" from "git did not answer")."""
+    global _DEADLINE
+    began = time.monotonic()
     try:
         done = subprocess.run(["git", "-C", str(root), "--no-optional-locks", *args], capture_output=True,
                               text=True, encoding="utf-8", errors="replace", timeout=GIT_SECONDS,
                               stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired):
         return None if strict else ""
+    finally:
+        if _DEADLINE is not None:  # time spent in git is not time spent waiting for the store: the allowance carries on
+            _DEADLINE += time.monotonic() - began
     if done.returncode != 0:
         return None if strict else ""
     return done.stdout.strip()
@@ -583,7 +585,7 @@ def context_text(conn, scope: str, origin: str, session: str) -> str:
     rows, body, used = recent(conn, scope, CONTEXT_ITEMS), [], 0
     room = CONTEXT_BUDGET if CONTEXT_ROOM is None else max(0, min(CONTEXT_BUDGET, CONTEXT_ROOM))
     for row in rows:
-        text = line(row)
+        text = line(row, RECALL_EXCERPT)
         if used + len(text) > room:
             break
         body.append(text)
@@ -1330,7 +1332,6 @@ def hook_body(event: str, runtime: str, payload: dict | None = None) -> str:
             scope = scope_for(cwd)
             if session:
                 start_baseline = baseline(root)
-                arm_lock_budget()
                 lock_budget(conn)
                 conn.execute("INSERT OR REPLACE INTO sessions(session, runtime, scope, root, baseline, started, nudged) "
                              "VALUES (?, ?, ?, ?, ?, ?, 0)",
@@ -1344,7 +1345,6 @@ def hook_body(event: str, runtime: str, payload: dict | None = None) -> str:
         current = baseline(root) if row is not None and not row["nudged"] else ""
         legacy = row is not None and not row["baseline"].startswith("v2:") and root is not None
         legacy_same = bool(legacy and not row["nudged"] and row["baseline"] != current and row["baseline"] == legacy_baseline(root))
-        arm_lock_budget()  # after the last git call
         if row is None or row["nudged"] or not current or not row["baseline"] or row["baseline"] == current or legacy_same:
             return ""  # unknown session, already reminded (no git needed), or nothing changed in the repository
         saved = conn.execute("SELECT 1 FROM memories WHERE session=? OR (scope=? AND created>=?)",

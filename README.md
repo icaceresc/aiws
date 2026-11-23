@@ -170,7 +170,7 @@ already signed in. The repository is private, so you need access to it.
 git clone --branch v0.9.302 https://github.com/icaceresc/aie-ws.git
 cd aie-ws
 python -B deployment/setup/aiews_setup.py plan
-python -B deployment/setup/aiews_setup.py apply --yes
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
 python -B deployment/setup/aiews_setup.py verify
 ```
 

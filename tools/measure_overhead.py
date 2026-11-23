@@ -147,6 +147,7 @@ def measure_runtime(plugin: Path, runtime: str, cwd: Path, runs: int, concurrent
                 times.append(ms)
                 sizes.append(len(out.encode("utf-8")))
                 texts.append(injected(out))
+            spec["expects_output"] = max(sizes) > 0  # this hook prints something on a normal run (ensure and idle continuity do not)
             rows.append({"hook": spec["name"], "p50_ms": round(statistics.median(times)), "p95_ms": round(percentile(times, .95)),
                          "stdout_bytes": max(sizes), "context_tokens": tokens(texts[-1]), "failed_runs": failed,
                          "over_deadline_runs": sum(ms > min(spec.get("timeout") or 1e9, WATCHDOG_S) * 1000 for ms in times),
@@ -167,9 +168,8 @@ def measure_runtime(plugin: Path, runtime: str, cwd: Path, runs: int, concurrent
                 futures = [pool.submit(run_hook, s, p) for p in payloads for s in specs]
                 outputs = [f.result() for f in futures]
             walls.append((time.perf_counter() - started) * 1000)
-            parallel_failed += sum(o[2] != 0 for o in outputs)
-            if event == "SessionStart" and rows and max(r["stdout_bytes"] for r in rows) > 0:
-                parallel_failed += sum(not o[1].strip() for o in outputs)  # a dropped SessionStart answer is a failure
+            parallel_failed += sum(o[2] != 0 or (specs[i % len(specs)].get("expects_output") and event == "SessionStart"
+                                                 and not o[1].strip()) for i, o in enumerate(outputs))  # each once
             parallel_over += sum(o[0] > min(specs[i % len(specs)].get('timeout') or 1e9, WATCHDOG_S) * 1000
                                  for i, o in enumerate(outputs))
             contexts.append(sum(tokens(injected(o[1])) for o in outputs[:len(specs)]))

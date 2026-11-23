@@ -5,8 +5,14 @@ Use this when a user asks you to install, update, repair or verify AIEWS ("Insta
 do not copy its files by hand. One engine does the work, and its core is one command:
 
 ```text
-python -B deployment/setup/aiews_setup.py install [--orca-bot <name>|none] [--allow-repoint] [--root DIR] [--json]
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install [--orca-bot <name>|none] [--allow-repoint] [--root DIR] [--json]
 ```
+
+**Open Codex sessions.** Codex deletes the previous plugin version folder when it updates, and an open Codex session
+keeps running the hook scripts from it. The wrapper (`tools/retain_previous_plugins.py --`) puts the folder back within
+milliseconds and does nothing else; on a machine with no open Codex session, a fresh one for example, it just runs the
+command. **Every `install` and `apply` command in this runbook is shown bare for readability and must be run through
+the wrapper unless every Codex session is closed** (see [Upgrading while agent sessions are open](#upgrading-while-agent-sessions-are-open)).
 
 If the user asks **only to verify**, do not install: go to [Verify-only requests](#verify-only-requests).
 The step-by-step commands remain for the manual fallback:
@@ -176,7 +182,7 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 ```
 
 Use the member's chosen bot name instead of `none` when they chose one. It watches the system Codex home and Orca's managed account homes (`--codex-home DIR` to choose), writes only
-into a folder that is already gone (a folder Codex left half deleted is reported, never written into), skips links and junctions, offers nothing for deletion when the command fails or no newer version appeared, and prints the retained folders: delete them when the sessions that were open
+into a folder that is already gone (a folder Codex left half deleted keeps its existing files untouched while the command runs, and gets back only the files it lost once the command has ended; until then it is incomplete), skips links and junctions, offers nothing for deletion when the command fails or no newer version appeared, and prints the retained folders: delete them when the sessions that were open
 end. Closing the open Codex sessions before `install` is the alternative with no gap at all, and the Human's call.
 Then the member trusts the new hooks with `/hooks` in each Codex home, as in Step 3.
 
@@ -238,18 +244,18 @@ keeps one home per account: the system `~/.codex` and, on a workstation with Orc
 account home (under Orca's app data). The 0.9.203 Codex plugin is retired only after the user trusts the
 renamed hooks with `/hooks` in each Codex home, so the order is:
 
-1. `python -B deployment/setup/aiews_setup.py apply --yes [--allow-repoint] [--agents codex,claude,antigravity,opencode] --json` (system homes). It prints the backup id and the exact rollback command.
+1. `python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes [--allow-repoint] [--agents codex,claude,antigravity,opencode] --json` (system homes). It prints the backup id and the exact rollback command.
 2. The same for Orca's Codex home, with `CODEX_HOME` set for this command only. PowerShell (the Windows
    form; setup prints it this way, restoring the previous value even on failure):
 
    ```text
-   $prev = $env:CODEX_HOME; try { $env:CODEX_HOME = '<Orca managed Codex account home>'; python -B deployment/setup/aiews_setup.py apply --agents codex --yes } finally { $env:CODEX_HOME = $prev }
+   $prev = $env:CODEX_HOME; try { $env:CODEX_HOME = '<Orca managed Codex account home>'; python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --agents codex --yes } finally { $env:CODEX_HOME = $prev }
    ```
 
    Bash (Git Bash, macOS, Linux):
 
    ```text
-   CODEX_HOME='<Orca managed Codex account home>' python -B deployment/setup/aiews_setup.py apply --agents codex --yes
+   CODEX_HOME='<Orca managed Codex account home>' python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --agents codex --yes
    ```
 
    Codex and Orca sessions export their own `CODEX_HOME`, so when you run setup from inside one, set

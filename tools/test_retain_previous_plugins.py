@@ -80,7 +80,7 @@ class Retain(unittest.TestCase):
         self.assertLess(max(gaps or [0]), 0.1, gaps)  # milliseconds in practice; never a whole install
         self.assertEqual(set((REPO / "scratch").glob("tmp-retain-????????")), snapshots_before, "the snapshot is removed")
 
-    def test_a_half_deleted_folder_is_reported_and_never_written_into(self):
+    def test_a_half_deleted_folder_gets_back_only_what_it_lost_after_the_updater_exits(self):
         other = self.cache / "aiews-continuity" / "0.9.301" / "hooks" / "other.py"
         other.write_text("old", encoding="utf-8")
         script = (
@@ -91,11 +91,10 @@ class Retain(unittest.TestCase):
             "(hooks / 'other.py').write_text('changed by the updater', encoding='utf-8')\n"
         )
         done = self.run_tool(sys.executable, "-c", script, str(self.cache))
-        self.assertEqual(done.returncode, 4, done.stdout + done.stderr)  # a distinct, unsuccessful outcome
-        self.assertNotIn("old versions kept for open sessions", done.stdout)  # and never reported as retained
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertEqual(other.read_text(encoding="utf-8"), "changed by the updater")  # the updater's file is kept
-        self.assertFalse((other.parent / "aiews_continuity.py").exists())  # and nothing was written into the folder
-        self.assertIn("lacks 1 file(s)", done.stderr)  # but the damage is reported
+        self.assertEqual((other.parent / "aiews_continuity.py").read_text(encoding="utf-8"), "old aiews-continuity")
+        self.assertIn("repaired", done.stdout)  # the lost file is back once the updater has exited
 
     def test_a_failed_command_offers_nothing_for_deletion(self):
         script = (

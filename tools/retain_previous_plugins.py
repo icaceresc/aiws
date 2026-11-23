@@ -5,7 +5,7 @@ Codex deletes the previous version folder of a plugin it updates, but a Codex se
 running the hook command lines it loaded at start, which point at that folder. This wrapper snapshots every AIEWS
 plugin version folder in the Codex plugin caches, runs the command you give it (normally `aiews_setup.py install`),
 and puts back any snapshot folder the moment it has disappeared (an atomic rename from a copy prepared on the same
-volume), so the old paths stay callable for open sessions. A folder that still exists is never written into, even if Codex left it half deleted (that is only reported). It touches
+volume), so the old paths stay callable for open sessions. A folder that still exists is never written into while the command runs, even if Codex left it half deleted; once the command has ended, only the files such a folder lost are put back (nothing that is there is touched). It touches
 only `<codex home>/plugins/cache/aiews-local/{aiews,aiews-continuity}/<version>` and a temporary
 `<codex home>/plugins/.aiews-retain-*` staging folder it removes at the end. The retained old-version folders stay until
 you delete them after the sessions that were open end; the script prints them. The gap while Codex deletes is a few
@@ -71,7 +71,7 @@ def version_dirs(home: Path) -> list[Path]:
     for plugin in PLUGINS:
         cache = home / "plugins" / "cache" / MARKET / plugin
         if cache.is_dir():
-            out += [d for d in sorted(cache.iterdir()) if d.is_dir() and not d.is_symlink()]
+            out += [d for d in sorted(cache.iterdir()) if d.is_dir()]  # links included: they are classified, not followed
     return out
 
 
@@ -113,6 +113,8 @@ class Retainer:
         self.poll, self.restored, self.errors, self.partial = poll, [], [], []
         self.uncovered: list[Path] = []  # version folders behind a link that no watched folder covers
         self.partial_paths: set[Path] = set()
+        self.repaired: list[str] = []
+        self.stage_roots: set[Path] = set()
         self.skipped: list[Path] = []
         self.stop = threading.Event()
         for n, home in enumerate(homes):
@@ -133,6 +135,7 @@ class Retainer:
                 shutil.copytree(live, snap)
                 stage = home / "plugins" / f".aiews-retain-{scratch.name}" / f"{n}-{live.parent.name}-{live.name}"
                 stage.parent.mkdir(parents=True, exist_ok=True)
+                self.stage_roots.add(stage.parent)
                 shutil.copytree(snap, stage)
                 self.entries.append((live, snap, stage))
                 self.before.setdefault(live.parent, {d.name for d in live.parent.iterdir() if d.is_dir()})
@@ -156,12 +159,23 @@ class Retainer:
                 self.errors.append(f"{live}: {error}")
 
     def report_partial(self) -> None:
-        """After the command, a folder that exists but lost files is only reported: the updater may have changed
-        others, and nothing here overwrites what it owns."""
+        """After the command (the updater has exited), the files a half-deleted old folder lost are put back from the
+        snapshot; a file that is there is never touched. What cannot be put back is reported."""
         for live, snap, _ in self.entries:
-            missing = [f for f in snap.rglob("*") if f.is_file() and not (live / f.relative_to(snap)).is_file()]
-            if live.exists() and missing:
-                self.partial.append(f"{live} lacks {len(missing)} file(s) of the old version")
+            if not live.exists():
+                continue
+            lost = [f.relative_to(snap) for f in snap.rglob("*") if f.is_file() and not (live / f.relative_to(snap)).is_file()]
+            for rel in lost:
+                try:
+                    (live / rel).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(snap / rel, live / rel)
+                except OSError:
+                    pass
+            still = [rel for rel in lost if not (live / rel).is_file()]
+            if lost:
+                self.repaired.append(f"{live}: {len(lost) - len(still)} of {len(lost)} lost file(s) put back")
+            if still:
+                self.partial.append(f"{live} still lacks {len(still)} file(s) of the old version")
                 self.partial_paths.add(live)
 
     def watch(self) -> None:
@@ -178,8 +192,11 @@ class Retainer:
         self.thread.join()
         self.restore_missing()
         self.report_partial()
-        for stage_root in {stage.parent for _, _, stage in self.entries}:
-            shutil.rmtree(stage_root, ignore_errors=True)  # the stages of this run only
+        self.cleanup()
+
+    def cleanup(self) -> None:
+        for stage_root in self.stage_roots:
+            shutil.rmtree(stage_root, ignore_errors=True)  # the stages of this run only, on every exit
 
     def retained(self) -> list[Path]:
         """Old-version folders kept next to a version that appeared during the command and holds files: the ones to
@@ -210,6 +227,7 @@ def main(argv: list[str]) -> int:
     homes = unique_homes([Path(h) for h in args.codex_home]) if args.codex_home else default_homes()
     scratch = REPO / "scratch" / f"tmp-retain-{secrets.token_hex(4)}"
     scratch.mkdir(parents=True)
+    retainer = None
     try:
         retainer = Retainer(homes, scratch, args.poll_ms / 1000)
         print(f"retain: watching {len(retainer.entries)} AIEWS plugin folder(s) in {len(homes)} Codex home(s):")
@@ -227,6 +245,8 @@ def main(argv: list[str]) -> int:
               f"{len(retainer.errors)} restore error(s)")
         for error in retainer.errors:
             print(f"retain: ERROR {error}", file=sys.stderr)
+        for note in retainer.repaired:
+            print(f"retain: repaired {note}")
         for note in retainer.partial:
             print(f"retain: WARNING {note}; a half-deleted old folder is not repaired here (reinstall that plugin or "
                   "restart the sessions that use it)", file=sys.stderr)
@@ -245,6 +265,8 @@ def main(argv: list[str]) -> int:
             return 4
         return code if not retainer.errors else (code or 3)
     finally:
+        if retainer is not None:
+            retainer.cleanup()  # also after an early exit (a cache nobody covers): no staging copy is left behind
         shutil.rmtree(scratch, ignore_errors=True)
 
 

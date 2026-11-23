@@ -367,6 +367,54 @@ class Hooks(Base):
         self.assertIn("no matching", self.mem("search", "planted", "accent"))
         self.assertTrue(item.exists())  # left alone, not rejected or imported
 
+    def test_git_time_does_not_count_against_the_lock_allowance(self):
+        module = load_memory()
+        try:
+            module._DEADLINE = time.monotonic() + 3.0
+            before = module._DEADLINE
+
+            def slow_git(*args, **kwargs):
+                time.sleep(0.3)
+                return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
+            with mock.patch.object(module.subprocess, "run", slow_git):
+                module.git(self.alpha, "status")
+            self.assertGreaterEqual(module._DEADLINE - before, 0.25)  # the allowance carried on past the git step
+        finally:
+            module._DEADLINE = None
+
+    def test_search_keeps_the_long_excerpt_only_recall_is_short(self):
+        body = "word " * 80  # 400 characters
+        self.save("Long one", body)
+        search = self.mem("search", "word")
+        self.assertGreater(len(search.splitlines()[0]), 230)  # interactive search: the 280-character excerpt
+        recall = self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "x"})["hookSpecificOutput"][
+            "additionalContext"]
+        line = next(l for l in recall.splitlines() if "Long one" in l)
+        self.assertLess(len(line), 260)  # automatic recall: the short one
+
+    def test_tracked_items_do_not_use_up_the_fifty_item_window(self):
+        inbox = self.alpha / ".aiews-inbox"
+        inbox.mkdir()
+        for n in range(55):
+            (inbox / f"a{n:02d}.json").write_text(json.dumps({"title": f"Tracked {n}", "content": "x", "scope": "global"}),
+                                                  encoding="utf-8")
+            git(self.alpha, "add", "-f", f".aiews-inbox/a{n:02d}.json")
+        (inbox / "z-valid.json").write_text(json.dumps({"title": "After fifty-five tracked", "content": "Filed.",
+                                                         "scope": "global", "origin": "claude-code"}), encoding="utf-8")
+        self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "w1"})
+        self.assertIn("After fifty-five tracked", self.mem("search", "fifty", "tracked"))
+
+    @unittest.skipUnless(os.name == "nt", "case-insensitive file names are a Windows default")
+    def test_a_case_only_rename_of_a_tracked_item_is_still_tracked(self):
+        inbox = self.alpha / ".aiews-inbox"
+        inbox.mkdir()
+        (inbox / "owned.json").write_text(json.dumps({"title": "Case rename", "content": "By a clone.", "scope": "global"}),
+                                          encoding="utf-8")
+        git(self.alpha, "add", "-f", ".aiews-inbox/owned.json")
+        (inbox / "owned.json").rename(inbox / "OWNED.json")
+        self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "c1"})
+        self.assertIn("no matching", self.mem("search", "case", "rename"))
+
     def test_one_invalid_inbox_file_does_not_block_the_valid_saves_after_it(self):
         inbox = self.alpha / ".aiews-inbox"
         inbox.mkdir()

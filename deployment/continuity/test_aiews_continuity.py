@@ -785,6 +785,28 @@ class OneProcessPerEvent(unittest.TestCase):
         self.assertIn("===BEGIN AIEWS-PLAN", paused)  # the whole plan: continuity never depended on memory
         self.assertNotIn("AIEWS Agent Memory", paused)
 
+    def test_a_failed_narrowing_pass_keeps_the_first_continuity_answer(self):
+        spec = importlib.util.spec_from_file_location("aiews_hook_narrow_test", self.ENTRY)
+        hook = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hook)
+        import aiews_continuity
+        calls = []
+        real = aiews_continuity.session_start
+
+        def flaky(root):
+            calls.append(1)
+            if len(calls) > 1:
+                raise OSError("the plan moved while the hook was running")
+            return real(root)
+        hook.LIMIT = 2000  # continuity + memory (about 2,150 units together) overflow: a second pass is attempted
+        os.environ["AIEWS_MEMORY_DB"] = str(self.db)
+        self.addCleanup(os.environ.pop, "AIEWS_MEMORY_DB", None)
+        stdin, stdout = io.StringIO(json.dumps({"cwd": str(self.root), "session_id": "n"})), io.StringIO()
+        with mock.patch.object(aiews_continuity, "session_start", flaky), mock.patch.object(sys, "stdin", stdin),                 mock.patch.object(sys, "stdout", stdout):
+            hook.main(["aiews_hook.py", "session-start"])
+        self.assertGreater(len(calls), 1, "the narrowing pass was attempted")
+        self.assertIn("Active plan", json.loads(stdout.getvalue())["hookSpecificOutput"]["additionalContext"])
+
     def test_a_long_plain_notice_is_cut_to_fit(self):
         spec = importlib.util.spec_from_file_location("aiews_hook_fit_test", self.ENTRY)
         hook = importlib.util.module_from_spec(spec)

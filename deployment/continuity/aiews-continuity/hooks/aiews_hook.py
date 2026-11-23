@@ -190,7 +190,9 @@ def main(argv: list[str]) -> int:
     if (os.environ.get("AIEWS_CONTINUITY", "").strip().lower() not in ("0", "off", "false", "disabled") and answer.memory
             and event == "session-start" and units(answer.continuity) + units(answer.memory) + 2 > LIMIT):
         narrow["on"] = True  # memory speaks and the plan alone used its room: re-frame the plan to fit beside it
-        answer.continuity = guarded("continuity (narrowed)", continuity_part)
+        narrowed = guarded("continuity (narrowed)", continuity_part)
+        if narrowed:  # a failed second read keeps the answer already prepared (the cap then drops memory if needed)
+            answer.continuity = narrowed
     answer.emit()  # the answer first: nothing below can delay it
     done.set()
     if answer.dropped:
