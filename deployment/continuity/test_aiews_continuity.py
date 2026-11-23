@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 from pathlib import Path
@@ -664,6 +665,41 @@ class OneProcessPerEvent(unittest.TestCase):
         self.assertIn("Active plan", text)  # the answer that was ready is delivered
         self.assertNotIn("AIEWS Agent Memory", text)
         self.assertIn("memory skipped", (self.db.parent / "hook-skips.log").read_text(encoding="utf-8"))
+
+    def test_a_slow_memory_cannot_discard_the_continuity_answer(self):
+        runner = Path(self.tmp.name) / "slow-memory.py"
+        runner.write_text(
+            "import sys, time\n"
+            f"sys.path.insert(0, {str(PLUGIN / 'hooks')!r})\n"
+            "import aiews_hook, aiews_memory\n"
+            "aiews_hook.BUDGET = 1.5\n"
+            "aiews_hook.MEMORY_MIN = 0.1\n"
+            "aiews_memory.hook = lambda *a, **k: time.sleep(60)  # a very large store, a stuck disk\n"
+            "aiews_hook.main(['aiews_hook.py', 'session-start'])\n", encoding="utf-8")
+        started = time.monotonic()
+        done = subprocess.run([sys.executable, "-B", str(runner)], input=json.dumps({"cwd": str(self.root), "session_id": "s"}),
+                              capture_output=True, text=True, timeout=30,
+                              env={**{k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")},
+                                   "AIEWS_MEMORY_DB": str(self.db)})
+        self.assertLess(time.monotonic() - started, 10)  # the budget, not the 60 s of the slow part
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("Active plan", json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"])
+        self.assertIn("did not finish", (self.db.parent / "hook-skips.log").read_text(encoding="utf-8"))
+
+    def test_the_merged_answer_stays_under_the_claude_cap_and_keeps_the_memory_instructions(self):
+        (self.root / "project" / "plans" / "x.md").write_text(PLAN + "\n" + ("A long note for whoever continues. " * 300),
+                                                              encoding="utf-8")
+        env = {**{k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")}, "AIEWS_MEMORY_DB": str(self.db)}
+        memory = PLUGIN / "hooks" / "aiews_memory.py"
+        for n in range(6):
+            subprocess.run([sys.executable, "-B", str(memory), "save", "--origin", "claude-code", "--title", f"Memory {n}",
+                            "--content", "A reusable learning that is long enough to matter. " * 20, "--scope", "global"],
+                           env=env, cwd=self.root, capture_output=True, check=True)
+        out = self.run_entry("session-start", "--runtime", "claude")
+        text = out["hookSpecificOutput"]["additionalContext"]
+        self.assertLessEqual(len(text.encode("utf-16-le")) // 2, 10000, "Claude Code caps a hook's context at 10,000")
+        self.assertIn("CLI:", text)  # the memory instructions survive at the end
+        self.assertIn("save --origin claude-code", text)
 
     def test_unknown_event_and_missing_payload_do_nothing(self):
         self.assertIsNone(self.run_entry("nonsense"))

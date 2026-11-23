@@ -364,6 +364,59 @@ class Hooks(Base):
         self.assertTrue((inbox / "a-bad.rejected").exists())
         self.assertIn("a-bad.json rejected", (self.tmp / "store" / "hook-skips.log").read_text(encoding="utf-8"))
 
+    def test_an_unstorable_item_is_quarantined_and_the_next_one_is_filed(self):
+        inbox = self.alpha / ".aiews-inbox"
+        inbox.mkdir()
+        bad = inbox / "a-surrogate.json"
+        bad.write_text('{"title": "Bad \\ud800", "content": "A lone surrogate parses as JSON.", "scope": "global"}',
+                       encoding="ascii")
+        os.utime(bad, (time.time() - 60, time.time() - 60))
+        (inbox / "z-good.json").write_text(json.dumps({"title": "After the surrogate", "content": "Still filed.",
+                                                        "scope": "global", "origin": "claude-code"}), encoding="utf-8")
+        self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "s1"})
+        self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "s2"})
+        self.assertIn("After the surrogate", self.mem("search", "surrogate"))
+        self.assertTrue((inbox / "a-surrogate.rejected").exists())
+
+    def test_a_hard_linked_or_oversized_inbox_entry_is_never_imported(self):
+        inbox = self.alpha / ".aiews-inbox"
+        inbox.mkdir()
+        outside = self.tmp / "outside.json"
+        outside.write_text(json.dumps({"title": "From outside", "content": "Must not be imported.", "scope": "global"}),
+                           encoding="utf-8")
+        os.link(outside, inbox / "h-linked.json")
+        (inbox / "o-big.json").write_text(json.dumps({"title": "Big", "content": "x" * 100000, "scope": "global"}),
+                                           encoding="utf-8")
+        self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "h1"})
+        self.assertIn("no matching", self.mem("search", "outside", "import"))
+        self.assertTrue((inbox / "h-linked.rejected").exists() and (inbox / "o-big.rejected").exists())
+
+    def test_a_save_is_not_acknowledged_when_git_would_not_ignore_the_item(self):
+        self.save("Seed", "A memory so the store exists.")
+        inbox = self.alpha / ".aiews-inbox"
+        inbox.mkdir()
+        (inbox / ".gitignore").write_text("", encoding="utf-8")  # an existing, empty one: nothing is ignored
+        blocker = sqlite3.connect(str(self.tmp / "store" / "memory.db"), timeout=1)
+        blocker.execute("BEGIN EXCLUSIVE")
+        try:
+            out = self.mem("save", "--origin", "claude-code", "--title", "Busy", "--content", "Not ignored.", code=2)
+            self.assertIn("not saved", out)
+            self.assertEqual(list(inbox.glob("*.json")), [])  # taken back, not left to be tracked by a later git add
+        finally:
+            blocker.rollback()
+            blocker.close()
+
+    def test_the_skip_log_rotates_by_rename(self):
+        module = load_memory()
+        log = self.tmp / "store" / "hook-skips.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text("old line\n" * 9000, encoding="utf-8")  # over 64 KiB
+        with mock.patch.dict(os.environ, {"AIEWS_MEMORY_DB": str(self.tmp / "store" / "memory.db")}):
+            module.note_skip("stop", "a new reason")
+        self.assertTrue((self.tmp / "store" / "hook-skips.log.1").exists())  # nothing read, rewritten or lost
+        self.assertIn("a new reason", log.read_text(encoding="utf-8"))
+        self.assertLess(log.stat().st_size, 1000)
+
     def test_concurrent_saves_of_one_memory_insert_it_once(self):
         self.save("Seed", "A memory so the store exists.")
         procs = [subprocess.Popen([sys.executable, "-B", str(MEMORY), "save", "--origin", "claude-code", "--title",

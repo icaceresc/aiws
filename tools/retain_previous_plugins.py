@@ -75,6 +75,7 @@ class Retainer:
     def __init__(self, homes: list[Path], scratch: Path, poll: float):
         self.entries: list[tuple[Path, Path, Path]] = []  # (live path, snapshot, stage)
         self.files: dict[Path, list[Path]] = {}
+        self.before: dict[Path, set[str]] = {}  # plugin cache folder -> its version folders before the command
         self.incomplete: dict[Path, float] = {}
         self.poll, self.restored, self.errors = poll, [], []
         self.stop = threading.Event()
@@ -87,6 +88,7 @@ class Retainer:
                 shutil.copytree(snap, stage)
                 self.entries.append((live, snap, stage))
                 self.files[live] = [f.relative_to(snap) for f in snap.rglob("*") if f.is_file()]
+                self.before.setdefault(live.parent, {d.name for d in live.parent.iterdir() if d.is_dir()})
         self.thread = threading.Thread(target=self.watch, daemon=True)
 
     def whole(self, live: Path) -> bool:
@@ -99,7 +101,10 @@ class Retainer:
                     if self.whole(live):
                         self.incomplete.pop(live, None)
                     elif time.monotonic() - self.incomplete.setdefault(live, time.monotonic()) > PARTIAL_AFTER:
-                        shutil.copytree(snap, live, dirs_exist_ok=True)  # ...but one left half deleted is completed
+                        for rel in self.files[live]:  # ...but one left half deleted gets back the files it lost,
+                            if not (live / rel).exists():  # never overwriting one that is there (the updater may own it)
+                                (live / rel).parent.mkdir(parents=True, exist_ok=True)
+                                shutil.copy2(snap / rel, live / rel)
                         self.incomplete.pop(live, None)
                         self.restored.append((str(live), time.monotonic()))
                     continue
@@ -144,10 +149,15 @@ class Retainer:
             shutil.rmtree(stage_root, ignore_errors=True)  # the stages of this run only
 
     def retained(self) -> list[Path]:
-        """Old-version folders that now sit next to a newer one: the ones to delete later. A folder that is the only
-        version of its plugin is the active one and is never listed."""
-        return [live for live, _, _ in self.entries
-                if live.exists() and any(d != live and d.is_dir() for d in live.parent.iterdir())]
+        """Old-version folders kept next to a version that appeared during the command: the ones to delete later. With
+        no new version (a repeated install, a failed one) nothing is listed, so the active version is never offered
+        for deletion."""
+        kept = []
+        for live, _, _ in self.entries:
+            appeared = {d.name for d in live.parent.iterdir() if d.is_dir()} - self.before[live.parent]
+            if appeared and live.exists():
+                kept.append(live)
+        return kept
 
 
 def main(argv: list[str]) -> int:

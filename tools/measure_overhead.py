@@ -147,7 +147,8 @@ def measure_runtime(plugin: Path, runtime: str, cwd: Path, runs: int, concurrent
                          "stdout_bytes": max(sizes), "context_tokens": tokens(texts[-1]), "failed_runs": failed,
                          "over_deadline_runs": sum(ms > (spec.get("timeout") or 1e9) * 1000 for ms in times),
                          "deadline_s": spec.get("timeout")})
-        walls, contexts = [], []
+        walls, contexts, parallel_failed, parallel_over = [], [], 0, 0
+        deadline_ms = max([(s.get('timeout') or 0) * 1000 for s in specs] or [0]) or 1e12
         for _ in range(runs):
             sid = f"measure-{secrets.token_hex(4)}"
             batches = max(1, concurrent_agents)
@@ -162,12 +163,15 @@ def measure_runtime(plugin: Path, runtime: str, cwd: Path, runs: int, concurrent
                 futures = [pool.submit(run_hook, s, p) for p in payloads for s in specs]
                 outputs = [f.result() for f in futures]
             walls.append((time.perf_counter() - started) * 1000)
+            parallel_failed += sum(o[2] != 0 for o in outputs)
+            parallel_over += sum(o[0] > deadline_ms for o in outputs)
             contexts.append(sum(tokens(injected(o[1])) for o in outputs[:len(specs)]))
         result["events"][event] = {
             "hooks": rows, "processes_per_event": len(specs),
             "sum_p50_ms": sum(r["p50_ms"] for r in rows),
             "wall_parallel_p50_ms": round(statistics.median(walls)), "wall_parallel_p95_ms": round(percentile(walls, .95)),
-            "concurrent_agents": max(1, concurrent_agents), "injected_tokens": contexts[-1] if contexts else 0}
+            "concurrent_agents": max(1, concurrent_agents), "injected_tokens": contexts[-1] if contexts else 0,
+            "parallel_failed_runs": parallel_failed, "parallel_over_deadline_runs": parallel_over}
     return result
 
 
@@ -261,6 +265,10 @@ def main() -> int:
               f"plan and this repository's context.md: ~{entry['with_active_plan_injected_tokens']})")
         print(f"- **fixed tokens per session (contract + skills + hook context): ~{fixed}**")
         for name, event in (("SessionStart", start), ("Stop", stop)):
+            if event["parallel_failed_runs"] or event["parallel_over_deadline_runs"]:
+                print(f"- WARNING {name}: {event['parallel_failed_runs']} parallel run(s) exited non-zero and "
+                      f"{event['parallel_over_deadline_runs']} passed the hook deadline with {event['concurrent_agents']} "
+                      "agent(s): the wall times above include failures")
             bad = [h for h in event["hooks"] if h["failed_runs"] or h["over_deadline_runs"]]
             for h in bad:
                 print(f"- WARNING {name} hook '{h['hook']}': {h['failed_runs']} run(s) exited non-zero, "

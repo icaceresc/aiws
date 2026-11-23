@@ -34,6 +34,7 @@ import re
 import secrets
 import shutil
 import sqlite3
+import stat
 import subprocess
 import sys
 import time
@@ -44,6 +45,8 @@ SCHEMA = 1
 BACKUP_FORMAT = "aiews-memory-backup/1"
 MAX_TITLE, MAX_CONTENT, MAX_TAGS = 160, 2000, 8
 CONTEXT_ITEMS, CONTEXT_BUDGET, EXCERPT = 5, 1800, 160  # session-start recall: a few recent, short; `show <id>` has the rest
+HINT_MAX_MEMORIES = 300  # the duplicate/contradiction hint compares all pairs: skipped for a larger store (`review` has it)
+CONTEXT_ROOM = None  # the hook entry may lower the characters the recalled memories may use (a shared output cap)
 HOOK_LOCK_SECONDS = 3  # a hook never waits for the store longer than this: the harness gives it 10 s, and it fails open
 STALE_DAYS = 180
 TAG = re.compile(r"^[a-z0-9][a-z0-9._-]{0,31}$")
@@ -264,6 +267,8 @@ def queue(root: Path, item: dict) -> Path:
         raise OSError(f"{INBOX}/ is a link; nothing is queued through it")
     inbox.mkdir(exist_ok=True)
     ignore = writable(inbox / ".gitignore")
+    if link_like(ignore):
+        raise OSError(f"{INBOX}/.gitignore is a link; nothing is queued here")
     if not ignore.exists():
         ignore.write_text("*\n", encoding="utf-8")
     target = writable(inbox / f"{secrets.token_hex(8)}.json")
@@ -282,16 +287,17 @@ def note_skip(event: str, reason: str) -> None:
     try:
         log = writable(db_path().parent / SKIP_LOG)
         log.parent.mkdir(parents=True, exist_ok=True)
-        if log.exists() and (link_like(log) or log.stat().st_nlink > 1):
-            return  # never append through a link or a hard link to some other file
+        if link_like(log) or (log.exists() and log.stat().st_nlink > 1):
+            return  # never append through a link (even a dangling one) or a hard link to some other file
         if log.exists() and log.stat().st_size > 64 * 1024:
-            log.write_bytes(log.read_bytes()[-32 * 1024:])
+            os.replace(log, log.with_name(SKIP_LOG + ".1"))  # rotate by rename: no read, no rewrite, no lost note
         with log.open("a", encoding="utf-8") as handle:
             handle.write(f"{now()} {event}: {' '.join(str(reason).split())[:200]}\n")
     except Exception:
         pass
 
 
+INBOX_MAX_BYTES = 64 * 1024  # an item is one memory: title <= 160 and content <= 2000 characters
 INBOX_SETTLE = 5.0  # seconds: a younger unreadable file may still be being written (an agent's own file tool is not atomic)
 
 
@@ -314,6 +320,10 @@ def ingest(conn, root: Path | None) -> list[str]:
     filed = []
     for item in sorted(inbox.glob("*.json"))[:50]:
         try:
+            info = item.lstat()
+            if link_like(item) or not stat.S_ISREG(info.st_mode) or info.st_nlink > 1 or info.st_size > INBOX_MAX_BYTES:
+                reject(item, "not a plain file of a sensible size (link, hard link, special file or too large)")
+                continue
             raw = item.read_bytes()
         except OSError:
             continue  # gone (another hook filed it first) or not readable right now: the next hook looks again
@@ -321,6 +331,8 @@ def ingest(conn, root: Path | None) -> list[str]:
             data = json.loads(raw.decode("utf-8"))  # UnicodeDecodeError is a ValueError: same path as bad JSON
             args = (str(data["title"]), str(data["content"]), parse_tags(data.get("tags", "")), str(data["scope"]),
                     str(data.get("origin", "unknown")), str(data.get("session", "")))
+            for field in args:
+                field.encode("utf-8")  # an escaped unpaired surrogate parses as JSON but cannot be stored
         except (ValueError, KeyError, TypeError, AttributeError, MemoryError_) as error:
             try:
                 young = time.time() - item.stat().st_mtime < INBOX_SETTLE
@@ -331,8 +343,10 @@ def ingest(conn, root: Path | None) -> list[str]:
             continue
         try:
             uid, _ = save(conn, *args)
-        except MemoryError_ as error:
-            reject(item, str(error))
+        except (MemoryError_, ValueError) as error:  # lock and I/O errors (sqlite3.OperationalError) stay retryable
+            if conn.in_transaction:
+                conn.rollback()
+            reject(item, f"{type(error).__name__}: {error}")
             continue
         filed.append(uid)
         try:
@@ -521,9 +535,10 @@ def context_text(conn, scope: str, origin: str, session: str) -> str:
     total = conn.execute(f"SELECT COUNT(*) FROM memories WHERE status='active' AND scope IN ({marks})",
                          scopes).fetchone()[0]
     rows, body, used = recent(conn, scope, CONTEXT_ITEMS), [], 0
+    room = CONTEXT_BUDGET if CONTEXT_ROOM is None else max(0, min(CONTEXT_BUDGET, CONTEXT_ROOM))
     for row in rows:
         text = line(row)
-        if used + len(text) > CONTEXT_BUDGET:
+        if used + len(text) > room:
             break
         body.append(text)
         used += len(text)
@@ -541,7 +556,7 @@ def context_text(conn, scope: str, origin: str, session: str) -> str:
               "(verify first). Maintenance is yours (logged, reversible): `review`, `tag <id> --tags a,b`, "
               f"`merge <keep> <dup>... --reason <why> --origin {origin}`, `forget <id> --reason <why> --origin {origin}`, "
               "`restore <id>`, `history`; mention such changes in your report. `purge` is the Human's."]
-    hints = review(conn, list(scopes))
+    hints = review(conn, list(scopes)) if total <= HINT_MAX_MEMORIES else {"duplicates": [], "possible_contradictions": []}
     pairs = [(p, "duplicated") for p in hints["duplicates"]] + \
         [(p, "contradictory") for p in hints["possible_contradictions"]]
     if pairs:
@@ -1220,7 +1235,9 @@ def baseline(root: Path | None) -> str:
     if root is None:
         return ""
     # One git process: the v2 branch header carries HEAD (`# branch.oid`), then every changed or untracked path.
-    state = git(root, "status", "--porcelain=v2", "--branch")
+    state = git(root, "status", "--porcelain=v2", "--branch", strict=True)
+    if state is None:
+        return ""  # git did not answer: unknown, never a value to compare
     return "v2:" + hashlib.sha256(state.encode("utf-8")).hexdigest()
 
 
@@ -1264,7 +1281,9 @@ def hook(event: str, runtime: str, payload: dict | None = None) -> str:
         if payload.get("stop_hook_active") or payload.get("continuation_active") or payload.get("continuationActive"):
             return ""
         row = conn.execute("SELECT * FROM sessions WHERE session=?", (session,)).fetchone() if session else None
-        if row is None or row["nudged"] or row["baseline"] == baseline(root) or                 (not row["baseline"].startswith("v2:") and root is not None and row["baseline"] == legacy_baseline(root)):
+        current = baseline(root) if row is not None and not row["nudged"] else ""
+        legacy = row is not None and not row["baseline"].startswith("v2:") and root is not None
+        if row is None or row["nudged"] or not current or not row["baseline"] or row["baseline"] == current or                 (legacy and row["baseline"] == legacy_baseline(root)):
             return ""  # unknown session, already reminded (no git needed), or nothing changed in the repository
         saved = conn.execute("SELECT 1 FROM memories WHERE session=? OR (scope=? AND created>=?)",
                              (session, row["scope"], row["started"])).fetchone()
@@ -1509,7 +1528,7 @@ def main(argv: list[str] | None = None) -> int:
             item = {"title": args.title, "content": content, "tags": tags, "scope": scope,
                     "origin": args.origin, "session": args.session, "queued": now()}
             try:
-                queue(root, item)
+                queued_file = queue(root, item)
             except OSError:
                 # This shell may write nothing at all (seen in Antigravity); the agent's own file tool still can.
                 target = root / INBOX / f"{secrets.token_hex(8)}.json"
@@ -1517,6 +1536,16 @@ def main(argv: list[str] | None = None) -> int:
                       f"create this file with your file-writing tool, exactly as below; the next AIEWS hook files "
                       f"it and deletes it.\nFile: {target}\nContent: {json.dumps(item, ensure_ascii=False)}")
                 return 5
+            if git(root, "check-ignore", "-q", "--", f"{INBOX}/{queued_file.name}", strict=True) is None:
+                # The inbox's own .gitignore does not ignore this item (an existing, different one): a later `git add`
+                # would make ingest refuse the whole inbox. Take the item back and say so instead of promising.
+                try:
+                    queued_file.unlink()
+                except OSError:
+                    pass
+                print(f"ERROR: not saved: the store is not writable right now ({error}) and Git would not ignore "
+                      f"{INBOX}/ items here. Retry the save later.", file=sys.stderr)
+                return 2
             note_skip("save", f"store not writable now ({error}); the save was queued in {INBOX}/")
             print(f"queued: the shared store is not writable right now ({error}); the next AIEWS hook "
                   f"files it from {INBOX}/")

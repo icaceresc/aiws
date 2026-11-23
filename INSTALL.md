@@ -51,11 +51,21 @@ Run these one per line (they also work in Windows PowerShell 5.1, which has no `
 The two hashes must be equal: a clean local `main` that is ahead of `origin` still passes `pull --ff-only`, and
 that is not the latest version. The last line prints the version you will install.
 
-If the member names a branch (for example a release candidate that is not merged yet), use
-`git fetch origin <branch>` and `git switch <branch>` instead of `main` (compare with
-`git ls-remote origin refs/heads/<branch>`), and tell the member which branch and version you installed. Never
-install from a detached or dirty checkout without saying so. On an existing clone with local changes, do not stash
-or reset them: clone into a new folder instead.
+If the member names a branch (for example a release candidate that is not merged yet), use these lines instead of
+the `git switch main` and `git pull` ones (`git switch <branch>` creates the local branch from `origin/<branch>`
+when the clone does not have it yet):
+
+```text
+git fetch origin <branch>
+git switch <branch>
+git merge --ff-only origin/<branch>
+git rev-parse HEAD
+git rev-parse origin/<branch>
+```
+
+The last two hashes must be equal. Tell the member which branch and version you installed. Never install from a
+detached or dirty checkout without saying so. On an existing clone with local changes, do not stash or reset
+them: clone into a new folder instead.
 
 ### Step 1. Plan, then ask once
 
@@ -152,10 +162,10 @@ atomic rename a few milliseconds after Codex deletes it (measured on a real upgr
 and keeps it:
 
 ```text
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <name>|none
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
 ```
 
-It watches the system Codex home and Orca's managed account homes (`--codex-home DIR` to choose), writes only
+Use the member's chosen bot name instead of `none` when they chose one. It watches the system Codex home and Orca's managed account homes (`--codex-home DIR` to choose), writes only
 into a folder that is already gone (and replaces one left half-deleted when the command ends), and prints the retained folders: delete them when the sessions that were open
 end. Closing the open Codex sessions before `install` is the alternative with no gap at all, and the Human's call.
 Then the member trusts the new hooks with `/hooks` in each Codex home, as in Step 3.
