@@ -102,6 +102,17 @@ Do not ask about anything the plan already resolves. Never ask for passwords, to
 
 ### Step 2. Install
 
+**First decide whether Codex sessions are open** (Orca workers, a Codex terminal, or the very session you are
+running in). Codex deletes the previous plugin version folder when it updates, and an open session keeps running
+the hook scripts from that folder (see [Upgrading while agent sessions are open](#upgrading-while-agent-sessions-are-open)).
+When any is open, wrap the install with the retention tool, on the same line:
+
+```text
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <choice> [--allow-repoint]
+```
+
+On a machine with no open Codex session (a fresh install, for example) run the install directly:
+
 ```text
 python -B deployment/setup/aiews_setup.py install --orca-bot <choice> [--allow-repoint]
 ```

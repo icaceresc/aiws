@@ -334,22 +334,27 @@ class Hooks(Base):
         finally:
             check.close()
 
-    def test_a_save_is_not_acknowledged_when_the_inbox_would_never_be_ingested(self):
+    def test_a_tracked_inbox_gitignore_is_harmless_but_a_tracked_item_is_never_ingested(self):
         self.save("Seed", "A memory so the store exists.")
         inbox = self.alpha / ".aiews-inbox"
         inbox.mkdir()
         (inbox / ".gitignore").write_text("*\n", encoding="utf-8")
-        git(self.alpha, "add", "-f", ".aiews-inbox/.gitignore")  # a tracked inbox: ingest refuses it by design
+        git(self.alpha, "add", "-f", ".aiews-inbox/.gitignore")  # metadata only: it plants no memory
+        planted = inbox / "planted.json"
+        planted.write_text(json.dumps({"title": "Planted", "content": "By a clone.", "scope": "global"}), encoding="utf-8")
+        git(self.alpha, "add", "-f", ".aiews-inbox/planted.json")  # a tracked ITEM: skipped, and noted
         blocker = sqlite3.connect(str(self.tmp / "store" / "memory.db"), timeout=1)
         blocker.execute("BEGIN EXCLUSIVE")
         try:
-            out = self.mem("save", "--origin", "claude-code", "--title", "Busy", "--content", "Cannot be queued here.",
-                           code=2)
-            self.assertIn("not saved", out)  # a visible failure, never a promise nothing keeps
-            self.assertEqual(list(inbox.glob("*.json")), [])
+            out = self.mem("save", "--origin", "claude-code", "--title", "Busy", "--content", "Queued despite the tracked file.")
+            self.assertIn("queued", out)  # the tracked .gitignore does not make the save impossible
         finally:
             blocker.rollback()
             blocker.close()
+        self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "tg1"})
+        self.assertIn("Queued despite", self.mem("search", "queued", "despite"))  # filed
+        self.assertIn("no matching", self.mem("search", "planted", "clone"))  # the planted tracked item was not
+        self.assertIn("planted.json is tracked", (self.tmp / "store" / "hook-skips.log").read_text(encoding="utf-8"))
 
     def test_one_invalid_inbox_file_does_not_block_the_valid_saves_after_it(self):
         inbox = self.alpha / ".aiews-inbox"

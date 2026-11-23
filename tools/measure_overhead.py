@@ -35,6 +35,7 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+WATCHDOG_S = 10  # the hook entry answers and exits at 11 s: a sample past 10 s is a watchdog-shaped (partial) result
 TOOL_EVENTS = ("PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest")
 
 
@@ -148,7 +149,8 @@ def measure_runtime(plugin: Path, runtime: str, cwd: Path, runs: int, concurrent
                 texts.append(injected(out))
             rows.append({"hook": spec["name"], "p50_ms": round(statistics.median(times)), "p95_ms": round(percentile(times, .95)),
                          "stdout_bytes": max(sizes), "context_tokens": tokens(texts[-1]), "failed_runs": failed,
-                         "over_deadline_runs": sum(ms > (spec.get("timeout") or 1e9) * 1000 for ms in times),
+                         "over_deadline_runs": sum(ms > min(spec.get("timeout") or 1e9, WATCHDOG_S) * 1000 for ms in times),
+                         "empty_runs": sum(s == 0 for s in sizes) if max(sizes) > 0 else 0,
                          "deadline_s": spec.get("timeout")})
         walls, contexts, parallel_failed, parallel_over = [], [], 0, 0
         for _ in range(runs):
@@ -166,7 +168,8 @@ def measure_runtime(plugin: Path, runtime: str, cwd: Path, runs: int, concurrent
                 outputs = [f.result() for f in futures]
             walls.append((time.perf_counter() - started) * 1000)
             parallel_failed += sum(o[2] != 0 for o in outputs)
-            parallel_over += sum(o[0] > (specs[i % len(specs)].get('timeout') or 1e9) * 1000 for i, o in enumerate(outputs))
+            parallel_over += sum(o[0] > min(specs[i % len(specs)].get('timeout') or 1e9, WATCHDOG_S) * 1000
+                                 for i, o in enumerate(outputs))
             contexts.append(sum(tokens(injected(o[1])) for o in outputs[:len(specs)]))
         result["events"][event] = {
             "hooks": rows, "processes_per_event": len(specs),
@@ -277,10 +280,11 @@ def main() -> int:
                 print(f"- WARNING {name}: {event['parallel_failed_runs']} parallel run(s) exited non-zero and "
                       f"{event['parallel_over_deadline_runs']} passed the hook deadline with {event['concurrent_agents']} "
                       "agent(s): the wall times above include failures")
-            bad = [h for h in event["hooks"] if h["failed_runs"] or h["over_deadline_runs"]]
+            bad = [h for h in event["hooks"] if h["failed_runs"] or h["over_deadline_runs"] or h["empty_runs"]]
             for h in bad:
                 print(f"- WARNING {name} hook '{h['hook']}': {h['failed_runs']} run(s) exited non-zero, "
-                      f"{h['over_deadline_runs']} over its {h['deadline_s']} s deadline: this row is not a clean sample")
+                      f"{h['over_deadline_runs']} past {WATCHDOG_S} s (the watchdog answers at 11 s, so such a run may have lost its "
+                      f"context), {h['empty_runs']} printed nothing while others did: this row is not a clean sample")
             print(f"- {name}: {event['processes_per_event']} process(es); each hook p50/p95 ms: "
                   + ", ".join(f"{h['p50_ms']}/{h['p95_ms']}" for h in event["hooks"])
                   + f"; event wall (parallel) p50 {event['wall_parallel_p50_ms']} ms, p95 {event['wall_parallel_p95_ms']} ms"

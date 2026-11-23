@@ -153,15 +153,14 @@ def main(argv: list[str]) -> int:
                     project.ensure(root)
             return ""
 
-        def memory_on() -> bool:
-            import aiews_memory as memory
-            return not memory.disabled()
+        def memory_off_by_env() -> bool:  # an environment check only: continuity never waits for the memory module or disk
+            return os.environ.get("AIEWS_MEMORY", "").strip().lower() in ("0", "off", "false", "disabled")
 
         def continuity_part() -> str:
             continuity, root = continuity_root()
             if root is None:
                 return ""
-            if guarded("memory switch", memory_on):  # reserve room only when memory will speak
+            if not memory_off_by_env():  # reserve room for memory unless it is switched off in the environment
                 continuity.MAX_OUTPUT = min(continuity.MAX_OUTPUT, LIMIT - MEMORY_FIXED)
             return continuity.session_start(root) if event == "session-start" else continuity.stop(root, payload)
 

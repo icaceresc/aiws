@@ -348,12 +348,17 @@ def ingest(conn, root: Path | None) -> list[str]:
     inbox = root / INBOX if root else None
     if inbox is None or not inbox.is_dir() or link_like(inbox):
         return []
-    tracked = git(root, "ls-files", "--", INBOX, strict=True)
-    if tracked is None or tracked:  # tracked by Git, or git did not answer: never ingest a file a clone could plant
+    listing = git(root, "ls-files", "--", INBOX, strict=True)
+    if listing is None:  # git did not answer: never ingest a file a clone could plant
+        note_skip("ingest", f"{INBOX}/ not read: git did not answer, queued saves stay where they are")
         return []
+    tracked = {line.strip().replace("\\", "/") for line in listing.splitlines()}
     arm_lock_budget()  # the git step above is done: the saves below get their full allowance
     filed = []
     for item in sorted(inbox.glob("*.json"))[:50]:
+        if f"{INBOX}/{item.name}" in tracked:  # a tracked item could have been planted by a clone: never ingested
+            note_skip("ingest", f"{item.name} is tracked by Git and was not ingested")
+            continue
         try:
             info = item.lstat()
             if link_like(item) or not stat.S_ISREG(info.st_mode) or info.st_nlink > 1 or info.st_size > INBOX_MAX_BYTES:
@@ -1334,9 +1339,10 @@ def hook_body(event: str, runtime: str, payload: dict | None = None) -> str:
             return ""
         row = conn.execute("SELECT * FROM sessions WHERE session=?", (session,)).fetchone() if session else None
         current = baseline(root) if row is not None and not row["nudged"] else ""
-        arm_lock_budget()
         legacy = row is not None and not row["baseline"].startswith("v2:") and root is not None
-        if row is None or row["nudged"] or not current or not row["baseline"] or row["baseline"] == current or                 (legacy and row["baseline"] == legacy_baseline(root)):
+        legacy_same = bool(legacy and not row["nudged"] and row["baseline"] != current and row["baseline"] == legacy_baseline(root))
+        arm_lock_budget()  # after the last git call
+        if row is None or row["nudged"] or not current or not row["baseline"] or row["baseline"] == current or legacy_same:
             return ""  # unknown session, already reminded (no git needed), or nothing changed in the repository
         saved = conn.execute("SELECT 1 FROM memories WHERE session=? OR (scope=? AND created>=?)",
                              (session, row["scope"], row["started"])).fetchone()
@@ -1573,11 +1579,11 @@ def main(argv: list[str] | None = None) -> int:
                       file=sys.stderr)
                 return 2
             tracked = git(root, "ls-files", "--", INBOX, strict=True)
-            if link_like(root / INBOX) or tracked is None or tracked:
-                # Ingest refuses an inbox Git tracks (a cloned repository must not plant memories): queueing here
-                # would be a promise nothing keeps. Say so instead of acknowledging.
+            if link_like(root / INBOX) or tracked is None:
+                # A link, or a git that does not answer: ingest would not read this inbox, so queueing here would be a
+                # promise nothing keeps. Say so instead of acknowledging.
                 print(f"ERROR: not saved: the store is not writable right now ({error}) and {INBOX}/ in this repository "
-                      "is tracked by Git or a link, so a queued save would never be filed. Retry the save later.",
+                      "is a link or Git cannot be asked about it, so a queued save would not be filed. Retry later.",
                       file=sys.stderr)
                 return 2
             item = {"title": args.title.strip(), "content": content.strip(), "tags": tags, "scope": scope,

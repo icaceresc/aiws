@@ -192,6 +192,8 @@ Aus deinem bestehenden Klon (ein älterer heißt womöglich `ai-work-system`; Gi
 git fetch --tags
 git checkout v0.9.302
 python -B deployment/setup/aiews_setup.py plan
+# Codex sessions open (Orca workers)? Use the retention wrapper (see INSTALL.md):
+# python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
 python -B deployment/setup/aiews_setup.py apply --yes
 python -B deployment/setup/aiews_setup.py verify
 ```

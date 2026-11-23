@@ -64,6 +64,7 @@ class Retain(unittest.TestCase):
                     missing_since = None
                 time.sleep(0.001)
 
+        snapshots_before = set((REPO / "scratch").glob("tmp-retain-????????"))
         thread = threading.Thread(target=probe)
         thread.start()
         done = self.run_tool(sys.executable, "-c", UPGRADE, str(self.cache))
@@ -77,7 +78,7 @@ class Retain(unittest.TestCase):
         self.assertIn("old versions kept for open sessions", done.stdout)
         self.assertIn("0.9.301", done.stdout.split("old versions kept")[1])
         self.assertLess(max(gaps or [0]), 0.1, gaps)  # milliseconds in practice; never a whole install
-        self.assertFalse(list((REPO / "scratch").glob("tmp-retain-????????")), "the snapshot folder is removed")
+        self.assertEqual(set((REPO / "scratch").glob("tmp-retain-????????")), snapshots_before, "the snapshot is removed")
 
     def test_a_half_deleted_folder_is_reported_and_never_written_into(self):
         other = self.cache / "aiews-continuity" / "0.9.301" / "hooks" / "other.py"

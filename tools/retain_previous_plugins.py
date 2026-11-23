@@ -33,6 +33,16 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 PLUGINS = ("aiews", "aiews-continuity")
+
+
+def target_version() -> str:
+    """The version this checkout installs (`distribution/plugin.json`): a folder of that version is what the updater is
+    about to write, so it is never treated as an old one to keep."""
+    try:
+        import json
+        return str(json.loads((REPO / "distribution" / "plugin.json").read_text(encoding="utf-8"))["version"])
+    except (OSError, ValueError, KeyError):
+        return ""
 MARKET = "aiews-local"
 
 
@@ -105,6 +115,8 @@ class Retainer:
         self.stop = threading.Event()
         for n, home in enumerate(homes):
             for live in version_dirs(home):
+                if live.name == target_version():
+                    continue  # the install target: replaced in place by the updater, never restored from a snapshot
                 chain, cur = [], live
                 while cur != home and cur != cur.parent:  # every component from the home down to the version folder
                     chain.append(cur)
