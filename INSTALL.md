@@ -173,12 +173,12 @@ permission settings are left as they are.
 ### Antigravity (`agy`)
 
 `install` and `verify` handle Antigravity like the other agents when `agy` is found (on PATH, or in
-`%LOCALAPPDATA%gyin`); where it is not installed every Antigravity component is `UNAVAILABLE`, the message is
-`agy not found`, and Claude Code and Codex are installed and verified as usual (exit 0). What it installs, all under
-`~/.gemini/config/`: the Worker Core as the global `AGENTS.md` (an existing file with other content is a `CONFLICT`,
-never overwritten), and the plugins `aiews` (the ten Skills) and `aiews-continuity` (session-start recall and
-turn-end verification and Agent Memory hooks) through `agy plugin install`. Antigravity needs **no trust step** (no
-`/hooks` equivalent was observed: its hooks ran in a fresh session right after `install`); only restart open `agy`
+`%LOCALAPPDATA%\agy\bin`); where it is not installed every Antigravity component is `UNAVAILABLE`, the message is
+`agy not found`, and Claude Code and Codex are installed and verified as usual (the exit code is 0 when nothing else in setup fails). What it installs, all under
+`~/.gemini/config/`: the Worker Core as the global `AGENTS.md` (an existing file with custom or unknown content is a `CONFLICT`,
+never overwritten; a known earlier AIEWS Core is updated), and the plugins `aiews` (the ten Skills) and `aiews-continuity` (session-start recall and
+turn-end verification and Agent Memory hooks) through `agy plugin install`. in the session tested Antigravity needed **no trust step** (no
+`/hooks` equivalent was observed: its hooks ran in a fresh session right after `install`; another `agy` version may differ); restart open `agy`
 sessions. `verify --live` runs one headless `agy -p ... --mode plan --sandbox` session and checks that it quotes the
 Worker Core and lists the ten Skills. Orca can launch it as a worker (`--agent antigravity --model <slug from
 agy models>`); if Orca answers `runtimeNotInstalled`, confirm `agy --version` works in a new terminal and retry (the cause of one past occurrence is UNKNOWN): see `deployment/antigravity/README.md`.

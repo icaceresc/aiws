@@ -8,7 +8,7 @@ Status: **published** (JP aiews-antigravity-2026-11-23). 0.9.303 changes no beha
 
 ## What changes
 
-- **Antigravity is documented and verified as a channel of the same install.** The setup engine already installed the Worker Core (`~/.gemini/config/AGENTS.md`), the `aiews` plugin (ten Skills) and `aiews-continuity` (session-start recall, turn-end verification, Agent Memory) for `agy`; 0.9.303 verifies and documents it end to end: fresh isolated install, idempotent rerun, rollback and `verify --live` PASS with `agy` 1.5.14/1.5.15; a real session received the memory block from the hook; with `agy` absent the install skips it (`UNAVAILABLE`, `agy not found`) and Claude/Codex still PASS. Antigravity needs **no trust step** (nothing like Codex's `/hooks` was observed); restart open `agy` sessions.
+- **Antigravity is documented and verified as a channel of the same install.** The setup engine already installed the Worker Core (`~/.gemini/config/AGENTS.md`), the `aiews` plugin (ten Skills) and `aiews-continuity` (session-start recall, turn-end verification, Agent Memory) for `agy`; 0.9.303 verifies and documents it end to end: fresh isolated install, idempotent rerun, rollback and `verify --live` PASS with `agy` 1.5.14/1.5.15; a real session received the memory block from the hook; with `agy` absent the install skips it (`UNAVAILABLE`, `agy not found`) and Claude/Codex still PASS. In the session tested Antigravity needed **no trust step** (nothing like Codex's `/hooks` was observed; other `agy` versions may differ); restart open `agy` sessions.
 - **Orca can run Antigravity workers.** `worker-start --agent antigravity --model gemini-3.8-flash-low` started and reported on this workstation (Orca 1.4.269). An earlier `runtimeNotInstalled` could not be reproduced; its cause is UNKNOWN (see [deployment/antigravity/README.md](../deployment/antigravity/README.md)). Smart Routing slugs were re-checked against `agy models`.
 - [INSTALL.md](../INSTALL.md) gains an Antigravity section, so "instalame/actualizá AIEWS, la última versión" also sets it up where `agy` is installed.
 
@@ -18,7 +18,7 @@ Same sentence as [0.9.302](RELEASE-0.9.302.md): *Instalame AIEWS (aie-ws), la ú
 
 ## Return to 0.9.302
 
-`python -B deployment/setup/aiews_setup.py rollback --backup <id>` for every apply, in reverse order, then `verify`.
+`python -B deployment/setup/aiews_setup.py rollback --backup <id>` for every apply of this upgrade, in reverse order, each with the `CODEX_HOME` that `install` printed for it, then run `verify` from a checkout of `v0.9.302`.
 
 ## Known limits
 
