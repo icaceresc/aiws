@@ -143,17 +143,26 @@ def main(argv: list[str]) -> int:
 
         def ensure_part() -> str:  # complete project/ first, so the read below sees the final state
             if event == "session-start":
-                import aiews_project as project
-                _, root = continuity_root()
+                import aiews_project as project  # its own repo discovery: ensure never depends on the continuity module
+                cwd = payload.get("cwd")
+                if not (isinstance(cwd, str) and cwd):
+                    paths = payload.get("workspacePaths")
+                    cwd = paths[0] if isinstance(paths, list) and paths and isinstance(paths[0], str) else None
+                root = project.repo_root(Path(cwd or os.getcwd()).resolve())
                 if root is not None:
                     project.ensure(root)
             return ""
+
+        def memory_on() -> bool:
+            import aiews_memory as memory
+            return not memory.disabled()
 
         def continuity_part() -> str:
             continuity, root = continuity_root()
             if root is None:
                 return ""
-            continuity.MAX_OUTPUT = min(continuity.MAX_OUTPUT, LIMIT - MEMORY_FIXED)  # leave room for memory
+            if guarded("memory switch", memory_on):  # reserve room only when memory will speak
+                continuity.MAX_OUTPUT = min(continuity.MAX_OUTPUT, LIMIT - MEMORY_FIXED)
             return continuity.session_start(root) if event == "session-start" else continuity.stop(root, payload)
 
         guarded("project ensure", ensure_part)  # its failure or a race never costs the continuity read

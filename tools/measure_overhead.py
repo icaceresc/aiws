@@ -243,6 +243,9 @@ def main() -> int:
             entry.update(measure_runtime(plugin, runtime, scenario(tmp, False, args.remote), args.runs, args.concurrent, tmp))
             plan = measure_runtime(plugin, runtime, scenario(tmp, True, args.remote), max(3, args.runs // 2), 1, tmp)
             entry["with_active_plan_injected_tokens"] = plan["events"]["SessionStart"]["injected_tokens"]
+            entry["with_active_plan_failed_or_late_runs"] = sum(
+                h["failed_runs"] + h["over_deadline_runs"] for ev in plan["events"].values() for h in ev["hooks"]) + sum(
+                ev["parallel_failed_runs"] + ev["parallel_over_deadline_runs"] for ev in plan["events"].values())
             agents[runtime] = entry
         out["agents"] = agents
         if args.soul:
@@ -263,6 +266,9 @@ def main() -> int:
         fixed = out["instructions"]["tokens"] + entry["skill_listing_tokens"] + start["injected_tokens"]
         print(f"\n### {runtime}\n")
         print(f"- skill listing: {entry['skills']} skills, ~{entry['skill_listing_tokens']} tokens")
+        if entry.get("with_active_plan_failed_or_late_runs"):
+            print(f"- WARNING active-plan scenario: {entry['with_active_plan_failed_or_late_runs']} run(s) failed or passed "
+                  "the hook deadline; its numbers are not a clean sample")
         print(f"- SessionStart context injected: ~{start['injected_tokens']} tokens (a repository with an active "
               f"plan and this repository's context.md: ~{entry['with_active_plan_injected_tokens']})")
         print(f"- **fixed tokens per session (contract + skills + hook context): ~{fixed}**")

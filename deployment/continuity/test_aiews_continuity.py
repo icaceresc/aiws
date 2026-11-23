@@ -749,6 +749,29 @@ class OneProcessPerEvent(unittest.TestCase):
         self.assertLess(time.monotonic() - started, 10)
         self.assertEqual(proc.returncode, 0)
 
+    def test_ensure_does_not_depend_on_the_continuity_module(self):
+        folder = Path(self.tmp.name) / "no-continuity"
+        folder.mkdir()
+        for name in ("aiews_hook.py", "aiews_project.py", "aiews_memory.py"):  # aiews_continuity.py is absent
+            (folder / name).write_text((PLUGIN / "hooks" / name).read_text(encoding="utf-8"), encoding="utf-8")
+        bare = Path(self.tmp.name) / "adopted2"
+        (bare / ".git").mkdir(parents=True)
+        (bare / "project").mkdir()
+        (bare / "project" / "context.md").write_text("# C\n\nactive_plan: none\n", encoding="utf-8")
+        subprocess.run([sys.executable, "-B", str(folder / "aiews_hook.py"), "session-start"],
+                       input=json.dumps({"cwd": str(bare), "session_id": "e"}), capture_output=True, text=True, timeout=60,
+                       env={**{k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")},
+                            "AIEWS_MEMORY_DB": str(self.db)})
+        self.assertTrue((bare / "project" / "plans" / ".gitkeep").is_file())
+
+    def test_with_memory_off_the_plan_keeps_the_cores_full_allowance(self):
+        (self.root / "project" / "plans" / "x.md").write_text(PLAN + "\n" + ("A note for whoever continues. " * 240),
+                                                              encoding="utf-8")  # about 7,500 characters: whole under the core alone, a reference if memory reserved room
+        out = self.run_entry("session-start", env={"AIEWS_MEMORY": "off"})
+        text = out["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("===BEGIN AIEWS-PLAN", text)  # the whole plan, not a reference
+        self.assertNotIn("Not included: project/plans/x.md", text)
+
     def test_a_long_plain_notice_is_cut_to_fit(self):
         spec = importlib.util.spec_from_file_location("aiews_hook_fit_test", self.ENTRY)
         hook = importlib.util.module_from_spec(spec)

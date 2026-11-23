@@ -90,7 +90,8 @@ class Retain(unittest.TestCase):
             "(hooks / 'other.py').write_text('changed by the updater', encoding='utf-8')\n"
         )
         done = self.run_tool(sys.executable, "-c", script, str(self.cache))
-        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(done.returncode, 4, done.stdout + done.stderr)  # a distinct, unsuccessful outcome
+        self.assertNotIn("old versions kept for open sessions", done.stdout)  # and never reported as retained
         self.assertEqual(other.read_text(encoding="utf-8"), "changed by the updater")  # the updater's file is kept
         self.assertFalse((other.parent / "aiews_continuity.py").exists())  # and nothing was written into the folder
         self.assertIn("lacks 1 file(s)", done.stderr)  # but the damage is reported
@@ -153,6 +154,18 @@ class Retain(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn("watching 0 AIEWS plugin folder(s)", done.stdout)
         subprocess.run(["cmd", "/c", "rmdir", str(elsewhere / "plugins" / "cache")], check=False, capture_output=True)
+
+    @unittest.skipUnless(os.name == "nt", "directory junctions are a Windows feature")
+    def test_a_junction_inside_an_old_version_is_never_copied(self):
+        outside = self.tmp / "marker-dir"
+        outside.mkdir()
+        (outside / "marker.txt").write_text("outside", encoding="utf-8")
+        old = self.cache / "aiews-continuity" / "0.9.301"
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(old / "linked"), str(outside)], check=True, capture_output=True)
+        done = self.run_tool(sys.executable, "-c", "pass")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("watching 1 AIEWS plugin folder(s)", done.stdout)  # the version with the junction is skipped
+        subprocess.run(["cmd", "/c", "rmdir", str(old / "linked")], check=False, capture_output=True)
 
     def test_a_rerun_with_the_active_version_present_lists_nothing_for_deletion(self):
         for plugin in ("aiews", "aiews-continuity"):

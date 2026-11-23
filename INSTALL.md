@@ -39,20 +39,21 @@ from the checkout, so a stale checkout installs a stale AIEWS. Releases are anno
 ```text
 git clone https://github.com/icaceresc/aie-ws.git <folder>      # new machine
 cd <folder>
-git fetch --tags origin                                          # existing clone: start here
-git switch main
-git pull --ff-only origin main
+git fetch --tags origin refs/heads/main:refs/remotes/origin/main   # existing clone: start here
+git switch -C main --no-track origin/main
 git rev-parse HEAD
-git ls-remote origin refs/heads/main
+git rev-parse origin/main
 python -c "import json; print(json.load(open('distribution/plugin.json'))['version'])"
 ```
 
 Run these one per line (they also work in Windows PowerShell 5.1, which has no `&&`) and check each exit code.
-The two hashes must be equal: a clean local `main` that is ahead of `origin` still passes `pull --ff-only`, and
-that is not the latest version. The last line prints the version you will install.
+The two hashes must be equal. `git switch -C` makes the local `main` exactly the fetched tip, so a stale or even a
+locally advanced `main` cannot pass for the latest version, and it also works in a clone that was restricted to one
+branch. It is meant for a clean clone: do not use it where `main` holds local work. The last line prints the version
+you will install.
 
 If the member names a branch (for example a release candidate that is not merged yet), use these lines instead of
-the `git switch main` and `git pull` ones (the explicit refspec creates `origin/<branch>` even in a single-branch
+the `git fetch` and `git switch -C main` ones (the explicit refspec creates `origin/<branch>` even in a single-branch
 clone, and `git switch -C` creates or resets the local branch to exactly that fetched tip; it is meant for a clean clone,
 so do not use it where that branch holds local work):
 

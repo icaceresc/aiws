@@ -75,6 +75,22 @@ def reparse(path: Path) -> bool:
         return True
 
 
+def tree_has_reparse(top: Path) -> bool:
+    """True if anything under `top` is a link or junction, found without descending into it or copying it."""
+    stack = [top]
+    while stack:
+        try:
+            with os.scandir(stack.pop()) as entries:
+                for entry in entries:
+                    if reparse(Path(entry.path)):
+                        return True
+                    if entry.is_dir(follow_symlinks=False):
+                        stack.append(Path(entry.path))
+        except OSError:
+            return True
+    return False
+
+
 class Retainer:
     """For each AIEWS plugin version folder: a `snapshot` (full copy, scratch) and a `stage` (a second copy next to the
     Codex plugin cache, on the same volume). A folder that has vanished comes back by renaming the stage into place,
@@ -85,6 +101,7 @@ class Retainer:
         self.entries: list[tuple[Path, Path, Path]] = []  # (live path, snapshot, stage)
         self.before: dict[Path, set[str]] = {}  # plugin cache folder -> its version folders before the command
         self.poll, self.restored, self.errors, self.partial = poll, [], [], []
+        self.partial_paths: set[Path] = set()
         self.stop = threading.Event()
         for n, home in enumerate(homes):
             for live in version_dirs(home):
@@ -94,11 +111,10 @@ class Retainer:
                     cur = cur.parent
                 if any(reparse(part) for part in chain):
                     continue  # a link or junction is never watched, copied or restored through
+                if tree_has_reparse(live):
+                    continue  # linked content inside the folder: never copied, watched or restored
                 snap = scratch / str(n) / live.parent.name / live.name
-                shutil.copytree(live, snap, symlinks=True)
-                if any(reparse(f) for f in snap.rglob("*")):
-                    shutil.rmtree(snap, ignore_errors=True)
-                    continue  # linked content inside the folder: not something to snapshot
+                shutil.copytree(live, snap)
                 stage = home / "plugins" / f".aiews-retain-{scratch.name}" / f"{n}-{live.parent.name}-{live.name}"
                 stage.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copytree(snap, stage)
@@ -128,6 +144,7 @@ class Retainer:
             missing = [f for f in snap.rglob("*") if f.is_file() and not (live / f.relative_to(snap)).is_file()]
             if live.exists() and missing:
                 self.partial.append(f"{live} lacks {len(missing)} file(s) of the old version")
+                self.partial_paths.add(live)
 
     def watch(self) -> None:
         while not self.stop.is_set():
@@ -154,7 +171,8 @@ class Retainer:
             appeared = [d for d in live.parent.iterdir() if d.is_dir() and d.name not in self.before[live.parent]]
             old_top = {c.name for c in live.iterdir()} if live.exists() else set()
             # evidence of a complete replacement: files, and every top-level entry the old version had
-            if live.exists() and any(any(f.is_file() for f in d.rglob("*")) and old_top <= {c.name for c in d.iterdir()}
+            if live.exists() and live not in self.partial_paths and any(
+                    any(f.is_file() for f in d.rglob("*")) and old_top <= {c.name for c in d.iterdir()}
                                      for d in appeared):
                 kept.append(live)
         return kept
@@ -195,6 +213,10 @@ def main(argv: list[str]) -> int:
                 print(f"retain:   {live}")
         elif code == 0:
             print("retain: no previous version to keep (the plugin versions did not change).")
+        if retainer.partial and code == 0:
+            print("retain: NOT CLEAN: an old plugin folder was left incomplete; sessions that use it may fail a hook. "
+                  "Restart them or close them before relying on this upgrade (exit 4).", file=sys.stderr)
+            return 4
         return code if not retainer.errors else (code or 3)
     finally:
         shutil.rmtree(scratch, ignore_errors=True)

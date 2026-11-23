@@ -48,6 +48,14 @@ CONTEXT_ITEMS, CONTEXT_BUDGET, EXCERPT = 5, 1800, 160  # session-start recall: a
 _DEADLINE: float | None = None  # monotonic time by which a hook's blocking SQLite steps must be done
 
 
+def arm_lock_budget() -> None:
+    """(Re)start the hook's lock allowance: called at the start and after each git step, so Git's time (bounded by its
+    own timeout and by the event deadline) never eats the time the database steps after it are allowed to wait."""
+    global _DEADLINE
+    if _DEADLINE is not None:
+        _DEADLINE = time.monotonic() + HOOK_LOCK_SECONDS
+
+
 def lock_budget(conn) -> None:
     """In a hook every blocking SQLite step shares one deadline: each waits only for what is left of it (SQLite's own
     busy timeout is per statement), and a spent budget raises at once instead of waiting again."""
@@ -343,6 +351,7 @@ def ingest(conn, root: Path | None) -> list[str]:
     tracked = git(root, "ls-files", "--", INBOX, strict=True)
     if tracked is None or tracked:  # tracked by Git, or git did not answer: never ingest a file a clone could plant
         return []
+    arm_lock_budget()  # the git step above is done: the saves below get their full allowance
     filed = []
     for item in sorted(inbox.glob("*.json"))[:50]:
         try:
@@ -1313,6 +1322,7 @@ def hook_body(event: str, runtime: str, payload: dict | None = None) -> str:
             scope = scope_for(cwd)
             if session:
                 start_baseline = baseline(root)
+                arm_lock_budget()
                 lock_budget(conn)
                 conn.execute("INSERT OR REPLACE INTO sessions(session, runtime, scope, root, baseline, started, nudged) "
                              "VALUES (?, ?, ?, ?, ?, ?, 0)",
@@ -1324,6 +1334,7 @@ def hook_body(event: str, runtime: str, payload: dict | None = None) -> str:
             return ""
         row = conn.execute("SELECT * FROM sessions WHERE session=?", (session,)).fetchone() if session else None
         current = baseline(root) if row is not None and not row["nudged"] else ""
+        arm_lock_budget()
         legacy = row is not None and not row["baseline"].startswith("v2:") and root is not None
         if row is None or row["nudged"] or not current or not row["baseline"] or row["baseline"] == current or                 (legacy and row["baseline"] == legacy_baseline(root)):
             return ""  # unknown session, already reminded (no git needed), or nothing changed in the repository
