@@ -9,11 +9,13 @@ processes: Project Persistence ensure (`aiews_project`), the continuity core (`a
 PowerShell start and several agents starting at once multiplied them.
 
 Every part, and every import, fails open on its own: an error in one never hides the others, and nothing here blocks
-the session. The event has a budget (BUDGET seconds, inside the 15 s the hook files grant): the continuity answer is
-produced first; Agent Memory runs only with what is left, and its lock and git waits are cut to fit, so a slow `git`
-never makes the harness discard an answer that was ready. The parts keep their own switches: `AIEWS_CONTINUITY=off`
-pauses ensure and continuity, `AIEWS_MEMORY=off` (or `aiews_memory.py disable`) pauses memory. The individual scripts
-remain the CLI and the entry for Antigravity and OpenCode.
+the session. The whole event has a deadline (BUDGET seconds, inside the 15 s the hook files grant): a watchdog prints
+whatever answer is ready when it passes and exits, so a slow `git`, a stuck disk or a very large store never makes the
+harness discard a prepared answer. The merged answer also has one size cap (LIMIT UTF-16 units, under Claude Code's
+10,000 characters): the continuity text is produced first, Agent Memory gets what is left, and Agent Memory is
+dropped (with a note in `hook-skips.log`) rather than exceed the cap. The parts keep their own switches:
+`AIEWS_CONTINUITY=off` pauses ensure and continuity, `AIEWS_MEMORY=off` (or `aiews_memory.py disable`) pauses memory.
+The individual scripts remain the CLI and the entry for Antigravity and OpenCode.
 """
 from __future__ import annotations
 
@@ -30,11 +32,22 @@ DEBUG = os.environ.get("AIEWS_CONTINUITY_DEBUG") == "1" or os.environ.get("AIEWS
 BUDGET = 11.0  # seconds for the whole event; the hook files give 15
 MEMORY_MIN = 2.0  # memory is skipped (with a note) when less than this is left
 LIMIT = 9800  # UTF-16 units of one merged answer: Claude Code caps a hook's context at 10,000 characters
-MEMORY_FIXED = 1600  # what the memory part always needs (header, CLI line, how-to), so the plan is framed to fit
+MEMORY_FIXED = 1600  # what the memory part always needs (header, CLI line, how-to, hint), so the plan is framed to fit
+CUT = " ... [cut to fit the hook output cap; read project/ directly]"
 
 
 def units(text: str) -> int:
     return len(text.encode("utf-16-le")) // 2
+
+
+def fit(text: str, room: int) -> str:
+    """`text` within `room` UTF-16 units (a plain notice; framed plan blocks are bounded by the continuity core)."""
+    if units(text) <= room:
+        return text
+    keep = text
+    while keep and units(keep) + units(CUT) > room:
+        keep = keep[: int(len(keep) * 0.9)]
+    return keep + CUT
 
 
 def guarded(label: str, part):
@@ -58,6 +71,36 @@ def read_payload() -> dict:
     return payload if isinstance(payload, dict) else {}
 
 
+class Answer:
+    """What has been prepared so far, printed exactly once: by the main flow, or by the watchdog at the deadline."""
+
+    def __init__(self, event: str):
+        self.event, self.continuity, self.memory = event, "", ""
+        self.lock, self.printed, self.dropped = threading.Lock(), False, False
+
+    def text(self) -> str:
+        cont = fit(self.continuity, LIMIT - 400) if self.continuity else ""
+        mem = self.memory
+        if mem and units(cont) + units(mem) + 2 > LIMIT:
+            self.dropped = True  # never exceed the cap: the memory part goes, the continuity answer stays
+            mem = ""
+        return "\n\n".join(x for x in (cont, mem) if x)
+
+    def emit(self) -> None:
+        with self.lock:
+            if self.printed:
+                return
+            self.printed = True
+            text = self.text()
+            if text:
+                if self.event == "session-start":
+                    data = {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}}
+                else:
+                    data = {"decision": "block", "reason": text}
+                sys.stdout.write(json.dumps(data, ensure_ascii=True) + "\n")
+            sys.stdout.flush()
+
+
 def main(argv: list[str]) -> int:
     started = time.monotonic()
     args = argv[1:]
@@ -66,7 +109,20 @@ def main(argv: list[str]) -> int:
     if event not in ("session-start", "stop"):
         return 0
     payload = read_payload()
-    texts: list[str] = []
+    answer, done = Answer(event), threading.Event()
+
+    def watchdog() -> None:  # the whole event, not just memory, answers to the deadline
+        if done.wait(max(0.5, BUDGET - (time.monotonic() - started))):
+            return  # the event finished in time
+        answer.emit()
+        try:
+            import aiews_memory as memory
+            memory.note_skip(event, f"event budget of {BUDGET:.0f} s reached; the answer ready so far was printed")
+        except Exception:
+            pass
+        os._exit(0)
+
+    threading.Thread(target=watchdog, daemon=True).start()
 
     if os.environ.get("AIEWS_CONTINUITY", "").strip().lower() not in ("0", "off", "false", "disabled"):
         def continuity_root():
@@ -89,7 +145,7 @@ def main(argv: list[str]) -> int:
             return continuity.session_start(root) if event == "session-start" else continuity.stop(root, payload)
 
         guarded("project ensure", ensure_part)  # its failure or a race never costs the continuity read
-        texts.append(guarded("continuity", continuity_part))
+        answer.continuity = guarded("continuity", continuity_part)
 
     def memory_part() -> str:
         left = BUDGET - (time.monotonic() - started)
@@ -101,38 +157,23 @@ def main(argv: list[str]) -> int:
             return ""
         memory.GIT_SECONDS = max(1, min(memory.GIT_SECONDS, left / 4))  # each git process fits the rest of the budget
         memory.HOOK_LOCK_SECONDS = max(1, min(memory.HOOK_LOCK_SECONDS, int(left / 4)))
-        memory.CONTEXT_ROOM = LIMIT - sum(units(x) for x in texts if x) - MEMORY_FIXED  # one shared output cap
+        # recalled memories are counted in characters; an emoji is two UTF-16 units, so allow half
+        memory.CONTEXT_ROOM = max(0, (LIMIT - units(answer.continuity) - MEMORY_FIXED) // 2)
         try:
             return memory.hook(event, runtime, payload)
         except Exception as error:  # fail open, but leave a note: nothing is skipped in silence
             memory.note_skip(event, f"{type(error).__name__}: {error}")
             raise
 
-    # Memory runs in a thread so that the answer already prepared is printed at the budget even if memory is slow
-    # (a very large store, a stuck disk): the process then exits without waiting for it. SQLite recovers from a
-    # transaction cut off this way.
-    result: list[str] = []
-    worker = threading.Thread(target=lambda: result.append(guarded("memory", memory_part)), daemon=True)
-    worker.start()
-    worker.join(max(0.5, BUDGET - (time.monotonic() - started)))
-    timed_out = worker.is_alive()
-    if timed_out:
+    answer.memory = guarded("memory", memory_part)
+    answer.emit()
+    done.set()
+    if answer.dropped:
         try:
             import aiews_memory as memory
-            memory.note_skip(event, f"memory did not finish inside the {BUDGET:.0f} s event budget; its part is skipped")
+            memory.note_skip(event, "merged answer would exceed the output cap; the memory part was dropped")
         except Exception:
             pass
-    texts.append(result[0] if result and not timed_out else "")
-    text = "\n\n".join(t for t in texts if t)
-    if text:
-        if event == "session-start":
-            data = {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}}
-        else:
-            data = {"decision": "block", "reason": text}
-        print(json.dumps(data, ensure_ascii=True))
-    if timed_out:
-        sys.stdout.flush()
-        os._exit(0)  # do not wait for the memory thread
     return 0
 
 

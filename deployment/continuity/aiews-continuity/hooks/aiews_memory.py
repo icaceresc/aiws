@@ -191,8 +191,10 @@ def connect(path: Path | None = None, lock_seconds: int = 10) -> sqlite3.Connect
         current = conn.execute("SELECT value FROM meta WHERE key='schema'").fetchone()
         if current is not None and current[0] == str(SCHEMA) and has_fts(conn):
             return conn
-    except sqlite3.OperationalError:
-        pass  # no meta table yet: create the schema below
+    except sqlite3.OperationalError as error:
+        if "lock" in str(error).lower() or "busy" in str(error).lower():
+            raise  # the lock budget is spent: do not wait again for the DDL below
+        # no meta table yet: create the schema below
     conn.executescript("""
         CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS memories(
@@ -290,7 +292,10 @@ def note_skip(event: str, reason: str) -> None:
         if link_like(log) or (log.exists() and log.stat().st_nlink > 1):
             return  # never append through a link (even a dangling one) or a hard link to some other file
         if log.exists() and log.stat().st_size > 64 * 1024:
-            os.replace(log, log.with_name(SKIP_LOG + ".1"))  # rotate by rename: no read, no rewrite, no lost note
+            try:
+                os.replace(log, log.with_name(SKIP_LOG + ".1"))  # rotate by rename: no read, no rewrite, no lost note
+            except OSError:
+                pass  # blocked just now (another writer has it open): append to the big file instead of dropping the note
         with log.open("a", encoding="utf-8") as handle:
             handle.write(f"{now()} {event}: {' '.join(str(reason).split())[:200]}\n")
     except Exception:
@@ -333,7 +338,7 @@ def ingest(conn, root: Path | None) -> list[str]:
                     str(data.get("origin", "unknown")), str(data.get("session", "")))
             for field in args:
                 field.encode("utf-8")  # an escaped unpaired surrogate parses as JSON but cannot be stored
-        except (ValueError, KeyError, TypeError, AttributeError, MemoryError_) as error:
+        except (ValueError, KeyError, TypeError, AttributeError, RecursionError, MemoryError_) as error:
             try:
                 young = time.time() - item.stat().st_mtime < INBOX_SETTLE
             except OSError:
@@ -1238,6 +1243,7 @@ def baseline(root: Path | None) -> str:
     state = git(root, "status", "--porcelain=v2", "--branch", strict=True)
     if state is None:
         return ""  # git did not answer: unknown, never a value to compare
+    state = "\n".join(l for l in state.splitlines() if not l.startswith(("# branch.ab", "# branch.upstream", "# branch.head")))
     return "v2:" + hashlib.sha256(state.encode("utf-8")).hexdigest()
 
 
@@ -1525,8 +1531,12 @@ def main(argv: list[str] | None = None) -> int:
                       "is tracked by Git or a link, so a queued save would never be filed. Retry the save later.",
                       file=sys.stderr)
                 return 2
-            item = {"title": args.title, "content": content, "tags": tags, "scope": scope,
+            item = {"title": args.title.strip(), "content": content.strip(), "tags": tags, "scope": scope,
                     "origin": args.origin, "session": args.session, "queued": now()}
+            if len(json.dumps(item, ensure_ascii=False).encode("utf-8")) > INBOX_MAX_BYTES:
+                print(f"ERROR: not saved: the store is not writable right now ({error}) and this item is too large "
+                      f"to queue ({INBOX_MAX_BYTES} bytes at most). Retry the save later.", file=sys.stderr)
+                return 2
             try:
                 queued_file = queue(root, item)
             except OSError:

@@ -5,8 +5,7 @@ Codex deletes the previous version folder of a plugin it updates, but a Codex se
 running the hook command lines it loaded at start, which point at that folder. This wrapper snapshots every AIEWS
 plugin version folder in the Codex plugin caches, runs the command you give it (normally `aiews_setup.py install`),
 and puts back any snapshot folder the moment it has disappeared (an atomic rename from a copy prepared on the same
-volume), so the old paths stay callable for open sessions. A folder Codex has half deleted and left that way for a
-third of a second is completed from the snapshot; one that is still being deleted is never written into. It touches
+volume), so the old paths stay callable for open sessions. A folder that still exists is never written into, even if Codex left it half deleted (that is only reported). It touches
 only `<codex home>/plugins/cache/aiews-local/{aiews,aiews-continuity}/<version>` and a temporary
 `<codex home>/plugins/.aiews-retain-*` staging folder it removes at the end. The retained old-version folders stay until
 you delete them after the sessions that were open end; the script prints them. The gap while Codex deletes is a few
@@ -35,7 +34,6 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 PLUGINS = ("aiews", "aiews-continuity")
 MARKET = "aiews-local"
-PARTIAL_AFTER = 0.3  # seconds a folder must stay incomplete before it is completed from the snapshot
 
 
 def default_homes() -> list[Path]:
@@ -67,47 +65,48 @@ def version_dirs(home: Path) -> list[Path]:
     return out
 
 
+def reparse(path: Path) -> bool:
+    """A symbolic link or, on Windows, a reparse point (junction): never followed, copied or written through."""
+    try:
+        return path.is_symlink() or bool(getattr(path.lstat(), "st_file_attributes", 0) & 0x400)
+    except FileNotFoundError:
+        return False  # absent is not a link
+    except OSError:
+        return True
+
+
 class Retainer:
     """For each AIEWS plugin version folder: a `snapshot` (full copy, scratch) and a `stage` (a second copy next to the
-    Codex plugin cache, on the same volume). A vanished folder comes back by renaming the stage into place, which is
-    atomic and takes about a millisecond; a fresh stage is then prepared from the snapshot."""
+    Codex plugin cache, on the same volume). A folder that has vanished comes back by renaming the stage into place,
+    which is atomic and takes about a millisecond; a fresh stage is then prepared from the snapshot. A folder that
+    still exists is never written into, whatever state it is in: it belongs to the updater until the command ends."""
 
     def __init__(self, homes: list[Path], scratch: Path, poll: float):
         self.entries: list[tuple[Path, Path, Path]] = []  # (live path, snapshot, stage)
-        self.files: dict[Path, list[Path]] = {}
         self.before: dict[Path, set[str]] = {}  # plugin cache folder -> its version folders before the command
-        self.incomplete: dict[Path, float] = {}
-        self.poll, self.restored, self.errors = poll, [], []
+        self.poll, self.restored, self.errors, self.partial = poll, [], [], []
         self.stop = threading.Event()
         for n, home in enumerate(homes):
             for live in version_dirs(home):
+                if any(reparse(part) for part in (live, live.parent, home / "plugins")):
+                    continue  # a link or junction is never watched, copied or restored through
                 snap = scratch / str(n) / live.parent.name / live.name
-                shutil.copytree(live, snap)
+                shutil.copytree(live, snap, symlinks=True)
+                if any(reparse(f) for f in snap.rglob("*")):
+                    shutil.rmtree(snap, ignore_errors=True)
+                    continue  # linked content inside the folder: not something to snapshot
                 stage = home / "plugins" / f".aiews-retain-{scratch.name}" / f"{n}-{live.parent.name}-{live.name}"
                 stage.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copytree(snap, stage)
                 self.entries.append((live, snap, stage))
-                self.files[live] = [f.relative_to(snap) for f in snap.rglob("*") if f.is_file()]
                 self.before.setdefault(live.parent, {d.name for d in live.parent.iterdir() if d.is_dir()})
         self.thread = threading.Thread(target=self.watch, daemon=True)
-
-    def whole(self, live: Path) -> bool:
-        return all((live / f).is_file() for f in self.files[live])
 
     def restore_missing(self) -> None:
         for live, snap, stage in self.entries:
             try:
-                if live.exists():  # never write into a folder Codex may still be deleting...
-                    if self.whole(live):
-                        self.incomplete.pop(live, None)
-                    elif time.monotonic() - self.incomplete.setdefault(live, time.monotonic()) > PARTIAL_AFTER:
-                        for rel in self.files[live]:  # ...but one left half deleted gets back the files it lost,
-                            if not (live / rel).exists():  # never overwriting one that is there (the updater may own it)
-                                (live / rel).parent.mkdir(parents=True, exist_ok=True)
-                                shutil.copy2(snap / rel, live / rel)
-                        self.incomplete.pop(live, None)
-                        self.restored.append((str(live), time.monotonic()))
-                    continue
+                if live.exists() or reparse(live):
+                    continue  # never write into a folder that is there, even half deleted
                 try:
                     os.rename(stage, live)  # atomic: the folder is complete the instant it exists
                 except OSError:
@@ -118,18 +117,13 @@ class Retainer:
             except OSError as error:
                 self.errors.append(f"{live}: {error}")
 
-    def verify_whole(self) -> None:
-        """After the command: a folder that still lacks files is replaced from the snapshot."""
+    def report_partial(self) -> None:
+        """After the command, a folder that exists but lost files is only reported: the updater may have changed
+        others, and nothing here overwrites what it owns."""
         for live, snap, _ in self.entries:
-            if live.exists() and self.whole(live):
-                continue
-            try:
-                if live.exists():
-                    shutil.rmtree(live)
-                shutil.copytree(snap, live)
-                self.restored.append((str(live), time.monotonic()))
-            except OSError as error:
-                self.errors.append(f"{live}: {error}")
+            missing = [f for f in snap.rglob("*") if f.is_file() and not (live / f.relative_to(snap)).is_file()]
+            if live.exists() and missing:
+                self.partial.append(f"{live} lacks {len(missing)} file(s) of the old version")
 
     def watch(self) -> None:
         while not self.stop.is_set():
@@ -144,18 +138,17 @@ class Retainer:
         self.stop.set()
         self.thread.join()
         self.restore_missing()
-        self.verify_whole()
+        self.report_partial()
         for stage_root in {stage.parent for _, _, stage in self.entries}:
             shutil.rmtree(stage_root, ignore_errors=True)  # the stages of this run only
 
     def retained(self) -> list[Path]:
-        """Old-version folders kept next to a version that appeared during the command: the ones to delete later. With
-        no new version (a repeated install, a failed one) nothing is listed, so the active version is never offered
-        for deletion."""
+        """Old-version folders kept next to a version that appeared during the command and holds files: the ones to
+        delete later (the caller lists them only after a successful command)."""
         kept = []
         for live, _, _ in self.entries:
-            appeared = {d.name for d in live.parent.iterdir() if d.is_dir()} - self.before[live.parent]
-            if appeared and live.exists():
+            appeared = {d for d in live.parent.iterdir() if d.is_dir() and d.name not in self.before[live.parent]}
+            if live.exists() and any(any(d.rglob("*")) for d in appeared):
                 kept.append(live)
         return kept
 
@@ -183,12 +176,17 @@ def main(argv: list[str]) -> int:
               f"{len(retainer.errors)} restore error(s)")
         for error in retainer.errors:
             print(f"retain: ERROR {error}", file=sys.stderr)
-        kept = retainer.retained()
-        if kept:
+        for note in retainer.partial:
+            print(f"retain: WARNING {note}; a half-deleted old folder is not repaired here (reinstall that plugin or "
+                  "restart the sessions that use it)", file=sys.stderr)
+        kept = retainer.retained() if code == 0 else []
+        if code != 0:
+            print("retain: the command failed; nothing is offered for deletion.")
+        elif kept:
             print("retain: old versions kept for open sessions; delete them once those sessions end:")
             for live in kept:
                 print(f"retain:   {live}")
-        else:
+        elif code == 0:
             print("retain: no previous version to keep (the plugin versions did not change).")
         return code if not retainer.errors else (code or 3)
     finally:

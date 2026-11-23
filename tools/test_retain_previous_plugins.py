@@ -79,30 +79,58 @@ class Retain(unittest.TestCase):
         self.assertLess(max(gaps or [0]), 0.1, gaps)  # milliseconds in practice; never a whole install
         self.assertFalse(list((REPO / "scratch").glob("tmp-retain-????????")), "the snapshot folder is removed")
 
-    def test_a_folder_left_half_deleted_is_made_whole(self):
-        half = (
+    def test_a_half_deleted_folder_is_reported_and_never_written_into(self):
+        other = self.cache / "aiews-continuity" / "0.9.301" / "hooks" / "other.py"
+        other.write_text("old", encoding="utf-8")
+        script = (
             "import sys\n"
             "from pathlib import Path\n"
-            "f = Path(sys.argv[1]) / 'aiews-continuity' / '0.9.301' / 'hooks' / 'aiews_continuity.py'\n"
-            "f.unlink()  # the directory stays, a hook script is gone\n"
+            "hooks = Path(sys.argv[1]) / 'aiews-continuity' / '0.9.301' / 'hooks'\n"
+            "(hooks / 'aiews_continuity.py').unlink()\n"
+            "(hooks / 'other.py').write_text('changed by the updater', encoding='utf-8')\n"
         )
-        done = self.run_tool(sys.executable, "-c", half, str(self.cache))
+        done = self.run_tool(sys.executable, "-c", script, str(self.cache))
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        script = self.cache / "aiews-continuity" / "0.9.301" / "hooks" / "aiews_continuity.py"
-        self.assertEqual(script.read_text(encoding="utf-8"), "old aiews-continuity")
-        self.assertFalse(list((self.home / "plugins").glob(".aiews-retain-*")), "the stages are removed")
+        self.assertEqual(other.read_text(encoding="utf-8"), "changed by the updater")  # the updater's file is kept
+        self.assertFalse((other.parent / "aiews_continuity.py").exists())  # and nothing was written into the folder
+        self.assertIn("lacks 1 file(s)", done.stderr)  # but the damage is reported
 
-    def test_a_folder_left_incomplete_is_completed_while_the_command_still_runs(self):
-        lingering = (
-            "import sys, time\n"
+    def test_a_failed_command_offers_nothing_for_deletion(self):
+        script = (
+            "import sys\n"
             "from pathlib import Path\n"
-            "f = Path(sys.argv[1]) / 'aiews-continuity' / '0.9.301' / 'hooks' / 'aiews_continuity.py'\n"
-            "f.unlink()\n"
-            "time.sleep(1.5)\n"
-            "sys.exit(0 if f.is_file() else 9)  # the watcher completed it long before the command ended\n"
+            "(Path(sys.argv[1]) / 'aiews-continuity' / '0.9.302').mkdir()\n"
+            "(Path(sys.argv[1]) / 'aiews-continuity' / '0.9.302' / 'x').write_text('partial', encoding='utf-8')\n"
+            "sys.exit(3)\n"
         )
-        done = self.run_tool(sys.executable, "-c", lingering, str(self.cache))
+        done = self.run_tool(sys.executable, "-c", script, str(self.cache))
+        self.assertEqual(done.returncode, 3)
+        self.assertNotIn("delete them once", done.stdout)
+        self.assertIn("nothing is offered for deletion", done.stdout)
+
+    def test_an_empty_new_sibling_is_not_evidence_of_an_upgrade(self):
+        script = (
+            "import sys\n"
+            "from pathlib import Path\n"
+            "(Path(sys.argv[1]) / 'aiews-continuity' / '0.9.302').mkdir()\n"
+        )
+        done = self.run_tool(sys.executable, "-c", script, str(self.cache))
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("no previous version to keep", done.stdout)
+
+    @unittest.skipUnless(os.name == "nt", "directory junctions are a Windows feature")
+    def test_a_junction_version_folder_is_never_watched_or_restored_through(self):
+        outside = self.tmp / "outside"
+        (outside / "hooks").mkdir(parents=True)
+        (outside / "hooks" / "keep.py").write_text("outside", encoding="utf-8")
+        junction = self.cache / "aiews-continuity" / "0.9.300"
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(junction), str(outside)], check=True, capture_output=True)
+        done = self.run_tool(sys.executable, "-c",
+                             "import sys; from pathlib import Path; Path(sys.argv[1], 'hooks', 'keep.py').unlink()",
+                             str(outside))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertFalse((outside / "hooks" / "keep.py").exists())  # nothing was restored outside the cache
+        subprocess.run(["cmd", "/c", "rmdir", str(junction)], check=False, capture_output=True)  # the link only
 
     def test_a_rerun_with_the_active_version_present_lists_nothing_for_deletion(self):
         for plugin in ("aiews", "aiews-continuity"):
@@ -112,22 +140,6 @@ class Retain(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn("no previous version to keep", done.stdout)
         self.assertNotIn("delete them once", done.stdout)
-
-    def test_repair_never_overwrites_a_file_the_updater_changed(self):
-        other = self.cache / "aiews-continuity" / "0.9.301" / "hooks" / "other.py"
-        other.write_text("old", encoding="utf-8")
-        script = (
-            "import sys, time\n"
-            "from pathlib import Path\n"
-            "hooks = Path(sys.argv[1]) / 'aiews-continuity' / '0.9.301' / 'hooks'\n"
-            "(hooks / 'aiews_continuity.py').unlink()\n"
-            "(hooks / 'other.py').write_text('changed by the updater', encoding='utf-8')\n"
-            "time.sleep(1.0)  # long enough for the watcher to complete the folder\n"
-        )
-        done = self.run_tool(sys.executable, "-c", script, str(self.cache))
-        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        self.assertEqual(other.read_text(encoding="utf-8"), "changed by the updater")  # kept
-        self.assertTrue((other.parent / "aiews_continuity.py").is_file())  # the lost one is back
 
     def test_homes_are_the_system_home_the_exported_one_and_orcas_each_once(self):
         sys.path.insert(0, str(REPO / "tools"))
@@ -147,7 +159,7 @@ class Retain(unittest.TestCase):
         self.assertEqual(done.returncode, 7)
         self.assertEqual(marker.read_text(encoding="utf-8"), "old aiews")  # untouched
         self.assertIn("restored 0 time(s)", done.stdout)
-        self.assertIn("no previous version to keep", done.stdout)  # the active version is never listed for deletion
+        self.assertIn("nothing is offered for deletion", done.stdout)  # a failed command lists nothing for deletion
 
 
 if __name__ == "__main__":

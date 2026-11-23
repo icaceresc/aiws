@@ -102,8 +102,11 @@ def run_hook(spec: dict, payload: dict) -> tuple[float, str, int]:
         argv, shell = ["powershell.exe", "-NoProfile", "-Command", spec["command"]], False
     else:
         argv, shell = spec["command"], True
-    done = subprocess.run(argv, shell=shell, input=json.dumps(payload), capture_output=True, text=True, env=spec["env"],
-                          timeout=60, encoding="utf-8", errors="replace")
+    try:
+        done = subprocess.run(argv, shell=shell, input=json.dumps(payload), capture_output=True, text=True,
+                              env=spec["env"], timeout=60, encoding="utf-8", errors="replace")
+    except subprocess.TimeoutExpired:  # a hung hook is a failed sample, not a reason to abort the measurement
+        return 60000.0, "", 124
     return (time.perf_counter() - started) * 1000, done.stdout, done.returncode
 
 
@@ -148,7 +151,6 @@ def measure_runtime(plugin: Path, runtime: str, cwd: Path, runs: int, concurrent
                          "over_deadline_runs": sum(ms > (spec.get("timeout") or 1e9) * 1000 for ms in times),
                          "deadline_s": spec.get("timeout")})
         walls, contexts, parallel_failed, parallel_over = [], [], 0, 0
-        deadline_ms = max([(s.get('timeout') or 0) * 1000 for s in specs] or [0]) or 1e12
         for _ in range(runs):
             sid = f"measure-{secrets.token_hex(4)}"
             batches = max(1, concurrent_agents)
@@ -164,7 +166,7 @@ def measure_runtime(plugin: Path, runtime: str, cwd: Path, runs: int, concurrent
                 outputs = [f.result() for f in futures]
             walls.append((time.perf_counter() - started) * 1000)
             parallel_failed += sum(o[2] != 0 for o in outputs)
-            parallel_over += sum(o[0] > deadline_ms for o in outputs)
+            parallel_over += sum(o[0] > (specs[i % len(specs)].get('timeout') or 1e9) * 1000 for i, o in enumerate(outputs))
             contexts.append(sum(tokens(injected(o[1])) for o in outputs[:len(specs)]))
         result["events"][event] = {
             "hooks": rows, "processes_per_event": len(specs),

@@ -67,7 +67,7 @@ A maintained **heuristic**, not a measured optimum: a defensible first choice th
 | Mechanical broad edits (rename, formatting, replace) | Small or fast model | low | New; disjoint file ownership if parallel |
 | Docs and translation | Mid-tier model, or a small one for a first draft | medium | Reuse across the documents of one mission |
 | Bulk reading, summaries, research, images | The provider with the most spare quota, small or fast model; an agent with native image generation for images | low–medium | New per set; small packets |
-| Independent review | **A different agent family from the author**, mid-tier or strong model | high | Always new; read-only; gets the diff and criteria, not the author's reasoning |
+| Independent review | **A different agent family from the author**, mid-tier model | medium; high for a material multi-file diff; the strongest setup only for a named high-risk case | Always new; read-only; gets the diff and criteria, not the author's reasoning |
 | Quick lookup or small question | Smallest sufficient model, or answer directly | low | New and short |
 | Free or low-cost bulk | A Human-selected free or low-cost agent; never automatic fallback | model default | New; small packets |
 

@@ -364,6 +364,65 @@ class Hooks(Base):
         self.assertTrue((inbox / "a-bad.rejected").exists())
         self.assertIn("a-bad.json rejected", (self.tmp / "store" / "hook-skips.log").read_text(encoding="utf-8"))
 
+    def test_a_queued_save_is_normalized_so_ingest_accepts_what_was_acknowledged(self):
+        self.save("Seed", "A memory so the store exists.")
+        blocker = sqlite3.connect(str(self.tmp / "store" / "memory.db"), timeout=1)
+        blocker.execute("BEGIN EXCLUSIVE")
+        try:
+            out = self.mem("save", "--origin", "claude-code", "--title", "Padded", "--content", "-",
+                           stdin=" " * 70000 + "valid content")
+            self.assertIn("queued", out)
+        finally:
+            blocker.rollback()
+            blocker.close()
+        (item,) = list((self.alpha / ".aiews-inbox").glob("*.json"))
+        self.assertLess(item.stat().st_size, 64 * 1024)  # the stripped text, not the 70,000 spaces
+        self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "n1"})
+        self.assertIn("Padded", self.mem("search", "padded"))
+
+    def test_a_deeply_nested_json_item_is_quarantined_and_does_not_strand_the_next(self):
+        inbox = self.alpha / ".aiews-inbox"
+        inbox.mkdir()
+        deep = inbox / "a-deep.json"
+        deep.write_text("[" * 10000 + "]" * 10000, encoding="ascii")
+        os.utime(deep, (time.time() - 60, time.time() - 60))
+        (inbox / "z-good.json").write_text(json.dumps({"title": "After the deep one", "content": "Filed.",
+                                                        "scope": "global", "origin": "claude-code"}), encoding="utf-8")
+        self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "d1"})
+        self.assertIn("After the deep one", self.mem("search", "deep"))
+        self.assertTrue((inbox / "a-deep.rejected").exists())
+
+    def test_an_exclusive_lock_costs_one_wait_not_two(self):
+        module = load_memory()
+        self.save("Seed", "A memory so the store exists.")
+        db = self.tmp / "store" / "memory.db"
+        blocker = sqlite3.connect(str(db), timeout=1)
+        blocker.execute("BEGIN EXCLUSIVE")
+        try:
+            started = time.monotonic()
+            with self.assertRaises(sqlite3.OperationalError):
+                module.connect(db, lock_seconds=1)
+            self.assertLess(time.monotonic() - started, 2.0)  # one 1 s wait; before: the fast path and the DDL each waited
+        finally:
+            blocker.rollback()
+            blocker.close()
+
+    def test_fetching_upstream_commits_is_not_a_change_to_the_repository(self):
+        module = load_memory()
+        bare, other = self.tmp / "remote.git", self.tmp / "other"
+        subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True)
+        branch = git(self.alpha, "branch", "--show-current").strip()
+        git(self.alpha, "remote", "add", "origin", str(bare))
+        git(self.alpha, "push", "-q", "-u", "origin", branch)
+        subprocess.run(["git", "clone", "-q", str(bare), str(other)], check=True)
+        before = module.baseline(self.alpha)
+        (other / "up.txt").write_text("upstream", encoding="utf-8")
+        git(other, "add", "up.txt")
+        git(other, "commit", "-qm", "upstream commit")
+        git(other, "push", "-q", "origin", branch)
+        git(self.alpha, "fetch", "-q", "origin")  # the branch now trails its upstream: tracking metadata changed only
+        self.assertEqual(module.baseline(self.alpha), before)
+
     def test_an_unstorable_item_is_quarantined_and_the_next_one_is_filed(self):
         inbox = self.alpha / ".aiews-inbox"
         inbox.mkdir()

@@ -52,11 +52,11 @@ The two hashes must be equal: a clean local `main` that is ahead of `origin` sti
 that is not the latest version. The last line prints the version you will install.
 
 If the member names a branch (for example a release candidate that is not merged yet), use these lines instead of
-the `git switch main` and `git pull` ones (`git switch <branch>` creates the local branch from `origin/<branch>`
-when the clone does not have it yet):
+the `git switch main` and `git pull` ones (the explicit refspec creates `origin/<branch>` even in a single-branch
+clone, and `git switch <branch>` then creates the local branch from it when the clone does not have it yet):
 
 ```text
-git fetch origin <branch>
+git fetch origin refs/heads/<branch>:refs/remotes/origin/<branch>
 git switch <branch>
 git merge --ff-only origin/<branch>
 git rev-parse HEAD
@@ -166,7 +166,7 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 ```
 
 Use the member's chosen bot name instead of `none` when they chose one. It watches the system Codex home and Orca's managed account homes (`--codex-home DIR` to choose), writes only
-into a folder that is already gone (and replaces one left half-deleted when the command ends), and prints the retained folders: delete them when the sessions that were open
+into a folder that is already gone (a folder Codex left half deleted is reported, never written into), skips links and junctions, offers nothing for deletion when the command fails or no newer version appeared, and prints the retained folders: delete them when the sessions that were open
 end. Closing the open Codex sessions before `install` is the alternative with no gap at all, and the Human's call.
 Then the member trusts the new hooks with `/hooks` in each Codex home, as in Step 3.
 

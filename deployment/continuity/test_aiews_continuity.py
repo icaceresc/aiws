@@ -684,7 +684,7 @@ class OneProcessPerEvent(unittest.TestCase):
         self.assertLess(time.monotonic() - started, 10)  # the budget, not the 60 s of the slow part
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("Active plan", json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"])
-        self.assertIn("did not finish", (self.db.parent / "hook-skips.log").read_text(encoding="utf-8"))
+        self.assertIn("event budget", (self.db.parent / "hook-skips.log").read_text(encoding="utf-8"))
 
     def test_the_merged_answer_stays_under_the_claude_cap_and_keeps_the_memory_instructions(self):
         (self.root / "project" / "plans" / "x.md").write_text(PLAN + "\n" + ("A long note for whoever continues. " * 300),
@@ -700,6 +700,31 @@ class OneProcessPerEvent(unittest.TestCase):
         self.assertLessEqual(len(text.encode("utf-16-le")) // 2, 10000, "Claude Code caps a hook's context at 10,000")
         self.assertIn("CLI:", text)  # the memory instructions survive at the end
         self.assertIn("save --origin claude-code", text)
+
+    def test_memory_is_dropped_rather_than_exceed_the_output_cap(self):
+        spec = importlib.util.spec_from_file_location("aiews_hook_cap_test", self.ENTRY)
+        hook = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hook)
+        hook.LIMIT = 1900  # smaller than continuity + memory together: the memory part must go, the plan must stay
+        os.environ["AIEWS_MEMORY_DB"] = str(self.db)
+        self.addCleanup(os.environ.pop, "AIEWS_MEMORY_DB", None)
+        stdin, stdout = io.StringIO(json.dumps({"cwd": str(self.root), "session_id": "cap"})), io.StringIO()
+        with mock.patch.object(sys, "stdin", stdin), mock.patch.object(sys, "stdout", stdout):
+            hook.main(["aiews_hook.py", "session-start"])
+        text = json.loads(stdout.getvalue())["hookSpecificOutput"]["additionalContext"]
+        self.assertLessEqual(hook.units(text), 1900)
+        self.assertIn("Active plan", text)
+        self.assertNotIn("AIEWS Agent Memory", text)
+        self.assertIn("output cap", (self.db.parent / "hook-skips.log").read_text(encoding="utf-8"))
+
+    def test_a_long_plain_notice_is_cut_to_fit(self):
+        spec = importlib.util.spec_from_file_location("aiews_hook_fit_test", self.ENTRY)
+        hook = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hook)
+        cut = hook.fit("x" * 20000, 5000)
+        self.assertLessEqual(hook.units(cut), 5000)
+        self.assertTrue(cut.endswith("read project/ directly]"))
+        self.assertEqual(hook.fit("short", 5000), "short")
 
     def test_unknown_event_and_missing_payload_do_nothing(self):
         self.assertIsNone(self.run_entry("nonsense"))
