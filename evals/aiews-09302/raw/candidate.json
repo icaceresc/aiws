@@ -4,93 +4,105 @@
   "platform": "win32",
   "instructions": {
     "file": "aiews-worker.md",
-    "bytes": 11956,
-    "tokens": 2989
+    "bytes": 12934,
+    "tokens": 3234
   },
   "agents": {
     "claude": {
-      "skill_listing_tokens": 817,
+      "skill_listing_tokens": 829,
       "skills": 10,
       "events": {
         "SessionStart": {
           "hooks": [
             {
               "hook": "Loading AIEWS context",
-              "p50_ms": 170,
-              "p95_ms": 207,
-              "stdout_bytes": 2888,
-              "context_tokens": 694
+              "p50_ms": 173,
+              "p95_ms": 177,
+              "stdout_bytes": 2945,
+              "context_tokens": 708,
+              "failed_runs": 0,
+              "over_deadline_runs": 0,
+              "deadline_s": 15
             }
           ],
           "processes_per_event": 1,
-          "sum_p50_ms": 170,
-          "wall_parallel_p50_ms": 184,
-          "wall_parallel_p95_ms": 407,
+          "sum_p50_ms": 173,
+          "wall_parallel_p50_ms": 171,
+          "wall_parallel_p95_ms": 174,
           "concurrent_agents": 1,
-          "injected_tokens": 695
+          "injected_tokens": 709
         },
         "Stop": {
           "hooks": [
             {
               "hook": "Checking AIEWS project control",
-              "p50_ms": 163,
+              "p50_ms": 164,
               "p95_ms": 170,
               "stdout_bytes": 0,
-              "context_tokens": 0
+              "context_tokens": 0,
+              "failed_runs": 0,
+              "over_deadline_runs": 0,
+              "deadline_s": 15
             }
           ],
           "processes_per_event": 1,
-          "sum_p50_ms": 163,
-          "wall_parallel_p50_ms": 163,
+          "sum_p50_ms": 164,
+          "wall_parallel_p50_ms": 165,
           "wall_parallel_p95_ms": 168,
           "concurrent_agents": 1,
           "injected_tokens": 0
         }
       },
       "tool_call_events": {},
-      "with_active_plan_injected_tokens": 1939
+      "with_active_plan_injected_tokens": 1953
     },
     "codex": {
-      "skill_listing_tokens": 817,
+      "skill_listing_tokens": 829,
       "skills": 10,
       "events": {
         "SessionStart": {
           "hooks": [
             {
               "hook": "Loading AIEWS context",
-              "p50_ms": 1946,
-              "p95_ms": 6186,
-              "stdout_bytes": 2870,
-              "context_tokens": 690
+              "p50_ms": 943,
+              "p95_ms": 1106,
+              "stdout_bytes": 2927,
+              "context_tokens": 704,
+              "failed_runs": 0,
+              "over_deadline_runs": 0,
+              "deadline_s": 15
             }
           ],
           "processes_per_event": 1,
-          "sum_p50_ms": 1946,
-          "wall_parallel_p50_ms": 1013,
-          "wall_parallel_p95_ms": 1942,
+          "sum_p50_ms": 943,
+          "wall_parallel_p50_ms": 921,
+          "wall_parallel_p95_ms": 1135,
           "concurrent_agents": 1,
-          "injected_tokens": 690
+          "injected_tokens": 704
         },
         "Stop": {
           "hooks": [
             {
               "hook": "Checking AIEWS project control",
-              "p50_ms": 1018,
-              "p95_ms": 1264,
+              "p50_ms": 923,
+              "p95_ms": 947,
               "stdout_bytes": 0,
-              "context_tokens": 0
+              "context_tokens": 0,
+              "failed_runs": 0,
+              "over_deadline_runs": 0,
+              "deadline_s": 15
             }
           ],
           "processes_per_event": 1,
-          "sum_p50_ms": 1018,
-          "wall_parallel_p50_ms": 1302,
-          "wall_parallel_p95_ms": 1603,
+          "sum_p50_ms": 923,
+          "wall_parallel_p50_ms": 919,
+          "wall_parallel_p95_ms": 1032,
           "concurrent_agents": 1,
           "injected_tokens": 0
         }
       },
       "tool_call_events": {},
-      "with_active_plan_injected_tokens": 1934
+      "with_active_plan_injected_tokens": 1948
     }
   },
   "soul_block": {

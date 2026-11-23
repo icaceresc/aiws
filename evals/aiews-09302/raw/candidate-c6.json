@@ -4,93 +4,105 @@
   "platform": "win32",
   "instructions": {
     "file": "aiews-worker.md",
-    "bytes": 11956,
-    "tokens": 2989
+    "bytes": 12934,
+    "tokens": 3234
   },
   "agents": {
     "claude": {
-      "skill_listing_tokens": 817,
+      "skill_listing_tokens": 829,
       "skills": 10,
       "events": {
         "SessionStart": {
           "hooks": [
             {
               "hook": "Loading AIEWS context",
-              "p50_ms": 170,
-              "p95_ms": 181,
-              "stdout_bytes": 2888,
-              "context_tokens": 694
+              "p50_ms": 172,
+              "p95_ms": 178,
+              "stdout_bytes": 2945,
+              "context_tokens": 708,
+              "failed_runs": 0,
+              "over_deadline_runs": 0,
+              "deadline_s": 15
             }
           ],
           "processes_per_event": 1,
-          "sum_p50_ms": 170,
-          "wall_parallel_p50_ms": 295,
-          "wall_parallel_p95_ms": 342,
+          "sum_p50_ms": 172,
+          "wall_parallel_p50_ms": 309,
+          "wall_parallel_p95_ms": 311,
           "concurrent_agents": 6,
-          "injected_tokens": 695
+          "injected_tokens": 709
         },
         "Stop": {
           "hooks": [
             {
               "hook": "Checking AIEWS project control",
-              "p50_ms": 163,
-              "p95_ms": 173,
+              "p50_ms": 174,
+              "p95_ms": 390,
               "stdout_bytes": 0,
-              "context_tokens": 0
+              "context_tokens": 0,
+              "failed_runs": 0,
+              "over_deadline_runs": 0,
+              "deadline_s": 15
             }
           ],
           "processes_per_event": 1,
-          "sum_p50_ms": 163,
-          "wall_parallel_p50_ms": 217,
-          "wall_parallel_p95_ms": 223,
+          "sum_p50_ms": 174,
+          "wall_parallel_p50_ms": 227,
+          "wall_parallel_p95_ms": 234,
           "concurrent_agents": 6,
           "injected_tokens": 0
         }
       },
       "tool_call_events": {},
-      "with_active_plan_injected_tokens": 1939
+      "with_active_plan_injected_tokens": 1953
     },
     "codex": {
-      "skill_listing_tokens": 817,
+      "skill_listing_tokens": 829,
       "skills": 10,
       "events": {
         "SessionStart": {
           "hooks": [
             {
               "hook": "Loading AIEWS context",
-              "p50_ms": 952,
-              "p95_ms": 1004,
-              "stdout_bytes": 2870,
-              "context_tokens": 690
+              "p50_ms": 973,
+              "p95_ms": 1056,
+              "stdout_bytes": 2927,
+              "context_tokens": 704,
+              "failed_runs": 0,
+              "over_deadline_runs": 0,
+              "deadline_s": 15
             }
           ],
           "processes_per_event": 1,
-          "sum_p50_ms": 952,
-          "wall_parallel_p50_ms": 1506,
-          "wall_parallel_p95_ms": 1721,
+          "sum_p50_ms": 973,
+          "wall_parallel_p50_ms": 1600,
+          "wall_parallel_p95_ms": 1638,
           "concurrent_agents": 6,
-          "injected_tokens": 690
+          "injected_tokens": 704
         },
         "Stop": {
           "hooks": [
             {
               "hook": "Checking AIEWS project control",
-              "p50_ms": 932,
-              "p95_ms": 960,
+              "p50_ms": 958,
+              "p95_ms": 987,
               "stdout_bytes": 0,
-              "context_tokens": 0
+              "context_tokens": 0,
+              "failed_runs": 0,
+              "over_deadline_runs": 0,
+              "deadline_s": 15
             }
           ],
           "processes_per_event": 1,
-          "sum_p50_ms": 932,
-          "wall_parallel_p50_ms": 1417,
-          "wall_parallel_p95_ms": 1442,
+          "sum_p50_ms": 958,
+          "wall_parallel_p50_ms": 1460,
+          "wall_parallel_p95_ms": 1555,
           "concurrent_agents": 6,
           "injected_tokens": 0
         }
       },
       "tool_call_events": {},
-      "with_active_plan_injected_tokens": 1934
+      "with_active_plan_injected_tokens": 1948
     }
   }
 }
