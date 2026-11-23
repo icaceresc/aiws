@@ -132,6 +132,21 @@ workers launch these same agents, so this installation is all they need (see
 reversible managed Worker per agent to show that it works as a managed Worker. Orca's own Skills and
 permission settings are left as they are.
 
+### Upgrading while agent sessions are open
+
+A session loads its hook command lines when it starts, so it keeps running the version it started with.
+Claude Code keeps the previous plugin version folder in its cache (`~/.claude/plugins/cache/aiews-local/<plugin>/<old>`),
+so open Claude sessions are safe. **Codex deletes the previous version folder** of the plugin it updates, in each
+Codex home: an open Codex session would then run a hook script that no longer exists. When Codex sessions are open
+(Orca workers, for example), do one of these:
+
+1. Close them before `install` (safest, and the Human's call), or
+2. Copy `<CODEX_HOME>/plugins/cache/aiews-local/aiews/<old>` and `.../aiews-continuity/<old>` to a safe folder
+   before `install`, and put them back at the same paths right after it. The old hooks keep working against the
+   same memory store until those sessions end; delete the copies then. Do this in every Codex home the plan lists.
+
+Then the member trusts the new hooks with `/hooks` in each Codex home, as in Step 3.
+
 ## Plan states
 
 | State | Meaning | What you do |

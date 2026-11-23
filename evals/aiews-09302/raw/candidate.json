@@ -1,0 +1,100 @@
+{
+  "label": "candidate 0.9.302 (repo)",
+  "method": "tokens = ceil(utf-8 bytes / 4); latency = wall time of the hook command as the harness launches it on this OS",
+  "platform": "win32",
+  "instructions": {
+    "file": "aiews-worker.md",
+    "bytes": 11956,
+    "tokens": 2989
+  },
+  "agents": {
+    "claude": {
+      "skill_listing_tokens": 817,
+      "skills": 10,
+      "events": {
+        "SessionStart": {
+          "hooks": [
+            {
+              "hook": "Loading AIEWS context",
+              "p50_ms": 170,
+              "p95_ms": 207,
+              "stdout_bytes": 2888,
+              "context_tokens": 694
+            }
+          ],
+          "processes_per_event": 1,
+          "sum_p50_ms": 170,
+          "wall_parallel_p50_ms": 184,
+          "wall_parallel_p95_ms": 407,
+          "concurrent_agents": 1,
+          "injected_tokens": 695
+        },
+        "Stop": {
+          "hooks": [
+            {
+              "hook": "Checking AIEWS project control",
+              "p50_ms": 163,
+              "p95_ms": 170,
+              "stdout_bytes": 0,
+              "context_tokens": 0
+            }
+          ],
+          "processes_per_event": 1,
+          "sum_p50_ms": 163,
+          "wall_parallel_p50_ms": 163,
+          "wall_parallel_p95_ms": 168,
+          "concurrent_agents": 1,
+          "injected_tokens": 0
+        }
+      },
+      "tool_call_events": {},
+      "with_active_plan_injected_tokens": 1939
+    },
+    "codex": {
+      "skill_listing_tokens": 817,
+      "skills": 10,
+      "events": {
+        "SessionStart": {
+          "hooks": [
+            {
+              "hook": "Loading AIEWS context",
+              "p50_ms": 1946,
+              "p95_ms": 6186,
+              "stdout_bytes": 2870,
+              "context_tokens": 690
+            }
+          ],
+          "processes_per_event": 1,
+          "sum_p50_ms": 1946,
+          "wall_parallel_p50_ms": 1013,
+          "wall_parallel_p95_ms": 1942,
+          "concurrent_agents": 1,
+          "injected_tokens": 690
+        },
+        "Stop": {
+          "hooks": [
+            {
+              "hook": "Checking AIEWS project control",
+              "p50_ms": 1018,
+              "p95_ms": 1264,
+              "stdout_bytes": 0,
+              "context_tokens": 0
+            }
+          ],
+          "processes_per_event": 1,
+          "sum_p50_ms": 1018,
+          "wall_parallel_p50_ms": 1302,
+          "wall_parallel_p95_ms": 1603,
+          "concurrent_agents": 1,
+          "injected_tokens": 0
+        }
+      },
+      "tool_call_events": {},
+      "with_active_plan_injected_tokens": 1934
+    }
+  },
+  "soul_block": {
+    "bytes": 0,
+    "tokens": 0
+  }
+}

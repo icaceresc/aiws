@@ -1,0 +1,142 @@
+{
+  "label": "baseline 0.9.301 (installed)",
+  "method": "tokens = ceil(utf-8 bytes / 4); latency = wall time of the hook command as the harness launches it on this OS",
+  "platform": "win32",
+  "instructions": {
+    "file": "CLAUDE.md",
+    "bytes": 12934,
+    "tokens": 3234
+  },
+  "agents": {
+    "claude": {
+      "skill_listing_tokens": 848,
+      "skills": 10,
+      "events": {
+        "SessionStart": {
+          "hooks": [
+            {
+              "hook": "Loading AIEWS active plan",
+              "p50_ms": 80,
+              "p95_ms": 93,
+              "stdout_bytes": 0,
+              "context_tokens": 0
+            },
+            {
+              "hook": "Completing AIEWS project control",
+              "p50_ms": 57,
+              "p95_ms": 69,
+              "stdout_bytes": 0,
+              "context_tokens": 0
+            },
+            {
+              "hook": "Recalling AIEWS memories",
+              "p50_ms": 178,
+              "p95_ms": 186,
+              "stdout_bytes": 5374,
+              "context_tokens": 1308
+            }
+          ],
+          "processes_per_event": 3,
+          "sum_p50_ms": 315,
+          "wall_parallel_p50_ms": 186,
+          "wall_parallel_p95_ms": 287,
+          "concurrent_agents": 1,
+          "injected_tokens": 1308
+        },
+        "Stop": {
+          "hooks": [
+            {
+              "hook": "Verifying AIEWS project control",
+              "p50_ms": 99,
+              "p95_ms": 102,
+              "stdout_bytes": 0,
+              "context_tokens": 0
+            },
+            {
+              "hook": "Checking AIEWS memory",
+              "p50_ms": 166,
+              "p95_ms": 173,
+              "stdout_bytes": 0,
+              "context_tokens": 0
+            }
+          ],
+          "processes_per_event": 2,
+          "sum_p50_ms": 265,
+          "wall_parallel_p50_ms": 169,
+          "wall_parallel_p95_ms": 173,
+          "concurrent_agents": 1,
+          "injected_tokens": 0
+        }
+      },
+      "tool_call_events": {},
+      "with_active_plan_injected_tokens": 2552
+    },
+    "codex": {
+      "skill_listing_tokens": 848,
+      "skills": 10,
+      "events": {
+        "SessionStart": {
+          "hooks": [
+            {
+              "hook": "Loading AIEWS active plan",
+              "p50_ms": 1627,
+              "p95_ms": 6645,
+              "stdout_bytes": 0,
+              "context_tokens": 0
+            },
+            {
+              "hook": "Completing AIEWS project control",
+              "p50_ms": 2077,
+              "p95_ms": 5831,
+              "stdout_bytes": 0,
+              "context_tokens": 0
+            },
+            {
+              "hook": "Recalling AIEWS memories",
+              "p50_ms": 1636,
+              "p95_ms": 1783,
+              "stdout_bytes": 5352,
+              "context_tokens": 1302
+            }
+          ],
+          "processes_per_event": 3,
+          "sum_p50_ms": 5340,
+          "wall_parallel_p50_ms": 1981,
+          "wall_parallel_p95_ms": 2206,
+          "concurrent_agents": 1,
+          "injected_tokens": 1303
+        },
+        "Stop": {
+          "hooks": [
+            {
+              "hook": "Verifying AIEWS project control",
+              "p50_ms": 1747,
+              "p95_ms": 5348,
+              "stdout_bytes": 0,
+              "context_tokens": 0
+            },
+            {
+              "hook": "Checking AIEWS memory",
+              "p50_ms": 2178,
+              "p95_ms": 3081,
+              "stdout_bytes": 0,
+              "context_tokens": 0
+            }
+          ],
+          "processes_per_event": 2,
+          "sum_p50_ms": 3925,
+          "wall_parallel_p50_ms": 2171,
+          "wall_parallel_p95_ms": 5559,
+          "concurrent_agents": 1,
+          "injected_tokens": 0
+        }
+      },
+      "tool_call_events": {},
+      "with_active_plan_injected_tokens": 2547
+    }
+  },
+  "soul_block": {
+    "bytes": 1989,
+    "tokens": 498
+  }
+}
