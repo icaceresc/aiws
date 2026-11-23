@@ -4,7 +4,7 @@
 
 *Rigor, sin burocracia · Excelencia, sin perfección · Autonomía, sin irresponsabilidad.*
 
-Status: **candidate** on `release/0.9.302` (JP aiews-stable-2026-11-23). 0.9.302 keeps every 0.9.301 capability and changes how much AIEWS costs: fewer tokens per session, no more slow-hook warnings, a Smart Routing that spends the Human's plans on the cheapest setup that works, and an install path that does not depend on what is merged.
+Status: **published** with the Strategic Companion's GO (JP aiews-stable-2026-11-23, PR #29). 0.9.302 keeps every 0.9.301 capability and changes how much AIEWS costs: fewer tokens per session, no more slow-hook warnings, a Smart Routing that spends the Human's plans on the cheapest setup that works, and an install path that does not depend on what is merged.
 
 ## What changes
 
