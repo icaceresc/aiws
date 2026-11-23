@@ -102,20 +102,18 @@ Do not ask about anything the plan already resolves. Never ask for passwords, to
 
 ### Step 2. Install
 
-**First decide whether Codex sessions are open** (Orca workers, a Codex terminal, or the very session you are
-running in). Codex deletes the previous plugin version folder when it updates, and an open session keeps running
-the hook scripts from that folder (see [Upgrading while agent sessions are open](#upgrading-while-agent-sessions-are-open)).
-When any is open, wrap the install with the retention tool, on the same line:
+Run the install through the retention wrapper, always. Codex deletes the previous plugin version folder when it
+updates, and a Codex session that is open (Orca workers, a Codex terminal, the very session you are running in) keeps
+running the hook scripts from that folder; the wrapper puts the folder back within milliseconds (see
+[Upgrading while agent sessions are open](#upgrading-while-agent-sessions-are-open)). With no Codex session open, on
+a fresh machine for example, it simply runs the install:
 
 ```text
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <choice> [--allow-repoint]
 ```
 
-On a machine with no open Codex session (a fresh install, for example) run the install directly:
-
-```text
-python -B deployment/setup/aiews_setup.py install --orca-bot <choice> [--allow-repoint]
-```
+Only when the member has closed every Codex session, or has no Codex, may the bare engine command be used instead:
+`python -B deployment/setup/aiews_setup.py install --orca-bot <choice> [--allow-repoint]`.
 
 Pass `--allow-repoint` only with the user's consent. Without Orca, or when the user chose no bot, pass
 `--orca-bot none` (or omit the flag). `install` runs these stages and prints them as sections: the plan

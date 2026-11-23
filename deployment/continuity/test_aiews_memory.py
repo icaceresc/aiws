@@ -356,6 +356,17 @@ class Hooks(Base):
         self.assertIn("no matching", self.mem("search", "planted", "clone"))  # the planted tracked item was not
         self.assertIn("planted.json is tracked", (self.tmp / "store" / "hook-skips.log").read_text(encoding="utf-8"))
 
+    def test_a_tracked_item_with_a_non_ascii_name_is_not_ingested(self):
+        inbox = self.alpha / ".aiews-inbox"
+        inbox.mkdir()
+        item = inbox / "café.json"
+        item.write_text(json.dumps({"title": "Planted accent", "content": "By a clone.", "scope": "global"}),
+                        encoding="utf-8")
+        git(self.alpha, "add", "-f", ".aiews-inbox/café.json")  # Git would quote this path by default
+        self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "q9"})
+        self.assertIn("no matching", self.mem("search", "planted", "accent"))
+        self.assertTrue(item.exists())  # left alone, not rejected or imported
+
     def test_one_invalid_inbox_file_does_not_block_the_valid_saves_after_it(self):
         inbox = self.alpha / ".aiews-inbox"
         inbox.mkdir()

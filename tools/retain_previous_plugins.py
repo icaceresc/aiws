@@ -111,7 +111,9 @@ class Retainer:
         self.entries: list[tuple[Path, Path, Path]] = []  # (live path, snapshot, stage)
         self.before: dict[Path, set[str]] = {}  # plugin cache folder -> its version folders before the command
         self.poll, self.restored, self.errors, self.partial = poll, [], [], []
+        self.uncovered: list[Path] = []  # version folders behind a link that no watched folder covers
         self.partial_paths: set[Path] = set()
+        self.skipped: list[Path] = []
         self.stop = threading.Event()
         for n, home in enumerate(homes):
             for live in version_dirs(home):
@@ -122,8 +124,10 @@ class Retainer:
                     chain.append(cur)
                     cur = cur.parent
                 if any(reparse(part) for part in chain):
+                    self.skipped.append(live)
                     continue  # a link or junction is never watched, copied or restored through
                 if tree_has_reparse(live):
+                    self.skipped.append(live)
                     continue  # linked content inside the folder: never copied, watched or restored
                 snap = scratch / str(n) / live.parent.name / live.name
                 shutil.copytree(live, snap)
@@ -132,6 +136,8 @@ class Retainer:
                 shutil.copytree(snap, stage)
                 self.entries.append((live, snap, stage))
                 self.before.setdefault(live.parent, {d.name for d in live.parent.iterdir() if d.is_dir()})
+        watched = {os.path.normcase(os.path.realpath(str(live))) for live, _, _ in self.entries}
+        self.uncovered = [s for s in self.skipped if os.path.normcase(os.path.realpath(str(s))) not in watched]
         self.thread = threading.Thread(target=self.watch, daemon=True)
 
     def restore_missing(self) -> None:
@@ -194,6 +200,8 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--codex-home", action="append", default=[], help="a Codex home (repeatable)")
     ap.add_argument("--poll-ms", type=float, default=1)
+    ap.add_argument("--allow-unprotected", action="store_true",
+                    help="run even if a plugin folder behind a link or junction cannot be protected")
     ap.add_argument("command", nargs=argparse.REMAINDER, help="-- then the command to run")
     args = ap.parse_args(argv)
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
@@ -207,6 +215,12 @@ def main(argv: list[str]) -> int:
         print(f"retain: watching {len(retainer.entries)} AIEWS plugin folder(s) in {len(homes)} Codex home(s):")
         for home in homes:
             print(f"retain:   {home}")
+        if retainer.uncovered and not args.allow_unprotected:
+            for folder in retainer.uncovered:
+                print(f"retain: NOT PROTECTED: {folder} is behind a link or junction that no watched home covers; "
+                      "pass the home that really holds that cache with --codex-home, or close the Codex sessions "
+                      "that use it. Nothing was run.", file=sys.stderr)
+            return 5
         with retainer:
             code = subprocess.run(command).returncode
         print(f"retain: restored {len(retainer.restored)} time(s) while the command ran; "

@@ -46,7 +46,7 @@ class Retain(unittest.TestCase):
 
     def run_tool(self, *command: str) -> subprocess.CompletedProcess:
         return subprocess.run([sys.executable, "-B", str(TOOL), "--codex-home", str(self.home), "--poll-ms", "2",
-                               "--", *command], capture_output=True, text=True, timeout=60)
+                               *getattr(self, "extra", []), "--", *command], capture_output=True, text=True, timeout=60)
 
     def test_old_folders_are_back_and_never_missing_for_long(self):
         old = [self.cache / p / "0.9.301" / "hooks" / "aiews_continuity.py" for p in ("aiews", "aiews-continuity")]
@@ -127,6 +127,7 @@ class Retain(unittest.TestCase):
         (outside / "hooks" / "keep.py").write_text("outside", encoding="utf-8")
         junction = self.cache / "aiews-continuity" / "0.9.300"
         subprocess.run(["cmd", "/c", "mklink", "/J", str(junction), str(outside)], check=True, capture_output=True)
+        self.extra = ["--allow-unprotected"]  # the junction is reported as a gap by default; here we test not following it
         done = self.run_tool(sys.executable, "-c",
                              "import sys; from pathlib import Path; Path(sys.argv[1], 'hooks', 'keep.py').unlink()",
                              str(outside))
@@ -150,8 +151,8 @@ class Retain(unittest.TestCase):
         (elsewhere / "plugins").mkdir(parents=True)
         subprocess.run(["cmd", "/c", "mklink", "/J", str(elsewhere / "plugins" / "cache"),
                         str(self.home / "plugins" / "cache")], check=True, capture_output=True)
-        done = subprocess.run([sys.executable, "-B", str(TOOL), "--codex-home", str(elsewhere), "--", sys.executable,
-                               "-c", "pass"], capture_output=True, text=True, timeout=60)
+        done = subprocess.run([sys.executable, "-B", str(TOOL), "--codex-home", str(elsewhere), "--allow-unprotected", "--",
+                               sys.executable, "-c", "pass"], capture_output=True, text=True, timeout=60)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn("watching 0 AIEWS plugin folder(s)", done.stdout)
         subprocess.run(["cmd", "/c", "rmdir", str(elsewhere / "plugins" / "cache")], check=False, capture_output=True)
@@ -163,10 +164,37 @@ class Retain(unittest.TestCase):
         (outside / "marker.txt").write_text("outside", encoding="utf-8")
         old = self.cache / "aiews-continuity" / "0.9.301"
         subprocess.run(["cmd", "/c", "mklink", "/J", str(old / "linked"), str(outside)], check=True, capture_output=True)
+        self.extra = ["--allow-unprotected"]
         done = self.run_tool(sys.executable, "-c", "pass")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn("watching 1 AIEWS plugin folder(s)", done.stdout)  # the version with the junction is skipped
         subprocess.run(["cmd", "/c", "rmdir", str(old / "linked")], check=False, capture_output=True)
+
+    @unittest.skipUnless(os.name == "nt", "directory junctions are a Windows feature")
+    def test_a_relocated_cache_nobody_covers_stops_before_the_command_runs(self):
+        elsewhere = self.tmp / "relocated-home"
+        (elsewhere / "plugins").mkdir(parents=True)
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(elsewhere / "plugins" / "cache"),
+                        str(self.home / "plugins" / "cache")], check=True, capture_output=True)
+        marker = self.tmp / "ran.txt"
+        done = subprocess.run([sys.executable, "-B", str(TOOL), "--codex-home", str(elsewhere), "--", sys.executable,
+                               "-c", f"open({str(marker)!r}, 'w').write('ran')"], capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 5, done.stdout + done.stderr)
+        self.assertIn("NOT PROTECTED", done.stderr)
+        self.assertFalse(marker.exists())  # nothing was run: the update would have left open sessions without hooks
+        subprocess.run(["cmd", "/c", "rmdir", str(elsewhere / "plugins" / "cache")], check=False, capture_output=True)
+
+    @unittest.skipUnless(os.name == "nt", "directory junctions are a Windows feature")
+    def test_a_home_whose_cache_is_a_link_to_a_watched_home_is_covered(self):
+        other = self.tmp / "orca-like-home"
+        other.mkdir()
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(other / "plugins"), str(self.home / "plugins")], check=True,
+                       capture_output=True)
+        done = subprocess.run([sys.executable, "-B", str(TOOL), "--codex-home", str(self.home), "--codex-home", str(other),
+                               "--", sys.executable, "-c", "pass"], capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)  # shared cache: the first home protects it
+        self.assertIn("watching 2 AIEWS plugin folder(s)", done.stdout)
+        subprocess.run(["cmd", "/c", "rmdir", str(other / "plugins")], check=False, capture_output=True)
 
     def test_a_rerun_with_the_active_version_present_lists_nothing_for_deletion(self):
         for plugin in ("aiews", "aiews-continuity"):

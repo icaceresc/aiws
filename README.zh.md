@@ -187,9 +187,8 @@ python -B deployment/setup/aiews_setup.py verify
 git fetch --tags
 git checkout v0.9.302
 python -B deployment/setup/aiews_setup.py plan
-# Codex sessions open (Orca workers)? Use the retention wrapper (see INSTALL.md):
-# python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
-python -B deployment/setup/aiews_setup.py apply --yes
+# the wrapper keeps open Codex sessions working (it only runs the command if none is open); see INSTALL.md
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
 python -B deployment/setup/aiews_setup.py verify
 ```
 

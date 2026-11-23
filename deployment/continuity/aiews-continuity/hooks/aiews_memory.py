@@ -208,8 +208,10 @@ def connect(path: Path | None = None, lock_seconds: int = 10) -> sqlite3.Connect
     conn = sqlite3.connect(str(path), timeout=lock_seconds)
     conn.row_factory = sqlite3.Row
     conn.execute(f"PRAGMA busy_timeout={lock_seconds * 1000}")
+    lock_budget(conn)
     conn.execute("PRAGMA journal_mode=DELETE")  # no -wal/-shm side files: sandboxed readers can open it read-only
     try:  # fast path: a current store needs no DDL and no write, so concurrent sessions do not queue on the lock
+        lock_budget(conn)
         current = conn.execute("SELECT value FROM meta WHERE key='schema'").fetchone()
         if current is not None and current[0] == str(SCHEMA) and has_fts(conn):
             return conn
@@ -217,6 +219,7 @@ def connect(path: Path | None = None, lock_seconds: int = 10) -> sqlite3.Connect
         if "lock" in str(error).lower() or "busy" in str(error).lower():
             raise  # the lock budget is spent: do not wait again for the DDL below
         # no meta table yet: create the schema below
+    lock_budget(conn)
     conn.executescript("""
         CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS memories(
@@ -348,11 +351,11 @@ def ingest(conn, root: Path | None) -> list[str]:
     inbox = root / INBOX if root else None
     if inbox is None or not inbox.is_dir() or link_like(inbox):
         return []
-    listing = git(root, "ls-files", "--", INBOX, strict=True)
+    listing = git(root, "-c", "core.quotepath=off", "ls-files", "-z", "--", INBOX, strict=True)
     if listing is None:  # git did not answer: never ingest a file a clone could plant
         note_skip("ingest", f"{INBOX}/ not read: git did not answer, queued saves stay where they are")
         return []
-    tracked = {line.strip().replace("\\", "/") for line in listing.splitlines()}
+    tracked = {name.replace("\\", "/") for name in listing.split("\0") if name}
     arm_lock_budget()  # the git step above is done: the saves below get their full allowance
     filed = []
     for item in sorted(inbox.glob("*.json"))[:50]:

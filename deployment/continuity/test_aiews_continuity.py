@@ -772,6 +772,19 @@ class OneProcessPerEvent(unittest.TestCase):
         self.assertIn("===BEGIN AIEWS-PLAN", text)  # the whole plan, not a reference
         self.assertNotIn("Not included: project/plans/x.md", text)
 
+    def test_a_cli_pause_of_memory_keeps_the_plan_whole_and_memory_on_narrows_it_only_if_needed(self):
+        (self.root / "project" / "plans" / "x.md").write_text(PLAN + "\n" + ("A note for whoever continues. " * 240),
+                                                              encoding="utf-8")  # about 7,500 characters
+        env = {**{k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")}, "AIEWS_MEMORY_DB": str(self.db)}
+        both = self.run_entry("session-start")["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("AIEWS Agent Memory", both)  # memory speaks: the plan is re-framed beside it
+        self.assertLessEqual(len(both.encode("utf-16-le")) // 2, 10000)
+        subprocess.run([sys.executable, "-B", str(PLUGIN / "hooks" / "aiews_memory.py"), "disable"], env=env,
+                       capture_output=True, check=True)  # the CLI pause: a marker file, not an environment variable
+        paused = self.run_entry("session-start")["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("===BEGIN AIEWS-PLAN", paused)  # the whole plan: continuity never depended on memory
+        self.assertNotIn("AIEWS Agent Memory", paused)
+
     def test_a_long_plain_notice_is_cut_to_fit(self):
         spec = importlib.util.spec_from_file_location("aiews_hook_fit_test", self.ENTRY)
         hook = importlib.util.module_from_spec(spec)

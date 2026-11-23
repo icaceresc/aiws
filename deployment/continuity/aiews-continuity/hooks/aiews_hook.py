@@ -153,14 +153,13 @@ def main(argv: list[str]) -> int:
                     project.ensure(root)
             return ""
 
-        def memory_off_by_env() -> bool:  # an environment check only: continuity never waits for the memory module or disk
-            return os.environ.get("AIEWS_MEMORY", "").strip().lower() in ("0", "off", "false", "disabled")
+        narrow = {"on": False}
 
         def continuity_part() -> str:
             continuity, root = continuity_root()
             if root is None:
                 return ""
-            if not memory_off_by_env():  # reserve room for memory unless it is switched off in the environment
+            if narrow["on"]:  # second pass, only when memory turned out to need room the first answer left no space for
                 continuity.MAX_OUTPUT = min(continuity.MAX_OUTPUT, LIMIT - MEMORY_FIXED)
             return continuity.session_start(root) if event == "session-start" else continuity.stop(root, payload)
 
@@ -177,8 +176,10 @@ def main(argv: list[str]) -> int:
             return ""
         memory.GIT_SECONDS = max(1, min(memory.GIT_SECONDS, left / 4))  # each git process fits the rest of the budget
         memory.HOOK_LOCK_SECONDS = max(1, min(memory.HOOK_LOCK_SECONDS, int(left / 4)))
-        # recalled memories are counted in characters; an emoji is two UTF-16 units, so allow half
-        memory.CONTEXT_ROOM = max(0, (LIMIT - units(answer.continuity) - MEMORY_FIXED) // 2)
+        # recalled memories are counted in characters; an emoji is two UTF-16 units, so allow half. The continuity
+        # answer counts only up to what it keeps after a narrowing pass (LIMIT - MEMORY_FIXED).
+        kept = min(units(answer.continuity), LIMIT - MEMORY_FIXED)
+        memory.CONTEXT_ROOM = max(0, (LIMIT - kept - MEMORY_FIXED) // 2)
         try:
             return memory.hook(event, runtime, payload)
         except Exception as error:  # fail open, but leave a note: nothing is skipped in silence
@@ -186,6 +187,10 @@ def main(argv: list[str]) -> int:
             raise
 
     answer.memory = guarded("memory", memory_part)
+    if (os.environ.get("AIEWS_CONTINUITY", "").strip().lower() not in ("0", "off", "false", "disabled") and answer.memory
+            and event == "session-start" and units(answer.continuity) + units(answer.memory) + 2 > LIMIT):
+        narrow["on"] = True  # memory speaks and the plan alone used its room: re-frame the plan to fit beside it
+        answer.continuity = guarded("continuity (narrowed)", continuity_part)
     answer.emit()  # the answer first: nothing below can delay it
     done.set()
     if answer.dropped:

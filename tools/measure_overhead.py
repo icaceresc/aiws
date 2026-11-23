@@ -168,6 +168,8 @@ def measure_runtime(plugin: Path, runtime: str, cwd: Path, runs: int, concurrent
                 outputs = [f.result() for f in futures]
             walls.append((time.perf_counter() - started) * 1000)
             parallel_failed += sum(o[2] != 0 for o in outputs)
+            if event == "SessionStart" and rows and max(r["stdout_bytes"] for r in rows) > 0:
+                parallel_failed += sum(not o[1].strip() for o in outputs)  # a dropped SessionStart answer is a failure
             parallel_over += sum(o[0] > min(specs[i % len(specs)].get('timeout') or 1e9, WATCHDOG_S) * 1000
                                  for i, o in enumerate(outputs))
             contexts.append(sum(tokens(injected(o[1])) for o in outputs[:len(specs)]))
@@ -247,7 +249,8 @@ def main() -> int:
             plan = measure_runtime(plugin, runtime, scenario(tmp, True, args.remote), max(3, args.runs // 2), 1, tmp)
             entry["with_active_plan_injected_tokens"] = plan["events"]["SessionStart"]["injected_tokens"]
             entry["with_active_plan_failed_or_late_runs"] = sum(
-                h["failed_runs"] + h["over_deadline_runs"] for ev in plan["events"].values() for h in ev["hooks"]) + sum(
+                h["failed_runs"] + h["over_deadline_runs"] + h["empty_runs"]
+                for ev in plan["events"].values() for h in ev["hooks"]) + sum(
                 ev["parallel_failed_runs"] + ev["parallel_over_deadline_runs"] for ev in plan["events"].values())
             agents[runtime] = entry
         out["agents"] = agents
