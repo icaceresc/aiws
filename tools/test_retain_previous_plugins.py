@@ -1,0 +1,88 @@
+"""Test for tools/retain_previous_plugins.py with a fake Codex home and a fake upgrade (no real Codex, no network).
+
+Run: python -B tools/test_retain_previous_plugins.py
+"""
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+TOOL = REPO / "tools" / "retain_previous_plugins.py"
+UPGRADE = (
+    "import shutil, sys, time\n"
+    "from pathlib import Path\n"
+    "cache = Path(sys.argv[1])\n"
+    "for plugin in ('aiews', 'aiews-continuity'):\n"
+    "    old = cache / plugin / '0.9.301'\n"
+    "    shutil.rmtree(old)  # what Codex does to the previous version\n"
+    "    new = cache / plugin / '0.9.302' / 'hooks'\n"
+    "    new.mkdir(parents=True)\n"
+    "    (new / 'aiews_hook.py').write_text('new', encoding='utf-8')\n"
+    "time.sleep(0.4)\n"
+)
+
+
+class Retain(unittest.TestCase):
+    def setUp(self):
+        scratch = REPO / "scratch"
+        scratch.mkdir(exist_ok=True)
+        self.tmp = Path(tempfile.mkdtemp(prefix="tmp-retain-test-", dir=scratch))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.home = self.tmp / "codex-home"
+        self.cache = self.home / "plugins" / "cache" / "aiews-local"
+        for plugin in ("aiews", "aiews-continuity"):
+            hooks = self.cache / plugin / "0.9.301" / "hooks"
+            hooks.mkdir(parents=True)
+            (hooks / "aiews_continuity.py").write_text("old " + plugin, encoding="utf-8")
+
+    def run_tool(self, *command: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, "-B", str(TOOL), "--codex-home", str(self.home), "--poll-ms", "2",
+                               "--", *command], capture_output=True, text=True, timeout=60)
+
+    def test_old_folders_are_back_and_never_missing_for_long(self):
+        old = [self.cache / p / "0.9.301" / "hooks" / "aiews_continuity.py" for p in ("aiews", "aiews-continuity")]
+        gaps, stop = [], threading.Event()
+
+        def probe():  # how long is an old hook script missing while the upgrade runs
+            missing_since = None
+            while not stop.is_set():
+                missing = not all(f.exists() for f in old)
+                now = time.monotonic()
+                if missing and missing_since is None:
+                    missing_since = now
+                if not missing and missing_since is not None:
+                    gaps.append(now - missing_since)
+                    missing_since = None
+                time.sleep(0.001)
+
+        thread = threading.Thread(target=probe)
+        thread.start()
+        done = self.run_tool(sys.executable, "-c", UPGRADE, str(self.cache))
+        stop.set()
+        thread.join()
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertTrue(all(f.is_file() for f in old), "old hook scripts must be callable after the upgrade")
+        self.assertEqual(old[1].read_text(encoding="utf-8"), "old aiews-continuity")
+        self.assertTrue((self.cache / "aiews-continuity" / "0.9.302" / "hooks" / "aiews_hook.py").is_file())
+        self.assertIn("restored 2 time(s)", done.stdout)
+        self.assertLess(max(gaps or [0]), 0.25, gaps)  # a few milliseconds in practice; never a whole install
+        self.assertFalse(list((REPO / "scratch").glob("tmp-retain-????????")), "the snapshot folder is removed")
+
+    def test_the_command_exit_code_is_returned_and_nothing_is_written_into_an_existing_folder(self):
+        marker = self.cache / "aiews" / "0.9.301" / "hooks" / "aiews_continuity.py"
+        done = self.run_tool(sys.executable, "-c", "import sys; sys.exit(7)")
+        self.assertEqual(done.returncode, 7)
+        self.assertEqual(marker.read_text(encoding="utf-8"), "old aiews")  # untouched
+        self.assertIn("restored 0 time(s)", done.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

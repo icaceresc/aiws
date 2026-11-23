@@ -138,13 +138,16 @@ A session loads its hook command lines when it starts, so it keeps running the v
 Claude Code keeps the previous plugin version folder in its cache (`~/.claude/plugins/cache/aiews-local/<plugin>/<old>`),
 so open Claude sessions are safe. **Codex deletes the previous version folder** of the plugin it updates, in each
 Codex home: an open Codex session would then run a hook script that no longer exists. When Codex sessions are open
-(Orca workers, for example), do one of these:
+(Orca workers, for example), wrap the install with the retention tool, which puts each old folder back within
+milliseconds of Codex deleting it (measured on a real upgrade: two gaps of 22 ms and 9 ms) and keeps it:
 
-1. Close them before `install` (safest, and the Human's call), or
-2. Copy `<CODEX_HOME>/plugins/cache/aiews-local/aiews/<old>` and `.../aiews-continuity/<old>` to a safe folder
-   before `install`, and put them back at the same paths right after it. The old hooks keep working against the
-   same memory store until those sessions end; delete the copies then. Do this in every Codex home the plan lists.
+```text
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <name>|none
+```
 
+It watches the system Codex home and Orca's managed account homes (`--codex-home DIR` to choose), writes only
+into a folder that is already gone, and prints the retained folders: delete them when the sessions that were open
+end. Closing the open Codex sessions before `install` is the alternative with no gap at all, and the Human's call.
 Then the member trusts the new hooks with `/hooks` in each Codex home, as in Step 3.
 
 ## Plan states
