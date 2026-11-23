@@ -97,6 +97,20 @@ class Retain(unittest.TestCase):
         self.assertEqual((other.parent / "aiews_continuity.py").read_text(encoding="utf-8"), "old aiews-continuity")
         self.assertIn("repaired", done.stdout)  # the lost file is back once the updater has exited
 
+    def test_a_whole_entry_replacement_is_not_raced(self):
+        script = (
+            "import shutil, sys, time\n"
+            "from pathlib import Path\n"
+            "entry = Path(sys.argv[1]) / 'aiews-continuity'\n"
+            "shutil.move(str(entry), str(entry) + '-backup')  # Codex moves the whole entry aside...\n"
+            "time.sleep(0.4)  # ...and must find the path free while it works\n"
+            "assert not entry.exists(), 'the watcher recreated the plugin entry under the updater'\n"
+            "(entry / '0.9.302' / 'hooks').mkdir(parents=True)\n"
+            "(entry / '0.9.302' / 'hooks' / 'aiews_hook.py').write_text('new', encoding='utf-8')\n"
+        )
+        done = self.run_tool(sys.executable, "-c", script, str(self.cache))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)  # the updater was not blocked by a restore
+
     def test_a_failed_command_offers_nothing_for_deletion(self):
         script = (
             "import sys\n"

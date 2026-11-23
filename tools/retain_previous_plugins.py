@@ -165,6 +165,8 @@ class Retainer:
             try:
                 if live.exists() or reparse(live):
                     continue  # never write into a folder that is there, even half deleted
+                if not live.parent.exists():
+                    continue  # the updater is replacing the whole plugin entry (same-version reinstall): not ours to recreate
                 try:
                     os.rename(stage, live)  # atomic: the folder is complete the instant it exists
                 except OSError:
