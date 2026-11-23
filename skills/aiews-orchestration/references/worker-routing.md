@@ -55,19 +55,26 @@ When comparing policies or setups, match task, inputs, model, effort, tools and 
 
 ## Smart Routing table
 
-A maintained **heuristic**, not a measured optimum: a defensible first choice that the rules above override with evidence (capability, quota, sufficiency, rework). Savings and optimality are unmeasured. This table is provider-neutral and complete on its own: take agent, model and effort identifiers from the runtime's own listings. The concrete agents, slugs and flags of a deployment are maintained in the AIEWS repository (for Orca: [smart-routing.md](https://github.com/icaceresc/aie-ws/blob/main/deployment/orca/smart-routing.md)). Never invent a model identifier: obtain it from the runtime.
+A maintained **heuristic**, not a measured optimum: a defensible first choice that the rules above override with evidence (capability, quota, sufficiency, rework). Savings and optimality are unmeasured. This table is provider-neutral and complete on its own: take agent, model and effort identifiers from the runtime's own listings and never invent one. The concrete agents, slugs and flags of a deployment are maintained in the AIEWS repository (for Orca: [smart-routing.md](https://github.com/icaceresc/aie-ws/blob/main/deployment/orca/smart-routing.md)).
 
-| Task | Setup | Effort | Session |
+**Default = the cheapest sufficient setup.** Start at the smallest model and effort that can complete the task and raise one step only on evidence (a failed acceptance check, a capability failure with complete inputs). A role never fixes a tier: orchestrating, coordinating and reviewing do not by themselves need the strongest model.
+
+| Task | Default setup | Effort | Session |
 |---|---|---|---|
-| Strategic companion chat | Strongest general model | high | Long-lived: the strategic agent's own |
-| Project orchestration (one mission) | Strongest general model | high | New per mission, kept open until closed |
-| Data-risky, migration or security-sensitive code | Strongest model of a capable agent; independent review afterwards | highest, only where the risk justifies it | New, given the verified findings only |
-| Ordinary implementation (bounded, multi-file) | Mid-tier or frontier coding model | medium–high | Reuse for the same context and worktree |
+| Strategic companion chat | The strategic agent's own model (the Human's choice) | its own | Long-lived: the strategic agent's own |
+| Project orchestration (one mission) | Mid-tier general model | medium; high when the mission has several gates, several repositories or parallel Workers | New per mission, kept open until closed |
+| Ordinary implementation (bounded, multi-file) | Mid-tier coding model, from the provider with the most headroom | medium; high for a hard diagnosis | Reuse for the same context and worktree |
 | Mechanical broad edits (rename, formatting, replace) | Small or fast model | low | New; disjoint file ownership if parallel |
-| Docs and translation | Mid-tier model | medium–high | Reuse across the documents of one mission |
-| Independent review | **A different agent from the author**, strong model | high | Always new; read-only; gets the diff and criteria, not the author's reasoning |
+| Docs and translation | Mid-tier model, or a small one for a first draft | medium | Reuse across the documents of one mission |
+| Bulk reading, summaries, research, images | The provider with the most spare quota, small or fast model; an agent with native image generation for images | low–medium | New per set; small packets |
+| Independent review | **A different agent family from the author**, mid-tier or strong model | high | Always new; read-only; gets the diff and criteria, not the author's reasoning |
 | Quick lookup or small question | Smallest sufficient model, or answer directly | low | New and short |
-| Images and visual generation | An agent with native image generation | per model | New per asset set |
 | Free or low-cost bulk | A Human-selected free or low-cost agent; never automatic fallback | model default | New; small packets |
 
-Rules: record requested and effective settings; reuse a settled session for the same context and worktree, start a new one for a different domain, stale context or an independent review; on quota exhaustion or an unavailable model fall back to another authorized agent without changing provider settings or accounts; check that an agent responds before routing to it.
+**Strongest model, only for named high-risk cases.** (1) Irreversible or data-risky work, migration, or security-sensitive code, and its independent review; (2) drafting an A3 decision (architecture, ownership, methodology) for the Human; (3) a capability failure: a cheaper setup, with complete inputs and relevant checks, failed the acceptance check after one correction cycle. The highest effort level needs the approval of the Orchestrator's approver (the Strategic Companion in Orca, else the Human) and a recorded reason.
+
+**Spread the load.** The Human may run several provider accounts, each with its own short and weekly limits. Keep a mission-local view of what each reports (remaining share, reset time, or UNKNOWN; UNKNOWN is not spare capacity) and prefer, among setups evidenced as sufficient, the provider with the most headroom. Do not send everything to one provider: coordination on one, implementation alternating by task, independent review on another family (which spreads load by construction), bulk reading and images on the third. A heuristic: below roughly a fifth of a window, route new work elsewhere unless it is the only sufficient option. Cost control also comes from doing less: do direct work before delegating, one Worker before several, reuse settled sessions, small packets, no duplicated review.
+
+**Fallback.** On quota exhaustion, a startup failure or an unavailable model, use another authorized agent that is evidenced as sufficient, without changing accounts or provider settings; check that it responds first. Order by task: implementation, mid-tier of one provider then another; review, any other family; bulk, any small model. A Human-selected agent never enters automatic fallback.
+
+Rules: record requested and effective settings; reuse a settled session for the same context and worktree, start a new one for a different domain, stale context or an independent review; check that an agent responds before routing to it.

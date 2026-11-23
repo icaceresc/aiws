@@ -1,6 +1,6 @@
 ---
 name: data-engineering
-description: Design, build, maintain, and verify reliable data pipelines and supply structures, covering ingestion and change capture, incremental and replay-safe loads, dimensional models and history, storage and performance, orchestration, data quality, and recovery. Use for moving, transforming, modeling, or operating data and for diagnosing pipeline failures; not for metric definitions and dashboards, predictive-model development, or reconstructing the meaning of an unknown source system.
+description: Design, build, maintain and verify reliable data pipelines and supply structures, covering ingestion and change capture, incremental and replay-safe loads, dimensional models and history, orchestration, data quality and recovery. Use for moving, transforming, modeling or operating data and diagnosing pipeline failures; not for metrics and dashboards, predictive models or reconstructing an unknown source system's meaning.
 ---
 
 # Data Engineering

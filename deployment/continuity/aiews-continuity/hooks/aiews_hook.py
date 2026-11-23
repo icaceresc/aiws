@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""AIEWS hook entry for Claude Code and Codex: one process per event (0.9.302).
+
+Usage: aiews_hook.py session-start|stop [--runtime claude|codex]   (hook payload on stdin)
+
+It runs, in this order and in one Python process, the three read-mostly parts that used to be three separate hook
+processes: Project Persistence ensure (`aiews_project`), the continuity core (`aiews_continuity`) and Agent Memory
+(`aiews_memory`), and prints one merged hook answer. Fewer processes matter most on Windows, where each Codex hook is a
+PowerShell start and several agents starting at once multiplied them. Each part fails open on its own: an error in one
+never hides the others, and nothing here blocks the session. The parts keep their own switches: `AIEWS_CONTINUITY=off`
+pauses ensure and continuity, `AIEWS_MEMORY=off` (or `aiews_memory.py disable`) pauses memory. The individual scripts
+remain the CLI and the entry for Antigravity and OpenCode.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+DEBUG = os.environ.get("AIEWS_CONTINUITY_DEBUG") == "1" or os.environ.get("AIEWS_MEMORY_DEBUG") == "1"
+
+
+def guarded(label: str, part):
+    try:
+        return part()
+    except Exception:  # fail open, part by part
+        if DEBUG:
+            import traceback
+            print(f"aiews_hook: {label} failed", file=sys.stderr)
+            traceback.print_exc()
+        return ""
+
+
+def read_payload() -> dict:
+    if sys.stdin is None or sys.stdin.isatty():
+        return {}
+    try:
+        payload = json.loads(sys.stdin.read(256 * 1024) or "{}")
+    except ValueError:
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def main(argv: list[str]) -> int:
+    args = argv[1:]
+    event = args[0] if args else ""
+    runtime = args[args.index("--runtime") + 1] if "--runtime" in args[:-1] else "claude"
+    if event not in ("session-start", "stop"):
+        return 0
+    payload = read_payload()
+    texts: list[str] = []
+
+    if os.environ.get("AIEWS_CONTINUITY", "").strip().lower() not in ("0", "off", "false", "disabled"):
+        import aiews_continuity as continuity
+
+        def continuity_part() -> str:
+            root = continuity.repo_root(continuity.payload_start(payload).resolve())
+            if root is None:
+                return ""
+            if event == "session-start":
+                import aiews_project as project  # only at session start: Stop never needs it
+                project.ensure(root)  # complete project/ first, so the read below sees the final state
+                return continuity.session_start(root)
+            return continuity.stop(root, payload)
+
+        texts.append(guarded("continuity", continuity_part))
+
+    import aiews_memory as memory
+
+    def memory_part() -> str:
+        if memory.disabled():
+            return ""
+        try:
+            return memory.hook(event, runtime, payload)
+        except Exception as error:  # fail open, but leave a note: nothing is skipped in silence
+            memory.note_skip(event, f"{type(error).__name__}: {error}")
+            raise
+
+    texts.append(guarded("memory", memory_part))
+    text = "\n\n".join(t for t in texts if t)
+    if text:
+        if event == "session-start":
+            data = {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}}
+        else:
+            data = {"decision": "block", "reason": text}
+        print(json.dumps(data, ensure_ascii=True))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv))
+    except Exception:  # fail open
+        sys.exit(0)

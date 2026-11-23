@@ -22,6 +22,7 @@ FILES = (
     "hooks.json",
     "hooks/hooks.json",
     "hooks/codex-hooks.json",
+    "hooks/aiews_hook.py",
     "hooks/aiews_continuity.py",
     "hooks/aiews_project.py",
     "hooks/aiews_memory.py",

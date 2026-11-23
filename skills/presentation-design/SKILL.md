@@ -1,6 +1,6 @@
 ---
 name: presentation-design
-description: Turn Human intent, evidence, and design resources into a presentation brief and slide plan that a bounded Worker can build as an editable deck and verify through rendered slides. Use for creating or redesigning presentations and slide decks; not for general document layout, data analysis, or building the renderer itself.
+description: Turn Human intent, evidence and design resources into a presentation brief and slide plan that a bounded Worker builds as an editable deck and verifies through rendered slides. Use for creating or redesigning presentations and decks; not for general document layout, data analysis or building the renderer.
 ---
 
 # Presentation Design

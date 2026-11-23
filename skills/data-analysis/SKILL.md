@@ -1,6 +1,6 @@
 ---
 name: data-analysis
-description: Design, build, audit, and communicate reproducible descriptive analytics and BI products from evidence-backed data, with explicit grain, metric definitions, filter semantics, source reuse, and real-use visual QA. Use for analytical questions, dashboards, metric contracts, and analytical source models; not for predictive-model development, source-system dictionary reconstruction, or slide decks.
+description: Design, build, audit and communicate reproducible descriptive analytics and BI from evidence-backed data, with explicit grain, metric definitions, filter semantics and visual QA. Use for analytical questions, dashboards, metric contracts and analytical source models; not for predictive models, source-system dictionary reconstruction or slide decks.
 ---
 
 # Data Analysis

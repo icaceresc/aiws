@@ -285,6 +285,55 @@ class Hooks(Base):
         self.hook("session-start", "claude", {"cwd": str(self.beta), "session_id": "q2"})
         self.assertIn("no matching", self.mem("search", "planted", cwd=self.beta))
 
+    def test_session_start_recall_is_compact(self):
+        for n in range(8):
+            self.save(f"Learning {n}", "A reusable learning with a body that is quite long. " * 12)
+        text = self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "c9"})[
+            "hookSpecificOutput"]["additionalContext"]
+        self.assertEqual(text.count("\n- ["), 5)  # five most recent, not eight
+        self.assertLess(len(text), 3200)  # header + 5 short excerpts + the how-to (0.9.301: ~5400)
+        self.assertIn("use `show", text)
+
+    def test_current_store_is_opened_without_writing(self):
+        module = load_memory()
+        path = self.tmp / "store" / "memory.db"
+        module.connect(path).close()
+        before = path.read_bytes()
+        stamp = path.stat().st_mtime_ns
+        module.connect(path).close()  # a current store: no DDL, no INSERT, no commit
+        self.assertEqual((path.read_bytes(), path.stat().st_mtime_ns), (before, stamp))
+
+    def test_busy_store_never_loses_a_save_and_leaves_a_note(self):
+        self.save("Seed", "A memory so the store exists.")
+        db = self.tmp / "store" / "memory.db"
+        blocker = sqlite3.connect(str(db), timeout=1)
+        blocker.execute("BEGIN EXCLUSIVE")  # another agent holds the write lock
+        try:
+            started = time.monotonic()
+            out = self.mem("hook", "session-start", "--runtime", "claude",
+                           stdin=json.dumps({"cwd": str(self.alpha), "session_id": "busy"}))
+            self.assertLess(time.monotonic() - started, 8)  # well inside the harness's 10 s; it fails open
+            self.assertNotIn("Traceback", out)
+            note = (self.tmp / "store" / "hook-skips.log").read_text(encoding="utf-8")  # not skipped in silence
+            self.assertIn("session-start: store busy", note)
+            self.assertNotIn("busy", note.split("session-start: store busy")[0])  # one line, no payload
+            queued = self.mem("save", "--origin", "claude-code", "--title", "While busy",
+                              "--content", "Saved while another agent held the lock.")
+            self.assertIn("queued", queued)
+            self.assertEqual(len(list((self.alpha / ".aiews-inbox").glob("*.json"))), 1)
+        finally:
+            blocker.rollback()
+            blocker.close()
+        # The lock is free again: the next hook files the queued save; the store is intact.
+        self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "after"})
+        self.assertEqual(list((self.alpha / ".aiews-inbox").glob("*.json")), [])
+        self.assertIn("While busy", self.mem("search", "busy", "lock"))
+        check = sqlite3.connect(str(db))
+        try:
+            self.assertEqual(check.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+        finally:
+            check.close()
+
     def test_hook_fails_open(self):
         self.env["AIEWS_MEMORY_DB"] = str(self.alpha / "README.md" / "not-a-dir" / "memory.db")
         self.assertEqual(self.mem("hook", "session-start", stdin="{}"), "")

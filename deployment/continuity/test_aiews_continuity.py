@@ -532,7 +532,6 @@ class ContinuityHook(unittest.TestCase):
             self.assertEqual([s.lower() for s in mine["done"]], ref["done"], sample)
 
     def test_manifests_point_to_existing_script(self):
-        import base64
         claude = json.loads((PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8"))
         codex_manifest = json.loads((PLUGIN / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8"))
         codex = json.loads((PLUGIN / codex_manifest["hooks"]).read_text(encoding="utf-8"))
@@ -540,20 +539,20 @@ class ContinuityHook(unittest.TestCase):
             self.assertEqual(set(doc["hooks"]), {"SessionStart", "Stop"})
             for event, entries in doc["hooks"].items():
                 hooks = [h for e in entries for h in e["hooks"]]
-                self.assertIn(f"{root_var}/hooks/aiews_continuity.py", " ".join([hooks[0]["command"], *hooks[0].get("args", [])]))
-                for hook in hooks:  # 0.9.202: the continuity core first, then project ensure and Agent Memory
-                    line = " ".join([hook["command"], *hook.get("args", [])])
-                    script = re.search(r"hooks/(\w+\.py)", line).group(1)
-                    self.assertIn(script, ("aiews_continuity.py", "aiews_project.py", "aiews_memory.py"))
-                    self.assertTrue((PLUGIN / "hooks" / script).is_file(), script)
-                    self.assertRegex(line, ("session-start" if event == "SessionStart" else "stop") + r"( --runtime \w+)?$")
+                self.assertEqual(len(hooks), 1, "0.9.302: one hook process per event")
+                line = " ".join([hooks[0]["command"], *hooks[0].get("args", [])])
+                self.assertIn(f"{root_var}/hooks/aiews_hook.py", line)
+                self.assertTrue((PLUGIN / "hooks" / "aiews_hook.py").is_file())
+                self.assertRegex(line, ("session-start" if event == "SessionStart" else "stop") + r" --runtime \w+$")
+                self.assertLessEqual(hooks[0]["timeout"], 10)
         for entries in claude["hooks"].values():
             self.assertEqual(entries[0]["hooks"][0]["command"], "python")  # exec form: no shell
         for event, arg in (("SessionStart", "session-start"), ("Stop", "stop")):
-            win = codex["hooks"][event][0]["hooks"][0]["commandWindows"].split("-EncodedCommand ")[1]
-            self.assertEqual(base64.b64decode(win).decode("utf-16-le"),
-                             "$ProgressPreference='SilentlyContinue'; "  # no CLIXML progress before the JSON
-                             f"& python -B (Join-Path $env:PLUGIN_ROOT 'hooks/aiews_continuity.py') {arg}")
+            win = codex["hooks"][event][0]["hooks"][0]["commandWindows"]
+            # Codex already runs commandWindows as `powershell.exe -NoProfile -Command`: no second PowerShell inside
+            self.assertNotIn("powershell", win.lower())
+            self.assertEqual(win, "$ProgressPreference='SilentlyContinue'; "  # no CLIXML progress before the JSON
+                                  f"& python -B (Join-Path $env:PLUGIN_ROOT 'hooks/aiews_hook.py') {arg} --runtime codex")
         agy = json.loads((PLUGIN / "hooks.json").read_text(encoding="utf-8"))["aiews-continuity"]
         self.assertEqual({k for k in agy if k != "enabled"}, {"SessionStart", "Stop"})
         self.assertEqual(agy["SessionStart"][0]["command"],
@@ -578,6 +577,68 @@ class ContinuityHook(unittest.TestCase):
         # The only process is one read-only git status without optional locks.
         self.assertEqual(source.count("subprocess.run("), 1)
         self.assertIn('["git", "--no-optional-locks", "status", "--porcelain=v1"', source)
+
+
+class OneProcessPerEvent(unittest.TestCase):
+    """0.9.302: hooks/aiews_hook.py runs project ensure, the continuity core and Agent Memory in one process."""
+    ENTRY = PLUGIN / "hooks" / "aiews_hook.py"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name) / "repo"
+        (self.root / ".git").mkdir(parents=True)
+        (self.root / "project" / "plans").mkdir(parents=True)
+        (self.root / "project" / "context.md").write_text("# C\n\nactive_plan: project/plans/x.md\n", encoding="utf-8")
+        (self.root / "project" / "plans" / "x.md").write_text(PLAN, encoding="utf-8")
+        self.db = Path(self.tmp.name) / "store" / "memory.db"
+
+    def run_entry(self, *args, env=None, payload=None):
+        full = {k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")}
+        full.update({"AIEWS_MEMORY_DB": str(self.db), **(env or {})})
+        done = subprocess.run([sys.executable, "-B", str(self.ENTRY), *args], input=json.dumps(
+            payload or {"cwd": str(self.root), "session_id": "one"}), capture_output=True, text=True, env=full, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return json.loads(done.stdout) if done.stdout.strip() else None
+
+    def test_session_start_is_one_merged_answer(self):
+        out = self.run_entry("session-start", "--runtime", "claude")
+        text = out["hookSpecificOutput"]["additionalContext"]
+        self.assertEqual(out["hookSpecificOutput"]["hookEventName"], "SessionStart")
+        self.assertIn("Active plan: project/plans/x.md", text)  # continuity
+        self.assertIn("AIEWS Agent Memory", text)  # memory
+        self.assertLess(text.index("Active plan"), text.index("AIEWS Agent Memory"))
+
+    def test_each_part_keeps_its_own_switch_and_fails_open_alone(self):
+        only_memory = self.run_entry("session-start", env={"AIEWS_CONTINUITY": "off"})
+        self.assertNotIn("Active plan", only_memory["hookSpecificOutput"]["additionalContext"])
+        self.assertIn("AIEWS Agent Memory", only_memory["hookSpecificOutput"]["additionalContext"])
+        only_plan = self.run_entry("session-start", env={"AIEWS_MEMORY": "off"})
+        self.assertIn("Active plan", only_plan["hookSpecificOutput"]["additionalContext"])
+        self.assertNotIn("AIEWS Agent Memory", only_plan["hookSpecificOutput"]["additionalContext"])
+        broken = self.run_entry("session-start", env={"AIEWS_MEMORY_DB": str(self.root / "README.md" / "x" / "m.db")})
+        self.assertIn("Active plan", broken["hookSpecificOutput"]["additionalContext"])  # memory failed, plan still read
+        self.assertIsNone(self.run_entry("session-start", env={"AIEWS_MEMORY": "off", "AIEWS_CONTINUITY": "off"}))
+
+    def test_session_start_completes_project_control_before_reading_it(self):
+        bare = Path(self.tmp.name) / "adopted"
+        (bare / ".git").mkdir(parents=True)
+        (bare / "project").mkdir()
+        (bare / "project" / "context.md").write_text("# C\n\nactive_plan: none\n", encoding="utf-8")
+        self.run_entry("session-start", payload={"cwd": str(bare), "session_id": "two"})
+        self.assertTrue((bare / "project" / "plans" / ".gitkeep").is_file())  # ensure ran
+
+    def test_stop_merges_into_one_block_and_is_silent_when_consistent(self):
+        self.assertIsNone(self.run_entry("stop", "--runtime", "codex", payload={"cwd": str(self.root), "session_id": "s"}))
+        (self.root / "project" / "plans" / "x.md").write_text(PLAN.replace("status: active", "status: completed"),
+                                                              encoding="utf-8")  # open steps but completed: inconsistent
+        out = self.run_entry("stop", "--runtime", "codex", payload={"cwd": str(self.root), "session_id": "s"})
+        self.assertEqual(out["decision"], "block")
+        self.assertIn("AIEWS VERIFY", out["reason"])
+
+    def test_unknown_event_and_missing_payload_do_nothing(self):
+        self.assertIsNone(self.run_entry("nonsense"))
+        self.assertIsNone(self.run_entry("stop", payload={}))  # no repository at the process cwd
 
 
 if __name__ == "__main__":

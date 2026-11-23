@@ -10,12 +10,12 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.301，AIE Work System：Human Driven、AI Powered、Evidence Verified" width="100%">
+    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.302，AIE Work System：Human Driven、AI Powered、Evidence Verified" width="100%">
   </picture>
 </p>
 
 <p align="center">
-  <img alt="Version 0.9.301" src="https://img.shields.io/badge/version-0.9.301-AC009B?style=flat-square">
+  <img alt="Version 0.9.302" src="https://img.shields.io/badge/version-0.9.302-AC009B?style=flat-square">
   <img alt="Home: Orca" src="https://img.shields.io/badge/home-Orca-CF02C0?style=flat-square">
   <img alt="Agents: Claude Code, Codex, Antigravity, OpenCode" src="https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20OpenCode-6B4A78?style=flat-square">
   <img alt="Ten Skills" src="https://img.shields.io/badge/Skills-10-0338E0?style=flat-square">
@@ -165,7 +165,7 @@ Core 保持可移植：没有 Orca，同样的智能体仍以同样的方式工�
 仓库是私有的，所以你需要有访问权限。
 
 ```text
-git clone --branch v0.9.301 https://github.com/icaceresc/aie-ws.git
+git clone --branch v0.9.302 https://github.com/icaceresc/aie-ws.git
 cd aie-ws
 python -B deployment/setup/aiews_setup.py plan
 python -B deployment/setup/aiews_setup.py apply --yes
@@ -185,7 +185,7 @@ python -B deployment/setup/aiews_setup.py verify
 
 ```text
 git fetch --tags
-git checkout v0.9.301
+git checkout v0.9.302
 python -B deployment/setup/aiews_setup.py plan
 python -B deployment/setup/aiews_setup.py apply --yes
 python -B deployment/setup/aiews_setup.py verify
@@ -206,7 +206,7 @@ python -B deployment/setup/aiews_setup.py verify
 - **撤销一次安装**：`python -B deployment/setup/aiews_setup.py rollback`（每次 apply 一次）。
 - **回到 0.9.203**：对每一次 apply，按相反顺序、逐一执行 `python -B deployment/setup/aiews_setup.py rollback --backup <id>`，全部执行（Orca home 那次 apply 的回滚要使用相同的 `CODEX_HOME`），然后 `verify`。Setup 会拒绝乱序的回滚，并打印 `NEXT`，给出下一个备份及其 `CODEX_HOME`。从 v0.9.203 的检出重新安装**不会**还原 0.9.300：该安装器只管理 `aiws-local`，因此两套插件会同时保持启用。`~/.aiws` 中的 0.9.203 存储没有被动过；要把 0.9.300 下写入的记忆带回去，先运行 `aiews_memory.py export --out <file>`，再运行 `import --merge <file>`（绝不要用单纯的 `import`，它会替换整个存储）。是否删除 `~/.aiws` 由你决定。
 
-更多内容见[发布说明](distribution/RELEASE-0.9.301.md)和 [deployment/continuity](deployment/continuity/README.md)。
+更多内容见[发布说明](distribution/RELEASE-0.9.302.md)和 [deployment/continuity](deployment/continuity/README.md)。
 
 ## 我们的工作方式
 
@@ -235,7 +235,7 @@ python -B deployment/setup/aiews_setup.py verify
 
 [Orchestration](skills/aiews-orchestration/SKILL.md) · [Worker Core](worker/aiews-worker.md) · [Skills](skills/) · [Orca](deployment/orca/README.md) ·
 [Project Persistence 与 Agent Memory](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) ·
-[分发包](distribution/README.md) · [安装手册](INSTALL.md) · [发布说明](distribution/RELEASE-0.9.301.md)
+[分发包](distribution/README.md) · [安装手册](INSTALL.md) · [发布说明](distribution/RELEASE-0.9.302.md)
 
 ## 致谢与许可
 

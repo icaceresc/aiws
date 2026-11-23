@@ -20,13 +20,33 @@ changes under `~/.aiews/backups/`, and never overwrites unknown content.
 
 ### Step 0. Prerequisites
 
-- **Python 3.9 or later.** If it is missing, tell the user and point to the official installer; on
-  Windows the Worker Core can alternatively be installed with `deployment/windows/README.md`.
-- **Access to the repository.** It is private: the member needs access first. Then
-  `git clone https://github.com/icaceresc/aie-ws.git` and work from that folder (skip this if you are
-  already in a checkout).
+- **Python 3.9 or later, reachable as `python`.** The AIEWS hooks run `python` at every session start and turn end,
+  so `python --version` must work in a new terminal (on Windows the Microsoft Store alias does not count; the
+  python.org installer has an "Add to PATH" option). If it is missing, tell the user and point to the official
+  installer; on Windows the Worker Core can alternatively be installed with `deployment/windows/README.md`.
+- **Access to the repository.** It is private: the member needs access first (on Windows, Git Credential
+  Manager opens a browser sign-in at the first clone; `gh auth login` also works). Then get the latest version
+  into a folder of its own (see below) and work from it.
 - **At least one supported agent**, installed and signed in (Claude Code, Codex, Antigravity or
   OpenCode). Signing in is always the user's step.
+
+### Get the latest version (new machine or existing clone)
+
+"The latest version" is the tip of `main`: the Skills, the Worker Core, the hooks and the setup engine all come
+from the checkout, so a stale checkout installs a stale AIEWS. Releases are annotated tags `vX.Y.Z` on `main`.
+
+```text
+git clone https://github.com/icaceresc/aie-ws.git <folder>      # new machine
+cd <folder>
+git fetch --tags origin                                          # existing clone: start here
+git switch main && git pull --ff-only origin main
+python -c "import json; print(json.load(open('distribution/plugin.json'))['version'])"   # the version you will install
+```
+
+If the member names a branch (for example a release candidate that is not merged yet), use
+`git switch <branch>` (after `git fetch origin <branch>`) instead of `main`, and tell the member which branch
+and version you installed. Never install from a detached or dirty checkout without saying so. On an existing
+clone with local changes, do not stash or reset them: clone into a new folder instead.
 
 ### Step 1. Plan, then ask once
 

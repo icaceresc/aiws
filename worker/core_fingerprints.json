@@ -24,6 +24,10 @@
     {
       "sha256": "e3ed76bbb08516014bedf02dbcfe06cee4f1a374356d1d20995198fafa7018ca",
       "source": "7679b0a:worker/CLAUDE.md"
+    },
+    {
+      "sha256": "5e1cf1743722f31081ea234ed28e3de051d5b7cf4365587e81d7f335e47edb35",
+      "source": "v0.9.301 (cc33bee):worker/aiews-worker.md"
     }
   ]
 }
