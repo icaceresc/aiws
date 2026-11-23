@@ -334,6 +334,23 @@ class Hooks(Base):
         finally:
             check.close()
 
+    def test_a_save_is_not_acknowledged_when_the_inbox_would_never_be_ingested(self):
+        self.save("Seed", "A memory so the store exists.")
+        inbox = self.alpha / ".aiews-inbox"
+        inbox.mkdir()
+        (inbox / ".gitignore").write_text("*\n", encoding="utf-8")
+        git(self.alpha, "add", "-f", ".aiews-inbox/.gitignore")  # a tracked inbox: ingest refuses it by design
+        blocker = sqlite3.connect(str(self.tmp / "store" / "memory.db"), timeout=1)
+        blocker.execute("BEGIN EXCLUSIVE")
+        try:
+            out = self.mem("save", "--origin", "claude-code", "--title", "Busy", "--content", "Cannot be queued here.",
+                           code=2)
+            self.assertIn("not saved", out)  # a visible failure, never a promise nothing keeps
+            self.assertEqual(list(inbox.glob("*.json")), [])
+        finally:
+            blocker.rollback()
+            blocker.close()
+
     def test_queue_publishes_whole_items_only(self):
         module = load_memory()
         target = module.queue(self.alpha, {"title": "T", "content": "C", "scope": "global"})

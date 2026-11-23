@@ -1466,6 +1466,13 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"ERROR: the memory store is not writable here ({error}) and this is not a Git repository",
                       file=sys.stderr)
                 return 2
+            if (root / INBOX).is_symlink() or git(root, "ls-files", "--", INBOX):
+                # Ingest refuses an inbox Git tracks (a cloned repository must not plant memories): queueing here
+                # would be a promise nothing keeps. Say so instead of acknowledging.
+                print(f"ERROR: not saved: the store is not writable right now ({error}) and {INBOX}/ in this repository "
+                      "is tracked by Git or a link, so a queued save would never be filed. Retry the save later.",
+                      file=sys.stderr)
+                return 2
             item = {"title": args.title, "content": content, "tags": tags, "scope": scope,
                     "origin": args.origin, "session": args.session, "queued": now()}
             try:
