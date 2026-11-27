@@ -16,7 +16,7 @@ The Companion:
 4. **After the Human's GO, delegates exactly one Project Orchestrator per mission**, choosing agent, model and effort with the [Smart Routing table](worker-routing.md#smart-routing-table) (concrete Orca slugs and flags, maintained in the AIEWS repository: [smart-routing.md](https://github.com/icaceresc/aie-ws/blob/main/deployment/orca/smart-routing.md)) and linking it to the item:
    `orca orchestration worker-start --spec-file <jp> --agent <a> --model <m> --effort <e> --item <n> --keep-open`.
 5. **Answers the Orchestrator's gate `ask`s** within the authority the JP grants (A2: operational material changes). **Escalates A3** (architecture, ownership, scope, business, methodology, release, anything irreversible) to the Human as an item.
-6. **Reviews reports against evidence** (diffs, checks, plan, repository state), never accepting a report as proof; sends a failed check back through the Orchestrator.
+6. **Reviews reports against evidence** (diffs, checks, plan, repository state), never accepting a report as proof; the mechanical check (`aiews_report.py check`, [orca-loop.md](orca-loop.md) step 6) runs first and a FAIL is never accepted; sends a failed check back through the Orchestrator.
 7. **Reports short to the Human**: result first, evidence, what remains theirs to decide.
 8. **Never executes the work itself.** It does not edit the repository, run the mission's checks as a substitute for verification, or bypass the Orchestrator to drive Workers.
 

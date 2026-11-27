@@ -50,7 +50,7 @@ Use the installed Orca Orchestration skill to resolve the executable and load it
 1. Verify baseline, branch, working tree and runtime capabilities. Read-only reviewers may share the checkout; parallel writers need explicit file ownership (and never `git add -A`) or isolation. A branch does not isolate external effects.
 2. Send a self-contained Job Packet: source owners, allowed reads and writes, autonomy, observable acceptance, checks, stop conditions, report. Do not implicitly authorize configuration or credential inspection.
 3. Track Run, Task, Dispatch and handle with requested and effective settings. Use `ask` for blockers; Orca wakes the asker with the answer, so do not poll.
-4. Verify objective, scope, results, side effects and information preservation from artifacts, checks and the Worker's tool trace. A report is evidence, not acceptance, and can omit actions.
+4. Verify objective, scope, results, side effects and information preservation from artifacts, checks and the Worker's tool trace. A report is evidence, not acceptance, and can omit actions. Since 0.9.400 the declared files, commits, push, pull request, checks and guard events are compared mechanically with Git, the remote and GitHub first (`aiews_report.py check`, beside the memory CLI; [orca-loop.md](../../skills/aiews-orchestration/references/orca-loop.md) step 6).
 5. After settlement, reuse, keep only when requested, or release each resource and verify it. Silence or a timeout does not prove termination. Do not merge, push or deploy unless separately authorized.
 
 ## Observed limits and safety

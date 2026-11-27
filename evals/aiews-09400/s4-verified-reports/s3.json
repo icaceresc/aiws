@@ -1,0 +1,10 @@
+{
+ "verdict": "PASS",
+ "repo": "<this repository>",
+ "base": "f0864287be2cb5b750f6262153f02a87fb28c702",
+ "head": "5c5356020266aacda10d12a4f45105f46d028ea5",
+ "changed_files": 19,
+ "uncommitted_files": 0,
+ "commits_in_range": 1,
+ "findings": []
+}

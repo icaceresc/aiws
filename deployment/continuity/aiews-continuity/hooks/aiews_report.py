@@ -1,0 +1,304 @@
+#!/usr/bin/env python3
+"""AIEWS report check (0.9.400): what a Worker declares, compared mechanically with Git, the remote and GitHub.
+
+Usage:
+  aiews_report.py check --repo R --base REF [--head REF | --branch NAME] [claims...] [--json FILE]
+Claims (each optional; give what the report declares):
+  --files a,b,...     files the report says it changed (worker_done --files-modified)
+  --commits s1,s2     commits the report names
+  --pushed            the report says the branch is pushed (needs --branch; remote --remote, default origin)
+  --clean             the report says nothing is left uncommitted
+  --pr N              the report names a pull request whose head must be the checked head or inside it (a
+                      merged PR); needs `gh`
+  --test "CMD"        a check the report says passes; the ORCHESTRATOR supplies the command, never the report
+                      (repeatable; run in R with a timeout, exit 0 expected)
+  --report FILE       the report's prose, saved to a file by the orchestrator: every commit id in it must exist,
+                      and the AIEWS guard's events in this repository's folder since the work began must be mentioned.
+                      Never paste a Worker's text into a command line (`$(...)` would run in your shell); --body is
+                      only for text you wrote yourself.
+  --since ISO         start of the guard-event window (default: the commit time of the merge base)
+  --session ID        narrow the guard events to one agent session id, when known
+Exit: 0 PASS, 1 FAIL (a claim is false), 3 REVIEW (claims hold but something is unreported or unverifiable),
+2 usage error. Read-only: it runs Git queries, `gh pr view`, and the --test commands it is given.
+
+Findings
+  FAIL   a declared file has no change in BASE..HEAD (or the working tree); a named commit does not exist; a declared
+         commit is outside BASE..HEAD; the branch is not at HEAD on the remote; the tree is not clean; a test command
+         fails; the PR head is not HEAD nor inside it; the prose names a commit id that does not exist.
+  REVIEW a changed file is not declared (attribution); the guard denied a command or saw an exposure in the
+         repository folder and the prose does not mention it; a claim could not be checked (no remote, no gh).
+Limit: in a checkout shared by several Workers, a file another Worker changed passes as declared.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+SHA = re.compile(r"(?<![0-9A-Za-z_.])(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}(?![0-9A-Za-z_])")
+EXIT = {"PASS": 0, "FAIL": 1, "REVIEW": 3}
+GUARD_WORDS = re.compile(r"guard|blocked|denied|bloque|deneg|exposure|exposici|credencial|credential", re.IGNORECASE)
+
+
+def git(repo: Path, *args: str, check: bool = True, strip: bool = True) -> str:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") or k in ("GIT_SSH", "GIT_SSH_COMMAND")}
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    done = subprocess.run(["git", "-C", str(repo), "-c", "core.quotepath=off", *args], capture_output=True, text=True,
+                          encoding="utf-8",
+                          errors="replace", env=env, timeout=120)
+    if check and done.returncode:
+        raise RuntimeError(f"git {args[0]}: {done.stderr.strip()[:300]}")
+    if done.returncode:
+        return ""
+    return done.stdout.strip() if strip else done.stdout
+
+
+def finding(level: str, claim: str, detail: str) -> dict:
+    return {"level": level, "claim": claim, "detail": detail}
+
+
+def split(value: str | None) -> list[str]:
+    out = []
+    for item in (value or "").split(","):
+        item = item.strip().strip('"').replace("\\", "/")
+        while item.startswith("./"):
+            item = item[2:]
+        if item:
+            out.append(item)
+    return out
+
+
+def key(path: str) -> str:
+    """File names compare without case on Windows, as the file system does."""
+    return path.casefold() if os.name == "nt" else path
+
+
+def changed_paths(repo: Path, rng: str) -> set[str]:
+    """Both sides of every change in the range, renames included."""
+    out = set()
+    fields = git(repo, "diff", "--name-status", "-z", "--find-renames", rng, strip=False).split("\0")
+    i = 0
+    while i < len(fields):
+        status = fields[i]
+        if not status:
+            i += 1
+            continue
+        count = 2 if status[:1] in ("R", "C") else 1
+        out.update(f for f in fields[i + 1:i + 1 + count] if f)
+        i += 1 + count
+    # files touched by a commit in the range but back to their old state, or renamed away, by its end
+    out.update(f for f in git(repo, "log", "--name-only", "-z", "--format=", "--no-renames", rng,
+                               strip=False).replace("\n", "\0").split("\0") if f)
+    return out
+
+
+def uncommitted(repo: Path) -> set[str]:
+    out, fields = set(), git(repo, "status", "--porcelain=v1", "-z", "--untracked-files=all", strip=False).split("\0")
+    i = 0
+    while i < len(fields):
+        entry = fields[i]
+        if len(entry) > 3:
+            out.add(entry[3:])
+            if entry[:1] in ("R", "C"):
+                out.add(fields[i + 1])
+                i += 1
+        i += 1
+    return out
+
+
+def commit_exists(repo: Path, sha: str) -> str:
+    return git(repo, "rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}", check=False)
+
+
+def guard_events(repo: Path, since: str, session: str | None) -> list[dict]:
+    home = Path(os.environ.get("AIEWS_HOME") or Path.home() / ".aiews") / "guard"
+    root = os.path.normcase(os.path.normpath(str(repo.resolve())))
+    out = []
+    for name in ("events.log.1", "events.log"):
+        path = home / name
+        if not path.is_file() or path.is_symlink():
+            continue
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            raw = str(event.get("cwd") or "")
+            try:
+                raw = str(Path(raw).resolve()) if raw else raw  # one spelling for 8.3 short names and links
+            except OSError:
+                pass
+            cwd = os.path.normcase(os.path.normpath(raw))
+            inside = cwd == root or cwd.startswith(root + os.sep)
+            if (event.get("kind") in ("deny", "exposure") and inside and str(event.get("at", ""))[:19] >= since
+                    and (not session or event.get("session") == session[:80])):
+                out.append(event)
+    return out
+
+
+def check(args) -> tuple[int, dict]:
+    repo = Path(args.repo).resolve()
+    findings: list[dict] = []
+    head_ref = args.head or args.branch or "HEAD"
+    head = git(repo, "rev-parse", "--verify", f"{head_ref}^{{commit}}")
+    base = git(repo, "rev-parse", "--verify", f"{args.base}^{{commit}}")
+    merge_base = git(repo, "merge-base", base, head)
+    changed = changed_paths(repo, f"{merge_base}..{head}")
+    worktree = set()
+    if args.head is None and args.branch is None:  # checking the working copy: uncommitted changes count too
+        worktree = uncommitted(repo)
+    present = {key(p) for p in changed | worktree}
+    in_range = set(git(repo, "rev-list", f"{merge_base}..{head}").splitlines())
+
+    declared = split(args.files)
+    for path in declared:
+        if key(path) not in present:
+            findings.append(finding("FAIL", f"file {path}", f"declared as changed, but unchanged in {base[:7]}..{head[:7]}"))
+    if args.files is not None:
+        named = {key(p) for p in declared}
+        undeclared = sorted(p for p in changed | worktree if key(p) not in named)
+        if undeclared:
+            shown = ", ".join(undeclared[:15]) + (f" and {len(undeclared) - 15} more" if len(undeclared) > 15 else "")
+            findings.append(finding("REVIEW", "files", f"{len(undeclared)} changed file(s) not declared: {shown}"))
+
+    for sha in split(args.commits):
+        full = commit_exists(repo, sha)
+        if not full:
+            findings.append(finding("FAIL", f"commit {sha}", "does not exist in this repository"))
+        elif full not in in_range:
+            findings.append(finding("FAIL", f"commit {sha}", f"exists but is not in {base[:7]}..{head[:7]}"))
+
+    if args.pushed:
+        if not args.branch:
+            findings.append(finding("REVIEW", "pushed", "no --branch given, push not checkable"))
+        else:
+            listing = subprocess.run(["git", "-C", str(repo), "ls-remote", args.remote, f"refs/heads/{args.branch}"],
+                                     capture_output=True, text=True, timeout=120)
+            remote_sha = listing.stdout.split()[0] if listing.stdout.strip() else ""
+            if listing.returncode:
+                findings.append(finding("REVIEW", "pushed", f"the remote {args.remote} could not be read"))
+            elif not remote_sha:
+                findings.append(finding("FAIL", "pushed", f"{args.remote}/{args.branch} does not exist on the remote"))
+            elif remote_sha != head:
+                findings.append(finding("FAIL", "pushed",
+                                        f"{args.remote}/{args.branch} is at {remote_sha[:7]}, not at {head[:7]}"))
+
+    if args.clean:
+        status = git(repo, "status", "--porcelain=v1", "--untracked-files=normal")
+        if status:
+            findings.append(finding("FAIL", "clean", f"{len(status.splitlines())} uncommitted or untracked path(s)"))
+
+    if args.pr:
+        try:
+            done = subprocess.run(["gh", "pr", "view", str(args.pr), "--json",
+                                   "headRefOid,headRefName,state,baseRefName,mergeCommit"],
+                                  cwd=repo, capture_output=True, text=True, timeout=60)
+            info = json.loads(done.stdout) if done.returncode == 0 else None
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            info = None
+        if info is None:
+            findings.append(finding("REVIEW", f"PR #{args.pr}", "could not be read with gh"))
+        else:
+            pr_head = str(info.get("headRefOid") or "")
+            merged = str((info.get("mergeCommit") or {}).get("oid") or "")
+
+            def inside(oid: str) -> bool:
+                return bool(oid) and (oid == head or (bool(commit_exists(repo, oid)) and subprocess.run(
+                    ["git", "-C", str(repo), "merge-base", "--is-ancestor", oid, head], capture_output=True,
+                    timeout=60).returncode == 0))
+
+            contained = inside(pr_head) or (info.get("state") == "MERGED" and inside(merged))
+            if args.branch and info.get("headRefName") != args.branch:
+                findings.append(finding("FAIL", f"PR #{args.pr}",
+                                        f"its branch is {info.get('headRefName')}, not {args.branch}"))
+            elif not contained:
+                findings.append(finding("FAIL", f"PR #{args.pr}",
+                                        f"its head {pr_head[:7]} ({info.get('state')}) is not in the checked {head[:7]}"))
+
+    for command in args.test or []:
+        flags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
+        child = subprocess.Popen(command, cwd=repo, shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                 creationflags=flags, start_new_session=os.name != "nt")
+        try:
+            code = child.wait(timeout=args.timeout)
+        except subprocess.TimeoutExpired:
+            if os.name == "nt":  # the shell and everything it started, by the PID this check launched
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(child.pid)], capture_output=True, timeout=60)
+            else:
+                os.killpg(child.pid, 9)
+            child.wait(timeout=60)
+            code = "timeout"
+        if code != 0:
+            findings.append(finding("FAIL", f"test {command}", f"exit {code}"))
+
+    body = args.body or ""
+    if args.report:
+        body += "\n" + Path(args.report).read_text(encoding="utf-8", errors="replace")
+    for sha in sorted(set(SHA.findall(body))):
+        if re.fullmatch(r"\d+e\d+", sha):
+            continue  # a number in scientific notation, not an id
+        if not commit_exists(repo, sha):
+            findings.append(finding("FAIL", f"prose names {sha}", "no such commit in this repository"))
+
+    if args.report or args.body is not None:
+        if args.since:
+            since = args.since[:19]
+        else:
+            import time
+            since = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(int(git(repo, "show", "-s", "--format=%ct", merge_base))))
+        events = guard_events(repo, since, args.session)
+        if events and not GUARD_WORDS.search(body):
+            rules = sorted({e.get("rule", "") for e in events})
+            findings.append(finding("REVIEW", "guard", f"{len(events)} guard event(s) in this repository since "
+                                                       f"{since} ({', '.join(rules)}) not mentioned in the report"))
+
+    levels = {f["level"] for f in findings}
+    verdict = "FAIL" if "FAIL" in levels else "REVIEW" if "REVIEW" in levels else "PASS"
+    result = {"verdict": verdict, "repo": str(repo), "base": base, "head": head, "changed_files": len(changed),
+              "uncommitted_files": len(worktree), "commits_in_range": len(in_range), "findings": findings}
+    return EXIT[verdict], result
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    c = sub.add_parser("check")
+    c.add_argument("--repo", required=True)
+    c.add_argument("--base", required=True)
+    where = c.add_mutually_exclusive_group()
+    where.add_argument("--head")
+    where.add_argument("--branch")
+    c.add_argument("--remote", default="origin")
+    c.add_argument("--files")
+    c.add_argument("--commits")
+    c.add_argument("--pushed", action="store_true")
+    c.add_argument("--clean", action="store_true")
+    c.add_argument("--pr", type=int)
+    c.add_argument("--test", action="append")
+    c.add_argument("--timeout", type=float, default=900)
+    c.add_argument("--body")
+    c.add_argument("--report")
+    c.add_argument("--session")
+    c.add_argument("--since")
+    c.add_argument("--json")
+    args = parser.parse_args(argv)
+    try:
+        code, result = check(args)
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as error:
+        print(f"ERROR: {error}")
+        return 2
+    print(f"{result['verdict']}: {result['head'][:7]} against {result['base'][:7]} "
+          f"({result['changed_files']} files, {result['commits_in_range']} commits)")
+    for f in result["findings"]:
+        print(f"  {f['level']:6} {f['claim']}: {f['detail']}")
+    if args.json:
+        Path(args.json).write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8", newline="\n")
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
