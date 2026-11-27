@@ -92,6 +92,7 @@ class Claude(Fixture):
                                                                  "feat/x"))
         self.assertEqual(s.models, {"claude-opus-5-5": 2, "claude-haiku-5-5": 1, "claude-sonnet-5-5": 1})
         self.assertEqual((s.first, s.last), ("2026-11-27T10:00:00Z", "2026-11-27T10:07:00Z"))
+        self.assertEqual(s.first_context, 10 + 1000 + 5000)  # m1, the earliest main call
 
     def test_input_equivalent_uses_published_multipliers(self):
         u = tm.Usage(input=100, cache_write_5m=100, cache_write_1h=100, cache_read=1000, output=7, calls=1)

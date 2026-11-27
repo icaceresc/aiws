@@ -1,0 +1,436 @@
+{
+ "source": "Claude Code transcripts (~/.claude/projects), tools/token_meter.py",
+ "window": {
+  "first": "2026-10-28T21:10:42.833Z",
+  "last": "2026-11-27T22:49:36.279Z"
+ },
+ "sessions": 662,
+ "all": {
+  "sessions": 662,
+  "total": {
+   "input": 352887,
+   "cache_write_5m": 11553812,
+   "cache_write_1h": 83170679,
+   "cache_read": 4957106828,
+   "output": 21589487,
+   "calls": 21778,
+   "context": 5052184206,
+   "in_eq": 676847193
+  },
+  "per_session_in_eq": {
+   "n": 662,
+   "p50": 152606,
+   "p90": 1946276,
+   "max": 31356268,
+   "sum": 676847193
+  },
+  "per_session_output": {
+   "n": 662,
+   "p50": 2333,
+   "p90": 96043,
+   "max": 609146,
+   "sum": 21589487
+  },
+  "per_session_context": {
+   "n": 662,
+   "p50": 611547,
+   "p90": 13447042,
+   "max": 274492773,
+   "sum": 5052184206
+  },
+  "per_session_calls": {
+   "n": 662,
+   "p50": 8,
+   "p90": 87,
+   "max": 768,
+   "sum": 21778
+  },
+  "first_call_context": {
+   "n": 662,
+   "p50": 62906,
+   "p90": 73438,
+   "max": 84152,
+   "sum": 37643153
+  },
+  "subagent_share_in_eq": 0.05
+ },
+ "by_model": {
+  "claude-fable-5-2": {
+   "sessions": 14,
+   "total": {
+    "input": 450,
+    "cache_write_5m": 0,
+    "cache_write_1h": 1591924,
+    "cache_read": 31896096,
+    "output": 315175,
+    "calls": 218,
+    "context": 33488470,
+    "in_eq": 6373908
+   },
+   "per_session_in_eq": {
+    "n": 14,
+    "p50": 209427,
+    "p90": 1795933,
+    "max": 1946276,
+    "sum": 6373908
+   },
+   "per_session_output": {
+    "n": 14,
+    "p50": 5190,
+    "p90": 72741,
+    "max": 91162,
+    "sum": 315175
+   },
+   "per_session_context": {
+    "n": 14,
+    "p50": 658710,
+    "p90": 11472965,
+    "max": 12287924,
+    "sum": 33488470
+   },
+   "per_session_calls": {
+    "n": 14,
+    "p50": 10,
+    "p90": 53,
+    "max": 59,
+    "sum": 218
+   },
+   "first_call_context": {
+    "n": 14,
+    "p50": 55568,
+    "p90": 59618,
+    "max": 64674,
+    "sum": 767045
+   },
+   "subagent_share_in_eq": 0.0
+  },
+  "claude-haiku-5-5": {
+   "sessions": 303,
+   "total": {
+    "input": 4814,
+    "cache_write_5m": 23796,
+    "cache_write_1h": 14240743,
+    "cache_read": 206815207,
+    "output": 804128,
+    "calls": 2397,
+    "context": 221084560,
+    "in_eq": 49197566
+   },
+   "per_session_in_eq": {
+    "n": 303,
+    "p50": 150466,
+    "p90": 180415,
+    "max": 3269137,
+    "sum": 49197566
+   },
+   "per_session_output": {
+    "n": 303,
+    "p50": 2139,
+    "p90": 3739,
+    "max": 49892,
+    "sum": 804128
+   },
+   "per_session_context": {
+    "n": 303,
+    "p50": 601095,
+    "p90": 868621,
+    "max": 27989516,
+    "sum": 221084560
+   },
+   "per_session_calls": {
+    "n": 303,
+    "p50": 7,
+    "p90": 10,
+    "max": 137,
+    "sum": 2397
+   },
+   "first_call_context": {
+    "n": 303,
+    "p50": 71502,
+    "p90": 74196,
+    "max": 76186,
+    "sum": 21727287
+   },
+   "subagent_share_in_eq": 0.001
+  },
+  "claude-opus-5-5": {
+   "sessions": 131,
+   "total": {
+    "input": 337028,
+    "cache_write_5m": 10173376,
+    "cache_write_1h": 47959487,
+    "cache_read": 3490983274,
+    "output": 14015571,
+    "calls": 14120,
+    "context": 3549453165,
+    "in_eq": 458071049
+   },
+   "per_session_in_eq": {
+    "n": 131,
+    "p50": 1218548,
+    "p90": 10611923,
+    "max": 31356268,
+    "sum": 458071049
+   },
+   "per_session_output": {
+    "n": 131,
+    "p50": 52060,
+    "p90": 285752,
+    "max": 589601,
+    "sum": 14015571
+   },
+   "per_session_context": {
+    "n": 131,
+    "p50": 8708539,
+    "p90": 83215245,
+    "max": 274492773,
+    "sum": 3549453165
+   },
+   "per_session_calls": {
+    "n": 131,
+    "p50": 64,
+    "p90": 265,
+    "max": 768,
+    "sum": 14120
+   },
+   "first_call_context": {
+    "n": 131,
+    "p50": 55165,
+    "p90": 69584,
+    "max": 84152,
+    "sum": 7311517
+   },
+   "subagent_share_in_eq": 0.068
+  },
+  "claude-sonnet-5-5": {
+   "sessions": 214,
+   "total": {
+    "input": 10595,
+    "cache_write_5m": 1356640,
+    "cache_write_1h": 19378525,
+    "cache_read": 1227412251,
+    "output": 6454613,
+    "calls": 5043,
+    "context": 1248158011,
+    "in_eq": 163204670
+   },
+   "per_session_in_eq": {
+    "n": 214,
+    "p50": 49785,
+    "p90": 1423110,
+    "max": 21570461,
+    "sum": 163204670
+   },
+   "per_session_output": {
+    "n": 214,
+    "p50": 235,
+    "p90": 88805,
+    "max": 609146,
+    "sum": 6454613
+   },
+   "per_session_context": {
+    "n": 214,
+    "p50": 41344,
+    "p90": 9801826,
+    "max": 176644939,
+    "sum": 1248158011
+   },
+   "per_session_calls": {
+    "n": 214,
+    "p50": 1,
+    "p90": 60,
+    "max": 403,
+    "sum": 5043
+   },
+   "first_call_context": {
+    "n": 214,
+    "p50": 37822,
+    "p90": 59131,
+    "max": 72684,
+    "sum": 7837304
+   },
+   "subagent_share_in_eq": 0.016
+  }
+ },
+ "orca_tasks": {
+  "tasks": 101,
+  "sessions_per_task": {
+   "n": 101,
+   "p50": 1,
+   "p90": 2,
+   "max": 2,
+   "sum": 113
+  },
+  "in_eq_per_task": {
+   "n": 101,
+   "p50": 918021,
+   "p90": 4866147,
+   "max": 21570461,
+   "sum": 208553183
+  },
+  "output_per_task": {
+   "n": 101,
+   "p50": 52077,
+   "p90": 202016,
+   "max": 609146,
+   "sum": 8078281
+  },
+  "calls_per_task": {
+   "n": 101,
+   "p50": 40,
+   "p90": 161,
+   "max": 403,
+   "sum": 6634
+  }
+ },
+ "aiews": {
+  "all": {
+   "sessions": 6,
+   "total": {
+    "input": 766,
+    "cache_write_5m": 871018,
+    "cache_write_1h": 924316,
+    "cache_read": 67946712,
+    "output": 349352,
+    "calls": 357,
+    "context": 69742812,
+    "in_eq": 9732842
+   },
+   "per_session_in_eq": {
+    "n": 6,
+    "p50": 71654,
+    "p90": 2267604,
+    "max": 7199936,
+    "sum": 9732842
+   },
+   "per_session_output": {
+    "n": 6,
+    "p50": 2352,
+    "p90": 84189,
+    "max": 257314,
+    "sum": 349352
+   },
+   "per_session_context": {
+    "n": 6,
+    "p50": 169299,
+    "p90": 11222371,
+    "max": 57958346,
+    "sum": 69742812
+   },
+   "per_session_calls": {
+    "n": 6,
+    "p50": 3,
+    "p90": 109,
+    "max": 238,
+    "sum": 357
+   },
+   "first_call_context": {
+    "n": 6,
+    "p50": 55039,
+    "p90": 62829,
+    "max": 64954,
+    "sum": 347714
+   },
+   "subagent_share_in_eq": 0.185
+  },
+  "sessions": [
+   {
+    "session": "5ea19304",
+    "task": "",
+    "first": "2026-11-27T18:01:15.193Z",
+    "folder": "aiews-upgrader",
+    "calls": 109,
+    "in_eq": 2267604,
+    "output": 84189,
+    "first_context": 64954,
+    "subagents": 4
+   },
+   {
+    "session": "69a99c94",
+    "task": "task_3ff52836a3d4",
+    "first": "2026-11-27T21:16:02.733Z",
+    "folder": "aiews-09400",
+    "calls": 238,
+    "in_eq": 7199936,
+    "output": 257314,
+    "first_context": 62829,
+    "subagents": 3
+   },
+   {
+    "session": "04d9402c",
+    "task": "",
+    "first": "2026-11-27T21:52:28.510Z",
+    "folder": "repo",
+    "calls": 1,
+    "in_eq": 55165,
+    "output": 1524,
+    "first_context": 54895,
+    "subagents": 0
+   },
+   {
+    "session": "63b27801",
+    "task": "",
+    "first": "2026-11-27T21:53:59.050Z",
+    "folder": "repo",
+    "calls": 3,
+    "in_eq": 66829,
+    "output": 2283,
+    "first_context": 54958,
+    "subagents": 0
+   },
+   {
+    "session": "a679d32d",
+    "task": "",
+    "first": "2026-11-27T21:55:37.172Z",
+    "folder": "repo",
+    "calls": 3,
+    "in_eq": 71158,
+    "output": 1622,
+    "first_context": 55045,
+    "subagents": 0
+   },
+   {
+    "session": "da197789",
+    "task": "",
+    "first": "2026-11-27T22:18:46.381Z",
+    "folder": "repo",
+    "calls": 3,
+    "in_eq": 72150,
+    "output": 2420,
+    "first_context": 55033,
+    "subagents": 0
+   }
+  ]
+ },
+ "first_call": {
+  "claude-fable-5-2": {
+   "n": 14,
+   "p50": 55568,
+   "p90": 59618,
+   "max": 64674,
+   "sum": 767045
+  },
+  "claude-haiku-5-5": {
+   "n": 303,
+   "p50": 71502,
+   "p90": 74196,
+   "max": 76186,
+   "sum": 21727287
+  },
+  "claude-opus-5-5": {
+   "n": 131,
+   "p50": 55165,
+   "p90": 69584,
+   "max": 84152,
+   "sum": 7311517
+  },
+  "claude-sonnet-5-5": {
+   "n": 214,
+   "p50": 37822,
+   "p90": 59131,
+   "max": 72684,
+   "sum": 7837304
+  }
+ },
+ "unknown": "Codex, Antigravity and OpenCode sessions: none on this workstation (Codex not installed) or not read (Antigravity, OpenCode)."
+}

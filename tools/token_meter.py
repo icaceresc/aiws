@@ -92,6 +92,8 @@ class Session:
     main: Usage = field(default_factory=Usage)
     sub: Usage = field(default_factory=Usage)
     subagents: int = 0
+    first_context: int = 0  # input tokens read by the session's first main call: its fixed load
+    first_stamp: str = ""
 
     @property
     def total(self) -> Usage:
@@ -161,6 +163,9 @@ def read_claude_file(path: Path, session: Session, sidechain_file: bool) -> None
                 continue
             key = message.get("id") or event.get("requestId") or event.get("uuid") or str(len(seen))
             seen[key] = (claude_usage(usage), sidechain_file or bool(event.get("isSidechain")), model)
+            stamp_ = event.get("timestamp") or ""
+            if not seen[key][1] and stamp_ and (not session.first_stamp or stamp_ < session.first_stamp):
+                session.first_stamp, session.first_context = stamp_, seen[key][0].context
     for usage, side, model in seen.values():
         (session.sub if side else session.main).add(usage)
         session.models[model] = session.models.get(model, 0) + usage.calls
@@ -283,7 +288,8 @@ def shown(path: str, hide: bool) -> str:
 def session_row(s: Session, hide: bool) -> dict:
     return {"agent": s.agent, "session": s.session, "task": s.task, "dispatch": s.dispatch, "cwd": shown(s.cwd, hide),
             "branch": s.branch, "first": s.first, "last": s.last, "models": s.models, "subagents": s.subagents,
-            "total": s.total.row(), "main": s.main.row(), "subagent_total": s.sub.row()}
+            "first_context": s.first_context, "total": s.total.row(), "main": s.main.row(),
+            "subagent_total": s.sub.row()}
 
 
 def tasks(sessions: list[Session], hide: bool) -> list[dict]:
@@ -326,6 +332,7 @@ def summary(sessions: list[Session], group_by: str | None, hide: bool) -> dict:
                     "per_session_output": distribution([s.total.output for s in members]),
                     "per_session_context": distribution([s.total.context for s in members]),
                     "per_session_calls": distribution([s.total.calls for s in members]),
+                    "first_call_context": distribution([s.first_context for s in members if s.first_context]),
                     "subagent_share_in_eq": round(sum(s.sub.in_eq for s in members) / u.in_eq, 3) if u.in_eq else 0}
     return out
 
@@ -380,7 +387,7 @@ def main(argv: list[str]) -> int:
                             ("task", "task"), ("calls", lambda r: r["total"]["calls"]),
                             ("in_eq", lambda r: r["total"]["in_eq"]), ("context", lambda r: r["total"]["context"]),
                             ("output", lambda r: r["total"]["output"]), ("subagents", "subagents"),
-                            ("cwd", "cwd")])
+                            ("first ctx", "first_context"), ("cwd", "cwd")])
     elif args.command == "tasks":
         data = tasks(chosen, hide)
         text = table(data, [("first", "first"), ("task", "task"), ("sessions", "sessions"),
