@@ -326,5 +326,32 @@ class ReviewRound2(unittest.TestCase):
                 self.assertIsNotNone(g.blocked([command]))
 
 
+class ReviewRound3(unittest.TestCase):
+    """Third review: a quoted option list is options; a heredoc piped to an interpreter is code; xargs kill anchored."""
+
+    ALLOW = [
+        'echo 123 | xargs kill', 'docker ps -q | xargs docker kill', 'git commit -m "-n is not allowed here"',
+        'git commit -m "$(cat <<\'EOF\'\nmsg\nEOF\n)"', 'gh pr create --body "--no-sandbox is denied"',
+    ]
+    BLOCK = [
+        'Start-Process msedge -ArgumentList "--headless --no-sandbox"',
+        "Start-Process msedge -ArgumentList '--headless --no-sandbox'", 'chrome "--headless --no-sandbox"',
+        'Start-Process msedge -ArgumentList "--headless --disable-gpu --no-sandbox"', "Start-Process msedge '--headless --no-sandbox'",
+        'cat <<EOF | python -\nimport os\nprint(os.environ)\nEOF', 'cat <<EOF | node\nconsole.log(process.env)\nEOF',
+        'git commit -m "$(cat <<\'EOF\'\nmsg\nEOF\n)" -n', 'ps aux | grep x | xargs kill', 'pgrep x | xargs kill',
+        'tasklist | findstr x | xargs kill',
+    ]
+
+    def test_data_runs(self):
+        for command in self.ALLOW:
+            with self.subTest(command=command):
+                self.assertIsNone(g.blocked([command]))
+
+    def test_option_lists_and_piped_code_are_denied(self):
+        for command in self.BLOCK:
+            with self.subTest(command=command):
+                self.assertIsNotNone(g.blocked([command]))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -61,7 +61,8 @@ PROHIBITED = {
                        r"|\(\s*(Get-Process|gps)\b(?![^)]*\s-Id\b)[^)]*\)\.Kill\("
                        r"|\btaskkill\b[^\n]*/(IM|FI)\b|\bpkill\b|\bkillall\b|\bwmic\s+process\b[^\n]*\b(delete|terminate)\b"
                        r"|\bWin32_Process\b[^\n]*\bTerminate\b"
-                       r"|\|\s*xargs\b[^\n;|]*\bkill\b"
+                       r"|\b(ps|pgrep|pidof|Get-Process|gps|tasklist)\b[^\n;]*\|[^\n;]*\bxargs\b"
+                       r"(?![^\n;|]*\b(docker|kubectl|podman|nerdctl)\b)[^\n;|]*\bkill\b"
                        r"|\bkill\b[^\n;|]*(\$\(|`)\s*(pgrep|pidof)\b",
     "foreign-change-hiding": r"\bgit\s+(reset\s+--hard|clean\s+-[a-z]*f|stash\b|checkout\s+(--\s+)?\.(\s|$)|restore\s+(--\S+\s+)*\.(\s|$))",
     "history-rewrite": r"\bgit\s+push\b[^\n]*(\s--force\b|\s-f\b|--force-with-lease)",
@@ -263,6 +264,9 @@ def heredocs(text: str) -> tuple[str, list[str]]:
             out.append(line)
             reader, _ = verb_and_args(re.split(r"\$\(|[|;&(]", line[:here.start()])[-1])
             shell = reader in WRAPPERS or SHELL_FED.search(line[here.end():])
+            piped = [verb_and_args(stage)[0] for stage in line[here.end():].split("|")[1:]]
+            if any(verb and verb not in DATA_SINKS and verb not in SEARCH_ONLY for verb in piped):
+                reader = piped[-1]  # `cat <<EOF | python -`: the last program of the pipe reads it
             j = i
             while j < len(lines) and lines[j].strip() != here.group(2):
                 j += 1
@@ -378,20 +382,20 @@ def is_data_only(segment: str) -> bool:
 
 
 def mask_quoted(segment: str) -> str:
-    """Quoted prose becomes '': a quoted span with whitespace, or the value of a message flag (`-m`, `--body`,
-    `--grep=`, `-c` code...). A quoted single word is still a word, so `"Stop-Process" -Name x`, `'-n'` or
-    `--sandbox "danger-full-access"` are seen unquoted. Double-quoted text that runs `$(...)` or a backtick keeps only
-    those substitutions."""
+    """Quoted prose becomes '': the value of a message flag (`-m`, `--body`, `--grep=`, `-c` code...), or a quoted
+    span with whitespace that does not start with `-`. Anything else is seen unquoted: a single word (`"Stop-Process"
+    -Name x`, `'-n'`, `--sandbox "danger-full-access"`) or an option list (`-ArgumentList "--headless
+    --no-sandbox"`). Double-quoted text that runs `$(...)` or a backtick keeps only those substitutions, on one line."""
     segment = re.sub(r"(^|\|)(\s*[&.]?\s*)(['\"])([^'\"\s]+)\3", lambda m: m.group(1) + m.group(2) + m.group(4), segment)
 
     def keep(match: re.Match) -> str:
         whole = match.group(0)
         body = whole[1:-1]
         if whole[0] == '"' and ("$(" in body or "`" in body):
-            return " ".join(f"$({inner})" for inner in subcommands(body))
+            return " ".join(f"$({' '.join(inner.split())})" for inner in subcommands(body))
         before = re.search(r"(\S+)\s*$", segment[:match.start()])
         flag = before.group(1).rstrip("=").lower() if before else ""
-        if flag in MESSAGE_FLAGS or re.search(r"\s", body):
+        if flag in MESSAGE_FLAGS or (re.search(r"\s", body) and not body.lstrip().startswith("-")):
             return "''"
         return body
     return QUOTED.sub(keep, segment)

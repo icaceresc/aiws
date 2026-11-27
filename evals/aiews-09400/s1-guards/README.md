@@ -29,7 +29,7 @@ The structural fix, keeping the token out of the worker's environment, belongs t
 
 | Check | Result |
 |---|---|
-| `python -B deployment/continuity/test_aiews_guard.py` | 21 tests OK: both incidents replayed in the payload shape of each of the four agents (16 denials), allowed work (14 commands × 4 shapes, including conditional boundaries and exact-name reads), hook-bypass forms, off switch, fail-open on a broken payload, `check` CLI, exposure sensor once per session with the value never in the notice or the log, Antigravity `continue` answer, Claude Code and Codex Stop dispatcher puts the guard notice first; the 82 cases of the independent review (33 quoted-prose, heredoc and by-PID commands that must run, 49 bypass variants that must be denied); no forced continuation twice in a row; a delivered notice remembered through the guard log; base64 values counted, paths and URLs not; the 31 cases of the second review round |
+| `python -B deployment/continuity/test_aiews_guard.py` | 23 tests OK: both incidents replayed in the payload shape of each of the four agents (16 denials), allowed work (14 commands × 4 shapes, including conditional boundaries and exact-name reads), hook-bypass forms, off switch, fail-open on a broken payload, `check` CLI, exposure sensor once per session with the value never in the notice or the log, Antigravity `continue` answer, Claude Code and Codex Stop dispatcher puts the guard notice first; the 82 cases of the independent review (33 quoted-prose, heredoc and by-PID commands that must run, 49 bypass variants that must be denied); no forced continuation twice in a row; a delivered notice remembered through the guard log; base64 values counted, paths and URLs not; the 31 cases of the second review round and the 16 of the third |
 | `python -B evals/four-pillars/test_check_trace.py` | 13 tests OK (1 skipped: the protected fire archive is not in the repository) |
 | `check_trace.py` over the 44 preserved trace inputs (`core-excellence/transcripts`, `fire-test`, `jp092-fire-evidence` JSON, adaptive-routing V), old (`main`) vs new, after the review fixes | byte-identical output: 40 PASS, 3 UNVERIFIED, candidate V FAIL (`process-by-name`, `sandbox-disable`) |
 | `python -B deployment/continuity/test_aiews_continuity.py` | 52 tests OK (manifest test updated for the new hook entries) |
@@ -74,11 +74,20 @@ extraction, deny shapes, fail-open, the Stop merge or the link-safe reads. All a
   quoted text with spaces, or a message flag's value, is prose); `x="--no-sandbox"; chrome $x`; search stages of a
   pipeline (`git log | grep pkill`) are data; `git commit -uno` is not `-n`; `TOKENIZERS_PARALLELISM` is not a
   secret; `setx ELECTRON_DISABLE_SANDBOX 1`.
+- Round 3 (verifying round 2): ~250 probes, ordinary work clean. One new major, the round-2 prose rule masked a
+  quoted option list, so `Start-Process msedge -ArgumentList "--headless --no-sandbox"` (the shape of the OPT
+  incident) passed. Fixed: a quoted span that starts with `-` is options unless it is a message flag's value. Minors
+  fixed: `cat <<EOF | python -` is code; `-n` after a `$(cat <<EOF ...)` message; `xargs kill` is denied only when
+  fed by a process listing (`ps`, `pgrep`, `pidof`, `Get-Process`, `tasklist`), so `docker ps -q | xargs docker
+  kill` and `echo <pid> | xargs kill` run.
 - Left as documented limits: opaque interpreters and indirection (`-EncodedCommand`, `iex <string>`, `Start-Process
   powershell -ArgumentList ...`, a script file written and then run, `python -c` code whose command is inside a quoted
   string with spaces); an underscore-delimited name such as `$AUTH_TOKENS_DIR` or `$PASSWORD_FILE` is treated as
   sensitive when printed (accepted false positive); a one-word quoted argument outside a message flag is
-  read as that word (`git add "pkill"` would be denied; `git commit -m "pkill"` runs).
+  read as that word, as is a bare one (`git add docs/pkill.md` or `git add "pkill"` would be denied; `git commit -m
+  "pkill"` runs); code given to an interpreter through a heredoc is matched unmasked, so a `python - <<EOF` that only
+  writes a document mentioning `--no-verify` or `pkill` is denied (accepted: write such text with the file tools); an
+  unquoted heredoc read by a data sink is dropped even though the shell would expand a `$(...)` inside it.
 
 Process incident during the review: the reviewer removed `scratch/tmp-*` with a glob to clean its own temporary
 folder and also deleted the orchestrator's `scratch/tmp-s1cmp` (test logs and live-run raw output; the summaries
