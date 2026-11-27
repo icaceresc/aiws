@@ -38,7 +38,7 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     sessions = tm.claude_sessions(Path(args.claude_dir))
     if args.until:
-        limit = tm.stamp(args.until)
+        limit = tm.stamp(args.until, end=True)
         sessions = [s for s in sessions if (s.first or "")[:19] <= limit]
     by_model: dict[str, list[tm.Session]] = {}
     for s in sessions:

@@ -9,16 +9,18 @@ Filters: --since/--until ISO-8601 (UTC), --cwd PATH (that folder and below), --s
          --task ID (repeatable), --agent claude|codex, --claude-dir DIR (default ~/.claude/projects),
          --codex-dir DIR (default $CODEX_HOME/sessions or ~/.codex/sessions)
 Output never contains message text: only numbers, ids, models, timestamps, branches and working folders
-(`--hide-paths` replaces folders with a short hash).
+(`--hide-paths` replaces folders and branch names with a short hash). A date alone in --until covers that day.
 
 Sources
   Claude Code: `<projects>/<project>/<session>.jsonl`. Every assistant line carries `message.usage`; a message
     written in several lines (one per content block) repeats the same usage, so each `message.id` counts once.
     Subagents: `<project>/<session>/subagents/agent-*.jsonl` (and older inline lines with `isSidechain`), counted
-    in the parent session and reported apart. Fields: input_tokens, cache_creation_input_tokens (split into 5 m and
+    in the parent session and reported apart. A resumed or forked session copies its parent's history: each message
+    id counts once, in the earliest session. Fields: input_tokens, cache_creation_input_tokens (split into 5 m and
     1 h writes when given), cache_read_input_tokens, output_tokens.
   Codex: `<sessions>/YYYY/MM/DD/rollout-*.jsonl`. The last `token_count` event's `total_token_usage` is the
-    session total (input_tokens includes cached_input_tokens; reasoning_output_tokens is part of output_tokens).
+    session total (input_tokens includes cached_input_tokens; reasoning_output_tokens is part of output_tokens);
+    `calls` counts turns there (Codex does not record model requests).
     Read from Codex's documented rollout format; not exercised on the work machine (no Codex there).
   Antigravity and OpenCode: not read (their local formats were not verified); reported as UNKNOWN, never zero.
 
@@ -94,6 +96,7 @@ class Session:
     subagents: int = 0
     first_context: int = 0  # input tokens read by the session's first main call: its fixed load
     first_stamp: str = ""
+    records: dict = field(default_factory=dict)  # message id -> (usage, subagent, model, first stamp), until settled
 
     @property
     def total(self) -> Usage:
@@ -161,20 +164,34 @@ def read_claude_file(path: Path, session: Session, sidechain_file: bool) -> None
             model = message.get("model") or ""
             if not isinstance(usage, dict) or model == "<synthetic>":
                 continue
-            key = message.get("id") or event.get("requestId") or event.get("uuid") or str(len(seen))
-            seen[key] = (claude_usage(usage), sidechain_file or bool(event.get("isSidechain")), model)
+            key = message.get("id") or event.get("requestId") or event.get("uuid") or f"{path}:{len(seen)}"
             stamp_ = event.get("timestamp") or ""
-            if not seen[key][1] and stamp_ and (not session.first_stamp or stamp_ < session.first_stamp):
-                session.first_stamp, session.first_context = stamp_, seen[key][0].context
-    for usage, side, model in seen.values():
-        (session.sub if side else session.main).add(usage)
-        session.models[model] = session.models.get(model, 0) + usage.calls
+            previous = seen.get(key)
+            seen[key] = (claude_usage(usage), sidechain_file or bool(event.get("isSidechain")), model,
+                         previous[3] if previous else stamp_)
+    session.records.update(seen)
+
+
+def settle(sessions: list[Session]) -> None:
+    """Count every message once across all files: a resumed or forked session copies its parent's history, so a
+    message id already counted by an earlier session is dropped from the later one."""
+    claimed: set[str] = set()
+    for session in sorted(sessions, key=lambda s: (s.first or "", s.last or "", s.session)):
+        for key, (usage, side, model, stamp_) in sorted(session.records.items(), key=lambda kv: kv[1][3]):
+            if key in claimed:
+                continue
+            claimed.add(key)
+            (session.sub if side else session.main).add(usage)
+            session.models[model] = session.models.get(model, 0) + usage.calls
+            if not side and stamp_ and (not session.first_stamp or stamp_ < session.first_stamp):
+                session.first_stamp, session.first_context = stamp_, usage.context
+        session.records = {}
 
 
 def claude_sessions(root: Path) -> list[Session]:
-    out = []
+    read = []
     if not root.is_dir():
-        return out
+        return read
     for project in sorted(p for p in root.iterdir() if p.is_dir()):
         for path in sorted(project.glob("*.jsonl")):
             session = Session("claude", path.stem, str(path))
@@ -183,9 +200,17 @@ def claude_sessions(root: Path) -> list[Session]:
             for sub in subs:
                 read_claude_file(sub, session, True)
             session.subagents = len(subs)
-            if session.total.calls:
-                out.append(session)
-    return out
+            read.append(session)
+    settle(read)
+    return [s for s in read if s.total.calls]
+
+
+def codex_events(handle):
+    """Only the lines the meter uses, so a long rollout is never held whole in memory."""
+    for line in handle:
+        if '"session_meta"' in line or '"turn_context"' in line or '"token_count"' in line or (
+                '"response_item"' in line and "task ID" in line):
+            yield line
 
 
 def codex_sessions(root: Path) -> list[Session]:
@@ -196,9 +221,11 @@ def codex_sessions(root: Path) -> list[Session]:
         session = Session("codex", path.stem, str(path))
         total, turns = None, 0
         try:
-            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+            handle = path.open("r", encoding="utf-8", errors="replace")
         except OSError:
             continue
+        with handle:
+            lines = list(codex_events(handle))
         for line in lines:
             try:
                 event = json.loads(line)
@@ -215,6 +242,7 @@ def codex_sessions(root: Path) -> list[Session]:
                 git = payload.get("git") if isinstance(payload.get("git"), dict) else {}
                 session.branch = str(git.get("branch") or session.branch)
             elif kind == "turn_context":
+                turns += 1  # Codex: `calls` counts turns, not model requests (not exposed)
                 model = str(payload.get("model") or "")
                 if model:
                     session.models[model] = session.models.get(model, 0) + 1
@@ -223,7 +251,6 @@ def codex_sessions(root: Path) -> list[Session]:
                 info = payload.get("info") if isinstance(payload.get("info"), dict) else {}
                 if isinstance(info.get("total_token_usage"), dict):
                     total = info["total_token_usage"]
-                    turns += 1
             elif kind == "response_item" and not session.task:
                 text = json.dumps(payload)
                 task, dispatch = TASK_ID.search(text), DISPATCH_ID.search(text)
@@ -248,11 +275,11 @@ def under(path: str, folder: str) -> bool:
     return a == b or a.startswith(b.rstrip("\\/") + os.sep)
 
 
-def stamp(value: str) -> str:
+def stamp(value: str, end: bool = False) -> str:
     """ISO-8601 to a comparable UTC string (accepts a date or a full timestamp)."""
     value = value.strip()
     if len(value) == 10:
-        value += "T00:00:00"
+        value += "T23:59:59" if end else "T00:00:00"  # a date alone covers that whole day
     parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=timezone.utc)
@@ -262,7 +289,7 @@ def stamp(value: str) -> str:
 def select(sessions: list[Session], args) -> list[Session]:
     out = []
     since = stamp(args.since) if args.since else ""
-    until = stamp(args.until) if args.until else ""
+    until = stamp(args.until, end=True) if args.until else ""
     for s in sessions:
         last, first = (s.last or "")[:19], (s.first or "")[:19]
         if since and last and last < since:
@@ -282,12 +309,12 @@ def select(sessions: list[Session], args) -> list[Session]:
 
 
 def shown(path: str, hide: bool) -> str:
-    return ("dir-" + hashlib.sha256(os.path.normcase(path).encode("utf-8")).hexdigest()[:8]) if hide and path else path
+    return ("h-" + hashlib.sha256(os.path.normcase(path).encode("utf-8")).hexdigest()[:8]) if hide and path else path
 
 
 def session_row(s: Session, hide: bool) -> dict:
     return {"agent": s.agent, "session": s.session, "task": s.task, "dispatch": s.dispatch, "cwd": shown(s.cwd, hide),
-            "branch": s.branch, "first": s.first, "last": s.last, "models": s.models, "subagents": s.subagents,
+            "branch": shown(s.branch, hide), "first": s.first, "last": s.last, "models": s.models, "subagents": s.subagents,
             "first_context": s.first_context, "total": s.total.row(), "main": s.main.row(),
             "subagent_total": s.sub.row()}
 
@@ -319,7 +346,7 @@ def distribution(values: list[float]) -> dict:
 def summary(sessions: list[Session], group_by: str | None, hide: bool) -> dict:
     groups: dict[str, list[Session]] = {}
     for s in sessions:
-        key = {"agent": s.agent, "branch": s.branch, "cwd": shown(s.cwd, hide), "day": (s.first or "")[:10],
+        key = {"agent": s.agent, "branch": shown(s.branch, hide), "cwd": shown(s.cwd, hide), "day": (s.first or "")[:10],
                "model": max(s.models, key=s.models.get) if s.models else "", None: "all"}[group_by]
         groups.setdefault(key or "(none)", []).append(s)
     out = {}

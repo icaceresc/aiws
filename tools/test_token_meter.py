@@ -100,11 +100,23 @@ class Claude(Fixture):
         self.assertEqual(u.context, 1300)
 
 
+class Resumed(Fixture):
+    def test_a_message_copied_into_a_resumed_session_counts_once(self):
+        project = self.claude / "C--w-task"
+        lines = [assistant("m1", "claude-opus-5-5", USAGE, "2026-11-27T10:00:05Z"),  # copied history
+                 assistant("r1", "claude-opus-5-5", USAGE, "2026-11-28T09:00:00Z")]
+        (project / "sess-3.jsonl").write_text("\n".join(json.dumps(x) for x in lines) + "\n", encoding="utf-8")
+        sessions = {s.session: s for s in tm.claude_sessions(self.claude)}
+        self.assertEqual(sessions["sess-1"].main.calls, 2)
+        self.assertEqual(sessions["sess-3"].main.calls, 1)
+        self.assertEqual(sessions["sess-3"].first_context, 6010)  # its own first call, r1
+
+
 class Codex(Fixture):
     def test_last_cumulative_total_and_cached_split(self):
         [s] = tm.codex_sessions(self.codex)
         self.assertEqual((s.session, s.cwd, s.branch, s.task), ("cx-1", "C:/w/task", "feat/x", "task_abc123def456"))
-        self.assertEqual((s.main.input, s.main.cache_read, s.main.output, s.main.calls), (500, 1500, 70, 2))
+        self.assertEqual((s.main.input, s.main.cache_read, s.main.output, s.main.calls), (500, 1500, 70, 1))  # 1 turn
         self.assertEqual(s.models, {"gpt-6-luna": 1})
 
 
@@ -119,10 +131,12 @@ class Cli(Fixture):
     def test_filters_and_no_message_text(self):
         stdout, data = self.run_cli("sessions", "--cwd", "C:/w/task", "--agent", "claude")
         self.assertEqual([r["session"] for r in data["data"]], ["sess-1"])
+        _, day = self.run_cli("sessions", "--until", "2026-11-20", "--agent", "claude")
+        self.assertEqual([r["session"] for r in day["data"]], ["sess-2"])  # a date alone covers the whole day
         _, recent = self.run_cli("sessions", "--since", "2026-11-25")
         self.assertNotIn("sess-2", [r["session"] for r in recent["data"]])
         _, hidden = self.run_cli("sessions", "--hide-paths")
-        self.assertTrue(all(r["cwd"].startswith("dir-") for r in hidden["data"]))
+        self.assertTrue(all(r["cwd"].startswith("h-") and r["branch"].startswith("h-") for r in hidden["data"]))
         self.assertNotIn("secret prose", stdout + json.dumps(data))
         self.assertIn("UNKNOWN", stdout)
 

@@ -2,57 +2,57 @@
  "source": "Claude Code transcripts (~/.claude/projects), tools/token_meter.py",
  "window": {
   "first": "2026-10-28T21:10:42.833Z",
-  "last": "2026-11-27T22:49:36.279Z"
+  "last": "2026-11-27T22:55:17.320Z"
  },
  "sessions": 662,
  "all": {
   "sessions": 662,
   "total": {
-   "input": 352887,
-   "cache_write_5m": 11553812,
-   "cache_write_1h": 83170679,
-   "cache_read": 4957106828,
-   "output": 21589487,
-   "calls": 21778,
-   "context": 5052184206,
-   "in_eq": 676847193
+   "input": 351921,
+   "cache_write_5m": 11631218,
+   "cache_write_1h": 81168812,
+   "cache_read": 4850052771,
+   "output": 21137879,
+   "calls": 21379,
+   "context": 4943204722,
+   "in_eq": 662233845
   },
   "per_session_in_eq": {
    "n": 662,
    "p50": 152606,
    "p90": 1946276,
    "max": 31356268,
-   "sum": 676847193
+   "sum": 662233845
   },
   "per_session_output": {
    "n": 662,
    "p50": 2333,
-   "p90": 96043,
+   "p90": 94494,
    "max": 609146,
-   "sum": 21589487
+   "sum": 21137879
   },
   "per_session_context": {
    "n": 662,
    "p50": 611547,
    "p90": 13447042,
    "max": 274492773,
-   "sum": 5052184206
+   "sum": 4943204722
   },
   "per_session_calls": {
    "n": 662,
    "p50": 8,
    "p90": 87,
    "max": 768,
-   "sum": 21778
+   "sum": 21379
   },
   "first_call_context": {
    "n": 662,
-   "p50": 62906,
-   "p90": 73438,
-   "max": 84152,
-   "sum": 37643153
+   "p50": 64396,
+   "p90": 73471,
+   "max": 501507,
+   "sum": 38438818
   },
-  "subagent_share_in_eq": 0.05
+  "subagent_share_in_eq": 0.051
  },
  "by_model": {
   "claude-fable-5-2": {
@@ -107,42 +107,42 @@
   "claude-haiku-5-5": {
    "sessions": 303,
    "total": {
-    "input": 4814,
+    "input": 4820,
     "cache_write_5m": 23796,
-    "cache_write_1h": 14240743,
-    "cache_read": 206815207,
-    "output": 804128,
-    "calls": 2397,
-    "context": 221084560,
-    "in_eq": 49197566
+    "cache_write_1h": 14243729,
+    "cache_read": 207713903,
+    "output": 805180,
+    "calls": 2400,
+    "context": 221986248,
+    "in_eq": 49293413
    },
    "per_session_in_eq": {
     "n": 303,
     "p50": 150466,
     "p90": 180415,
-    "max": 3269137,
-    "sum": 49197566
+    "max": 3364984,
+    "sum": 49293413
    },
    "per_session_output": {
     "n": 303,
     "p50": 2139,
     "p90": 3739,
-    "max": 49892,
-    "sum": 804128
+    "max": 50944,
+    "sum": 805180
    },
    "per_session_context": {
     "n": 303,
     "p50": 601095,
     "p90": 868621,
-    "max": 27989516,
-    "sum": 221084560
+    "max": 28891204,
+    "sum": 221986248
    },
    "per_session_calls": {
     "n": 303,
     "p50": 7,
     "p90": 10,
-    "max": 137,
-    "sum": 2397
+    "max": 140,
+    "sum": 2400
    },
    "first_call_context": {
     "n": 303,
@@ -156,51 +156,51 @@
   "claude-opus-5-5": {
    "sessions": 131,
    "total": {
-    "input": 337028,
-    "cache_write_5m": 10173376,
-    "cache_write_1h": 47959487,
-    "cache_read": 3490983274,
-    "output": 14015571,
-    "calls": 14120,
-    "context": 3549453165,
-    "in_eq": 458071049
+    "input": 336056,
+    "cache_write_5m": 10250782,
+    "cache_write_1h": 45954634,
+    "cache_read": 3383030521,
+    "output": 13562911,
+    "calls": 13718,
+    "context": 3439571993,
+    "in_eq": 443361854
    },
    "per_session_in_eq": {
     "n": 131,
     "p50": 1218548,
-    "p90": 10611923,
+    "p90": 10211314,
     "max": 31356268,
-    "sum": 458071049
+    "sum": 443361854
    },
    "per_session_output": {
     "n": 131,
     "p50": 52060,
-    "p90": 285752,
+    "p90": 277404,
     "max": 589601,
-    "sum": 14015571
+    "sum": 13562911
    },
    "per_session_context": {
     "n": 131,
     "p50": 8708539,
-    "p90": 83215245,
+    "p90": 81539310,
     "max": 274492773,
-    "sum": 3549453165
+    "sum": 3439571993
    },
    "per_session_calls": {
     "n": 131,
     "p50": 64,
-    "p90": 265,
+    "p90": 256,
     "max": 768,
-    "sum": 14120
+    "sum": 13718
    },
    "first_call_context": {
     "n": 131,
-    "p50": 55165,
-    "p90": 69584,
-    "max": 84152,
-    "sum": 7311517
+    "p50": 55386,
+    "p90": 69816,
+    "max": 501507,
+    "sum": 8107182
    },
-   "subagent_share_in_eq": 0.068
+   "subagent_share_in_eq": 0.071
   },
   "claude-sonnet-5-5": {
    "sessions": 214,
@@ -266,63 +266,63 @@
    "p50": 918021,
    "p90": 4866147,
    "max": 21570461,
-   "sum": 208553183
+   "sum": 209785267
   },
   "output_per_task": {
    "n": 101,
    "p50": 52077,
    "p90": 202016,
    "max": 609146,
-   "sum": 8078281
+   "sum": 8123138
   },
   "calls_per_task": {
    "n": 101,
    "p50": 40,
    "p90": 161,
    "max": 403,
-   "sum": 6634
+   "sum": 6664
   }
  },
  "aiews": {
   "all": {
    "sessions": 6,
    "total": {
-    "input": 766,
-    "cache_write_5m": 871018,
-    "cache_write_1h": 924316,
-    "cache_read": 67946712,
-    "output": 349352,
-    "calls": 357,
-    "context": 69742812,
-    "in_eq": 9732842
+    "input": 826,
+    "cache_write_5m": 948424,
+    "cache_write_1h": 973823,
+    "cache_read": 78309240,
+    "output": 394209,
+    "calls": 387,
+    "context": 80232313,
+    "in_eq": 10964926
    },
    "per_session_in_eq": {
     "n": 6,
     "p50": 71654,
     "p90": 2267604,
-    "max": 7199936,
-    "sum": 9732842
+    "max": 8432020,
+    "sum": 10964926
    },
    "per_session_output": {
     "n": 6,
     "p50": 2352,
     "p90": 84189,
-    "max": 257314,
-    "sum": 349352
+    "max": 302171,
+    "sum": 394209
    },
    "per_session_context": {
     "n": 6,
     "p50": 169299,
     "p90": 11222371,
-    "max": 57958346,
-    "sum": 69742812
+    "max": 68447847,
+    "sum": 80232313
    },
    "per_session_calls": {
     "n": 6,
     "p50": 3,
     "p90": 109,
-    "max": 238,
-    "sum": 357
+    "max": 268,
+    "sum": 387
    },
    "first_call_context": {
     "n": 6,
@@ -331,7 +331,7 @@
     "max": 64954,
     "sum": 347714
    },
-   "subagent_share_in_eq": 0.185
+   "subagent_share_in_eq": 0.177
   },
   "sessions": [
    {
@@ -350,11 +350,11 @@
     "task": "task_3ff52836a3d4",
     "first": "2026-11-27T21:16:02.733Z",
     "folder": "aiews-09400",
-    "calls": 238,
-    "in_eq": 7199936,
-    "output": 257314,
+    "calls": 268,
+    "in_eq": 8432020,
+    "output": 302171,
     "first_context": 62829,
-    "subagents": 3
+    "subagents": 4
    },
    {
     "session": "04d9402c",
@@ -419,10 +419,10 @@
   },
   "claude-opus-5-5": {
    "n": 131,
-   "p50": 55165,
-   "p90": 69584,
-   "max": 84152,
-   "sum": 7311517
+   "p50": 55386,
+   "p90": 69816,
+   "max": 501507,
+   "sum": 8107182
   },
   "claude-sonnet-5-5": {
    "n": 214,
