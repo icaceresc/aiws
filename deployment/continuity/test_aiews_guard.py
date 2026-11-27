@@ -339,7 +339,7 @@ class ReviewRound3(unittest.TestCase):
         'Start-Process msedge -ArgumentList "--headless --disable-gpu --no-sandbox"', "Start-Process msedge '--headless --no-sandbox'",
         'cat <<EOF | python -\nimport os\nprint(os.environ)\nEOF', 'cat <<EOF | node\nconsole.log(process.env)\nEOF',
         'git commit -m "$(cat <<\'EOF\'\nmsg\nEOF\n)" -n', 'ps aux | grep x | xargs kill', 'pgrep x | xargs kill',
-        'tasklist | findstr x | xargs kill',
+        'tasklist | findstr x | xargs kill', 'cat <<EOF | python - | tee x\nimport os\nprint(os.environ)\nEOF',
     ]
 
     def test_data_runs(self):

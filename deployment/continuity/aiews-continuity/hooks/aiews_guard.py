@@ -265,8 +265,9 @@ def heredocs(text: str) -> tuple[str, list[str]]:
             reader, _ = verb_and_args(re.split(r"\$\(|[|;&(]", line[:here.start()])[-1])
             shell = reader in WRAPPERS or SHELL_FED.search(line[here.end():])
             piped = [verb_and_args(stage)[0] for stage in line[here.end():].split("|")[1:]]
-            if any(verb and verb not in DATA_SINKS and verb not in SEARCH_ONLY for verb in piped):
-                reader = piped[-1]  # `cat <<EOF | python -`: the last program of the pipe reads it
+            readers = [verb for verb in piped if verb and verb not in DATA_SINKS and verb not in SEARCH_ONLY]
+            if readers:
+                reader = readers[0]  # `cat <<EOF | python - | tee x`: the first program that is not a sink reads it
             j = i
             while j < len(lines) and lines[j].strip() != here.group(2):
                 j += 1
