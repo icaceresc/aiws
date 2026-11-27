@@ -97,6 +97,7 @@ jobs:
           python -B tools/test_opencode_distribution.py
           python -B tools/test_antigravity_distribution.py
           python -B tools/test_measure_overhead.py
+          python -B tools/test_token_meter.py
           python -B tools/test_retain_previous_plugins.py
           python -B deployment/opencode/test_worker_config.py
           python -B deployment/setup/test_aiews_setup.py
