@@ -34,7 +34,26 @@ class TemporaryDirectory(tempfile.TemporaryDirectory):
         return super().cleanup()
 
 
+# 0.9.400: the package also ships inside the aiews-continuity plugin (`hooks/aiews_verify/`) for the live loop; there
+# its work and cache folders live in the AIEWS home instead of a source checkout's scratch/.
+PACKAGED = Path(__file__).resolve().parents[1].name == "hooks"
+
+
+def live_root():
+    """Folder of the live loop's cache, temporary indexes and (packaged) test exports."""
+    if PACKAGED:
+        base = Path(os.environ.get("AIEWS_HOME") or Path.home() / ".aiews") / "live-loop"
+    else:
+        base = WORKSPACE / "scratch" / "live-loop"
+    base.mkdir(parents=True, exist_ok=True)
+    return base
+
+
 def workspace():
+    if PACKAGED:
+        root = live_root() / "work"
+        root.mkdir(parents=True, exist_ok=True)
+        return TemporaryDirectory(prefix="tmp-aiews-verify-", dir=root)
     scratch = WORKSPACE / "scratch"
     root = Path(os.environ.get("AIEWS_TEST_WORK", scratch)).resolve()
     if not root.is_relative_to(scratch.resolve()) or not root.is_relative_to(WORKSPACE):

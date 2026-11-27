@@ -567,6 +567,8 @@ class ContinuityHook(unittest.TestCase):
         self.assertEqual(agy["PreToolUse"], [{"matcher": "run_command", "hooks": [
             {"type": "command", "command": "python -B hooks/aiews_guard.py pre-tool --runtime antigravity", "timeout": 5}]}])
         self.assertEqual(agy["Stop"].pop(0)["command"], "python -B hooks/aiews_guard.py stop --runtime antigravity")
+        self.assertEqual(agy["Stop"].pop(0)["command"],
+                         "python -B hooks/aiews_verify/__main__.py live-stop --runtime antigravity")
         self.assertEqual(agy["SessionStart"][0]["command"],
                          "python -B hooks/aiews_continuity.py session-start --runtime antigravity")
         self.assertEqual(agy["Stop"][0]["command"], "python -B hooks/aiews_continuity.py stop --runtime antigravity")

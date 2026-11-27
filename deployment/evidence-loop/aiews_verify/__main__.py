@@ -3,6 +3,7 @@
 import argparse
 import json
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from aiews_verify.execute import DEFAULT_TIMEOUT
 from aiews_verify.gitio import Repository
 from aiews_verify.hook import install_hook, pre_receive
 from aiews_verify.integrate import integrate
+from aiews_verify.live import install_precommit, live_check, live_stop
 from aiews_verify.verify import check, control_check
 
 
@@ -49,6 +51,18 @@ def parser():
     for command in (check_cmd, single, gate):
         command.add_argument("--repo", required=True)
         command.add_argument("--timeout", type=timeout_value, default=DEFAULT_TIMEOUT)
+    live = commands.add_parser("live-check", help="registered controls on uncommitted work (0.9.400)")
+    live.add_argument("--repo", required=True)
+    which = live.add_mutually_exclusive_group()
+    which.add_argument("--staged", action="store_const", const="staged", dest="mode")
+    which.add_argument("--worktree", action="store_const", const="worktree", dest="mode")
+    live.add_argument("--timeout", type=timeout_value, default=DEFAULT_TIMEOUT)
+    live.add_argument("--brief", action="store_true", help="no output unless a control fails (pre-commit)")
+    pre = commands.add_parser("install-precommit", help="opt a repository into the live pre-commit gate")
+    pre.add_argument("--repo", required=True)
+    pre.add_argument("--python")
+    stop = commands.add_parser("live-stop", help="turn-end hook: hook payload on stdin")
+    stop.add_argument("--runtime", default="claude")
     install = commands.add_parser("install-hook")
     install.add_argument("--python")
     receive = commands.add_parser("_pre-receive")
@@ -58,6 +72,21 @@ def parser():
     return root
 
 
+def emit_live_stop(runtime):
+    """Antigravity's turn-end entry (Claude Code and Codex call live_stop from aiews_hook.py). Fails open."""
+    try:
+        payload = json.loads(sys.stdin.read(256 * 1024) or "{}")
+        start = payload.get("cwd") or (payload.get("workspacePaths") or [os.getcwd()])[0]
+        root = Repository(start).git("rev-parse", "--show-toplevel").stdout.decode("utf-8").strip()
+        text = live_stop(root, payload)
+    except Exception:
+        return 0
+    if text:
+        decision = "continue" if runtime == "antigravity" else "block"
+        print(json.dumps({"decision": decision, "reason": text}, ensure_ascii=True))
+    return 0
+
+
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
@@ -65,6 +94,21 @@ def main(argv=None):
             path = install_hook(Repository(args.bare), args.protect, args.python)
             print(json.dumps({"hook": str(path), **identity()}, indent=2))
             return 0
+        if args.command == "live-check":
+            code, result = live_check(args.repo, args.mode or "worktree", args.timeout)
+            if args.brief:  # the pre-commit gate: silent unless a control fails
+                if code == 1:
+                    print("\n".join(f"- {f.get('id')}: {f.get('detail')}" for f in result.get("findings", [])
+                                    if f.get("level") == "FAIL")[:2000], file=sys.stderr)
+                return code
+            print(json.dumps(result, indent=2, allow_nan=False))
+            return code
+        if args.command == "install-precommit":
+            path = install_precommit(args.repo, args.python)
+            print(json.dumps({"pre-commit": str(path), **identity()}, indent=2))
+            return 0
+        if args.command == "live-stop":
+            return emit_live_stop(args.runtime)
         if args.command == "_pre-receive":
             updates = (line.decode("utf-8") for line in sys.stdin.buffer)
             return pre_receive(Repository(args.bare, quarantine=True), args.protect, updates)

@@ -26,6 +26,11 @@
       },
       {
         "type": "command",
+        "command": "python -B hooks/aiews_verify/__main__.py live-stop --runtime antigravity",
+        "timeout": 10
+      },
+      {
+        "type": "command",
         "command": "python -B hooks/aiews_continuity.py stop --runtime antigravity",
         "timeout": 15
       },
