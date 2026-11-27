@@ -103,6 +103,8 @@ comparable sessions, measured with the same tool.
   field rename shows up as missing usage (fewer sessions), not as wrong numbers.
 - Long-lived sessions span days; the window filters by first and last activity of a session, not per call.
 - `--prices` prices a whole session at its main model, subagents included: an estimate.
+- When a parent session and its resumed copy share the same first timestamp, which of the two gets the shared
+  messages is arbitrary (totals are exact; on this machine one such pair).
 - The baseline is one workstation, one month, mixed work (not only AIEWS); its distributions describe this
   workstation, not AIEWS in general.
 
