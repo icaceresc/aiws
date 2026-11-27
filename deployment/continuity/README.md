@@ -91,6 +91,18 @@ stopped by name); evidence in `evals/aiews-09400/s1-guards/`.
 What no hook can do: stop a determined script that reads the environment indirectly. Keeping the credential out of
 the worker's environment, and one policy for the whole fleet, are Orca's: [requests ORCA-1 and ORCA-2](../orca/orca-requests.md).
 
+## Live Evidence Loop (0.9.400)
+
+The plugin also ships the Evidence Loop verifier as `hooks/aiews_verify/` (its single source is
+`deployment/evidence-loop/aiews_verify/`, copied by the builder). In a repository with registered controls
+(`evidence/controls/`), the turn end checks the uncommitted work against them: Claude Code and Codex inside
+`aiews_hook.py stop`, Antigravity through `aiews_verify/__main__.py live-stop` in the root `hooks.json`. A FAIL reaches
+the agent once per tree, at most one forced continuation per turn; a check longer than 6 s finishes in the background
+and is reported at the next turn end. In any other repository it costs one directory test. The opt-in pre-commit gate
+(`aiews_verify install-precommit --repo R`) works for every agent, OpenCode included. `AIEWS_LIVE_LOOP=off` pauses
+the turn-end part. Details: [Evidence Loop README](../evidence-loop/README.md#live-loop-09400-controls-act-while-agents-work);
+evidence: `evals/aiews-09400/s3-live-loop/`.
+
 ## Disable, remove, roll back
 
 - Pause Agent Memory only: `aiews_memory.py disable` or `AIEWS_MEMORY=off`.

@@ -1,0 +1,32 @@
+{
+ "plain_off": {
+  "p50_ms": 231,
+  "max_ms": 256,
+  "n": 12
+ },
+ "registry_first_off": {
+  "p50_ms": 286,
+  "max_ms": 4765,
+  "n": 12
+ },
+ "registry_cached_off": {
+  "p50_ms": 299,
+  "max_ms": 3308,
+  "n": 12
+ },
+ "plain_on": {
+  "p50_ms": 256,
+  "max_ms": 353,
+  "n": 12
+ },
+ "registry_first_on": {
+  "p50_ms": 3279,
+  "max_ms": 3643,
+  "n": 12
+ },
+ "registry_cached_on": {
+  "p50_ms": 1369,
+  "max_ms": 10116,
+  "n": 12
+ }
+}

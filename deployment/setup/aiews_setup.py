@@ -404,7 +404,8 @@ class Packages:
             raise
 
     def _build(self, source: Path):
-        for part in ("skills", "assets", "distribution", "tools", f"deployment/continuity/{CONTINUITY}"):
+        for part in ("skills", "assets", "distribution", "tools", f"deployment/continuity/{CONTINUITY}",
+                     "deployment/evidence-loop/aiews_verify"):
             shutil.copytree(REPO / part, source / part, ignore=shutil.ignore_patterns("__pycache__"))
         for builder in ("build_claude_plugin.py", "build_codex_plugin.py"):
             done = subprocess.run([sys.executable, "-B", str(source / "tools" / builder)], cwd=source, timeout=CLI_TIMEOUT,

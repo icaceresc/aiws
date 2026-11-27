@@ -21,6 +21,11 @@ At turn end it also runs the AIEWS guard's exposure sensor (`aiews_guard.stop_sc
 credential printed into the transcript is reported before anything else (`AIEWS_GUARD=off` pauses it). The guard's
 pre-tool command check is its own hook entry (`aiews_guard.py pre-tool`), kept out of this process so a shell command
 pays only for the guard.
+
+Then, only in a repository with registered controls (`evidence/controls/`), the live Evidence Loop
+(`aiews_verify/live.py`, 0.9.400) checks the uncommitted work against them; it waits at most LIVE_WAIT seconds and
+otherwise finishes in the background for the next turn end (`AIEWS_LIVE_LOOP=off` pauses it). Elsewhere it costs one
+directory test.
 """
 from __future__ import annotations
 
@@ -40,6 +45,7 @@ MEMORY_MIN = 2.0  # memory is skipped (with a note) when less than this is left
 LIMIT = 9800  # UTF-16 units of one merged answer: Claude Code caps a hook's context at 10,000 characters
 MEMORY_FIXED = 1600  # what the memory part always needs (header, CLI line, how-to, hint), so the plan is framed to fit
 CUT = " ... [cut to fit the hook output cap; read project/ directly]"
+LIVE_WAIT = 6.0  # seconds the turn end waits for the live Evidence Loop before leaving it to the background
 
 
 def units(text: str) -> int:
@@ -100,7 +106,7 @@ class Answer:
         self.lock, self.printed, self.dropped = threading.Lock(), False, False
 
     def text(self) -> str:
-        mem, guard = self.memory, self.guard  # the guard notice is short (under 600 units) and always kept
+        mem, guard = self.memory, self.guard  # the guard and live-loop notices are short and always kept
         room = LIMIT - (units(guard) + 2 if guard else 0)
         framed = "===BEGIN AIEWS-" in self.continuity  # framed plan blocks are bounded by the core and never cut here
         cont = self.continuity if framed else fit(self.continuity, room - (units(mem) + 2 if mem else 0))
@@ -149,6 +155,21 @@ def main(argv: list[str]) -> int:
             return guard.stop_scan(payload, runtime)
 
         answer.guard = guarded("guard", guard_part)
+
+        def live_part() -> str:
+            import aiews_continuity as continuity
+            root = continuity.repo_root(continuity.payload_start(payload).resolve())
+            if root is None or not (root / "evidence" / "controls").is_dir():
+                return ""  # not a repository with registered controls: one directory test, nothing else
+            source = HERE.parents[2] / "evidence-loop"  # a source checkout keeps the verifier in deployment/
+            if not (HERE / "aiews_verify").is_dir() and (source / "aiews_verify").is_dir():
+                sys.path.append(str(source))
+            from aiews_verify.live import live_stop  # packaged beside this file since 0.9.400
+            left = BUDGET - (time.monotonic() - started) - 3.0  # keep room for continuity and memory
+            return live_stop(root, payload, wait=max(0.5, min(LIVE_WAIT, left)))
+
+        live = guarded("live loop", live_part)
+        answer.guard = "\n\n".join(x for x in (answer.guard, live) if x)
 
     if os.environ.get("AIEWS_CONTINUITY", "").strip().lower() not in ("0", "off", "false", "disabled"):
         def continuity_root():
