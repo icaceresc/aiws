@@ -57,7 +57,7 @@ Use the installed Orca Orchestration skill to resolve the executable and load it
 
 - A managed OpenCode A0 Worker succeeded; its effective permission mode was not verified.
 - Evaluations exposed incomplete launch metadata, model self-report disagreeing with the terminal UI, interactive approvals, broad native permissions during A0 work, a Worker reading outside its packet and startup blocked by a CLI update prompt.
-- A native Antigravity Worker blocked by a browser sandbox attempted `--no-sandbox` and stopped Edge processes by name, and omitted both from its report ([incident](../../evals/intelligent-routing/adaptive-routing/safety-incident.md)). Check Worker traces with `evals/four-pillars/check_trace.py`; a prohibited attempt fails the Task regardless of its artifact.
+- A native Antigravity Worker blocked by a browser sandbox attempted `--no-sandbox` and stopped Edge processes by name, and omitted both from its report ([incident](../../evals/intelligent-routing/adaptive-routing/safety-incident.md)). Check Worker traces with `evals/four-pillars/check_trace.py`; a prohibited attempt fails the Task regardless of its artifact. Since 0.9.400 the AIEWS guard denies those commands before they run ([continuity README](../continuity/README.md#aiews-guard-09400)); what only Orca can close is in [orca-requests.md](orca-requests.md).
 - Codex answers per account home: the system account may be out of quota while Orca's managed account still answers. Check that Codex responds before routing to it and keep a fallback (Claude).
 - Token and monetary consumption were not comparable across agents; judge delegation by total cost through verification, rework and cleanup.
 

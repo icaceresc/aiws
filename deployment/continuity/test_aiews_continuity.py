@@ -540,8 +540,12 @@ class ContinuityHook(unittest.TestCase):
         codex_manifest = json.loads((PLUGIN / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8"))
         codex = json.loads((PLUGIN / codex_manifest["hooks"]).read_text(encoding="utf-8"))
         for doc, root_var in ((claude, "${CLAUDE_PLUGIN_ROOT}"), (codex, "${PLUGIN_ROOT}")):
-            self.assertEqual(set(doc["hooks"]), {"SessionStart", "Stop"})
-            for event, entries in doc["hooks"].items():
+            self.assertEqual(set(doc["hooks"]), {"SessionStart", "Stop", "PreToolUse"})
+            guard = [h for e in doc["hooks"]["PreToolUse"] for h in e["hooks"]]  # 0.9.400: the AIEWS guard
+            self.assertEqual(len(guard), 1)
+            self.assertIn(f"{root_var}/hooks/aiews_guard.py", " ".join([guard[0]["command"], *guard[0].get("args", [])]))
+            self.assertIn("Bash", doc["hooks"]["PreToolUse"][0]["matcher"])
+            for event, entries in ((e, doc["hooks"][e]) for e in ("SessionStart", "Stop")):
                 hooks = [h for e in entries for h in e["hooks"]]
                 self.assertEqual(len(hooks), 1, "0.9.302: one hook process per event")
                 line = " ".join([hooks[0]["command"], *hooks[0].get("args", [])])
@@ -551,6 +555,7 @@ class ContinuityHook(unittest.TestCase):
                 self.assertEqual(hooks[0]["timeout"], 15)  # the event budget (BUDGET 11 s) sits inside it
         for entries in claude["hooks"].values():
             self.assertEqual(entries[0]["hooks"][0]["command"], "python")  # exec form: no shell
+        self.assertNotIn("powershell", codex["hooks"]["PreToolUse"][0]["hooks"][0]["commandWindows"].lower())
         for event, arg in (("SessionStart", "session-start"), ("Stop", "stop")):
             win = codex["hooks"][event][0]["hooks"][0]["commandWindows"]
             # Codex already runs commandWindows as `powershell.exe -NoProfile -Command`: no second PowerShell inside
@@ -558,7 +563,10 @@ class ContinuityHook(unittest.TestCase):
             self.assertEqual(win, "$ProgressPreference='SilentlyContinue'; "  # no CLIXML progress before the JSON
                                   f"& python -B (Join-Path $env:PLUGIN_ROOT 'hooks/aiews_hook.py') {arg} --runtime codex")
         agy = json.loads((PLUGIN / "hooks.json").read_text(encoding="utf-8"))["aiews-continuity"]
-        self.assertEqual({k for k in agy if k != "enabled"}, {"SessionStart", "Stop"})
+        self.assertEqual({k for k in agy if k != "enabled"}, {"SessionStart", "Stop", "PreToolUse"})
+        self.assertEqual(agy["PreToolUse"], [{"matcher": "run_command", "hooks": [
+            {"type": "command", "command": "python -B hooks/aiews_guard.py pre-tool --runtime antigravity", "timeout": 5}]}])
+        self.assertEqual(agy["Stop"].pop(0)["command"], "python -B hooks/aiews_guard.py stop --runtime antigravity")
         self.assertEqual(agy["SessionStart"][0]["command"],
                          "python -B hooks/aiews_continuity.py session-start --runtime antigravity")
         self.assertEqual(agy["Stop"][0]["command"], "python -B hooks/aiews_continuity.py stop --runtime antigravity")
@@ -568,7 +576,8 @@ class ContinuityHook(unittest.TestCase):
             self.assertEqual((manifest["name"], manifest["version"]), ("aiews-continuity", version))
         js = (PLUGIN / "opencode" / "aiews-continuity.js").read_text(encoding="utf-8")
         for needle in ('"session-start"', 'core("stop"', '"--runtime", "opencode"',
-                       "../aiews-continuity/hooks/aiews_continuity.py"):
+                       "../aiews-continuity/hooks/aiews_continuity.py", "../aiews-continuity/hooks/aiews_guard.py",
+                       'ctx.tool.hook("execute.before"'):
             self.assertIn(needle, js)
         for forbidden in ("writeFile", "appendFile", "unlink", "rmSync", "mkdir"):
             self.assertNotIn(forbidden, js)
