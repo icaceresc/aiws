@@ -21,6 +21,11 @@
     "Stop": [
       {
         "type": "command",
+        "command": "python -B hooks/aiews_guard.py stop --runtime antigravity",
+        "timeout": 10
+      },
+      {
+        "type": "command",
         "command": "python -B hooks/aiews_continuity.py stop --runtime antigravity",
         "timeout": 15
       },
@@ -28,6 +33,18 @@
         "type": "command",
         "command": "python -B hooks/aiews_memory.py hook stop --runtime antigravity",
         "timeout": 15
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B hooks/aiews_guard.py pre-tool --runtime antigravity",
+            "timeout": 5
+          }
+        ]
       }
     ]
   }

@@ -100,6 +100,8 @@ jobs:
           python -B tools/test_retain_previous_plugins.py
           python -B deployment/opencode/test_worker_config.py
           python -B deployment/setup/test_aiews_setup.py
+          python -B deployment/continuity/test_aiews_guard.py
+          python -B evals/four-pillars/test_check_trace.py
           python -B deployment/continuity/test_aiews_continuity.py
           python -B deployment/continuity/test_aiews_memory.py
           (cd deployment/evidence-loop && python -B -m unittest discover -s tests)

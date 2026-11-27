@@ -1673,7 +1673,8 @@ class LegacyMigrationTest(TempEnvCase):
 
     def test_codex_trust_is_manual_until_the_recorded_hashes_match(self):
         keys = setup.codex_trust_keys()
-        self.assertEqual(len(keys), 2)  # 0.9.302: one hook per event (SessionStart, Stop)
+        self.assertEqual(len(keys), 3)  # one hook per event: SessionStart, Stop (0.9.302) and PreToolUse (guard, 0.9.400)
+        self.assertTrue(any(":pre_tool_use:0:0" in k for k in keys))
         self.assertTrue(all(k.startswith(setup.CONTINUITY_ID + ":hooks/codex-hooks.json:") for k in keys))
         tools = {"codex": "codex"}
         registered = f'[plugins."{setup.CONTINUITY_ID}"]\nenabled = true\n'

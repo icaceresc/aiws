@@ -1238,7 +1238,7 @@ def codex_features(home: Path, env: Env, tool: str | None) -> dict | None:
 # Codex 0.170.0: `hooks` and `plugins` must both be on for plugin hooks to run (`plugin_hooks` is a removed flag).
 CODEX_HOOK_FEATURES = ("hooks", "plugins")
 CONTINUITY_FILES = ("hooks/codex-hooks.json", "hooks/aiews_hook.py", "hooks/aiews_continuity.py", "hooks/aiews_project.py",
-                    "hooks/aiews_memory.py")
+                    "hooks/aiews_memory.py", "hooks/aiews_guard.py")
 
 
 def codex_home_trust(home: Path, env: Env, tool: str | None) -> tuple[bool, str]:

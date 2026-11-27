@@ -26,6 +26,7 @@ FILES = (
     "hooks/aiews_continuity.py",
     "hooks/aiews_project.py",
     "hooks/aiews_memory.py",
+    "hooks/aiews_guard.py",
     "opencode/aiews-continuity.js",
 )
 MANIFESTS = (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".antigravity-plugin/plugin.json")

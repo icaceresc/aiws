@@ -16,6 +16,11 @@ harness discard a prepared answer. The merged answer also has one size cap (LIMI
 dropped (with a note in `hook-skips.log`) rather than exceed the cap. The parts keep their own switches:
 `AIEWS_CONTINUITY=off` pauses ensure and continuity, `AIEWS_MEMORY=off` (or `aiews_memory.py disable`) pauses memory.
 The individual scripts remain the CLI and the entry for Antigravity and OpenCode.
+
+At turn end it also runs the AIEWS guard's exposure sensor (`aiews_guard.stop_scan`, 0.9.400) first: a session
+credential printed into the transcript is reported before anything else (`AIEWS_GUARD=off` pauses it). The guard's
+pre-tool command check is its own hook entry (`aiews_guard.py pre-tool`), kept out of this process so a shell command
+pays only for the guard.
 """
 from __future__ import annotations
 
@@ -91,17 +96,18 @@ class Answer:
     """What has been prepared so far, printed exactly once: by the main flow, or by the watchdog at the deadline."""
 
     def __init__(self, event: str):
-        self.event, self.continuity, self.memory = event, "", ""
+        self.event, self.guard, self.continuity, self.memory = event, "", "", ""
         self.lock, self.printed, self.dropped = threading.Lock(), False, False
 
     def text(self) -> str:
-        mem = self.memory
+        mem, guard = self.memory, self.guard  # the guard notice is short (under 600 units) and always kept
+        room = LIMIT - (units(guard) + 2 if guard else 0)
         framed = "===BEGIN AIEWS-" in self.continuity  # framed plan blocks are bounded by the core and never cut here
-        cont = self.continuity if framed else fit(self.continuity, LIMIT - (units(mem) + 2 if mem else 0))
-        if mem and units(cont) + units(mem) + 2 > LIMIT:
+        cont = self.continuity if framed else fit(self.continuity, room - (units(mem) + 2 if mem else 0))
+        if mem and units(cont) + units(mem) + 2 > room:
             self.dropped = True  # never exceed the cap: the memory part goes, the continuity answer stays
             mem = ""
-        return "\n\n".join(x for x in (cont, mem) if x)
+        return "\n\n".join(x for x in (guard, cont, mem) if x)
 
     def emit(self) -> None:
         with self.lock:
@@ -136,6 +142,13 @@ def main(argv: list[str]) -> int:
 
     threading.Thread(target=watchdog, daemon=True).start()
     payload = read_payload()
+
+    if event == "stop":
+        def guard_part() -> str:
+            import aiews_guard as guard  # a missing or broken module costs only this part
+            return guard.stop_scan(payload, runtime)
+
+        answer.guard = guarded("guard", guard_part)
 
     if os.environ.get("AIEWS_CONTINUITY", "").strip().lower() not in ("0", "off", "false", "disabled"):
         def continuity_root():
