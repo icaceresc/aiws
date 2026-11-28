@@ -38,7 +38,8 @@ regression set, and starts one local record of what the controls did. The way th
    [deployment/continuity](../deployment/continuity/README.md#local-event-record-09500-schema-v1)). Guard deny,
    exposure and canary, report-check verdict, live-loop verdict and session start are appended to
    `~/.aiews/events/events-v1.jsonl` as closed metadata (kind, channel, version, verdict or count): no content,
-   command, value, path, session or account. Writers only; AIEWS Monitor would be its reader.
+   command, value, path, session or account. Guard events are taken from the guard's own log at turn end (or at the
+   next session start), so no shell command pays for the record. Writers only; AIEWS Monitor would be its reader.
 7. **Reviewer brief** ([template](../deployment/orca/companion/reviewer-brief-template.md)). Every independent review
    of this release was dispatched from it: read-only, own scratch folder, exact SHA, report check first, verdict and
    severities.
@@ -81,5 +82,5 @@ Those of 0.9.400 still apply, plus:
 - Codex runs the AIEWS hooks only after `/hooks` in each Codex home, again after every update that changes a plugin
   file. Until then the guard does not run there; `verify` says so.
 - The event record drops an event when its lock is taken, the disk fails or the AIEWS home is missing; it is never
-  read by AIEWS and never blocks a control.
+  read by AIEWS and never blocks a control. Guard events appear at turn end, not at the moment of the denial.
 - The release-closure check reads local tags only: run `git fetch --tags` before relying on it.
