@@ -9,7 +9,8 @@ Agent Memory once (verified), installs the AIEWS plugins, and only then retires 
 plugins (`legacy:*`), so no agent is ever left without hooks; `rollback` reinstalls them from
 the untouched 0.9.2 channels. Codex keeps one home per account: run `apply --agents codex`
 once per home with CODEX_HOME set (system ~/.codex and Orca's managed account home
-%APPDATA%/orca/codex-accounts/<id>/home), and trust the renamed hooks with /hooks in each.
+%APPDATA%/orca/codex-accounts/<id>/home). Approve the hooks with /hooks in each Codex home
+after install and again after every release that changes the plugin bundle.
 Homes that share one plugin cache (Orca junctions plugins/ to ~/.codex) retire 0.9.2 only
 once all of them have AIEWS: apply the system home, then Orca's, then the system home again.
 Roll back in reverse order, each with the CODEX_HOME of its apply.
@@ -1127,6 +1128,11 @@ def codex_path_bytes(path: str) -> bytes:
     return path.encode("utf-8", errors="surrogatepass") if os.name == "nt" else os.fsencode(path)
 
 
+def codex_name_surrogate(metadata: os.stat_result) -> bool:
+    """Rust treats Windows name-surrogate reparse points, including junctions, as symlinks."""
+    return bool(getattr(metadata, "st_reparse_tag", 0) & 0x20000000)
+
+
 def codex_plugin_content_hash(root: Path) -> str:
     """Fingerprint an installed bundle as Codex does for plugin hook trust."""
     digest = hashlib.sha256(b"codex-plugin-bundle-v1")
@@ -1142,6 +1148,8 @@ def codex_plugin_content_hash(root: Path) -> str:
         if relative and (name in ("__pycache__", ".venv") or name.endswith((".pyc", ".egg-info"))):
             continue
         metadata = path.lstat()
+        if codex_name_surrogate(metadata):
+            raise OSError(f"unsupported plugin entry type: {path}")
         digest.update(len(relative).to_bytes(8, "little"))
         digest.update(relative)
         if stat.S_ISDIR(metadata.st_mode):
@@ -1170,6 +1178,20 @@ def codex_legacy_trust_path(config: Path, plugin: str) -> Path:
         identity.update(len(part).to_bytes(8, "little"))
         identity.update(part)
     return config.parent / ".hook-trust" / identity.hexdigest()
+
+
+def read_codex_legacy_baseline(path: Path) -> str | None:
+    """Read the baseline or return None when Codex can attempt to pin it on first execution."""
+    try:
+        return path.read_bytes().decode("utf-8")
+    except FileNotFoundError:
+        try:
+            parent = path.parent.lstat()
+        except FileNotFoundError:
+            return None
+        if not stat.S_ISDIR(parent.st_mode) or codex_name_surrogate(parent):
+            raise NotADirectoryError(f"baseline parent is not a real directory: {path.parent}") from None
+        return None
 
 
 def codex_features(home: Path, env: Env, tool: str | None) -> dict | None:
@@ -1228,18 +1250,23 @@ def codex_home_trust(home: Path, env: Env, tool: str | None) -> tuple[bool, str]
     approvals = {key: toml_string(recorded[key], "trusted_content_hash") for key, want in expected.items()
                  if toml_string(recorded.get(key), "trusted_hash") == want
                  and toml_flag(recorded[key], "enabled") is not False}
-    baseline = None
+    baselines = []
     if None in approvals.values() or content_hash in approvals.values():
         # Codex also reads or pins the baseline for matching modern approvals.
-        path = codex_legacy_trust_path(config, CONTINUITY_ID)
         try:
-            baseline = path.read_bytes().decode("utf-8")
-        except FileNotFoundError:
-            pass  # Codex will pin the current hash on first execution.
-        except (OSError, UnicodeError) as error:
-            return False, f"{home}: the {CONTINUITY} trust baseline could not be read ({path}): {error}"
-    changed = sum((saved if saved is not None else baseline) not in (None, content_hash)
-                  for saved in approvals.values())
+            canonical_config = home.resolve(strict=True) / config.name
+        except OSError as error:
+            return False, f"{home}: the Codex home path could not be resolved: {error}"
+        # CODEX_HOME is canonicalized. Without it Codex uses the lexical default path.
+        paths = dict.fromkeys(codex_legacy_trust_path(candidate, CONTINUITY_ID)
+                              for candidate in (canonical_config, config))
+        for path in paths:
+            try:
+                baselines.append(read_codex_legacy_baseline(path))
+            except (OSError, UnicodeError) as error:
+                return False, f"{home}: the {CONTINUITY} trust baseline could not be read ({path}): {error}"
+    baseline_changed = any(saved not in (None, content_hash) for saved in baselines)
+    changed = sum(baseline_changed if saved is None else saved != content_hash for saved in approvals.values())
     stale = len(expected) - len(approvals) + changed
     if stale:
         reason = " (plugin contents changed since they were trusted)" if changed else ""
