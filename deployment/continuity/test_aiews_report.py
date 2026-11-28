@@ -100,8 +100,61 @@ class Report(unittest.TestCase):
         self.assertEqual(claims["pushed"], "FAIL")  # not on the remote
         self.assertEqual(claims["clean"], "FAIL")
         self.assertTrue(any(k.startswith("test ") and v == "FAIL" for k, v in claims.items()))
-        self.assertEqual(claims["prose names 1234abc"], "FAIL")
+        self.assertEqual(claims["prose names 1234abc"], "REVIEW")  # free text: inspect, never FAIL by itself
         self.assertEqual(claims["files"], "REVIEW")  # c.txt changed and was not declared
+
+    def test_unknown_hex_in_free_text_never_fails_by_itself(self):
+        body = (f"Merged as {self.c2[:7]}. Content hash d84f6c17599b match; agent memory c4841ffc; the fixture "
+                "printed 'PASS: 8194dee against 47f2577'. Content SHA: d84f6c17599b.\n\nLatest commit\n\n"
+                "d84f6c17599b starts this paragraph.\nNotes:\n- c4841ffc memory\n\nContent `SHA`: d84f6c17599b; "
+                "Content  SHA: d84f6c17599b; **Content SHA:** d84f6c17599b; plugin sha d84f6c17599b.\n\n"
+                "Merge #1234567 and PR #7654321.")
+        code, result = self.run_check("--branch", "feat/x", "--body", body)
+        self.assertEqual((code, result["verdict"], result["findings"]), (0, "PASS", []), result)
+
+    def test_unknown_id_called_a_commit_needs_review(self):
+        for body in ("Done: commit 1234abc.", "PR head is `abcdef1`.", "Fusionado como 0f0f0f0.",
+                     f"Commits {self.c1[:7]} and 1234abc.", "**Commit:** `1234abc`", "Commit «1234abc»",
+                     "Commit 1234ABC.", "commit 1234567", "commit abcdefa",
+                     f"Commits:\n- `{self.c1[:7]}` one\n- 1234abc two\n", "## Commits\n\n1. 1234abc one\n",
+                     "commits " + ", ".join(f"{i:07x}a" for i in range(23))):
+            code, result = self.run_check("--branch", "feat/x", "--body", body)
+            self.assertEqual((code, result["verdict"]), (3, "REVIEW"), body)
+            self.assertEqual({f["level"] for f in result["findings"]}, {"REVIEW"}, body)
+            self.assertNotIn(f"prose names {self.c1[:7]}", self.claims(result), body)  # a real commit is no finding
+            self.assertIn("--commits", result["findings"][0]["detail"])
+        long = [f"{i:07x}a" for i in range(23)]
+        code, result = self.run_check("--branch", "feat/x", "--body", "commits " + ", ".join(long))
+        self.assertEqual(self.claims(result), {f"prose names {i}": "REVIEW" for i in long})
+        code, result = self.run_check("--branch", "feat/x", "--body", "Content SHA d84f6c17599b; commit 1234abc.")
+        self.assertEqual(self.claims(result), {"prose names 1234abc": "REVIEW"})  # the qualifier stays local
+        body = ("**Content SHA:**\n- d84f6c17599b plugin\n- c4841ffcab bundle\n\n## Commits\n\n"
+                f"- `{self.c1[:7]}` one\n- 1234abc two\n")
+        code, result = self.run_check("--branch", "feat/x", "--body", body)
+        self.assertEqual(self.claims(result), {"prose names 1234abc": "REVIEW"})  # hashes listed under a hash label
+
+    def test_explicit_false_claims_keep_fail_beside_clean_prose(self):
+        code, result = self.run_check("--branch", "feat/x", "--commits", f"{self.c1[:7]},deadbeefdeadbeef",
+                                      "--body", f"Done in commit {self.c1[:7]}; content hash d84f6c17599b.")
+        self.assertEqual((code, self.claims(result)), (1, {"commit deadbeefdeadbeef": "FAIL"}), result)
+        git(self.repo, "push", "-q", "origin", "feat/x")
+        self.write("late.txt", "x\n")
+        self.commit("not pushed")
+        code, result = self.run_check("--branch", "feat/x", "--pushed", "--body", "Pushed; hash d84f6c17599b.")
+        self.assertEqual((code, self.claims(result)), (1, {"pushed": "FAIL"}), result)
+
+    def test_pilot_reports_give_no_false_fail(self):
+        """The three worker reports of mission JP-AIEWS-09500-R that 0.9.400 judged (two false FAILs)."""
+        fixtures = HERE.parents[1] / "evals" / "aiews-09500" / "report-check-fixtures"
+        noise = ("d84f6c17599b", "8194dee", "47f2577", "c4841ffc")
+        # the commit ids of aie-ws each report names: absent from this disposable repository, so REVIEW here
+        named = {"c1-first-report.txt": ["51da7681a6eb25de341092145e092cfd24178479"],
+                 "c2-first-report.txt": ["ce6c8f1"], "c2-cycle1-report.txt": ["35b00be"]}
+        for name, ids in named.items():
+            code, result = self.run_check("--branch", "feat/x", "--report", str(fixtures / name))
+            self.assertEqual((code, self.claims(result)), (3, {f"prose names {i}": "REVIEW" for i in ids}), name)
+            claims = " ".join(f["claim"] + f["detail"] for f in result["findings"])
+            self.assertFalse([t for t in noise if t in claims], (name, result))
 
     def test_file_list_from_a_file(self):
         listing = Path(self.tmp.name) / "files.txt"
