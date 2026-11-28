@@ -131,7 +131,7 @@ What was seen working in real sessions for 0.9.202 (0.9.300 keeps the capabiliti
 | Agent | Worker Core and Skills | Project Persistence | Agent Memory |
 |---|---|---|---|
 | Claude Code | Yes | Automatic | Automatic |
-| Codex (also Orca-managed accounts) | Yes | Automatic after you trust the hooks with `/hooks` (again after each update that changes them) | Automatic after `/hooks` |
+| Codex (also Orca-managed accounts) | Yes | Automatic after you trust the hooks with `/hooks` (again after every update that changes a file of the plugin) | Automatic after `/hooks` |
 | Antigravity | Yes | Automatic | Automatic (saves go through a small queue because of its sandbox) |
 
 ## A working day
@@ -153,9 +153,9 @@ checked by the verifier's own suite and a release check.
 
 0.9.400 made the controls act; 0.9.500 shows that they run and makes them judge correctly.
 
-- **Real Codex trust.** `verify` checks the content Codex trusted: after an update that changes the hooks it says `/hooks` is needed in each Codex home, instead of a false PASS.
+- **Real Codex trust.** `verify` checks the content Codex trusted: after an update that changes a file of the plugin it says `/hooks` is needed in each Codex home, instead of a false PASS.
 - **Guard liveness.** The command `aiews-guard-canary` proves the guard is running on a channel; seen live on Claude Code, Codex and Antigravity.
-- **A fairer report check.** A hex number in a report's prose gives REVIEW, not a false FAIL; declared commits, push, PR and tests still FAIL when false; remote-only branches are read by exact ref.
+- **A fairer report check.** A hex number in a report's prose no longer gives a false FAIL: a content hash passes, an unknown id the prose calls a commit gives REVIEW, and declared commits (`--commits`), push, PR and tests still FAIL when false; remote-only branches are read by exact ref.
 - **Regression set.** The failures already met run as tests against 0.9.400 and the candidate.
 - **Closure checks.** `aiews_continuity.py check` fails when a tagged release still reads as a candidate; `plan` lists old OpenCode leftovers as an optional cleanup.
 - **Local event record.** What the controls did (denials, canaries, verdicts, session starts) goes to `~/.aiews/events/` as closed metadata, with no content, commands or values.
@@ -195,13 +195,13 @@ already signed in. The repository is private, so you need access to it.
 git clone --branch v0.9.500 https://github.com/icaceresc/aie-ws.git
 cd aie-ws
 python -B deployment/setup/aiews_setup.py plan
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
-python -B deployment/setup/aiews_setup.py verify
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <bot|none>
 ```
 
-`plan` changes nothing and lists what it would install for each agent. `apply` backs up first
-and prints a rollback id. Start new agent sessions afterwards. In Codex, type `/hooks` and
-trust the `aiews-continuity` hooks in every Codex home you use, again after every update that changes them. You can also just ask your agent:
+`plan` changes nothing and lists what it would install for each agent. `install` backs up, applies and verifies every detected agent
+in every Codex home (the system one and Orca's), prints a rollback id for each apply and ends with what only you
+can do. Start new agent sessions afterwards. In Codex, type `/hooks` and trust the `aiews-continuity` hooks in every
+Codex home you use, again after every AIEWS update that changes a file of that plugin (this one does). You can also just ask your agent:
 *"Install AIEWS following INSTALL.md"*. Details: [INSTALL.md](INSTALL.md).
 
 To adopt a repository: `python -B deployment/setup/aiews_setup.py init --repo <path>`.
@@ -215,19 +215,18 @@ git fetch --tags
 git checkout v0.9.500
 python -B deployment/setup/aiews_setup.py plan
 # the wrapper keeps open Codex sessions working (it only runs the command if none is open); see INSTALL.md
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
-python -B deployment/setup/aiews_setup.py verify
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <bot|none>
 ```
 
 From 0.9.203, `apply` copies your Agent Memory to the new home once and retires the old plugins.
 With Codex: trust the renamed hooks with `/hooks`, then run `apply --agents codex --yes` again to
 retire the 0.9.203 Codex plugin. With Orca there are two Codex homes (the system one and Orca's);
 [INSTALL.md](INSTALL.md#what-install-does-manual-fallback) has the exact order. Then restart old sessions and run
-`python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py migrate --merge`.
+`python -B deployment/continuity/aiews-continuity/hooks/aiews_memory.py migrate --merge`.
 
 ## Recover and roll back
 
-- **Pause Agent Memory**: `python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py disable` (`enable` undoes it).
+- **Pause Agent Memory**: `python -B deployment/continuity/aiews-continuity/hooks/aiews_memory.py disable` (`enable` undoes it).
 - **Undo a memory change**: `aiews_memory.py history`, then `restore <id>`, or `import` one of the
   automatic snapshots in `~/.aiews/memory/backups/`.
 - **Move to another computer**: `aiews_memory.py export --out <file>`, then `import <file>` there.
@@ -253,8 +252,8 @@ More in [the release notes](distribution/RELEASE-0.9.500.md) and [deployment/con
   the memory until someone restores it. Memories never sync between computers: export and import them.
   Scopes per project are a convention for one user, not a security boundary.
 - **Smart Routing is a heuristic.** No measured optimality or savings.
-- **Codex needs `/hooks` trust** in each Codex home you use, and again after the hooks change
-  (0.9.300 renamed them, so trust them again).
+- **Codex needs `/hooks` trust** in each Codex home you use, and again after every AIEWS update that
+  changes a file of the `aiews-continuity` plugin (0.9.500 does; 0.9.300 renamed the hooks).
 - **Only Windows 11 was exercised.** macOS and Linux agent sessions are not.
 - Orca details were verified on Orca 1.4.265 and may change with it. No promise of correct results,
   full autonomy or measured savings: agents can still be wrong; AIE-WS makes their work bounded,

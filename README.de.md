@@ -132,7 +132,7 @@ Was in echten Sitzungen für 0.9.202 funktionierend beobachtet wurde (0.9.300 be
 | Agent | Worker Core und Skills | Project Persistence | Agent Memory |
 |---|---|---|---|
 | Claude Code | Ja | Automatisch | Automatisch |
-| Codex (auch von Orca verwaltete Konten) | Ja | Automatisch, nachdem du den Hooks mit `/hooks` vertraut hast (erneut nach jedem Update, das sie ändert) | Automatisch nach `/hooks` |
+| Codex (auch von Orca verwaltete Konten) | Ja | Automatisch, nachdem du den Hooks mit `/hooks` vertraut hast (erneut nach jedem Update, das eine Datei des Plugins ändert) | Automatisch nach `/hooks` |
 | Antigravity | Ja | Automatisch | Automatisch (Speichern läuft wegen seiner Sandbox über eine kleine Warteschlange) |
 
 ## Ein Arbeitstag
@@ -155,9 +155,9 @@ von der Testsuite des Verifizierers selbst und einer Release-Prüfung abgedeckt.
 
 0.9.400 ließ die Kontrollen handeln; 0.9.500 zeigt, dass sie laufen, und lässt sie richtig urteilen.
 
-- **Echtes Vertrauen in Codex.** `verify` prüft den Inhalt, dem Codex vertraut hat: Nach einem Update, das die Hooks ändert, meldet es, dass in jedem Codex-Home `/hooks` nötig ist, statt eines falschen PASS.
+- **Echtes Vertrauen in Codex.** `verify` prüft den Inhalt, dem Codex vertraut hat: Nach einem Update, das eine Datei des Plugins ändert, meldet es, dass in jedem Codex-Home `/hooks` nötig ist, statt eines falschen PASS.
 - **Lebenszeichen des Guards.** Der Befehl `aiews-guard-canary` beweist, dass der Guard auf einem Kanal läuft; live gesehen in Claude Code, Codex und Antigravity.
-- **Fairere Berichtsprüfung.** Eine Hex-Zahl im Fließtext eines Berichts ergibt REVIEW statt eines falschen FAIL; deklarierte Commits, Push, PR und Tests ergeben weiterhin FAIL, wenn sie falsch sind; nur entfernt vorhandene Branches werden über die exakte Ref gelesen.
+- **Fairere Berichtsprüfung.** Eine Hex-Zahl im Fließtext eines Berichts ergibt kein falsches FAIL mehr: ein Inhalts-Hash besteht, eine unbekannte ID, die der Text Commit nennt, ergibt REVIEW, und deklarierte Commits (`--commits`), Push, PR und Tests ergeben weiterhin FAIL, wenn sie falsch sind; nur entfernt vorhandene Branches werden über die exakte Ref gelesen.
 - **Regressionssatz.** Die bereits aufgetretenen Fehler laufen als Tests gegen 0.9.400 und den Kandidaten.
 - **Abschlussprüfungen.** `aiews_continuity.py check` schlägt fehl, wenn ein getaggtes Release noch als Kandidat gilt; `plan` listet alte OpenCode-Reste als optionale Bereinigung.
 - **Lokales Ereignisprotokoll.** Was die Kontrollen taten (Sperren, Kanarienvögel, Urteile, Sitzungsstarts), landet in `~/.aiews/events/` als geschlossene Metadaten, ohne Inhalte, Befehle oder Werte.
@@ -197,14 +197,14 @@ unterstützten Agenten, bereits angemeldet. Das Repository ist privat, du brauch
 git clone --branch v0.9.500 https://github.com/icaceresc/aie-ws.git
 cd aie-ws
 python -B deployment/setup/aiews_setup.py plan
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
-python -B deployment/setup/aiews_setup.py verify
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <bot|none>
 ```
 
-`plan` ändert nichts und listet auf, was es für jeden Agenten installieren würde. `apply` legt
-zuerst eine Sicherung an und gibt eine Rollback-ID aus. Starte danach neue Agentensitzungen. Gib in
-Codex `/hooks` ein und vertraue den `aiews-continuity`-Hooks in jedem Codex-Home, das du
-nutzt, erneut nach jedem Update, das sie ändert. Du kannst auch einfach deinen Agenten bitten: *„Install AIEWS following INSTALL.md"*.
+`plan` ändert nichts und listet auf, was es für jeden Agenten installieren würde. `install` sichert,
+wendet an und prüft jeden erkannten Agenten in jedem Codex-Home (dem des Systems und dem von Orca), gibt
+für jede Anwendung eine Rollback-ID aus und endet mit dem, was nur du tun kannst. Starte danach neue
+Agentensitzungen. Gib in Codex `/hooks` ein und vertraue den `aiews-continuity`-Hooks in jedem Codex-Home, das
+du nutzt, erneut nach jedem AIEWS-Update, das eine Datei dieses Plugins ändert (dieses tut es). Du kannst auch einfach deinen Agenten bitten: *„Install AIEWS following INSTALL.md"*.
 Details: [INSTALL.md](INSTALL.md).
 
 Um ein Repository zu übernehmen: `python -B deployment/setup/aiews_setup.py init --repo <path>`.
@@ -218,19 +218,18 @@ git fetch --tags
 git checkout v0.9.500
 python -B deployment/setup/aiews_setup.py plan
 # the wrapper keeps open Codex sessions working (it only runs the command if none is open); see INSTALL.md
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
-python -B deployment/setup/aiews_setup.py verify
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <bot|none>
 ```
 
 Ab 0.9.203 kopiert `apply` deinen Agent Memory einmalig in das neue Zuhause und zieht die alten Plugins zurück.
 Mit Codex: Vertraue den umbenannten Hooks mit `/hooks` und führe dann `apply --agents codex --yes` erneut aus,
 um das Codex-Plugin von 0.9.203 zurückzuziehen. Mit Orca gibt es zwei Codex-Homes (das des Systems und das von Orca);
 [INSTALL.md](INSTALL.md#what-install-does-manual-fallback) enthält die genaue Reihenfolge. Starte danach alte Sitzungen neu und führe
-`python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py migrate --merge` aus.
+`python -B deployment/continuity/aiews-continuity/hooks/aiews_memory.py migrate --merge` aus.
 
 ## Wiederherstellen und zurückrollen
 
-- **Agent Memory pausieren**: `python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py disable` (`enable` macht es rückgängig).
+- **Agent Memory pausieren**: `python -B deployment/continuity/aiews-continuity/hooks/aiews_memory.py disable` (`enable` macht es rückgängig).
 - **Eine Memory-Änderung rückgängig machen**: `aiews_memory.py history`, dann `restore <id>`, oder `import` eines der
   automatischen Snapshots in `~/.aiews/memory/backups/`.
 - **Auf einen anderen Computer umziehen**: `aiews_memory.py export --out <file>`, dort dann `import <file>`.
@@ -257,8 +256,8 @@ Mehr in [den Release Notes](distribution/RELEASE-0.9.500.md) und in [deployment/
   Computern synchronisiert: exportiere und importiere sie. Scopes pro Projekt sind eine Konvention
   für einen einzelnen Nutzer, keine Sicherheitsgrenze.
 - **Smart Routing ist eine Heuristik.** Keine gemessene Optimalität und keine gemessenen Einsparungen.
-- **Codex braucht das `/hooks`-Vertrauen** in jedem Codex-Home, das du nutzt, und erneut, wenn sich die Hooks ändern
-  (0.9.300 hat sie umbenannt, vertraue ihnen also erneut).
+- **Codex braucht das `/hooks`-Vertrauen** in jedem Codex-Home, das du nutzt, und erneut nach jedem AIEWS-Update,
+  das eine Datei des Plugins `aiews-continuity` ändert (0.9.500 tut es; 0.9.300 hat die Hooks umbenannt).
 - **Nur Windows 11 wurde erprobt.** Agentensitzungen unter macOS und Linux nicht.
 - Die Orca-Details wurden mit Orca 1.4.265 überprüft und können sich mit ihm ändern. Keine Zusage korrekter Ergebnisse,
   voller Autonomie oder gemessener Einsparungen: Agenten können weiterhin irren; AIE-WS macht ihre Arbeit abgegrenzt,

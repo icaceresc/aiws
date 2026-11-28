@@ -131,7 +131,7 @@ Companion или Orchestrator в том канале, который у вас �
 | Агент | Worker Core и Skills | Project Persistence | Agent Memory |
 |---|---|---|---|
 | Claude Code | Да | Автоматически | Автоматически |
-| Codex (в том числе аккаунты под управлением Orca) | Да | Автоматически после доверия хукам через `/hooks` (снова после каждого обновления, которое их меняет) | Автоматически после `/hooks` |
+| Codex (в том числе аккаунты под управлением Orca) | Да | Автоматически после доверия хукам через `/hooks` (снова после каждого обновления, которое меняет файл плагина) | Автоматически после `/hooks` |
 | Antigravity | Да | Автоматически | Автоматически (сохранения идут через небольшую очередь из-за его песочницы) |
 
 ## Рабочий день
@@ -154,9 +154,9 @@ Companion или Orchestrator в том канале, который у вас �
 
 0.9.400 заставила проверки действовать; 0.9.500 показывает, что они работают, и учит их судить верно.
 
-- **Настоящее доверие в Codex.** `verify` проверяет содержимое, которому доверился Codex: после обновления, меняющего хуки, он сообщает, что в каждом домашнем каталоге Codex нужен `/hooks`, а не выдаёт ложный PASS.
+- **Настоящее доверие в Codex.** `verify` проверяет содержимое, которому доверился Codex: после обновления, меняющего файл плагина, он сообщает, что в каждом домашнем каталоге Codex нужен `/hooks`, а не выдаёт ложный PASS.
 - **Признак жизни guard.** Команда `aiews-guard-canary` доказывает, что guard работает в канале; видно вживую в Claude Code, Codex и Antigravity.
-- **Более честная проверка отчётов.** Шестнадцатеричное число в тексте отчёта даёт REVIEW, а не ложный FAIL; заявленные коммиты, push, PR и тесты по-прежнему дают FAIL, если они ложны; ветки, существующие только на удалённом репозитории, читаются по точной ссылке.
+- **Более честная проверка отчётов.** Шестнадцатеричное число в тексте отчёта больше не даёт ложный FAIL: хеш содержимого проходит, неизвестный идентификатор, который текст называет коммитом, даёт REVIEW, а заявленные коммиты (`--commits`), push, PR и тесты по-прежнему дают FAIL, если они ложны; ветки, существующие только на удалённом репозитории, читаются по точной ссылке.
 - **Набор регрессий.** Уже встреченные сбои выполняются как тесты против 0.9.400 и кандидата.
 - **Проверки закрытия.** `aiews_continuity.py check` падает, если релиз с тегом всё ещё назван кандидатом; `plan` перечисляет старые остатки OpenCode как необязательную очистку.
 - **Локальный журнал событий.** Что сделали проверки (блокировки, канарейки, вердикты, начала сессий), записывается в `~/.aiews/events/` как закрытые метаданные, без содержимого, команд и значений.
@@ -196,14 +196,15 @@ Companion или Orchestrator в том канале, который у вас �
 git clone --branch v0.9.500 https://github.com/icaceresc/aie-ws.git
 cd aie-ws
 python -B deployment/setup/aiews_setup.py plan
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
-python -B deployment/setup/aiews_setup.py verify
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <bot|none>
 ```
 
-`plan` ничего не меняет и перечисляет, что он установил бы для каждого агента. `apply` сначала делает
-резервную копию и печатает идентификатор отката. После этого запустите новые сессии агентов. В Codex
-введите `/hooks` и доверьте хукам `aiews-continuity` в каждом используемом домашнем каталоге
-Codex, снова после каждого обновления, которое их меняет. Можно и просто попросить агента: *"Install AIEWS following INSTALL.md"*. Подробности: [INSTALL.md](INSTALL.md).
+`plan` ничего не меняет и перечисляет, что он установил бы для каждого агента. `install` делает
+резервную копию, применяет и проверяет каждого найденного агента в каждом домашнем каталоге Codex (системном и
+каталоге Orca), печатает идентификатор отката для каждого применения и заканчивает списком того, что можете
+сделать только вы. После этого запустите новые сессии агентов. В Codex введите `/hooks` и доверьте хукам
+`aiews-continuity` в каждом используемом домашнем каталоге Codex, снова после каждого обновления AIEWS, которое
+меняет файл этого плагина (это обновление меняет). Можно и просто попросить агента: *"Install AIEWS following INSTALL.md"*. Подробности: [INSTALL.md](INSTALL.md).
 
 Чтобы подключить репозиторий: `python -B deployment/setup/aiews_setup.py init --repo <path>`.
 
@@ -216,8 +217,7 @@ git fetch --tags
 git checkout v0.9.500
 python -B deployment/setup/aiews_setup.py plan
 # the wrapper keeps open Codex sessions working (it only runs the command if none is open); see INSTALL.md
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
-python -B deployment/setup/aiews_setup.py verify
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <bot|none>
 ```
 
 Начиная с 0.9.203, `apply` один раз копирует вашу Agent Memory в новый дом и выводит из работы старые
@@ -225,11 +225,11 @@ python -B deployment/setup/aiews_setup.py verify
 `apply --agents codex --yes`, чтобы вывести из работы плагин Codex версии 0.9.203. С Orca есть два домашних
 каталога Codex (системный и Orca); точный порядок описан в [INSTALL.md](INSTALL.md#what-install-does-manual-fallback). Затем
 перезапустите старые сессии и выполните
-`python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py migrate --merge`.
+`python -B deployment/continuity/aiews-continuity/hooks/aiews_memory.py migrate --merge`.
 
 ## Восстановление и откат
 
-- **Приостановить Agent Memory**: `python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py disable` (`enable` отменяет).
+- **Приостановить Agent Memory**: `python -B deployment/continuity/aiews-continuity/hooks/aiews_memory.py disable` (`enable` отменяет).
 - **Отменить изменение памяти**: `aiews_memory.py history`, затем `restore <id>`, либо `import` одного из
   автоматических снимков в `~/.aiews/memory/backups/`.
 - **Перенести на другой компьютер**: `aiews_memory.py export --out <file>`, затем `import <file>` там.
@@ -256,8 +256,8 @@ python -B deployment/setup/aiews_setup.py verify
   компьютерами: используйте export и import. Области по проектам — это соглашение для одного
   пользователя, а не граница безопасности.
 - **Smart Routing — эвристика.** Измеренной оптимальности или экономии нет.
-- **Codex требует доверия через `/hooks`** в каждом используемом домашнем каталоге Codex и снова после
-  изменения хуков (в 0.9.300 их переименовали, так что доверьте им заново).
+- **Codex требует доверия через `/hooks`** в каждом используемом домашнем каталоге Codex и снова после каждого
+  обновления AIEWS, меняющего файл плагина `aiews-continuity` (0.9.500 меняет; в 0.9.300 хуки переименовали).
 - **Проверялась только Windows 11.** Сессии агентов на macOS и Linux не проверялись.
 - Детали Orca проверены на Orca 1.4.265 и могут измениться вместе с ней. Мы не обещаем верных
   результатов, полной автономии или измеренной экономии: агенты всё ещё могут ошибаться; AIE-WS делает

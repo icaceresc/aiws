@@ -24,12 +24,14 @@ regression set, and starts one local record of what the controls did. The way th
    answer only when the pre-tool guard runs, independent of the model. Seen live on Claude Code, Antigravity and, in an
    isolated Codex home the Human authenticated, Codex.
 3. **A report check that judges correctly** ([fixtures](../evals/aiews-09500/report-check-fixtures/)).
-   `aiews_report.py check --branch` resolves a remote-only branch by exact ref; an unknown hex token in a report's free
-   text gives REVIEW instead of a false FAIL, while declared commits (`--commits`), push, clean tree, PR and tests keep
-   FAIL.
-4. **Regression set from real failures** ([runner](../evals/aiews-09500/regressions/)). `run.py` runs the failures
-   already met (stale Codex trust, remote-only and decoy branches, the canary in each payload shape, the guard's
-   expected denials and allowances, report-check cases) against `v0.9.400` and the candidate.
+   `aiews_report.py check --branch` resolves a remote-only branch by exact ref. A hex number in a report's free text no
+   longer gives a false FAIL: a content hash or any number the prose does not call a commit passes, an unknown id the
+   prose calls a commit gives REVIEW, and declared commits (`--commits`), push, clean tree, PR and tests keep FAIL.
+4. **Regression set from real failures** ([runner](../evals/aiews-09500/regressions/)). `run.py` runs 15 tests of
+   failures already met against `v0.9.400` and the candidate: stale or aliased Codex trust (3), remote-only, moved,
+   unpushed, decoy and non-ASCII branches (5), the canary in each payload shape, in Codex argv and as data (3), and
+   the report check's hex and pilot-report cases (4). The guard's general deny and allow lists stay in its own suite
+   (`test_aiews_guard.py`), which CI runs.
 5. **Closure and start checks** ([evidence](../evals/aiews-09500/step4-closure/README.md)). `aiews_continuity.py
    check` fails when a tagged version's release note is not released or the context does not adopt it (the drift
    0.9.400 was tagged with); a test keeps the session-start text under Claude Code's 10,000 characters for a 60-step
@@ -67,12 +69,15 @@ order, each with the `CODEX_HOME` that `install` printed for it, then `verify` f
 ## Not in 0.9.500 (pending decisions)
 
 From the proposal (`evals/aiews-09500/JP-AIEWS-09500-proposal.md`), still open:
-- Step 1, `verify --live` running the canary per channel and `install` naming every Codex home that needs `/hooks`.
+- Step 1, `verify --live` running the canary per channel. (`install` already ends by naming, per Codex home, the
+  `/hooks` step or the other cause it found.)
 - Step 2's comparison of a reviewed SHA with the PR head and the models seen per task in `token_meter.py tasks`.
 - Step 7 (measure before designing: Codex's project budget, Skill listing per channel, Antigravity usage, paired runs)
   and step 8 (text for sandbox cases), both reserved to the Human.
 - The Human's reserved decisions: native deny rules (G2), Codex managed hooks (I2), a project-declared check command
-  for the live loop (V4), the bot hierarchy, and which launch switches the guard should deny (G5).
+  for the live loop (V4), extending the bot hierarchy below the Head of Engineering role (specialist leads; the role
+  itself is decided and played by the Strategic Companion profile), and which launch switches the guard should deny
+  (G5).
 - From step 5: a bounded wait for the event lock (simultaneous writers keep one event per burst today), the agent of a
   turn-end loop verdict, and a task id for Monitor.
 
