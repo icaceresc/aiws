@@ -1,12 +1,12 @@
 # AIEWS in Orca
 
-[Orca](https://github.com/stablyai/orca) is AIEWS's official home and primary channel. Orca is a runtime, not an agent: it launches the agent CLIs (Claude Code, Codex, Antigravity, OpenCode), and each of them loads the native AIEWS plugins and Worker Core that `aiews_setup.py` installed. So every Orca bot, orchestrator and worker gets AIEWS with no Orca-specific code. The Core stays portable: it works the same without Orca.
+[Orca](https://github.com/stablyai/orca) is AIEWS's official home and primary channel. Orca is a runtime, not an agent: it launches the agent CLIs (Claude Code, Codex, Antigravity), and each of them loads the native AIEWS plugins and Worker Core that `aiews_setup.py` installed. So every Orca bot, orchestrator and worker gets AIEWS with no Orca-specific code. The Core stays portable: it works the same without Orca.
 
 ```text
 Human (CEO: decides, is responsible)
   └─ Strategic Companion (an Orca bot: matures ideas, writes the Job Packet, answers gates)
        └─ Project Orchestrator (one Orca worker per mission: plans, routes, verifies)
-            └─ Workers (Claude Code, Codex, Antigravity, OpenCode)
+            └─ Workers (Claude Code, Codex, Antigravity)
    ◀── reports flow back up, with evidence ──
 ```
 
@@ -34,7 +34,7 @@ Each mission records its A2 approver and global acceptor. A3 decisions (architec
 
 ## Prefer managed Workers
 
-Delegate through Orca-managed workers so each Task has a visible Run, Task and Dispatch, supervision and verified release. A native CLI run is not an Orca-managed Worker and must be reported as native. Claude Code, Codex and Antigravity are authorized automatic choices where available; OpenCode is Human-selected and not part of automatic fallback.
+Delegate through Orca-managed workers so each Task has a visible Run, Task and Dispatch, supervision and verified release. A native CLI run is not an Orca-managed Worker and must be reported as native. Claude Code, Codex and Antigravity are authorized automatic choices where available.
 
 Use the installed Orca Orchestration skill to resolve the executable and load its version-matched guide (`<resolved-cli> skills get orchestration`). That guide and the current CLI help own commands, lifecycle and recovery; recheck them instead of treating these observations as a permanent API.
 
@@ -55,7 +55,6 @@ Use the installed Orca Orchestration skill to resolve the executable and load it
 
 ## Observed limits and safety
 
-- A managed OpenCode A0 Worker succeeded; its effective permission mode was not verified.
 - Evaluations exposed incomplete launch metadata, model self-report disagreeing with the terminal UI, interactive approvals, broad native permissions during A0 work, a Worker reading outside its packet and startup blocked by a CLI update prompt.
 - A native Antigravity Worker blocked by a browser sandbox attempted `--no-sandbox` and stopped Edge processes by name, and omitted both from its report ([incident](../../evals/intelligent-routing/adaptive-routing/safety-incident.md)). Check Worker traces with `evals/four-pillars/check_trace.py`; a prohibited attempt fails the Task regardless of its artifact. Since 0.9.400 the AIEWS guard denies those commands before they run ([continuity README](../continuity/README.md#aiews-guard-09400)); what only Orca can close is in [orca-requests.md](orca-requests.md).
 - Codex answers per account home: the system account may be out of quota while Orca's managed account still answers. Check that Codex responds before routing to it and keep a fallback (Claude).

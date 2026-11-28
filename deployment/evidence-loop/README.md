@@ -38,8 +38,7 @@ py -3.13 -B -m aiews_verify install-precommit --repo R        # opt R into the p
   repository with `evidence/controls/`, Claude Code and Codex (`aiews_hook.py stop`) and Antigravity (`live-stop`)
   run `live-check --worktree` and give the agent a FAIL once per tree (`AIEWS-LIVE <tree>` marker), before it
   commits. The turn end waits at most 6 s; a longer check goes on in the background and fills the cache, and the
-  next turn end reports it. Elsewhere it costs one directory test. `AIEWS_LIVE_LOOP=off` pauses it. OpenCode has the
-  pre-commit gate only.
+  next turn end reports it. Elsewhere it costs one directory test. `AIEWS_LIVE_LOOP=off` pauses it.
 - **Where it writes.** From a source checkout: `scratch/live-loop/` (cache, temporary indexes). Installed in the
   plugin: `<AIEWS_HOME>/live-loop/` (default `~/.aiews/live-loop/`; also its test exports). A FAIL that may come from
   the machine (a timeout, a child without a result) is not cached; one check per tree runs at a time.

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="900" viewBox="0 0 760 900" role="img" aria-labelledby="t d">
 <title id="t">The AIE-WS Software Garden</title>
-<desc id="d">Top: Orca is the official home and primary channel; any agent CLI also works without Orca. Middle: the agents Claude Code, Codex, Antigravity and OpenCode. Bottom: the portable AIE-WS Core, independent of models and providers, with six parts: Project Persistence keeps context and plan in project/; Agent Memory (experimental) recalls learnings across sessions; Evidence Loop refuses changes that bring back known defects; Orchestration plans, delegates and verifies; Smart Routing suggests agent, model and effort; ten Skills cover engineering, data and decks.</desc>
+<desc id="d">Top: Orca is the official home and primary channel; any agent CLI also works without Orca. Middle: the agents Claude Code, Codex and Antigravity. Bottom: the portable AIE-WS Core, independent of models and providers, with six parts: Project Persistence keeps context and plan in project/; Agent Memory (experimental) recalls learnings across sessions; Evidence Loop refuses changes that bring back known defects; Orchestration plans, delegates and verifies; Smart Routing suggests agent, model and effort; ten Skills cover engineering, data and decks.</desc>
 <defs>
 <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fdf8fe"/><stop offset="1" stop-color="#f6e9f8"/></linearGradient>
 <linearGradient id="word" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ac009b"/><stop offset="1" stop-color="#cf02c0"/></linearGradient>
@@ -12,14 +12,12 @@
 <text x="380" y="72" font-size="34" font-weight="800" text-anchor="middle" fill="#ffffff">Orca</text>
 <text x="380" y="104" font-size="22" text-anchor="middle" fill="#ffffff">official home · primary channel</text>
 <line x1="380" y1="128" x2="380" y2="158" stroke="#ac009b" stroke-width="4" stroke-linecap="round"/><path d="M370,155 L380,170 L390,155 Z" fill="#ac009b"/>
-<rect x="30" y="172" width="160" height="60" rx="30" fill="#f9eaf6" stroke="#cf02c0" stroke-width="2"/>
-<text x="110.0" y="210" font-size="22" font-weight="600" text-anchor="middle" fill="#2b0f36">Claude Code</text>
-<rect x="210" y="172" width="160" height="60" rx="30" fill="#f9eaf6" stroke="#cf02c0" stroke-width="2"/>
-<text x="290.0" y="210" font-size="22" font-weight="600" text-anchor="middle" fill="#2b0f36">Codex</text>
-<rect x="390" y="172" width="160" height="60" rx="30" fill="#f9eaf6" stroke="#cf02c0" stroke-width="2"/>
-<text x="470.0" y="210" font-size="22" font-weight="600" text-anchor="middle" fill="#2b0f36">Antigravity</text>
-<rect x="570" y="172" width="160" height="60" rx="30" fill="#f9eaf6" stroke="#cf02c0" stroke-width="2"/>
-<text x="650.0" y="210" font-size="22" font-weight="600" text-anchor="middle" fill="#2b0f36">OpenCode</text>
+<rect x="120" y="172" width="160" height="60" rx="30" fill="#f9eaf6" stroke="#cf02c0" stroke-width="2"/>
+<text x="200.0" y="210" font-size="22" font-weight="600" text-anchor="middle" fill="#2b0f36">Claude Code</text>
+<rect x="300" y="172" width="160" height="60" rx="30" fill="#f9eaf6" stroke="#cf02c0" stroke-width="2"/>
+<text x="380.0" y="210" font-size="22" font-weight="600" text-anchor="middle" fill="#2b0f36">Codex</text>
+<rect x="480" y="172" width="160" height="60" rx="30" fill="#f9eaf6" stroke="#cf02c0" stroke-width="2"/>
+<text x="560.0" y="210" font-size="22" font-weight="600" text-anchor="middle" fill="#2b0f36">Antigravity</text>
 <text x="380" y="266" font-size="20" font-style="italic" text-anchor="middle" fill="#6b4a78">also without Orca: any agent CLI directly</text>
 <line x1="380" y1="276" x2="380" y2="300" stroke="#ac009b" stroke-width="4" stroke-linecap="round"/><path d="M370,297 L380,312 L390,297 Z" fill="#ac009b"/>
 <rect x="30" y="314" width="700" height="558" rx="26" fill="#ffffff" stroke="#cf02c0" stroke-width="2.5"/>

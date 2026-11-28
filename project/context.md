@@ -22,7 +22,7 @@ Human (CEO, top authority, decides and is responsible) → Strategic Companion (
 
 Two canonical foundations: `skills/aiews-orchestration/` owns orchestration (references `strategic-companion.md`, `orca-loop.md`, `worker-routing.md`); `worker/aiews-worker.md` owns Worker behavior. Nine specialist Skills complement it (ten Skills in all). Smart Routing is heuristic: provider-neutral rules in the Skill, the concrete Orca table in `deployment/orca/smart-routing.md`. Native deployment belongs to `deployment/` (setup engine `deployment/setup/aiews_setup.py`); manifests/builders to `distribution/` and `tools/`. Generated `dist/` is not source authority.
 
-The Human retains strategic decisions and acceptance. Job Packets bound delegated work. Requested settings differ from observed settings; missing evidence is UNKNOWN. AIEWS tracks `project/` in Git by Human decision; ephemeral work belongs in ignored `scratch/`. Native authentication, user settings, free OpenCode models and Orca Skills must be preserved.
+The Human retains strategic decisions and acceptance. Job Packets bound delegated work. Requested settings differ from observed settings; missing evidence is UNKNOWN. AIEWS tracks `project/` in Git by Human decision; ephemeral work belongs in ignored `scratch/`. Native authentication, user settings and Orca Skills must be preserved.
 
 ## Adopted limits
 
@@ -46,7 +46,7 @@ An agent installs AIEWS from a plain request: root `AGENTS.md` (imported by `CLA
 
 ## Project Persistence (0.9.201)
 
-Every AIEWS-managed repository has `project/context.md` and `project/plans/`; `deployment/setup/aiews_setup.py init` creates them idempotently. The `aiews-continuity` plugin (`deployment/continuity/`) gives Claude Code, Codex, Antigravity and OpenCode one read-only core: READ at session start, VERIFY at turn end, `check` on demand. Hooks never write, close or approve; the mission's writer keeps that duty. It is installed by the setup engine as `continuity:*` beside the hook-free main plugin `aiews`. OpenCode reports turn-end findings at the next user turn. Evidence for the original design: `evals/aiws-09201/evidence/final-acceptance.md`. The synthetic and inert 0.9.203 Codex trust entries stay as an accepted leftover; they run nothing.
+Every AIEWS-managed repository has `project/context.md` and `project/plans/`; `deployment/setup/aiews_setup.py init` creates them idempotently. The `aiews-continuity` plugin (`deployment/continuity/`) gives Claude Code, Codex and Antigravity one read-only core: READ at session start, VERIFY at turn end, `check` on demand. Hooks never write, close or approve; the mission's writer keeps that duty. It is installed by the setup engine as `continuity:*` beside the hook-free main plugin `aiews`. Evidence for the original design: `evals/aiws-09201/evidence/final-acceptance.md`. The synthetic and inert 0.9.203 Codex trust entries stay as an accepted leftover; they run nothing.
 
 ## Agent Memory (0.9.202, experimental)
 

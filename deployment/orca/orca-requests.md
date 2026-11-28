@@ -48,7 +48,7 @@ that authorizes Orca actions, and `orca orchestration send` still works.
 **Problem.** The absolute boundaries of the Worker Core (no bulk environment listing, no sandbox or permission bypass,
 no hook bypass, no process selection by name) are enforced by each agent's own pre-tool hook. Coverage differs by
 agent and version: Codex does not dispatch the hook on every shell path (`unified_exec` on Windows is reported as not
-intercepted), OpenCode's `execute.before` is beta and reported not to reach subagent tool calls, and each agent needs
+intercepted), and each agent needs
 its own trust step (Codex `/hooks`). JP-AIWS-092-OPT's `--no-sandbox` and process-by-name attempts came from a native
 Antigravity worker (`evals/intelligent-routing/adaptive-routing/safety-incident.md`).
 
@@ -71,7 +71,7 @@ available in the managed observations examined"); the AIEWS Upgrader's evaluatio
 the work machine, input-equivalent p50 918k and p90 4.87M per task (`evals/aiews-09400/s2-cost/`).
 
 **AIEWS meanwhile.** `tools/token_meter.py tasks` groups a CLI's own transcripts by the task id in the dispatch prompt.
-It cannot see what Orca does not write to a CLI transcript and does not cover Antigravity or OpenCode.
+It cannot see what Orca does not write to a CLI transcript and does not cover Antigravity.
 
 **Requested change.** Record each managed session's token use (input, cache write, cache read, output, model) on the
 task and the run, from what each CLI already reports (Claude Code `usage`, Codex `token_count`, Antigravity's final

@@ -15,7 +15,6 @@ The concrete table behind the provider-neutral [Smart Routing table](../../skill
 | Images and visual generation | Antigravity (native image generation) | — | New per asset set | `--agent antigravity --model <slug from agy models>` |
 | Independent review | The other family from the author (author Claude → Codex default · medium; author Codex → `claude-sonnet-5-5` · medium; author Antigravity → Codex) | a material multi-file diff → high; a named high-risk change (below) → the strongest setup | Always new; read-only; gets the diff and criteria, not the author's reasoning | `--worktree current --agent <other> --model <m> --effort medium` (`high` for a material diff) |
 | Quick lookup or small question | Answer directly, or Claude Code `claude-haiku-5-5` · low | — | New and short | `--agent claude --model claude-haiku-5-5 --effort low` |
-| Free or low-cost bulk (Human-selected) | OpenCode, a slug from `opencode models`, verbatim | — | New; keep the packet small | `--agent opencode --model <slug> --worktree current` (effort is unsupported) |
 
 ## Opus and the highest effort: named cases only
 
@@ -31,9 +30,9 @@ The strongest setup is `claude-opus-5-5` · high for Claude; Codex has no larger
 
 ## Facts and rules
 
-- **Slugs.** Claude: `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-fable-5-2`. Codex: the default observed was `gpt-6.2-sol` at effort `high`. Antigravity: run `agy models` (read-only) and use the slug verbatim (the Gemini slugs in this file were observed in `agy models` on 2026-11-23; confirm them before use); some embed a thinking level, so do not infer effective effort from the suffix. OpenCode: run `opencode models` (read-only) and use the slug verbatim.
-- **Effort.** `--effort` requires `--model`, and neither combines with `--terminal` reuse. OpenCode takes no effort and needs an existing worktree. Routine work gets `low` to `medium`; `high` on evidence; `xhigh` only in a named case above.
+- **Slugs.** Claude: `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-fable-5-2`. Codex: the default observed was `gpt-6.2-sol` at effort `high`. Antigravity: run `agy models` (read-only) and use the slug verbatim (the Gemini slugs in this file were observed in `agy models` on 2026-11-23; confirm them before use); some embed a thinking level, so do not infer effective effort from the suffix.
+- **Effort.** `--effort` requires `--model`, and neither combines with `--terminal` reuse. Routine work gets `low` to `medium`; `high` on evidence; `xhigh` only in a named case above.
 - **Codex** needs `/hooks` trust once per Codex home (the system home and Orca's managed account home) for the AIEWS hooks to run, and works with any account. A home can be out of quota while another answers: check that Codex responds before routing to it.
-- **Fallback.** On quota exhaustion, a startup failure or an unavailable model, use another authorized agent that is evidenced as sufficient: implementation Claude ↔ Codex, then Antigravity; review any other family; bulk Antigravity ↔ Codex low. Do not change accounts or provider settings to keep a choice. OpenCode is Human-selected and never enters automatic fallback.
+- **Fallback.** On quota exhaustion, a startup failure or an unavailable model, use another authorized agent that is evidenced as sufficient: implementation Claude ↔ Codex, then Antigravity; review any other family; bulk Antigravity ↔ Codex low. Do not change accounts or provider settings to keep a choice.
 - **Session.** Reuse a settled session for the same context and worktree; start a new one for a different domain, stale context or an independent review. A terminal handle alone is not proof of a provider session.
 - **Record** requested and effective agent, model and effort; an omitted or inherited setting is not proof of the effective one.

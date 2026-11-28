@@ -18,9 +18,9 @@ If the user asks **only to verify**, do not install: go to [Verify-only requests
 The step-by-step commands remain for the manual fallback:
 `python -B deployment/setup/aiews_setup.py <detect|plan|apply|verify|rollback> [--json]`.
 The engine needs Python 3.9+ and only the standard library. It builds the packages from this
-checkout in a temporary directory, uses official CLIs for plugin installation, and writes OpenCode
-Skills directly to its global Skills directory; it writes only AIEWS-owned files, backs up everything it
-changes under `~/.aiews/backups/`, and never overwrites unknown content.
+checkout in a temporary directory and uses official CLIs for plugin installation; it writes only
+AIEWS-owned files, backs up everything it changes under `~/.aiews/backups/`, and never overwrites unknown
+content.
 
 ## Quick path
 
@@ -34,8 +34,8 @@ changes under `~/.aiews/backups/`, and never overwrites unknown content.
   on Windows, Git Credential Manager opens a browser sign-in at the first clone; with GitHub CLI, run `gh auth login`
   and then `gh auth setup-git` (login alone does not configure Git). Sign-in is the member's step. Then get the
   latest version into a folder of its own (see below) and work from it.
-- **At least one supported agent**, installed and signed in (Claude Code, Codex, Antigravity or
-  OpenCode). Signing in is always the user's step.
+- **At least one supported agent**, installed and signed in (Claude Code, Codex or Antigravity).
+  Signing in is always the user's step.
 
 ### Get the latest version (new machine or existing clone)
 
@@ -213,11 +213,9 @@ Then the member trusts the new hooks with `/hooks` in each Codex home, as in Ste
 | `UNAVAILABLE` | The agent is not installed | Report it; install it only if the user asks (see below) |
 | `UNKNOWN` | A CLI failed or answered unexpectedly | Report the evidence; do not retry blindly |
 
-If the user explicitly asks you to add a missing agent, use only that product's official installer
-(for OpenCode 2 on Windows: `npm install -g @opencode/cli`, verified with `opencode --version`),
+If the user explicitly asks you to add a missing agent, use only that product's official installer,
 back up its existing configuration folder first, then run `plan` again. Sign-in is always the
-user's step in their own terminal (for OpenCode Go: `opencode auth login`, then `opencode auth list`);
-never run commands that print credentials, such as `opencode auth export`.
+user's step in their own terminal; never run commands that print credentials.
 
 ## The `orca-companion` component
 
@@ -260,7 +258,7 @@ keeps one home per account: the system `~/.codex` and, on a workstation with Orc
 account home (under Orca's app data). The 0.9.203 Codex plugin is retired only after the user trusts the
 renamed hooks with `/hooks` in each Codex home, so the order is:
 
-1. `python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes [--allow-repoint] [--agents codex,claude,antigravity,opencode] --json` (system homes). It prints the backup id and the exact rollback command.
+1. `python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes [--allow-repoint] [--agents codex,claude,antigravity] --json` (system homes). It prints the backup id and the exact rollback command.
 2. The same for Orca's Codex home, with `CODEX_HOME` set for this command only. PowerShell (the Windows
    form; setup prints it this way, restoring the previous value even on failure):
 
@@ -368,12 +366,9 @@ changes, process termination or system failure.
 
 ## Installation boundaries and older identifiers
 
-The Python setup engine installs OpenCode Skills in the user's global OpenCode directory;
-the OpenCode and Antigravity archives instead target a selected project's `.opencode/skills/`
-and `.agents/skills/` directories. Review both project and global sources for precedence and
-duplicates. AIEWS packages do not declare runtime aliases for the old Skill IDs: update old
-explicit invocations and path links to the new canonical IDs. Setup can migrate unchanged, state-managed legacy
-OpenCode directories; unknown or locally changed directories remain conflicts for manual review.
+The Antigravity archive targets a selected project's `.agents/skills/` directory. Review both
+project and global sources for precedence and duplicates. AIEWS packages do not declare runtime aliases
+for the old Skill IDs: update old explicit invocations and path links to the new canonical IDs.
 Plugin cache upgrade and actual runtime discovery remain dependent on the relevant CLI.
 
 The replacements are `ai-work-system-orchestrator` → `aiews-orchestration`,
@@ -388,9 +383,7 @@ Running `apply` on a machine with 0.9.203 or earlier copies the Agent Memory sto
 verified by integrity, counts and hash, safe against concurrent sessions), installs the renamed plugins
 and only then retires the legacy ones, so no agent is left without hooks; `~/.aiws` is left untouched.
 `verify` reports a `split-brain` component that fails while any configuration still points a legacy
-hook at `~/.aiws/memory`; a 0.9.203 Claude plugin the user disabled is noted separately (it runs nothing),
-an OpenCode `*.js.off` file is inert, OpenCode's managed `%ProgramData%\opencode\opencode.json(c)` is checked, and
-OpenCode project `.opencode/` folders and npm plugin caches are not scanned (no machine-wide location).
+hook at `~/.aiws/memory`; a 0.9.203 Claude plugin the user disabled is noted separately (it runs nothing).
 Nothing AIEWS does ever writes to `~/.aiws`, including through links or junctions inside `~/.aiews`. Have the user trust the renamed Codex hooks with `/hooks` in each Codex home. The ChatGPT channel
 no longer exists; Codex has its own plugin.
 
@@ -417,8 +410,8 @@ reviews and trusts them with `/hooks`; ask the user to do that once after instal
   Check one: `python -B deployment/setup/aiews_setup.py check --repo <path>`.
 - Disable without uninstalling: `AIEWS_CONTINUITY=off` in the agent's environment, or the agent's own
   plugin disable (`claude plugin disable aiews-continuity@aiews-local`, `agy plugin disable aiews-continuity`;
-  Codex: leave its hooks untrusted in `/hooks`); for OpenCode rename `~/.config/opencode/plugins/aiews-continuity.js`
-  to `aiews-continuity.js.off`. Setup reports a disabled plugin as CONFLICT and never re-enables it.
+  Codex: leave its hooks untrusted in `/hooks`). Setup reports a disabled plugin as CONFLICT and never
+  re-enables it.
 - Remove everything installed by an apply: `rollback --backup <recorded-id>`.
 
 See `deployment/continuity/README.md` for runtime details and limits.

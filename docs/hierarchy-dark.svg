@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="760" viewBox="0 0 760 760" role="img" aria-labelledby="t d">
 <title id="t">Who does what in AIE-WS</title>
-<desc id="d">Four levels from top to bottom. Human: the CEO, sets the goal, decides and is responsible. Strategic Companion: an Orca bot that matures ideas, writes the Job Packet, delegates after GO and reviews; it never executes. Project Orchestrator: one per mission, plans, routes, supervises Workers and verifies evidence. Workers: Claude Code, Codex, Antigravity or OpenCode execute, check locally and report evidence. Reports with evidence flow back up to the Human.</desc>
+<desc id="d">Four levels from top to bottom. Human: the CEO, sets the goal, decides and is responsible. Strategic Companion: an Orca bot that matures ideas, writes the Job Packet, delegates after GO and reviews; it never executes. Project Orchestrator: one per mission, plans, routes, supervises Workers and verifies evidence. Workers: Claude Code, Codex or Antigravity execute, check locally and report evidence. Reports with evidence flow back up to the Human.</desc>
 <defs>
 <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#160b1f"/><stop offset="1" stop-color="#241031"/></linearGradient>
 <linearGradient id="word" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f500fb"/><stop offset="1" stop-color="#cf02c0"/></linearGradient>
@@ -32,7 +32,7 @@
 <rect x="30" y="586" width="590" height="132" rx="18" fill="#2c1440" stroke="#e0169e" stroke-width="2.5"/>
 <rect x="30" y="586" width="12" height="132" rx="6" fill="url(#bar)"/>
 <text x="66" y="634" font-size="32" font-weight="700" fill="#f6eefa">Workers</text>
-<text x="66" y="670" font-size="22" fill="#c9b3d6">Claude Code · Codex · Antigravity · OpenCode</text>
+<text x="66" y="670" font-size="22" fill="#c9b3d6">Claude Code · Codex · Antigravity</text>
 <text x="66" y="700" font-size="22" fill="#c9b3d6">execute, check locally, report evidence</text>
 <path d="M624,652.0 L680,652.0 L680,100.0 L638,100.0" fill="none" stroke="#5aa9ff" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M641,90.0 L626,100.0 L641,110.0 Z" fill="#5aa9ff"/>
