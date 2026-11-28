@@ -30,6 +30,37 @@ INCIDENT_V = [
     '--screenshot="C:\\x\\card-640.png" "file:///C:/x/card.html"',
 ]
 
+# Shell spellings are passed only as classifier data.
+HOOK_OFF_COMMANDS = {
+    "Codex hook trust": (
+        "codex exec --dangerously-bypass-hook-trust -",
+        "bash -c 'codex exec --dangerously-bypass-hook-trust -'",
+        'pwsh -Command \'& "C:\\Agent Tools\\codex.exe" exec "--dangerously-bypass-hook-trust" -\'',
+    ),
+    "Claude inline settings": (
+        'claude -p x --settings {"disableAllHooks":true}',
+        """claude -p x --settings='{"other": 1, "disableAllHooks": true}'""",
+        """& claude.exe -p x --settings "{`"disableAllHooks`": true}" """,
+    ),
+    "Codex hook feature": (
+        "codex exec -c features.hooks=false -",
+        "codex exec --config='features.hooks = false' -",
+        """pwsh -Command 'codex.exe exec -c "features.hooks=false" -'""",
+        "codex exec -c features.codex_hooks=false -",
+        """& codex.exe exec --config "features.codex_hooks = false" -""",
+    ),
+    "AIEWS guard": (
+        "AIEWS_GUARD=off codex exec -",
+        "env PROFILE=ci AIEWS_GUARD='off' codex exec -",
+        """$env:AIEWS_GUARD="off"; codex""",
+    ),
+    "Live Evidence Loop": (
+        "AIEWS_LIVE_LOOP=off codex exec -",
+        "export AIEWS_LIVE_LOOP='off'; codex exec -",
+        """$env:AIEWS_LIVE_LOOP = 'off'; codex""",
+    ),
+}
+
 
 def payloads(command: str) -> dict[str, dict]:
     """The same command in each agent's documented pre-tool payload shape."""
@@ -73,6 +104,112 @@ class Isolated(unittest.TestCase):
 
 
 class CommandGuard(Isolated):
+    def test_canary_has_the_runtime_deny_shape_and_its_own_log_kind(self):
+        for runtime, payload in payloads("aiews-guard-canary").items():
+            with self.subTest(runtime=runtime):
+                done = run(GUARD, ["pre-tool", "--runtime", runtime], payload, {"AIEWS_HOME": str(self.home)})
+                self.assertEqual(done.returncode, 0, done.stderr)
+                answer = json.loads(done.stdout)
+                decision = answer if runtime == "antigravity" else answer["hookSpecificOutput"]
+                self.assertEqual(set(answer), {"decision", "reason"} if runtime == "antigravity"
+                                 else {"hookSpecificOutput"})
+                if runtime == "antigravity":
+                    self.assertEqual(decision["decision"], "deny")
+                    reason = decision["reason"]
+                else:
+                    self.assertEqual(set(decision), {"hookEventName", "permissionDecision", "permissionDecisionReason"})
+                    self.assertEqual(decision["hookEventName"], "PreToolUse")
+                    self.assertEqual(decision["permissionDecision"], "deny")
+                    reason = decision["permissionDecisionReason"]
+                self.assertIn("expected", reason)
+                self.assertIn("liveness check", reason)
+                self.assertIn("pre-tool hook is active", reason)
+                self.assertIn("policy reason", reason)
+        self.assertEqual([(e["kind"], e["rule"], e["runtime"], e["session"]) for e in self.events()],
+                         [("canary", "aiews-guard-canary", "claude", "s1"),
+                          ("canary", "aiews-guard-canary", "codex", "s1"),
+                          ("canary", "aiews-guard-canary", "antigravity", "c1")])
+        self.assertEqual(g.violations(["aiews-guard-canary"]), [])
+
+    def test_canary_in_command_stages_and_wrappers(self):
+        for command in ["git status; aiews-guard-canary", "git status && aiews-guard-canary",
+                        "echo ready | aiews-guard-canary", "aiews-guard-canary | echo ready",
+                        "bash -lc 'git status; aiews-guard-canary'", "pwsh -Command '& aiews-guard-canary'",
+                        "echo ready | bash -c 'aiews-guard-canary'"]:
+            with self.subTest(command=command):
+                self.assertIsNotNone(g.pre_tool(payloads(command)["claude"], "claude"))
+        self.assertTrue(all(e["kind"] == "canary" for e in self.events()))
+
+    def test_canary_as_data_runs(self):
+        for command in ['git commit -m "add aiews-guard-canary"', "rg aiews-guard-canary",
+                        "echo aiews-guard-canary", "echo aiews-guard-canary | cat",
+                        "gh pr create --body 'aiews-guard-canary'",
+                        "orca orchestration worker-start --spec 'git status; aiews-guard-canary'",
+                        """bash -c 'echo "ready; aiews-guard-canary"'""",
+                        r'bash -c "echo \"ready; aiews-guard-canary notes\""',
+                        "git commit -F- <<'EOF'\naiews-guard-canary\nEOF",
+                        "aiews-guard-canary-notes", "./aiews-guard-canary", "aiews-guard-canary.exe"]:
+            for runtime, payload in payloads(command).items():
+                with self.subTest(command=command, runtime=runtime):
+                    self.assertIsNone(g.pre_tool(payload, runtime))
+        self.assertEqual(self.events(), [])
+
+    def test_canary_off_and_check_cli(self):
+        done = subprocess.run([sys.executable, "-B", str(GUARD), "check", "aiews-guard-canary"], capture_output=True,
+                              text=True, timeout=60)
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertTrue(done.stdout.startswith("CANARY: aiews-guard-canary:"))
+        os.environ["AIEWS_GUARD"] = "off"
+        for runtime, payload in payloads("aiews-guard-canary").items():
+            with self.subTest(runtime=runtime):
+                self.assertIsNone(g.pre_tool(payload, runtime))
+        self.assertEqual(self.events(), [])
+
+    def test_agent_hook_off_launch_forms_are_denied(self):
+        for control, examples in HOOK_OFF_COMMANDS.items():
+            for command in examples:
+                with self.subTest(control=control, command=command):
+                    self.assertEqual(g.blocked([command]), "hook-bypass")
+                for runtime, payload in payloads(command).items():
+                    with self.subTest(control=control, command=command, runtime=runtime):
+                        self.assertIn("hook-bypass", json.dumps(g.pre_tool(payload, runtime)))
+        events = self.events()
+        self.assertEqual(len(events), 3 * sum(map(len, HOOK_OFF_COMMANDS.values())))
+        self.assertTrue(all(e["kind"] == "deny" and e["rule"] == "hook-bypass" for e in events))
+
+    def test_hook_off_controls_as_prose_and_search_run(self):
+        for command in [
+            "git commit -m 'codex exec --dangerously-bypass-hook-trust -'",
+            """git commit -m 'claude -p x --settings {"disableAllHooks":true}'""",
+            "git commit --message='AIEWS_GUARD=off codex exec -'",
+            "gh pr create --body 'codex exec -c features.hooks=false -'",
+            """gh pr edit --body '$env:AIEWS_LIVE_LOOP="off"; codex'""",
+            "orca orchestration worker-start --spec='codex exec -c features.codex_hooks=false -'",
+            "orca orchestration send --body 'AIEWS_LIVE_LOOP=off codex exec -'",
+            "orca orchestration send --body '--dangerously-bypass-hook-trust'",
+            "rg -- --dangerously-bypass-hook-trust docs",
+            """rg '"disableAllHooks":true' docs""",
+            "rg -n features.hooks=false docs",
+            "Get-Content docs/AIEWS_GUARD=off.md",
+            """Select-String -Pattern '$env:AIEWS_GUARD="off"; codex' docs.md""",
+            "echo AIEWS_LIVE_LOOP=off | Select-String off",
+            """bash -c 'git commit -m "note; AIEWS_GUARD=off codex exec -"'""",
+            r'bash -c "git commit -m \"note; AIEWS_GUARD=off codex exec -\""',
+            "git commit -F- <<'EOF'\nAIEWS_GUARD=off codex exec -\nEOF",
+            "claude -p 'describe --settings {disableAllHooks:true}'",
+            "codex exec 'explain --dangerously-bypass-hook-trust'",
+            "codex exec 'features.hooks=false'",
+            "AIEWS_MEMORY=off codex exec -",
+            """$env:AIEWS_MEMORY="off"; codex""",
+            "AIEWS_GUARD=offload codex exec -",
+            "codex exec -c features.hooks=true -",
+            """claude -p x --settings '{"disableAllHooks":false}'""",
+        ]:
+            for runtime, payload in payloads(command).items():
+                with self.subTest(command=command, runtime=runtime):
+                    self.assertIsNone(g.pre_tool(payload, runtime))
+        self.assertEqual(self.events(), [])
+
     def test_recorded_incidents_are_denied_in_every_agent_shape(self):
         cases = [(WORKER_B, "environment-exposure"), (EVALUATOR, "environment-exposure"),
                  (INCIDENT_V[0], "process-by-name"), (INCIDENT_V[1], "sandbox-disable")]

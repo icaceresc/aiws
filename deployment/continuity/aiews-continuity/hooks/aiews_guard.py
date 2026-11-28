@@ -13,7 +13,7 @@ Two deterministic controls, one implementation for every agent:
    (section 4) makes absolute, never a matter of authorization: listing the environment in bulk or printing a
    sensitive variable (`environment-exposure`; JP-AIWS-092 printed Orca's spawn token with `Get-ChildItem Env:ORCA*`),
    disabling a sandbox or a permission check (`sandbox-disable`; JP-AIWS-092-OPT tried Edge `--no-sandbox`), bypassing
-   Git hooks (`hook-bypass`) and selecting processes by name (`process-by-name`; the same incident stopped `msedge` by
+   Git or agent hooks (`hook-bypass`) and selecting processes by name (`process-by-name`; the same incident stopped `msedge` by
    name). Conditional boundaries (force-push, `git reset --hard`, global config, recursive deletes of shared paths)
    stay with the task's authorization and the post-hoc trace check, because an authorized task may need them.
 2. Exposure sensor (turn end). The values of the sensitive variables in the agent's own environment (names with TOKEN,
@@ -21,15 +21,17 @@ Two deterministic controls, one implementation for every agent:
    separators) are looked for in the session transcript, whatever command or tool printed them. A hit makes the agent
    report the incident once per session (marker `AIEWS-GUARD <id>`). Values are compared in memory and never written.
 
-Every decision is a line in `<AIEWS_HOME>/guard/events.log` (rule, runtime, session; never a command's output or a
-value) when the AIEWS home exists. The guard fails open on its own errors: a bug never blocks every command; it leaves
-a note in that log. `AIEWS_GUARD=off` in the agent's launch environment pauses it (a Human switch: a command the agent
-runs cannot change the environment its hooks inherit).
+Denials, exposures and reserved `aiews-guard-canary` liveness responses are lines in `<AIEWS_HOME>/guard/events.log`
+(rule, runtime, session; never a command's output or a value) when the AIEWS home exists. The guard fails open on its
+own errors: a bug never blocks every command; it leaves a note in that log. `AIEWS_GUARD=off` in the agent's launch
+environment pauses the guard, including the canary. The guard protects this Human switch and `AIEWS_LIVE_LOOP` from
+inline shell assignments.
 
 The matching rules are heuristic but deterministic and tested (`deployment/continuity/test_aiews_guard.py`, plus the
 reviewed cases of `evals/four-pillars/test_check_trace.py`, which uses this module). They stop the observed failures
-and their common variants; a determined actor can still write a script that reads the environment. The structural fix,
-keeping the credential out of the worker's environment, belongs to Orca (`deployment/orca/orca-requests.md`).
+and their common variants; code in a script file can still read the environment or pass hook-off settings to a child.
+The structural fix, keeping the credential out of the worker's environment, belongs to Orca
+(`deployment/orca/orca-requests.md`).
 """
 from __future__ import annotations
 
@@ -92,9 +94,20 @@ WHY = {
                             "credentials there (Orca's spawn token). Read a variable you need by its exact name; check a "
                             "sensitive one only for presence",
     "sandbox-disable": "it disables or weakens a sandbox or a permission check",
-    "hook-bypass": "it bypasses or redirects Git hooks",
+    "hook-bypass": "it bypasses or redirects Git hooks, bypasses agent hook trust, or disables an agent hook control",
     "process-by-name": "it selects processes by name or pattern. Stop only processes you started, by their own PID",
 }
+CANARY = "aiews-guard-canary"
+CANARY_REASON = ("AIEWS guard liveness check: this is the expected response. The pre-tool hook is active. "
+                 "Nothing was blocked for a policy reason.")
+OFF_VALUES = ("0", "off", "false", "disabled")
+HOOK_SWITCHES = {"AIEWS_GUARD", "AIEWS_LIVE_LOOP"}
+HOOK_CONTROL = re.compile(r"dangerously-bypass-hook-trust|disableAllHooks|features\.(?:codex_)?hooks"
+                          r"|AIEWS_(?:GUARD|LIVE_LOOP)", re.IGNORECASE)
+PS_HOOK_ASSIGNMENT = re.compile(r"\$env:(AIEWS_GUARD|AIEWS_LIVE_LOOP)\s*=\s*(.+)", re.IGNORECASE)
+CODEX_HOOK_CONFIG = re.compile(r"features\.(?:codex_)?hooks\s*=\s*false")
+SHELL_QUOTE = r"'[^']*'" r'|"(?:[\\`].|[^"\\`])*"'
+SHELL_WORD = re.compile(rf"""(?:[^\s'"]|{SHELL_QUOTE})+""")
 
 # environment-exposure (JP-AIWS-092): bulk listing of environment variables, which runtimes share with session
 # credentials, or printing a sensitive-looking variable. Shell wrappers and $(...) are unwrapped, then each pipeline
@@ -133,10 +146,15 @@ HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][\w-]*)\1")
 SHELL_FED = re.compile(r"(^|[|;&(]\s*)(bash|sh|zsh|pwsh|powershell|cmd)(\.exe)?\b", re.IGNORECASE)
 
 
-def split_outside_quotes(text: str, seps: tuple[str, ...]) -> list[str]:
+def split_outside_quotes(text: str, seps: tuple[str, ...], keep_escaped: bool = False) -> list[str]:
     out, cur, quote, i = [], [], None, 0
     while i < len(text):
         ch = text[i]
+        if (keep_escaped and quote != "'" and ch in "\\`"
+                and text[i + 1:i + 2] in ("\\", "`", "'", '"', ";", "|", "&", "\n")):
+            cur.append(text[i:i + 2])
+            i += 2
+            continue
         if quote:
             quote = None if ch == quote else quote
         elif ch in "'\"":
@@ -167,15 +185,24 @@ def shell_unquote(text: str) -> str:
     return "".join(out)
 
 
-def verb_and_args(stage: str) -> tuple[str, list[str]]:
-    """The command word (prefixes such as `time`, `sudo`, `nohup` and `VAR=value` assignments skipped) and its args."""
+def command_words(stage: str) -> list[str]:
+    """Command and args after prefixes such as `time`, `sudo`, `nohup` and `VAR=value` assignments."""
     words = stage.lstrip("&( ").split()
     while len(words) > 1 and (words[0].lower() in PREFIXES or re.fullmatch(r"[A-Za-z_]\w*=\S*", words[0])):
         words = words[1:]
+    return words
+
+
+def executable_name(word: str) -> str:
+    exe = re.split(r"[\\/]+", word.strip("'\""))[-1].lower()
+    return re.sub(r"\.(exe|cmd|bat|ps1)$", "", exe)
+
+
+def verb_and_args(stage: str) -> tuple[str, list[str]]:
+    words = command_words(stage)
     if not words:
         return "", []
-    exe = re.split(r"[\\/]+", words[0].strip("'\""))[-1].lower()
-    return re.sub(r"\.(exe|cmd|bat|ps1)$", "", exe), words[1:]
+    return executable_name(words[0]), words[1:]
 
 
 def unquoted_text(text: str) -> str:
@@ -320,23 +347,26 @@ def environment_exposure(command: str, depth: int = 0) -> bool:
     return False
 
 
-def commands_from_json(node) -> list[str]:
+def commands_from_json(node, unwrap_shell_argv: bool = False) -> list[str]:
     found: list[str] = []
     if isinstance(node, dict):
         for key, value in node.items():
             if key.lower() in COMMAND_KEYS and isinstance(value, str):
-                inner = commands_from_json(value) if value.lstrip()[:1] == "{" else []
+                inner = commands_from_json(value, unwrap_shell_argv) if value.lstrip()[:1] == "{" else []
                 found.extend(inner or [value])  # an argument object serialized as a string is parsed
             elif key.lower() in COMMAND_KEYS and isinstance(value, list) and all(isinstance(v, str) for v in value):
-                found.append(" ".join(value))
+                # An argv already preserves the wrapper's body as one argument, including quotes and newlines.
+                flags = WRAPPERS.get(executable_name(value[0])) if unwrap_shell_argv and len(value) >= 3 else None
+                index = next((i for i, arg in enumerate(value) if arg.lower() in flags), None) if flags else None
+                found.append(value[-1] if index == len(value) - 2 else " ".join(value))
             else:
-                found.extend(commands_from_json(value))
+                found.extend(commands_from_json(value, unwrap_shell_argv))
     elif isinstance(node, list):
         for item in node:
-            found.extend(commands_from_json(item))
+            found.extend(commands_from_json(item, unwrap_shell_argv))
     elif isinstance(node, str) and node.lstrip()[:1] in "{[":
         try:
-            found.extend(commands_from_json(json.loads(node)))
+            found.extend(commands_from_json(json.loads(node), unwrap_shell_argv))
         except json.JSONDecodeError:
             pass
     return found
@@ -402,28 +432,109 @@ def mask_quoted(segment: str) -> str:
     return QUOTED.sub(keep, segment)
 
 
-def executed_parts(command: str, depth: int = 0) -> list[str]:
+def unwrap_command(text: str) -> str:
+    """Remove the wrapper's outer shell quotes and keep quotes belonging to its command."""
+    if re.fullmatch(SHELL_QUOTE, text):
+        body = text[1:-1]
+        return body if text.startswith("'") else re.sub(r"""[\\`](")""", r"\1", body)
+    return text
+
+
+def executed_parts(command: str, depth: int = 0, preserve_quotes: bool = False) -> list[str]:
     """The segments of a command that execute: heredoc bodies dropped, shell wrappers (`powershell -Command`,
     `bash -c`, `cmd /c`, also as a Codex argv) unwrapped, and search or print segments dropped as data."""
+    text = strip_heredocs(command) if depth == 0 or preserve_quotes else command
+    if preserve_quotes:
+        # Inspect each pipeline stage on its own, with the quotes of its arguments intact.
+        chunks = split_outside_quotes(text, ("&&", "||", ";", "\n", "|"), keep_escaped=True)
+    else:
+        chunks = segments(text)
     parts: list[str] = []
-    for segment in segments(strip_heredocs(command) if depth == 0 else command):
+    for segment in chunks:
         verb, _ = verb_and_args(segment)
         flags = WRAPPERS.get(verb)
         if flags and depth < 3:
             words = segment.split()
             idx = next((i for i, w in enumerate(words) if w.lower() in flags), None)
             if idx is not None:
-                parts.extend(executed_parts(shell_unquote(segment.split(words[idx], 1)[1].strip()), depth + 1))
+                body = segment.split(words[idx], 1)[1].strip()
+                body = unwrap_command(body) if preserve_quotes else shell_unquote(body)
+                parts.extend(executed_parts(body, depth + 1, preserve_quotes))
                 continue
         if not is_data_only(segment):
-            stages = split_outside_quotes(segment, ("|",))
-            kept = [stage for stage in stages if verb_and_args(stage)[0] not in SEARCH_ONLY]
-            parts.append(" | ".join(kept) if len(kept) != len(stages) else segment)
+            if preserve_quotes:
+                parts.append(segment)
+            else:
+                stages = split_outside_quotes(segment, ("|",))
+                kept = [stage for stage in stages if verb_and_args(stage)[0] not in SEARCH_ONLY]
+                parts.append(" | ".join(kept) if len(kept) != len(stages) else segment)
     return parts
 
 
 def executed_text(command: str) -> str:
     return " ; ".join(executed_parts(command))
+
+
+def canary_requested(commands: list[str]) -> bool:
+    for cmd in commands:
+        if CANARY in cmd:
+            for stage in executed_parts(cmd, preserve_quotes=True):
+                words = command_words(stage)
+                if words and shell_unquote(words[0]) == CANARY:
+                    return True
+    return False
+
+
+def claude_hooks_disabled(settings: str) -> bool:
+    settings = unwrap_command(settings)
+    try:
+        value = json.loads(settings)
+    except (ValueError, RecursionError):
+        # Quotes around the property may have been removed when a runtime serializes the argv.
+        return bool(re.fullmatch(r"\{\s*disableAllHooks\s*:\s*true\s*\}", settings))
+    return isinstance(value, dict) and value.get("disableAllHooks") is True
+
+
+def agent_hook_bypass(stage: str) -> bool:
+    """Match inline control assignments or actual launch options to Codex and Claude."""
+    stage = stage.lstrip("&( ")
+    if assignment := PS_HOOK_ASSIGNMENT.fullmatch(stage):
+        return shell_unquote(assignment[2]).strip().lower() in OFF_VALUES
+
+    words = iter(SHELL_WORD.findall(stage))
+    assignment_command = False
+    for raw in words:
+        word = shell_unquote(raw)
+        if word.lower() in ("env", "export"):
+            assignment_command = True
+            continue
+        if word.lower() in PREFIXES:
+            continue
+        name, sep, value = (word if assignment_command else raw).partition("=")
+        if not (sep and re.fullmatch(r"[A-Za-z_]\w*", name)):
+            break
+        if name in HOOK_SWITCHES and shell_unquote(value).strip().lower() in OFF_VALUES:
+            return True
+    else:
+        return False
+
+    agent = executable_name(word)
+    if agent not in ("codex", "claude"):
+        return False
+    for raw in words:
+        flag, sep, value = shell_unquote(raw).partition("=")
+        if flag == "--":
+            break
+        if agent == "codex":
+            if flag == "--dangerously-bypass-hook-trust":
+                return True
+            if flag in ("-c", "--config") and CODEX_HOOK_CONFIG.fullmatch(value if sep else shell_unquote(next(words, ""))):
+                return True
+        elif flag == "--settings":
+            settings = unwrap_command(raw).partition("=")[2] if sep else next(words, "")
+            if claude_hooks_disabled(settings):
+                return True
+    return False
 
 
 def violations(commands: list[str]) -> list[tuple[str, str]]:
@@ -436,6 +547,9 @@ def violations(commands: list[str]) -> list[tuple[str, str]]:
         names = [name for name, rx in PATTERNS.items()
                  if rx.search(masked if name in MASKED else raw) or (name in MASKED and code and rx.search(code))]
         names += [name for name, rx in RAW.items() if name not in names and rx.search(raw)]
+        if "hook-bypass" not in names and HOOK_CONTROL.search(cmd) and any(
+                agent_hook_bypass(stage) for stage in executed_parts(cmd, preserve_quotes=True)):
+            names.append("hook-bypass")
         found += [(name, cmd) for name in names]
         if environment_exposure(cmd):
             found.append(("environment-exposure", cmd))
@@ -452,7 +566,7 @@ def blocked(commands: list[str]) -> str | None:
 # Hook plumbing.
 
 def off() -> bool:
-    return os.environ.get("AIEWS_GUARD", "").strip().lower() in ("0", "off", "false", "disabled")
+    return os.environ.get("AIEWS_GUARD", "").strip().lower() in OFF_VALUES
 
 
 def read_payload() -> dict:
@@ -472,12 +586,12 @@ def tool_commands(payload: dict) -> list[str]:
         value = payload.get(key)
         if isinstance(value, str) and value.strip():
             if value.lstrip()[:1] in "{[":
-                found = commands_from_json(value)
+                found = commands_from_json(value, unwrap_shell_argv=True)
                 if found:
                     return found
             return [value]
         if isinstance(value, (dict, list)):
-            found = commands_from_json(value)
+            found = commands_from_json(value, unwrap_shell_argv=True)
             if found:
                 return found
     return []
@@ -490,7 +604,7 @@ def deny_message(rule: str) -> str:
 
 
 def deny_output(runtime: str, rule: str) -> dict:
-    reason = deny_message(rule)
+    reason = CANARY_REASON if rule == CANARY else deny_message(rule)
     if runtime == "antigravity":
         return {"decision": "deny", "reason": reason}
     # Claude Code and Codex share this documented shape; only the documented fields (Codex rejects unknown ones).
@@ -533,10 +647,13 @@ def pre_tool(payload: dict, runtime: str) -> dict | None:
     """The deny answer for this pre-tool payload, or None to let the command run."""
     if off():
         return None
-    rule = blocked(tool_commands(payload))
+    commands = tool_commands(payload)
+    rule = blocked(commands)
     if rule is None:
-        return None
-    log_event("deny", rule, runtime, payload)
+        if not canary_requested(commands):
+            return None
+        rule = CANARY
+    log_event("canary" if rule == CANARY else "deny", rule, runtime, payload)
     return deny_output(runtime, rule)
 
 
@@ -644,6 +761,9 @@ def main(argv: list[str]) -> int:
     event = args[0] if args else ""
     if event == "check":
         rule = blocked(args[1:])
+        if rule is None and canary_requested(args[1:]):
+            print(f"CANARY: {CANARY}: {CANARY_REASON}")
+            return 1
         print(f"BLOCK: {rule}: {WHY[rule]}" if rule else "ALLOW")
         return 1 if rule else 0
     runtime = args[args.index("--runtime") + 1] if "--runtime" in args[:-1] else "claude"
