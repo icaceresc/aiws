@@ -1,35 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="460" viewBox="0 0 1280 460" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="440" viewBox="0 0 1280 440" role="img" aria-labelledby="t d">
 <title id="t">AIE-WS 0.9.500, the AIE Work System</title>
-<desc id="d">AIE-WS, AIE's first product: Human Driven, AI Powered, Evidence Verified. A Human at the top directs a Strategic Companion, one Project Orchestrator per mission and four Workers; results with evidence flow back up.</desc>
+<desc id="d">AIE-WS 0.9.500: Human Driven, AI Powered, Evidence Verified. Beside the name, a control panel whose seven pilot lights are on: guard, Evidence Loop, report check, token meter, memory, event record and regression tests.</desc>
 <defs>
 <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fdf8fe"/><stop offset="1" stop-color="#f6e9f8"/></linearGradient>
 <linearGradient id="word" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ac009b"/><stop offset="1" stop-color="#cf02c0"/></linearGradient>
-<linearGradient id="bar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cf02c0"/><stop offset="1" stop-color="#ac009b"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#10a957" stop-opacity="0.55"/><stop offset="1" stop-color="#10a957" stop-opacity="0"/></radialGradient>
 </defs>
 <g font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif">
-<rect width="1280" height="460" rx="24" fill="url(#bg)"/>
-<text x="70" y="104" font-size="24" font-weight="600" letter-spacing="4" fill="#6b4a78">AIE'S FIRST PRODUCT · v0.9.500</text>
-<text x="62" y="236" font-size="138" font-weight="800" letter-spacing="-3" fill="url(#word)">AIE-WS</text>
-<text x="70" y="292" font-size="40" font-weight="600" fill="#2b0f36">The AIE Work System</text>
-<text x="70" y="344" font-size="27" fill="#6b4a78">Human Driven · AI Powered · Evidence Verified</text>
-<text x="70" y="404" font-size="27" font-style="italic" fill="#2b0f36">Make it exist. Make it work. Make it better.</text>
-<path d="M1218,368 C1262,300 1262,150 1040,92" fill="none" stroke="#0338e0" stroke-width="3" stroke-dasharray="7 8" stroke-linecap="round"/>
-<path d="M1052,84 L1036,93 L1050,105 Z" fill="#0338e0"/>
-<line x1="1000" y1="122" x2="1000" y2="148" stroke="#ac009b" stroke-width="4" stroke-linecap="round"/>
-<line x1="1000" y1="208" x2="1000" y2="234" stroke="#ac009b" stroke-width="4" stroke-linecap="round"/>
-<path d="M1000,294 C1000,334 820,314 820,352" fill="none" stroke="#ac009b" stroke-width="3"/>
-<path d="M1000,294 C1000,334 940,314 940,352" fill="none" stroke="#ac009b" stroke-width="3"/>
-<path d="M1000,294 C1000,334 1060,314 1060,352" fill="none" stroke="#ac009b" stroke-width="3"/>
-<path d="M1000,294 C1000,334 1180,314 1180,352" fill="none" stroke="#ac009b" stroke-width="3"/>
-<circle cx="1000" cy="92" r="34" fill="url(#word)"/>
-<circle cx="1000" cy="82" r="10" fill="#fdf8fe"/><path d="M982,112 C984,94 1016,94 1018,112 Z" fill="#fdf8fe"/>
-<circle cx="1000" cy="178" r="30" fill="#ffffff" stroke="#cf02c0" stroke-width="4"/>
-<circle cx="1000" cy="264" r="30" fill="#ffffff" stroke="#cf02c0" stroke-width="4"/>
-<circle cx="1000" cy="178" r="11" fill="#ac009b"/>
-<rect x="989" y="253" width="22" height="22" rx="4" fill="#ac009b"/>
-<circle cx="820" cy="372" r="20" fill="#f9eaf6" stroke="#cf02c0" stroke-width="3"/>
-<circle cx="940" cy="372" r="20" fill="#f9eaf6" stroke="#cf02c0" stroke-width="3"/>
-<circle cx="1060" cy="372" r="20" fill="#f9eaf6" stroke="#cf02c0" stroke-width="3"/>
-<circle cx="1180" cy="372" r="20" fill="#f9eaf6" stroke="#cf02c0" stroke-width="3"/>
+<rect width="1280" height="440" rx="24" fill="url(#bg)"/>
+<text x="70" y="96" font-size="22" font-weight="600" letter-spacing="4" fill="#6b4a78">v0.9.500 · CONTROLS YOU CAN SEE WORKING</text>
+<text x="62" y="222" font-size="132" font-weight="800" letter-spacing="-3" fill="url(#word)">AIE-WS</text>
+<text x="70" y="278" font-size="38" font-weight="600" fill="#2b0f36">The AIE Work System</text>
+<text x="70" y="328" font-size="26" fill="#6b4a78">Human Driven · AI Powered · Evidence Verified</text>
+<text x="70" y="384" font-size="24" font-style="italic" fill="#2b0f36">Make it exist. Make it work. Make it better.</text>
+<rect x="840" y="64" width="380" height="330" rx="20" fill="#2b0f36" stroke="url(#word)" stroke-width="3"/>
+<text x="866" y="96" font-size="14" font-weight="700" letter-spacing="3" fill="#fdf8fe" fill-opacity="0.75">CONTROL PANEL</text>
+<circle cx="886" cy="120" r="20.8" fill="url(#glow)"/><circle cx="886" cy="120" r="8" fill="#10a957" stroke="#0b7a3e" stroke-width="1.5"/><circle cx="883.2" cy="117.2" r="2.4" fill="#ffffff" fill-opacity="0.7"/><text x="910" y="126" font-size="18" fill="#fdf8fe">Guard</text><text x="1190" y="126" font-size="15" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" text-anchor="end" fill="#7cf5b0">ON</text><circle cx="886" cy="158" r="20.8" fill="url(#glow)"/><circle cx="886" cy="158" r="8" fill="#10a957" stroke="#0b7a3e" stroke-width="1.5"/><circle cx="883.2" cy="155.2" r="2.4" fill="#ffffff" fill-opacity="0.7"/><text x="910" y="164" font-size="18" fill="#fdf8fe">Evidence Loop</text><text x="1190" y="164" font-size="15" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" text-anchor="end" fill="#7cf5b0">ON</text><circle cx="886" cy="196" r="20.8" fill="url(#glow)"/><circle cx="886" cy="196" r="8" fill="#10a957" stroke="#0b7a3e" stroke-width="1.5"/><circle cx="883.2" cy="193.2" r="2.4" fill="#ffffff" fill-opacity="0.7"/><text x="910" y="202" font-size="18" fill="#fdf8fe">Report check</text><text x="1190" y="202" font-size="15" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" text-anchor="end" fill="#7cf5b0">ON</text><circle cx="886" cy="234" r="20.8" fill="url(#glow)"/><circle cx="886" cy="234" r="8" fill="#10a957" stroke="#0b7a3e" stroke-width="1.5"/><circle cx="883.2" cy="231.2" r="2.4" fill="#ffffff" fill-opacity="0.7"/><text x="910" y="240" font-size="18" fill="#fdf8fe">Token meter</text><text x="1190" y="240" font-size="15" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" text-anchor="end" fill="#7cf5b0">ON</text><circle cx="886" cy="272" r="20.8" fill="url(#glow)"/><circle cx="886" cy="272" r="8" fill="#10a957" stroke="#0b7a3e" stroke-width="1.5"/><circle cx="883.2" cy="269.2" r="2.4" fill="#ffffff" fill-opacity="0.7"/><text x="910" y="278" font-size="18" fill="#fdf8fe">Memory</text><text x="1190" y="278" font-size="15" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" text-anchor="end" fill="#7cf5b0">ON</text><circle cx="886" cy="310" r="20.8" fill="url(#glow)"/><circle cx="886" cy="310" r="8" fill="#10a957" stroke="#0b7a3e" stroke-width="1.5"/><circle cx="883.2" cy="307.2" r="2.4" fill="#ffffff" fill-opacity="0.7"/><text x="910" y="316" font-size="18" fill="#fdf8fe">Event record</text><text x="1190" y="316" font-size="15" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" text-anchor="end" fill="#7cf5b0">ON</text><circle cx="886" cy="348" r="20.8" fill="url(#glow)"/><circle cx="886" cy="348" r="8" fill="#10a957" stroke="#0b7a3e" stroke-width="1.5"/><circle cx="883.2" cy="345.2" r="2.4" fill="#ffffff" fill-opacity="0.7"/><text x="910" y="354" font-size="18" fill="#fdf8fe">Regressions</text><text x="1190" y="354" font-size="15" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" text-anchor="end" fill="#7cf5b0">ON</text>
 </g>
 </svg>
