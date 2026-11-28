@@ -32,7 +32,7 @@ python -B evals/aiews-09500/guard-canary/live_canary.py --agent antigravity
 
 ## Results
 
-The Orchestrator observed the live results below on 2026-11-28 UTC at PR head `0bd56e7`.
+The Claude Code and Antigravity results below were observed on 2026-11-28 UTC at PR head `0bd56e7`; the Codex row names its own source revision.
 
 | Runtime | Offline hook subprocess | Headless session |
 |---|---|---|
