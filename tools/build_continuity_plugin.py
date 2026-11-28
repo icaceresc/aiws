@@ -1,6 +1,6 @@
 """Build the AIEWS Project Persistence plugin (`aiews-continuity`) from its single source folder.
 
-The same folder serves Claude Code, Codex, Antigravity and OpenCode through thin native adapters around one
+The same folder serves Claude Code, Codex and Antigravity through thin native adapters around one
 read-only core. The Claude and Codex builders place it beside `aiews` in their local marketplaces;
 this script also writes the standalone release archive `dist/continuity/aiews-continuity.zip`.
 
@@ -31,7 +31,6 @@ FILES = (
     "hooks/aiews_memory.py",
     "hooks/aiews_guard.py",
     "hooks/aiews_report.py",
-    "opencode/aiews-continuity.js",
 )
 EVIDENCE = ROOT / "deployment" / "evidence-loop" / "aiews_verify"
 VERIFIER = ("__init__.py", "__main__.py", "contract.py", "execute.py", "gitio.py", "hook.py", "integrate.py", "live.py",

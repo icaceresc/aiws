@@ -22,7 +22,7 @@ Sources
     session total (input_tokens includes cached_input_tokens; reasoning_output_tokens is part of output_tokens);
     `calls` counts turns there (Codex does not record model requests).
     Read from Codex's documented rollout format; not exercised on the work machine (no Codex there).
-  Antigravity and OpenCode: not read (their local formats were not verified); reported as UNKNOWN, never zero.
+  Antigravity: not read (its local format was not verified); reported as UNKNOWN, never zero.
 
 Task: an Orca worker's first prompt carries `Your task ID is: task_...` and `--dispatch-id ctx_...`; sessions
 with the same task id form one task. A session without one is its own task, keyed by its working folder.
@@ -430,7 +430,7 @@ def main(argv: list[str]) -> int:
                             ("output p50", lambda r: r["per_session_output"].get("p50", "")),
                             ("output sum", lambda r: r["total"]["output"]),
                             ("subagent share", "subagent_share_in_eq")])
-    unknown = "Antigravity and OpenCode: UNKNOWN (not read by this tool)."
+    unknown = "Antigravity: UNKNOWN (not read by this tool)."
     if args.prices:
         estimate = usd(chosen, json.loads(Path(args.prices).read_text(encoding="utf-8")))
         text += "\n" + (f"USD estimate (your price table): {estimate}" if estimate is not None

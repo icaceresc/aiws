@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """AIEWS continuity core: READ the active mission at session start, VERIFY project control at turn end.
 
-Usage: aiews_continuity.py session-start|stop [--runtime claude|codex|antigravity|opencode]   (hook payload on stdin)
-       aiews_continuity.py check [REPOSITORY]                                                 (CLI; exit 1 on findings)
+Usage: aiews_continuity.py session-start|stop [--runtime claude|codex|antigravity]   (hook payload on stdin)
+       aiews_continuity.py check [REPOSITORY]                                        (CLI; exit 1 on findings)
 
 One core for every runtime; the native adapters only call it. Read-only by design: it opens `project/context.md` and
 files directly inside `project/plans/`, never follows links, writes nothing and uses no network. Its only process is

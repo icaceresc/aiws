@@ -576,13 +576,6 @@ class ContinuityHook(unittest.TestCase):
         for d in (".claude-plugin", ".codex-plugin", ".antigravity-plugin"):
             manifest = json.loads((PLUGIN / d / "plugin.json").read_text(encoding="utf-8"))
             self.assertEqual((manifest["name"], manifest["version"]), ("aiews-continuity", version))
-        js = (PLUGIN / "opencode" / "aiews-continuity.js").read_text(encoding="utf-8")
-        for needle in ('"session-start"', 'core("stop"', '"--runtime", "opencode"',
-                       "../aiews-continuity/hooks/aiews_continuity.py", "../aiews-continuity/hooks/aiews_guard.py",
-                       'ctx.tool.hook("execute.before"'):
-            self.assertIn(needle, js)
-        for forbidden in ("writeFile", "appendFile", "unlink", "rmSync", "mkdir"):
-            self.assertNotIn(forbidden, js)
 
     def test_script_is_read_only_and_offline(self):
         source = SCRIPT.read_text(encoding="utf-8")

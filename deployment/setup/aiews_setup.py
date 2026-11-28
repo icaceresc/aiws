@@ -45,30 +45,23 @@ CANONICAL_CORE = REPO / "worker" / "aiews-worker.md"
 FINGERPRINTS = REPO / "worker" / "core_fingerprints.json"
 SKILLS = ("aiews-orchestration", "data-science", "data-dictionary",
           "presentation-design", "data-analysis", "data-engineering", "skill-engineering", "aiews-development", "aiews-infrastructure", "aiews-cybersecurity")
-V083_SKILLS = ("ai-work-system-orchestrator", "semantic-data-dictionary", "model-development")
-CANDIDATE_LEGACY_SKILLS = ("development", "infrastructure", "cybersecurity")
-LEGACY_SKILLS = V083_SKILLS + CANDIDATE_LEGACY_SKILLS + (
-    "aiws-orchestration", "aiws-development", "aiws-infrastructure", "aiws-cybersecurity",
-)
 MARKETPLACE = "aiews-local"
 PLUGIN = "aiews"
 PLUGIN_ID = f"{PLUGIN}@{MARKETPLACE}"
 # Project Persistence is a separate hook plugin. Each agent can disable it independently.
 CONTINUITY = "aiews-continuity"
 CONTINUITY_ID = f"{CONTINUITY}@{MARKETPLACE}"
-OPENCODE_ENTRY = "aiews-continuity.js"
 CONTINUITY_SOURCE = REPO / "deployment" / "continuity" / CONTINUITY
 MEMORY_MODULE = CONTINUITY_SOURCE / "hooks" / "aiews_memory.py"
 # AIWS 0.9.2 (0.9.201-0.9.203), retired by the `legacy:*` components. Its home stays read-only for this version:
 # rollback reinstalls the 0.9.2 plugins from its untouched channels.
 LEGACY_MARKETPLACE, LEGACY_PLUGIN, LEGACY_CONTINUITY = "aiws-local", "ai-work-system", "aiws-continuity"
 LEGACY_IDS = (f"{LEGACY_PLUGIN}@{LEGACY_MARKETPLACE}", f"{LEGACY_CONTINUITY}@{LEGACY_MARKETPLACE}")
-LEGACY_OPENCODE_ENTRY = "aiws-continuity.js"
 CLI_AGENTS = ("claude", "codex", "antigravity")
 # Agent CLI state recorded for rollback: the AIEWS plugins and, per agent, the two 0.9.2 plugins they replace.
 CLI_COMPONENTS = {f"{kind}:{agent}" for kind in ("plugin", "continuity", "legacy-plugin", "legacy-continuity")
                   for agent in CLI_AGENTS}
-AGENT_TOOLS = {"codex": "codex", "claude": "claude", "antigravity": "agy", "opencode": "opencode"}
+AGENT_TOOLS = {"codex": "codex", "claude": "claude", "antigravity": "agy"}
 CLI_TIMEOUT = 180
 LIVE_TIMEOUT = 420
 LIVE_PROMPT = (
@@ -139,15 +132,9 @@ class Env:
         appdata = self.home / "AppData" / "Roaming" if self.root else \
             (Path(self.vars["APPDATA"]) if self.vars.get("APPDATA") else None)
         self.orca_accounts = appdata / "orca" / "codex-accounts" if appdata else None
-        # OpenCode's documented managed configuration folder on Windows (%ProgramData%\opencode).
-        programdata = self.home / "ProgramData" if self.root else \
-            (Path(self.vars["PROGRAMDATA"]) if self.vars.get("PROGRAMDATA") else None)
-        self.opencode_managed = programdata / "opencode" if programdata else None
         self.codex = Path(self.vars.get("CODEX_HOME") or self.home / ".codex")
         self.claude = Path(self.vars.get("CLAUDE_CONFIG_DIR") or self.home / ".claude")
         self.gemini = self.home / ".gemini" / "config"
-        # OpenCode documents ~/.config/opencode for global Skills and AGENTS.md.
-        self.opencode = self.home / ".config" / "opencode"
         if self.root:
             # Codex refuses a CODEX_HOME that does not exist; start these redirected paths empty.
             for path in (self.codex, self.claude):
@@ -155,7 +142,7 @@ class Env:
 
     def core_path(self, agent: str) -> Path:
         return {"codex": self.codex / "AGENTS.md", "claude": self.claude / "CLAUDE.md",
-                "antigravity": self.gemini / "AGENTS.md", "opencode": self.opencode / "AGENTS.md"}[agent]
+                "antigravity": self.gemini / "AGENTS.md"}[agent]
 
 
 def find_tool(name: str) -> str | None:
@@ -569,31 +556,6 @@ def detect_continuity(agent: str, env: Env, tools: dict, pkgs: Packages) -> dict
                      actions, version=(plugin or {}).get("version"), **extra)
 
 
-def opencode_entry(env: Env) -> Path:
-    return env.opencode / "plugins" / OPENCODE_ENTRY
-
-
-def detect_continuity_opencode(env: Env, tools: dict, pkgs: Packages, state: dict) -> dict:
-    """OpenCode loads `plugins/aiews-continuity.js`, which calls the core installed in `aiews-continuity/`."""
-    cid, folder, entry = "continuity:opencode", env.opencode / CONTINUITY, opencode_entry(env)
-    if not tools.get("opencode"):
-        return component(cid, UNAVAILABLE, "opencode not found", path=str(folder))
-    if entry.with_name(OPENCODE_ENTRY + ".off").exists():
-        return component(cid, CONFLICT, "Project Persistence is disabled by the user (aiews-continuity.js.off); not re-enabled",
-                         path=str(folder))
-    want = (pkgs.continuity / "opencode" / OPENCODE_ENTRY).read_bytes()
-    stale = [p for p, ok in ((folder, tree(folder) == pkgs.continuity_tree),
-                             (entry, entry.is_file() and not is_link(entry) and entry.read_bytes() == want)) if not ok]
-    if not stale:
-        return component(cid, PASS, "OpenCode plugin and core equal the package", path=str(folder))
-    owned = state.get("files", {})
-    foreign = [str(p) for p in stale if is_link(p) or (p.exists() and owned.get(str(p)) != fingerprint(p))]
-    if foreign:
-        return component(cid, CONFLICT, f"existing non-AIEWS-managed content preserved: {foreign}", path=str(folder))
-    return component(cid, UPDATE if any(p.exists() for p in (folder, entry)) else MISSING,
-                     f"to write: {[p.name for p in stale]}", ["continuity_opencode"], path=str(folder))
-
-
 def detect_antigravity(env: Env, tools: dict, pkgs: Packages) -> dict:
     cid, tool = "plugin:antigravity", tools.get("antigravity")
     if not tool:
@@ -611,32 +573,6 @@ def detect_antigravity(env: Env, tools: dict, pkgs: Packages) -> dict:
         return component(cid, PASS, f"{PLUGIN} {plugin['version']}; installed files equal package")
     return component(cid, UPDATE, f"installed {plugin.get('version')}; files differ", ["stage_channels", "agy_install"],
                      version=plugin.get("version"))
-
-
-def detect_opencode_skills(env: Env, tools: dict, pkgs: Packages, state: dict, legacy_files: dict | None = None) -> dict:
-    cid, root = "skills:opencode", env.opencode / "skills"
-    if not tools.get("opencode"):
-        return component(cid, UNAVAILABLE, "opencode not found", path=str(root))
-    # Unchanged AIWS 0.9.2 output (fingerprints in its state.json) may be replaced as well.
-    owned = {**(legacy_files or {}), **state.get("files", {})}
-    differing, foreign = [], []
-    legacy = [name for name in LEGACY_SKILLS if (root / name).exists() or is_link(root / name)]
-    foreign.extend(name for name in legacy if is_link(root / name) or
-                   owned.get(str(root / name)) != fingerprint(root / name))
-    for name in SKILLS:
-        current = tree(root / name)
-        if current == pkgs.skill_tree(name):
-            continue
-        differing.append(name)
-        if (root / name).exists() and owned.get(str(root / name)) != fingerprint(root / name):
-            foreign.append(name)
-    if foreign:
-        return component(cid, CONFLICT, f"existing non-AIEWS-managed Skills preserved: {foreign}", path=str(root))
-    if not differing and not legacy:
-        return component(cid, PASS, "global Skills equal the package", path=str(root))
-    return component(cid, MISSING if len(differing) == len(SKILLS) and not legacy else UPDATE,
-                     f"to write: {differing}; managed legacy IDs to remove: {legacy}",
-                     ["opencode_skills"], path=str(root))
 
 
 def detect_orca(env: Env, tools: dict) -> dict:
@@ -941,17 +877,6 @@ def write_companion(env: Env, comp: dict, backup: "Backup", files: dict):
 
 # ---------------------------------------------------------------- AIWS 0.9.2 retirement and Agent Memory
 
-def load_legacy_files(env: Env) -> dict:
-    """Ownership fingerprints AIWS 0.9.2 recorded in its state.json: read once, never written."""
-    path = env.legacy / "state.json"
-    if same_path(env.legacy, env.aiews) or not path.is_file():
-        return {}
-    try:
-        return dict(json.loads(path.read_text(encoding="utf-8")).get("files", {}))
-    except (OSError, ValueError, AttributeError):
-        return {}  # nothing proves ownership: legacy files are then preserved as CONFLICT
-
-
 def load_memory_module():
     """The Agent Memory core shipped in the Project Persistence plugin: the same migration code as the hooks."""
     spec = importlib.util.spec_from_file_location("aiews_memory_setup", MEMORY_MODULE)
@@ -1084,26 +1009,6 @@ def detect_legacy_cli(agent: str, env: Env, tools: dict) -> dict:
     return component(cid, UPDATE, evidence, ["retire_legacy"], records=records, after=after, current=raw)
 
 
-def legacy_opencode_paths(env: Env) -> list[Path]:
-    # The loader first, then the core it calls.
-    return [env.opencode / "plugins" / LEGACY_OPENCODE_ENTRY, env.opencode / LEGACY_CONTINUITY]
-
-
-def detect_legacy_opencode(env: Env, tools: dict, legacy_files: dict) -> dict:
-    cid = "legacy:opencode"
-    if not tools.get("opencode"):
-        return component(cid, UNAVAILABLE, "opencode not found")
-    items = [p for p in legacy_opencode_paths(env) if p.exists() or is_link(p)]
-    if not items:
-        return component(cid, PASS, "no AIWS 0.9.2 Project Persistence plugin in OpenCode")
-    foreign = [str(p) for p in items if is_link(p) or legacy_files.get(str(p)) != fingerprint(p)]
-    if foreign:
-        return component(cid, CONFLICT, f"not unchanged AIWS 0.9.2 output (no matching fingerprint in "
-                                        f"{env.legacy / 'state.json'}); preserved: {foreign}")
-    return component(cid, UPDATE, f"AIWS 0.9.2 Project Persistence to retire: {[p.name for p in items]}",
-                     ["retire_opencode"], after=["continuity:opencode"])
-
-
 def codex_homes(env: Env) -> list[Path]:
     """Every Codex home of this user: CODEX_HOME, the system ~/.codex and Orca's managed account homes."""
     homes = [env.codex, env.home / ".codex"]
@@ -1136,9 +1041,6 @@ def codex_cache_shared(env: Env) -> bool:
 def codex_registered(home: Path, pid: str) -> bool:
     body = next((b for n, b in toml_sections(read_text(home / "config.toml")) if n == f"plugins.{pid}"), None)
     return body is not None and toml_flag(body, "enabled") is not False
-
-
-OPENCODE_LOADED = (".js", ".mjs", ".cjs", ".ts", ".mts", ".cts")
 
 
 def toml_sections(text: str) -> list[tuple[str, list[str]]]:
@@ -1392,29 +1294,6 @@ def legacy_references(env: Env, agents: list[str]) -> tuple[list[str], list[str]
         if found(read_text(manifest)):
             hits.append(f"{manifest}: references {found(read_text(manifest))}")
         scanned += [str(env.gemini / "plugins"), str(manifest)]
-    if "opencode" in agents:
-        # Global plugin folders and the JSON configuration OpenCode or its tools keep at the top of its folder
-        # (cli.json lists plugins by file URL here). Project .opencode/ folders and npm plugin caches have no
-        # machine-wide location and are not scanned (stated in the evidence).
-        for folder in (env.opencode / "plugins", env.opencode / "plugin"):
-            for item in (sorted(folder.iterdir()) if folder.is_dir() else []):
-                if not item.is_file():
-                    continue
-                text = item.name + "\n" + read_text(item)
-                if not found(text):
-                    continue
-                if item.suffix.lower() in OPENCODE_LOADED:
-                    hits.append(f"{item}: AIWS 0.9.2 plugin loaded by OpenCode ({found(text)})")
-                else:  # e.g. aiws-continuity.js.off: OpenCode does not load it
-                    notes.append(f"{item}: inert AIWS 0.9.2 file (OpenCode loads only {', '.join(OPENCODE_LOADED)})")
-            scanned.append(str(folder))
-        configs = sorted(env.opencode.glob("*.json*")) if env.opencode.is_dir() else []
-        if env.opencode_managed:
-            configs += [env.opencode_managed / name for name in ("opencode.json", "opencode.jsonc")]
-        for item in configs:
-            if found(read_text(item)):
-                hits.append(f"{item}: references {found(read_text(item))}")
-            scanned.append(str(item))
     return hits, notes, scanned
 
 
@@ -1426,24 +1305,20 @@ def detect_split_brain(env: Env, agents: list[str]) -> dict:
         return component("split-brain", UNKNOWN, f"configuration scan failed: {error}")
     homes = len(codex_homes(env)) if "codex" in agents else 0
     where = f"{', '.join(a for a in agents if a != 'orca')} ({homes} Codex homes)" if homes else ", ".join(agents)
-    limit = ("; OpenCode: its global plugin folders, top-level JSON and managed opencode.json(c) are scanned; project "
-             ".opencode/ folders, npm plugin caches and plugin folders of the managed location are not (none is a "
-             "documented machine-wide plugin location)" if "opencode" in agents else "")
     if hits:
         return component("split-brain", FAIL, f"AIWS 0.9.2 still configured (it writes to {env.legacy / 'memory'}): "
-                                              + "; ".join(hits) + limit, scanned=scanned, notes=notes)
+                                              + "; ".join(hits), scanned=scanned, notes=notes)
     trust = sum("trust entry" in n for n in notes)
     note = (f"; {trust} inert 0.9.2 Codex trust entries kept (they run nothing)" if trust else "") + \
         "".join(f"; {n}" for n in notes if "trust entry" not in n)
     return component("split-brain", PASS, f"no configuration of {where} references {LEGACY_CONTINUITY}, "
-                                          f"{LEGACY_IDS[0]} or {env.legacy / 'memory'}{note}{limit}", scanned=scanned)
+                                          f"{LEGACY_IDS[0]} or {env.legacy / 'memory'}{note}", scanned=scanned)
 
 
 def detect(env: Env, agents: list[str], orca_bot: str | None = None) -> dict:
     tools = {agent: find_tool(AGENT_TOOLS[agent]) for agent in agents}
     tools["orca"] = find_tool("orca")
     state = load_state(env)
-    legacy_files = load_legacy_files(env)  # read once; apply re-checks the same fingerprints
     pkgs = Packages()
     try:
         components = [detect_core(agent, env, tools, state) for agent in agents]
@@ -1456,14 +1331,9 @@ def detect(env: Env, agents: list[str], orca_bot: str | None = None) -> dict:
         if "antigravity" in agents:
             components.append(detect_antigravity(env, tools, pkgs))
             components.append(detect_continuity("antigravity", env, tools, pkgs))
-        if "opencode" in agents:
-            components.append(detect_opencode_skills(env, tools, pkgs, state, legacy_files))
-            components.append(detect_continuity_opencode(env, tools, pkgs, state))
         # Order matters to apply: Agent Memory is copied first, the 0.9.2 plugins are retired last.
         components.append(detect_memory(env))
         components += [detect_legacy_cli(agent, env, tools) for agent in CLI_AGENTS if agent in agents]
-        if "opencode" in agents:
-            components.append(detect_legacy_opencode(env, tools, legacy_files))
         if "codex" in agents:
             components.append(detect_trust_codex(env, tools))
         components.append(detect_split_brain(env, agents))
@@ -1484,7 +1354,7 @@ def detect(env: Env, agents: list[str], orca_bot: str | None = None) -> dict:
             "agents": {name: {"path": tools[name], "version": tool_version(tools[name], env) if tools[name] else None}
                        for name in agents},
         }
-        return {"facts": facts, "components": components, "_pkgs": pkgs, "_legacy_files": legacy_files}
+        return {"facts": facts, "components": components, "_pkgs": pkgs}
     except Exception:
         pkgs.close()
         raise
@@ -1844,7 +1714,6 @@ def apply(env: Env, report: dict, allow_repoint: bool, consented: set | None = N
             and any(p.name not in own for p in env.aiews.iterdir()):
         raise SetupError(f"{env.aiews} exists and is not managed by AIEWS; move it aside or set AIEWS_HOME")
     state = load_state(env)
-    legacy_files = report.get("_legacy_files", {})
     backup = Backup(env)
     state_path = env.aiews / "state.json"
     backup.save(state_path)
@@ -1856,8 +1725,8 @@ def apply(env: Env, report: dict, allow_repoint: bool, consented: set | None = N
     # Recovery never splits across attempts: until this apply succeeds, or is rolled back, nothing else runs.
     guard_write(env, pending_path(env)).write_text(backup.id, encoding="utf-8")
 
-    def write_tree(source: Path, target: Path, owned: dict | None = None):
-        require_owned(target, files if owned is None else owned)
+    def write_tree(source: Path, target: Path):
+        require_owned(target, files)
         backup.save(target)
         try:
             replace_dir(source, target)
@@ -1962,66 +1831,17 @@ def apply(env: Env, report: dict, allow_repoint: bool, consented: set | None = N
                     # Same function as the hooks: verified copy, never replaces a store. Data: never rolled back.
                     backup.memory = migrate_memory(env)
                     backup.write()
-                elif action in ("retire_legacy", "retire_opencode"):
+                elif action == "retire_legacy":
                     # Last, and only after the replacing AIEWS components are in place (see the ordering above).
                     missing = [need for need in comp.get("after", ()) if need not in passed and need not in applied]
                     if missing:
                         raise SetupError(f"{cid}: AIWS 0.9.2 stays until {missing} are in place")
-                    if action == "retire_legacy":
-                        # Its Project Persistence hooks first, then the main plugin and its aiws-local marketplace.
-                        for rec in sorted(comp["records"], key=is_main):
-                            for cmd in converge(rec, {"market": None, "plugin": None}, env, tools, None, "registration"):
-                                must(run(cmd, env), f"{rec}: {' '.join(cmd[1:])}")
-                    for path in (legacy_opencode_paths(env) if action == "retire_opencode" else ()):
-                        if not path.exists() and not is_link(path):
-                            continue
-                        if is_link(path) or legacy_files.get(str(path)) != fingerprint(path):
-                            raise SetupError(f"{path} changed since diagnosis; preserve and review it")
-                        backup.save(path)
-                        try:
-                            shutil.rmtree(path) if path.is_dir() else path.unlink()
-                        finally:
-                            backup.mark(path)
-                elif action == "continuity_opencode":
-                    folder, entry = env.opencode / CONTINUITY, opencode_entry(env)
-                    if tree(folder) != pkgs.continuity_tree:
-                        write_tree(pkgs.continuity, folder)
-                    source = pkgs.continuity / "opencode" / OPENCODE_ENTRY
-                    if fingerprint(entry) != fingerprint(source):
-                        if is_link(entry) or linked_ancestor(entry, env.home):
-                            raise SetupError(f"{entry} is a link or under one; AIEWS never writes through links")
-                        require_owned(entry, files)
-                        backup.save(entry)
-                        try:
-                            write_atomic(entry, source.read_bytes())
-                            files[str(entry)] = fingerprint(entry)
-                        finally:
-                            backup.mark(entry)
+                    # Its Project Persistence hooks first, then the main plugin and its aiws-local marketplace.
+                    for rec in sorted(comp["records"], key=is_main):
+                        for cmd in converge(rec, {"market": None, "plugin": None}, env, tools, None, "registration"):
+                            must(run(cmd, env), f"{rec}: {' '.join(cmd[1:])}")
                 elif action == "companion_block":
                     write_companion(env, comp, backup, files)
-                elif action == "opencode_skills":
-                    # Recheck the whole migration before writing any new Skill; unchanged 0.9.2 output counts as owned.
-                    owned = {**legacy_files, **files}
-                    for name in LEGACY_SKILLS:
-                        target = Path(comp["path"]) / name
-                        if is_link(target):
-                            raise SetupError(f"{target} is a link; review manually")
-                        require_owned(target, owned)
-                    for name in LEGACY_SKILLS:
-                        target = Path(comp["path"]) / name
-                        if target.exists():
-                            backup.save(target)
-                            try:
-                                if not target.is_dir():
-                                    raise SetupError(f"{target} is not a directory")
-                                shutil.rmtree(target)
-                                files.pop(str(target), None)
-                            finally:
-                                backup.mark(target)
-                    for name in SKILLS:
-                        target = Path(comp["path"]) / name
-                        if tree(target) != pkgs.skill_tree(name):
-                            write_tree(pkgs.codex / PLUGIN / "skills" / name, target, owned)
         finally:
             # Recorded even when an action failed part-way, so rollback converges from what really happened. Every
             # snapshotted record sharing this agent's marketplace too (as rollback's run_phase does): registering the
@@ -2086,7 +1906,6 @@ def live_probe(agent: str, env: Env) -> dict:
         "claude": [tool, "-p", LIVE_PROMPT],
         "codex": [tool, "exec", "--skip-git-repo-check", "--sandbox", "read-only", LIVE_PROMPT],
         "antigravity": [tool, "-p", LIVE_PROMPT, "--mode", "plan", "--sandbox"],
-        "opencode": [tool, "run", LIVE_PROMPT],
     }
     if agent not in commands:
         return {"agent": agent, "result": UNKNOWN, "evidence": "no verified headless probe for this agent"}
