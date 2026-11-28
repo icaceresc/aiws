@@ -20,30 +20,32 @@ that writes events besides allow. The final schema is the README section "Local 
 
 | File | Change |
 |---|---|
-| `deployment/continuity/aiews-continuity/hooks/aiews_events.py` | New writer: schema v1, closed validation (`build`, `valid`, whole-string formats), lock, rotation, torn-line guard, link checks on every ancestor and bound to the opened file, never raises |
-| `.../hooks/aiews_guard.py` | `note()` after a deny, the canary answer and an exposure (count only); `events_writer()` loads the writer by its exact path; `guard/events.log` unchanged |
+| `deployment/continuity/aiews-continuity/hooks/aiews_events.py` | New writer: schema v1, closed validation (`build`, `valid`, whole-string formats), lock, rotation, torn-line guard, link checks on every ancestor and bound to the opened file, never raises; `import_guard_log()` with its crash-safe cursor (option C) |
+| `.../hooks/aiews_guard.py` | nothing new on the pre-tool path (its own log line stays the only write); the exposure (count only) recorded at turn end; `aiews_guard.py stop` imports the guard log after its answer; `events_writer()` loads the writer by its exact path; `guard/events.log` unchanged |
 | `.../hooks/aiews_report.py` | `report.verdict` with counts per level, after printing the result (CLI only), writer loaded by path |
-| `.../hooks/aiews_continuity.py`, `.../hooks/aiews_hook.py` | `session.start` after the answer (Antigravity; Claude Code and Codex through the continuity core's loader); none while `AIEWS_CONTINUITY=off` |
+| `.../hooks/aiews_continuity.py`, `.../hooks/aiews_hook.py` | `session.start` after the answer (Antigravity; Claude Code and Codex through the continuity core's loader), none while `AIEWS_CONTINUITY=off`; the guard log import at session start and, in `aiews_hook.py`, at turn end |
 | `deployment/evidence-loop/aiews_verify/live.py`, `__main__.py` | `loop.verdict`: at turn end by the parent after the check returned and the notice is decided, with the agent's channel; at pre-commit after the gate's answer; loaded by exact path only when packaged |
 | `tools/build_continuity_plugin.py`, `deployment/setup/aiews_setup.py` | the new file in the package allowlist and in Codex's cache check |
 | `deployment/continuity/test_aiews_events.py` (new), `.github/workflows/aiews-checks.yml` | tests, run in CI |
 | `deployment/continuity/test_aiews_continuity.py` | test processes point `AIEWS_HOME` at an absent folder, never the real home |
 | `deployment/continuity/test_no_real_home_writes.py` (new, CI) | fails if a suite writes into the default AIEWS home |
+| `deployment/evidence-loop/tests/test_live.py` | its turn-end test runs `aiews_hook.py` with an absent `AIEWS_HOME` |
 | `deployment/continuity/README.md` | the schema page and the test line |
 
 ## Evidence
 
-`python -B deployment/continuity/test_aiews_events.py` (14 tests, OK; Windows 11, Python 3.13.11):
+`python -B deployment/continuity/test_aiews_events.py` (20 tests, OK; Windows 11, Python 3.13.11):
 
 - **Every kind from its real emitter** (`test_every_kind_from_its_emitter_and_nothing_it_must_not_hold`): guard deny
   (`git commit --no-verify`, Codex shape), canary (Claude shape), exposure (Antigravity stop with a fake credential in
   the environment and the transcript), report check PASS on a two-commit fixture, the live loop from the packaged
   layout (Antigravity's turn-end entry, and the pre-commit call `--staged --brief`; a plain `live-check` records
-  nothing), session start through `aiews_hook.py` (Codex) and `aiews_continuity.py` (Antigravity). The record holds
-  exactly these 8 events, each valid against schema v1:
+  nothing), session start through `aiews_hook.py` (Codex) and `aiews_continuity.py` (Antigravity). After the denial and
+  the canary the record is still empty (nothing on the command path); the Antigravity turn end records the exposure and
+  then imports both from the guard's log. The record holds exactly these 8 events, each valid against schema v1:
 
   ```text
-  guard.deny codex rule=hook-bypass | guard.canary claude | guard.exposure antigravity vars=1 notified=true
+  guard.exposure antigravity vars=1 notified=true | guard.deny codex rule=hook-bypass | guard.canary claude
   report.verdict cli PASS fail=0 review=0 | loop.verdict antigravity SKIP turn-end | loop.verdict cli SKIP pre-commit
   session.start codex | session.start antigravity
   ```
@@ -57,11 +59,18 @@ that writes events besides allow. The final schema is the README section "Local 
   credential variables saturate at 4096; a reader's `valid()` refuses extra fields, reordered fields, `v: true`, a
   prerelease version and a bad time; a version or time with a trailing newline is refused.
 - **Loaded by path only.** A module named `aiews_events` that prints on import, put first on `PYTHONPATH`, never runs:
-  the guard's answer is byte-identical and both events come from the real writer; a hooks folder without the writer
-  answers the same and records nothing.
-- **Failure never changes a control.** With the record's folder replaced by a file, and with an absent AIEWS home, the
-  guard's exit code, stdout and stderr are byte-identical to the healthy run; the report check's output too; an absent
+  the guard's answers are byte-identical and both denials reach the record from the real writer at turn end; a hooks
+  folder without the writer answers the same and records nothing.
+- **Failure never changes a control.** A denial followed by a turn end that reports an exposure: with the record's
+  folder replaced by a file, and with an absent AIEWS home, both hooks' exit codes, stdout and stderr are the same as
+  the healthy run (the exposure marker, which carries the session, aside); the report check's output too; an absent
   home is never created.
+- **Guard import, exactly once** (`GuardImport`, 6 tests): new deny and canary lines are imported once with their own
+  time, exposure and error lines never (no cwd or session of the guard log reaches the record); a line still being
+  written waits for its newline; a hook killed after the pending batch was written and before the append, or after the
+  append and before the commit, is finished by the next import with every event once; a batch cut after 30 bytes of
+  its write is completed, not repeated; a guard log rotated between imports is read on from where it stopped; four
+  importer processes at once over 180 guard lines import each line exactly once.
 - **Standalone Evidence Loop** (`deployment/evidence-loop/aiews_verify/__main__.py live-check --staged --brief`,
   isolated): exit 0 and no record folder.
 - **Writer.** A junction as the record folder, or as a parent of the AIEWS home, is never written through; a record
@@ -99,34 +108,48 @@ but not waits, so the loss pattern is the same.)
 ### Guard benchmark (same machine, same benchmark, before and after)
 
 `python -B evals/aiews-09400/s1-guards/bench_guard.py 60`, run from two scratch copies (base: `release/0.9.500` at
-`a4ac9e3`, before step 5; candidate: the hooks after review round 2), five rounds interleaved base/candidate, p50 in
-ms. The denied path writes an event in the candidate (its bench home exists), so it is the path that writes events.
+`a4ac9e3`, before step 5; candidate: the final hooks, option C), five rounds interleaved base/candidate, p50 in ms.
 
 | Path | Base r1-r5 | Candidate r1-r5 | Median base -> candidate | Change |
 |---|---|---|---|---:|
-| bare `python -c pass` | 30.1 / 30.6 / 30.5 / 30.0 / 30.0 | 29.9 / 30.7 / 30.0 / 30.0 / 30.1 | 30.1 -> 30.0 | -0.3% |
-| allowed command | 59.6 / 62.6 / 60.2 / 60.0 / 59.9 | 59.5 / 60.1 / 60.4 / 60.2 / 60.4 | 60.0 -> 60.2 | +0.3% |
-| denied command (writes an event) | 67.5 / 72.0 / 68.9 / 68.7 / 68.2 | 77.9 / 78.5 / 78.9 / 79.3 / 79.1 | 68.7 -> 78.9 | **+14.8%** |
-| allowed 200-line heredoc | 59.9 / 61.2 / 60.3 / 60.8 / 60.2 | 60.3 / 60.6 / 60.5 / 60.1 / 60.3 | 60.3 -> 60.3 | 0% |
+| bare `python -c pass` | 30.2 / 30.2 / 30.0 / 30.3 / 30.2 | 30.3 / 29.9 / 29.9 / 30.2 / 30.0 | 30.2 -> 30.0 | -0.7% |
+| allowed command | 60.2 / 60.1 / 60.2 / 59.9 / 59.9 | 60.4 / 60.3 / 60.6 / 60.4 / 60.1 | 60.1 -> 60.4 | +0.5% |
+| denied command | 68.6 / 68.8 / 68.7 / 68.3 / 68.2 | 68.9 / 69.0 / 68.8 / 68.6 / 68.5 | 68.6 -> 68.8 | **+0.3%** |
+| allowed 200-line heredoc | 60.4 / 59.9 / 60.3 / 60.5 / 60.2 | 60.4 / 60.5 / 60.7 / 60.5 / 60.9 | 60.3 -> 60.5 | +0.3% |
 
-**Verdict: at the bound, not comfortably within it.** The allowed path, the one every shell command takes, does not
-load the writer and does not move. The denied path costs about 10 ms more (rounds from +9% to +16%). History of the same
-measurement: +11.7% before review (3x40), +14.5% after round 1 (5x60, author), +17.9% (round-1 reviewer) and +19.2%
-(round-2 reviewer, before the guard stopped importing `importlib`, about 3 ms) on other checkouts.
+Within the 15% line on the median of five rounds, with every round within 1%: no command, allowed or denied, pays for
+the record. How it got here (same benchmark, same PC): with the guard writing each event on the command path (the
+contract first approved, A) the denied path measured +11.7% (3x40), +14.5% and +14.8% (5x60, author), +16.8%, +17.9%
+and +18.8% (reviewers); 8 KiB segments (option B, implemented and measured, never committed) gave +15.8%, because the
+cost was not the file's size: in a new process, loading the writer took about 2.4 ms and opening the record's existing
+`.jsonl` file, which another process had just modified, 4.4 to 6.6 ms (the Windows real-time scanner), against
+0.2 ms to create a new one and under 0.1 ms for the lock. With option C the denial pays nothing new.
 
-Where the time goes (in a guard process, after the guard's own log write): loading the writer about 2 ms (read,
-compile and run `aiews_events.py`; `-B` keeps no bytecode); one event about 1.6 ms into a nearly empty file and about
-6 ms once it has grown. Writing and closing a file costs under 1 ms while it is under 8 KiB and about 4.2 ms from
-16 KiB up, flat to 256 KiB and 1 MiB (121-byte appends, 30 runs per size): the Windows real-time scanner's threshold
-on this PC, not the lock (open, lock, unlock and close of the lock file: 0.08 ms) nor the checks (0.2 ms).
+### Turn-end cost of the import (option C)
 
-Decision (A2, the Strategic Companion through the Home Chat, after the Orchestrator had chosen A when the first
-answer did not come): **A accepted**, keeping the approved contract, on the condition that this README reports every
-round and the median, and that the acceptance line is judged on the median of five or more rounds on the same machine.
-On this machine that median is +14.8%: within the line. If a later median on one machine passes 15%, the line is not
-relaxed: **B** (8 KiB segments `events-v1.<n>.jsonl`, the same schema v1, privacy and concurrency guarantees, the same
-retention) is approved in advance and is implemented instead. C (guard events moved to turn end) and D (the owner
-relaxing the bound for denials) go to the owner at the final gate.
+p50 of 30 runs, five rounds interleaved, one new guard deny line before each run (so every turn end imports one
+event), `AIEWS_MEMORY=off`, base hooks at `a4ac9e3`:
+
+| Hook | Base median | Candidate median | Added |
+|---|---:|---:|---:|
+| Claude Code and Codex: `aiews_hook.py stop` | 178.7 ms | 202.2 ms | +23.5 ms |
+| Antigravity: `aiews_guard.py stop` | 59.7 ms | 91.4 ms | +31.8 ms |
+
+Both under the about 50 ms the Companion set as the point to warn. With an `fsync` on each cursor commit they were
++34.7 and +44.6 ms; it was dropped (it only protects against a power cut between the append and the commit, which
+could then import one batch twice).
+
+Decisions (A2, the Strategic Companion through the Home Chat): first A was accepted on a median of five rounds, with B
+approved in advance if a median passed 15%; when the reviewers' medians passed it and B did not help, the Orchestrator
+escalated with this evidence, and **C was approved**: the guard keeps denying on the command path exactly as before;
+only when its events are written changes. Conditions: a robust cursor (no duplicates or losses when a session is cut,
+tested mid-read and with two writers), the Stop cost measured per channel, the deny benchmark back within 15% on the
+median of five rounds, this README explaining that guard events appear at turn end, and another independent review.
+B's patch was discarded; D and E were not needed.
+
+**Guard events appear at turn end.** A denial or a canary answer is written to the guard's own log at once, and reaches
+the event record at that session's next turn end, or at the next session start if the session was cut first; it keeps
+the time it happened, so the record is ordered by write, not by event time.
 
 ## Not done (out of scope)
 
@@ -134,7 +157,7 @@ No reader and no change in AIEWS Monitor's repository. The candidate is not inst
 
 ## Writes into the real AIEWS home (scope violation, recorded)
 
-Three times, code of this branch run on this PC wrote metadata into the real `~/.aiews/events/`. Each time the folder
+Four times, code of this branch run on this PC wrote metadata into the real `~/.aiews/events/`. Each time the folder
 did not exist before; it was inspected (only the lines below, no other file) and removed whole. No content, command,
 path or value was in any line: schema v1 holds none.
 
@@ -143,19 +166,20 @@ path or value was in any line: schema v1 holds none.
 | 09:41 and 09:52 | `test_aiews_events.py` passed an empty `AIEWS_HOME` (empty means the default home) | `events/`, `events-v1.jsonl` (2 `report.verdict` lines), `events-v1.lock` (empty) | all three |
 | 09:58 | the Orchestrator's own `aiews_report.py check` of this PR, run from this branch's code | `events/`, `events-v1.jsonl` (1 `report.verdict` line), `events-v1.lock` | all three |
 | 10:30 | `test_aiews_continuity.py` after step 4 was merged in: its size test dropped the test `AIEWS_HOME` (found by the round-2 reviewer) | `events/`, `events-v1.jsonl` (6 `session.start` lines), `events-v1.lock` | all three |
+| 11:24 | `deployment/evidence-loop/tests/test_live.py` ran the repository's `aiews_hook.py stop` without an isolated `AIEWS_HOME`; with option C that turn end imported this PC's real guard log | `events/`, `events-v1.jsonl` (5 `guard.deny` lines from this session's own denials), `events-v1.lock`, `guard-cursor-v1.json` | all four |
 
 Fixes: the tests resolve the AIEWS home through an isolated variable or fixture (`test_env()`, a per-test temporary
 home, an absent home); `test_aiews_events.py` asserts at the end that the real events folder is unchanged; the
 Orchestrator runs report checks from a copy of the script with no writer beside it until install. Regression test
 `deployment/continuity/test_no_real_home_writes.py` (in CI): it runs the events, continuity, guard and report suites
-with HOME and USERPROFILE pointed at a fake user folder that holds an AIEWS home and with `AIEWS_HOME` unset, and fails
-if anything new appears there. It passes (77 s); with the step-4 bug put back for a moment it fails, naming
-`.aiews/events`, `events-v1.jsonl` and `events-v1.lock` and `test_aiews_continuity.py`.
+and the Evidence Loop's `test_live.py` with HOME and USERPROFILE pointed at a fake user folder that holds an AIEWS home
+with a guard log (so a stray import would have something to write) and with `AIEWS_HOME` unset, and fails if anything
+new appears there. It passes (96 s); with the step-4 bug put back for a moment it fails naming
+`test_aiews_continuity.py`, and with `test_live.py` unfixed it fails naming the Evidence Loop test.
 
 ## Decisions for later
 
 - A bounded wait for the lock (for example up to 50 ms) to keep simultaneous `session.start` events; it would change
   the approved non-blocking contract (A2).
-- The cost of one event on a denial (about 10 ms on this PC, mostly the scanner on close of a file over 8 KiB):
-  options B, C or D above (A2 or Human).
+- A turn-end import that takes long backlogs faster (today 4 batches of 50 guard lines per turn end).
 - A stable task id for Monitor needs a verified source in the hook's environment (none today).

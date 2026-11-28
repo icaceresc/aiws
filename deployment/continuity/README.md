@@ -128,9 +128,9 @@ evidence in `evals/aiews-09500/step5-events/`.
 
 | Kind | Extra fields (exactly these) | Written by |
 |---|---|---|
-| `guard.deny` | `rule`: `environment-exposure`, `sandbox-disable`, `hook-bypass`, `process-by-name` | `aiews_guard.py pre-tool` |
+| `guard.deny` | `rule`: `environment-exposure`, `sandbox-disable`, `hook-bypass`, `process-by-name` | imported at turn end or session start from the guard's own log (`aiews_guard.py pre-tool` writes nothing else); `at` is the denial's time |
 | `guard.exposure` | `vars`: integer 1..4096, number of credential variables found (no names, no values); `notified`: boolean | the turn-end exposure sensor |
-| `guard.canary` | none | `aiews_guard.py pre-tool` on `aiews-guard-canary` |
+| `guard.canary` | none | imported, like a denial, from the guard log's line for `aiews-guard-canary` |
 | `report.verdict` | `verdict`: `PASS`, `REVIEW`, `FAIL`; `fail`, `review`: integers 0..9999, findings per level | `aiews_report.py check` (`channel: cli`) |
 | `loop.verdict` | `verdict`: `PASS`, `REVIEW`, `FAIL`, `SKIP`, `ERROR`; `where`: `pre-commit` (`channel: cli`) or `turn-end` (the agent's channel) | at turn end, the live loop after its check returned and the notice is decided; at pre-commit, `live-check --staged --brief` after the gate's answer; only when packaged in this plugin |
 | `session.start` | none | `aiews_hook.py` (Claude Code, Codex) and `aiews_continuity.py` (Antigravity) at session start, unless `AIEWS_CONTINUITY=off` |
@@ -151,15 +151,27 @@ Example: `{"v":1,"at":"2026-11-28T12:00:00Z","kind":"guard.deny","channel":"code
 - **Loss, by design.** An event is not written when the AIEWS home does not exist, a link is in the way, the lock is
   held by another writer, or the disk fails. Measured in `evals/aiews-09500/step5-events/`: with no contention none is
   lost; processes that write at the very same instant keep one event per burst.
+- **Guard events at turn end (option C, A2).** The pre-tool guard runs on every shell command, so its only write stays
+  its own log line. At turn end (`aiews_hook.py stop` for Claude Code and Codex, `aiews_guard.py stop` for Antigravity)
+  and at session start, `import_guard_log()` turns the log's new `deny` and `canary` lines into events, keeping their
+  time (so the record is not strictly in time order). A cursor `events/guard-cursor-v1.json` (log file id and offset)
+  says how far the log was read, and survives the guard's rotation of `events.log` to `events.log.1`. Inside the
+  record's lock, a batch (at most 50 log lines; 4 batches per call, a backlog finishes over the next turn ends) is
+  first written into the cursor as pending, then appended, then committed: a hook killed at any point is finished by
+  the next import exactly once, and a batch cut in the middle of its write is completed, not repeated. Two importers
+  never take the same line. A line still being written waits for its newline. The first import of a home takes what the
+  guard log already holds. Only a power cut between the append and the commit could import a batch twice (the cursor
+  is not fsynced, which saved about 10 ms per commit).
 - **Failure never changes a control.** Each emitter writes after its control decided, inside `try`/`except`; the
   answer, exit code and output are the same with a broken or absent record (tested). The guard's own
   `guard/events.log` (used by the report check and the exposure dedupe) is unchanged.
 - **Independence.** Standard library only, no network, no process. Every emitter loads `aiews_events.py` from its own
-  folder by exact path (never by module name, so another `aiews_events` on `sys.path` never runs), and only when it has
-  an event: the guard when it denies, answers the canary or reports an exposure. The Evidence Loop gains no dependency:
+  folder by exact path (never by module name, so another `aiews_events` on `sys.path` never runs), and only off the
+  command path: the guard loads it at turn end (exposure and the import), never on a shell command. The Evidence Loop gains no dependency:
   it loads `hooks/aiews_events.py` by exact path only when packaged beside it; the standalone verifier records nothing.
-- **Cost.** About 3 ms to load the writer and 8 to 10 ms per event on Windows (two file opens, lock, append); the
-  allowed shell command does not pay it. Guard benchmark: `evals/aiews-09500/step5-events/`.
+- **Cost.** Nothing on a shell command, allowed or denied (guard benchmark +0.3%). At turn end the import adds about
+  24 ms to Claude Code's and Codex's Stop hook and about 32 ms to Antigravity's guard Stop (p50, Windows, one new guard
+  line per turn). Evidence: `evals/aiews-09500/step5-events/`.
 - **Switches.** No switch of its own: a paused control (`AIEWS_GUARD=off`, `AIEWS_LIVE_LOOP=off`, `AIEWS_CONTINUITY=off`
   for `session.start`) writes no event.
 

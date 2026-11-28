@@ -17,8 +17,14 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SUITES = [HERE / name for name in ("test_aiews_events.py", "test_aiews_continuity.py", "test_aiews_guard.py",
-                                   "test_aiews_report.py")]
+REPO = HERE.parents[1]
+# (name, command, working folder): every suite that runs the hooks, the Evidence Loop's included (its turn-end test runs
+# aiews_hook.py, which also imports the guard's log into the record).
+SUITES = [(name, [sys.executable, "-B", str(HERE / name)], REPO)
+          for name in ("test_aiews_events.py", "test_aiews_continuity.py", "test_aiews_guard.py", "test_aiews_report.py")]
+SUITES.append(("evidence-loop test_live",
+               [sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests", "-p", "test_live.py"],
+               REPO / "deployment" / "evidence-loop"))
 
 
 def inventory(root: Path) -> list[str]:
@@ -29,15 +35,16 @@ class NoRealHomeWrites(unittest.TestCase):
     def test_suites_write_nothing_into_the_default_aiews_home(self):
         with tempfile.TemporaryDirectory() as tmp:
             fake = Path(tmp) / "user"
-            (fake / ".aiews").mkdir(parents=True)  # an existing AIEWS home, as on an installed machine
+            (fake / ".aiews" / "guard").mkdir(parents=True)  # an existing AIEWS home, as on an installed machine,
+            (fake / ".aiews" / "guard" / "events.log").write_text(  # with a guard log a stray import would take
+                '{"at":"2026-11-28T00:00:00Z","kind":"deny","rule":"hook-bypass","runtime":"codex"}\n', encoding="utf-8")
             before = inventory(fake)
             env = {k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")}
             env.update(HOME=str(fake), USERPROFILE=str(fake))
-            for suite in SUITES:
-                done = subprocess.run([sys.executable, "-B", str(suite)], env=env, capture_output=True, text=True,
-                                      timeout=900, cwd=str(HERE.parents[1]))
-                self.assertEqual(done.returncode, 0, f"{suite.name}:\n{done.stdout[-2000:]}{done.stderr[-4000:]}")
-                self.assertEqual(inventory(fake), before, f"{suite.name} wrote into the default AIEWS home")
+            for name, command, cwd in SUITES:
+                done = subprocess.run(command, env=env, capture_output=True, text=True, timeout=1500, cwd=str(cwd))
+                self.assertEqual(done.returncode, 0, f"{name}:\n{done.stdout[-2000:]}{done.stderr[-4000:]}")
+                self.assertEqual(inventory(fake), before, f"{name} wrote into the default AIEWS home")
 
 
 if __name__ == "__main__":

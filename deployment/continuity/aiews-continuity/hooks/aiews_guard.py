@@ -23,8 +23,9 @@ Two deterministic controls, one implementation for every agent:
 
 The reserved command word `aiews-guard-canary` returns a liveness response when the pre-tool hook is active.
 Denials, exposures and canary responses are logged in `<AIEWS_HOME>/guard/events.log` (rule, runtime, session;
-never a command's output or a value) when the AIEWS home exists, and, as closed metadata, in the local event record
-(`aiews_events.py`, schema v1: kind, channel, version, rule or count; 0.9.500). The guard fails open on its own
+never a command's output or a value) when the AIEWS home exists. The local event record (`aiews_events.py`, schema
+v1, 0.9.500) takes deny and canary lines from that log at turn end and session start, so a shell command pays for no
+second write; an exposure, found at turn end, is recorded there directly as a count. The guard fails open on its own
 errors: a bug never blocks every command; it leaves a note in that log. `AIEWS_GUARD=off` in the agent's launch environment pauses it
 (a Human switch: a command the agent runs cannot change the environment its hooks inherit).
 
@@ -670,13 +671,10 @@ def pre_tool(payload: dict, runtime: str) -> dict | None:
         if not tool_canary_requested(payload, commands):
             return None
         rule = CANARY
+    # The guard's own log line is the only write on this path (it runs for every shell command): the event record
+    # imports deny and canary lines from this log at turn end and session start (`aiews_events.import_guard_log`).
     log_event("canary" if rule == CANARY else "deny", rule, runtime, payload)
-    answer = deny_output(runtime, rule)
-    if rule == CANARY:
-        note("guard.canary", runtime)
-    else:
-        note("guard.deny", runtime, rule=rule)
-    return answer
+    return deny_output(runtime, rule)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -799,6 +797,11 @@ def main(argv: list[str]) -> int:
         return 0
     if event == "stop":
         emit_stop(runtime, stop_scan(payload, runtime))
+        sys.stdout.flush()
+        try:  # after the answer: this turn's guard lines into the event record (Antigravity's turn-end entry)
+            events_writer().import_guard_log()
+        except Exception:
+            pass
         return 0
     return 0
 

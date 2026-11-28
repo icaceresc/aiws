@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -123,6 +124,7 @@ class Emitters(unittest.TestCase):
         self.assertIn("hook-bypass", deny.stdout)
         canary = self.run_py([guard, "pre-tool", "--runtime", "claude"], self.payload("aiews-guard-canary"))
         self.assertIn("liveness check", canary.stdout)
+        self.assertEqual(events(self.home), [])  # nothing on the command path: the guard's own log holds both
         transcript = self.tmp / "transcript.jsonl"
         transcript.write_text(json.dumps({"text": f"{self.forbidden['transcript']} {self.secret}"}) + "\n",
                               encoding="utf-8")
@@ -130,6 +132,7 @@ class Emitters(unittest.TestCase):
                                {"conversationId": self.forbidden["sid"], "transcriptPath": str(transcript),
                                 "cwd": str(self.repo)}, env=self.env(EVENTS_PROBE_TOKEN=self.secret))
         self.assertIn("EVENTS_PROBE_TOKEN", exposure.stdout)  # the agent is told the name; the record is not
+        # That turn end recorded the exposure, then imported the deny and canary lines of the guard's log.
         report = self.run_py([HOOKS / "aiews_report.py", "check", "--repo", self.repo, "--base", self.base, "--head",
                               "HEAD", "--files", "a.txt"])
         self.assertTrue(report.stdout.startswith("PASS"), report.stdout)
@@ -152,9 +155,9 @@ class Emitters(unittest.TestCase):
         got = [{k: v for k, v in e.items() if k != "at"} for e in events(self.home)]
         common = {"v": 1, "aiews": VERSION}
         self.assertEqual(got, [
+            {**common, "kind": "guard.exposure", "channel": "antigravity", "vars": 1, "notified": True},
             {**common, "kind": "guard.deny", "channel": "codex", "rule": "hook-bypass"},
             {**common, "kind": "guard.canary", "channel": "claude"},
-            {**common, "kind": "guard.exposure", "channel": "antigravity", "vars": 1, "notified": True},
             {**common, "kind": "report.verdict", "channel": "cli", "verdict": "PASS", "fail": 0, "review": 0},
             {**common, "kind": "loop.verdict", "channel": "antigravity", "verdict": "SKIP", "where": "turn-end"},
             {**common, "kind": "loop.verdict", "channel": "cli", "verdict": "SKIP", "where": "pre-commit"},
@@ -186,17 +189,20 @@ class Emitters(unittest.TestCase):
                                                 encoding="utf-8")
         payload = self.payload("git commit --no-verify -m x")
         guard = HOOKS / "aiews_guard.py"
+        shadow_env = self.env(PYTHONPATH=str(shadow))
         plain = self.run_py([guard, "pre-tool", "--runtime", "codex"], payload)
-        shadowed = self.run_py([guard, "pre-tool", "--runtime", "codex"], payload, env=self.env(PYTHONPATH=str(shadow)))
+        shadowed = self.run_py([guard, "pre-tool", "--runtime", "codex"], payload, env=shadow_env)
         self.assertEqual(shadowed.stdout, plain.stdout)
-        self.assertNotIn("SHADOW", shadowed.stdout + shadowed.stderr)
-        self.assertEqual(len(events(self.home)), 2)  # both from the real writer beside the guard
-        copy = self.tmp / "hooks-without-writer"  # a hooks folder without the writer: same answer, no event
+        stop = self.run_py([guard, "stop", "--runtime", "antigravity"], {"cwd": str(self.repo)}, env=shadow_env)
+        self.assertNotIn("SHADOW", shadowed.stdout + shadowed.stderr + stop.stdout + stop.stderr)
+        self.assertEqual(len(events(self.home)), 2)  # both denials, imported at turn end by the real writer
+        copy = self.tmp / "hooks-without-writer"  # a hooks folder without the writer: same answers, no event
         copy.mkdir()
         shutil.copy2(guard, copy / "aiews_guard.py")
-        alone = self.run_py([copy / "aiews_guard.py", "pre-tool", "--runtime", "codex"], payload,
-                            env=self.env(PYTHONPATH=str(shadow)))
+        alone = self.run_py([copy / "aiews_guard.py", "pre-tool", "--runtime", "codex"], payload, env=shadow_env)
         self.assertEqual(alone.stdout, plain.stdout)
+        self.run_py([copy / "aiews_guard.py", "stop", "--runtime", "antigravity"], {"cwd": str(self.repo)},
+                    env=shadow_env)
         self.assertEqual(len(events(self.home)), 2)
 
     def test_a_review_verdict_at_turn_end_is_recorded_as_review(self):
@@ -240,16 +246,26 @@ class Emitters(unittest.TestCase):
     def test_a_failing_writer_never_changes_a_control_result(self):
         guard = HOOKS / "aiews_guard.py"
         payload = self.payload("git commit --no-verify -m x")
-        healthy = self.run_py([guard, "pre-tool", "--runtime", "codex"], payload)
-        self.assertEqual(len(events(self.home)), 1)
+        transcript = self.tmp / "t.jsonl"
+        transcript.write_text(json.dumps({"text": self.secret}) + "\n", encoding="utf-8")
+
+        def turn(env):  # a denial, then a turn end that reports an exposure, records it and imports the denial
+            deny = self.run_py([guard, "pre-tool", "--runtime", "codex"], payload, env=env)
+            stop = self.run_py([guard, "stop", "--runtime", "antigravity"],
+                               {"conversationId": f"s{len(env)}{secrets.token_hex(3)}", "transcriptPath": str(transcript),
+                                "cwd": str(self.repo)}, env=env)
+            return deny, stop
+        healthy = turn(self.env(EVENTS_PROBE_TOKEN=self.secret))
+        self.assertEqual([e["kind"] for e in events(self.home)], ["guard.exposure", "guard.deny"])
         shutil.rmtree(self.home / "events")
         (self.home / "events").write_text("not a folder", encoding="utf-8")  # the record cannot be written
-        broken = self.run_py([guard, "pre-tool", "--runtime", "codex"], payload)
-        absent = self.run_py([guard, "pre-tool", "--runtime", "codex"], payload,
-                             env=self.env(AIEWS_HOME=str(self.tmp / "no-such-home")))
+        broken = turn(self.env(EVENTS_PROBE_TOKEN=self.secret))
+        absent = turn(self.env(EVENTS_PROBE_TOKEN=self.secret, AIEWS_HOME=str(self.tmp / "no-such-home")))
+        strip = lambda text: re.sub(r"AIEWS-GUARD [0-9a-f]{12}", "AIEWS-GUARD <id>", text)  # the marker has the session
         for other in (broken, absent):
-            self.assertEqual((other.returncode, other.stdout, other.stderr),
-                             (healthy.returncode, healthy.stdout, healthy.stderr))
+            for mine, theirs in zip(other, healthy):
+                self.assertEqual((mine.returncode, strip(mine.stdout), mine.stderr),
+                                 (theirs.returncode, strip(theirs.stdout), theirs.stderr))
         report = [HOOKS / "aiews_report.py", "check", "--repo", self.repo, "--base", self.base, "--head", "HEAD",
                   "--files", "a.txt"]
         absent_home = self.env(AIEWS_HOME=str(self.tmp / "no-such-home"))  # never "": that means the real ~/.aiews
@@ -371,6 +387,130 @@ class Writer(unittest.TestCase):
         if os.environ.get("AIEWS_EVENTS_REPORT") == "1":
             print(json.dumps({"attempted": procs * each, "written": sum(written), "kept_after_rotation": kept}),
                   file=sys.stderr)
+
+
+class GuardImport(unittest.TestCase):
+    """Option C (A2): guard lines reach the record at turn end through a cursor, exactly once."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="aiews-events-g-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.home = self.tmp / ".aiews"
+        (self.home / "guard").mkdir(parents=True)
+        self.saved = os.environ.get("AIEWS_HOME")
+        os.environ["AIEWS_HOME"] = str(self.home)
+        self.addCleanup(lambda: os.environ.__setitem__("AIEWS_HOME", self.saved) if self.saved is not None
+                        else os.environ.pop("AIEWS_HOME", None))
+        self.log = self.home / "guard" / "events.log"
+        self.n = 0
+
+    def guard_line(self, kind="deny", rule="hook-bypass", runtime="codex", complete=True, where=None):
+        self.n += 1
+        line = json.dumps({"at": f"2026-11-28T12:{self.n // 60:02d}:{self.n % 60:02d}Z", "kind": kind, "rule": rule,
+                           "runtime": runtime, "session": f"s{self.n}", "cwd": str(self.tmp / "private")})
+        with open(where or self.log, "a", encoding="utf-8", newline="") as handle:
+            handle.write(line + ("\n" if complete else ""))
+        return line
+
+    def kinds(self):
+        return [(e["kind"], e["at"]) for e in events(self.home)]
+
+    def test_new_lines_are_imported_once_with_their_time_and_nothing_else(self):
+        self.guard_line()
+        self.guard_line(kind="canary", rule="aiews-guard-canary", runtime="claude")
+        self.guard_line(kind="exposure", rule="X_TOKEN")  # recorded directly at turn end, never imported
+        self.guard_line(kind="error", rule="ValueError", runtime="unknown")
+        self.assertEqual(E.import_guard_log(), 4)
+        self.assertEqual(self.kinds(), [("guard.deny", "2026-11-28T12:00:01Z"), ("guard.canary", "2026-11-28T12:00:02Z")])
+        self.assertEqual(E.import_guard_log(), 0)  # nothing new: nothing repeated
+        self.guard_line()
+        self.assertEqual(E.import_guard_log(), 1)
+        self.assertEqual(len(self.kinds()), 3)
+        raw = b"".join(lines(self.home))
+        self.assertNotIn(b"private", raw)
+        self.assertNotIn(b"s1", raw.replace(b"s1-", b""))  # no session from the guard log
+
+    def test_a_line_still_being_written_waits_for_its_end(self):
+        self.guard_line()
+        line = self.guard_line(complete=False)
+        self.assertEqual(E.import_guard_log(), 1)
+        with open(self.log, "a", encoding="utf-8", newline="") as handle:
+            handle.write("\n")
+        self.assertEqual(E.import_guard_log(), 1)
+        self.assertEqual(len(self.kinds()), 2)
+        self.assertIn(json.loads(line)["at"], [at for _, at in self.kinds()])
+
+    def test_a_cut_before_the_append_or_before_the_commit_is_finished_once(self):
+        for _ in range(3):
+            self.guard_line()
+        real = E.write_block
+        E.write_block = lambda *a, **k: False  # the hook dies after writing the pending batch, before the append
+        try:
+            self.assertEqual(E.import_guard_log(), 0)
+        finally:
+            E.write_block = real
+        self.assertEqual(self.kinds(), [])
+        self.assertTrue(E.read_cursor(self.home / "events")["pending"])
+        self.assertEqual(E.import_guard_log(), 0)  # the pending batch is written; no new line was left
+        self.assertEqual(len(self.kinds()), 3)
+        self.guard_line()
+        real_cursor, calls = E.write_cursor, []
+
+        def die_on_commit(events, cursor):  # the hook dies after the append, before the cursor is committed
+            calls.append(cursor["pending"])
+            if cursor["pending"] is None:
+                raise OSError("killed")
+            real_cursor(events, cursor)
+        E.write_cursor = die_on_commit
+        try:
+            E.import_guard_log()
+        finally:
+            E.write_cursor = real_cursor
+        self.assertEqual(len(self.kinds()), 4)  # appended once
+        E.import_guard_log()
+        self.assertEqual(len(self.kinds()), 4)  # and not again: the pending batch was found at the record's end
+        self.assertIsNone(E.read_cursor(self.home / "events")["pending"])
+
+    def test_a_batch_cut_in_the_middle_of_its_write_is_completed_not_repeated(self):
+        for _ in range(2):
+            self.guard_line()
+        real = E.write_block
+
+        def half(events, block, resume=0):  # a disk error after the first 30 bytes of the batch
+            return real(events, block[:30]) and False
+        E.write_block = half
+        try:
+            E.import_guard_log()
+        finally:
+            E.write_block = real
+        E.import_guard_log()
+        got = lines(self.home)
+        self.assertEqual(len(got), 2)
+        self.assertTrue(all(E.valid(json.loads(line)) for line in got))
+
+    def test_a_rotated_guard_log_is_read_on_from_where_it_stopped(self):
+        self.guard_line()
+        self.assertEqual(E.import_guard_log(), 1)
+        self.guard_line()
+        os.replace(self.log, self.log.with_name("events.log.1"))  # the guard rotates its log
+        self.guard_line()
+        self.assertEqual(E.import_guard_log(), 2)
+        self.assertEqual(len(self.kinds()), 3)
+        self.assertEqual(len({at for _, at in self.kinds()}), 3)
+
+    def test_two_importers_at_once_import_each_line_once(self):
+        for _ in range(180):
+            self.guard_line()
+        script = (f"import sys; sys.path.insert(0, {str(HOOKS)!r}); import aiews_events as E\n"
+                  "total = 0\nfor _ in range(20):\n    total += E.import_guard_log()\nprint(total)")
+        running = [subprocess.Popen([sys.executable, "-B", "-c", script], stdout=subprocess.PIPE, text=True,
+                                    env={**os.environ, "AIEWS_HOME": str(self.home)}) for _ in range(4)]
+        consumed = sum(int(p.communicate(timeout=180)[0].strip()) for p in running)
+        consumed += sum(iter(E.import_guard_log, 0))  # whatever a held lock left for later
+        self.assertEqual(consumed, 180)
+        ats = [at for _, at in self.kinds()]
+        self.assertEqual(len(ats), 180)
+        self.assertEqual(len(set(ats)), 180)  # each guard line exactly once
 
 
 REAL_EVENTS = Path.home() / ".aiews" / "events"

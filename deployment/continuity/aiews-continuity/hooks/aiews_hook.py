@@ -238,12 +238,14 @@ def main(argv: list[str]) -> int:
     if answer.dropped:
         note(event, "merged answer would exceed the output cap; the memory part was dropped")
     paused = os.environ.get("AIEWS_CONTINUITY", "").strip().lower() in ("0", "off", "false", "disabled")
-    if event == "session-start" and not paused:  # as in Antigravity: a paused continuity records no session start
-        try:  # the local event record (schema v1), after the answer, loaded by path through the continuity core
-            import aiews_continuity as continuity
-            continuity.events_writer().record("session.start", runtime)
-        except Exception:
-            pass
+    try:  # the local event record (schema v1), after the answer, loaded by path through the continuity core
+        import aiews_continuity as continuity
+        writer = continuity.events_writer()
+        if event == "session-start" and not paused:  # as in Antigravity: a paused continuity records no start
+            writer.record("session.start", runtime)
+        writer.import_guard_log()  # the guard's deny and canary lines since the last import
+    except Exception:
+        pass
     return 0
 
 

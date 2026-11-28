@@ -565,7 +565,9 @@ def main(argv: list[str]) -> int:
         emit(event, runtime, session_start(root) if event == "session-start" else stop(root, payload))
     if event == "session-start":  # the local event record (schema v1), after the answer; never changes it
         try:
-            events_writer().record("session.start", runtime)
+            writer = events_writer()
+            writer.record("session.start", runtime)
+            writer.import_guard_log()  # Antigravity: guard lines left by a session cut before its turn end
         except Exception:
             pass
     return 0
