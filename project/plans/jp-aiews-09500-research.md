@@ -44,7 +44,7 @@ steps are not steps of this mission).
 - [ ] P3 Proposed Job Packet 0.9.500 in `evals/aiews-09500/JP-AIEWS-09500-proposal.md`: prioritized steps, dependencies, owner, stop condition, baseline reference and measurable evidence per step; what can be done now apart from what needs the Human.
 - [ ] P4 First changes, each on its own `feat/09500-*` branch with a before/after signal or a regression control, the repository's checks, an independent review of another family (reviewed SHA recorded), CI and PR state:
   - [ ] C1 `trust:codex` verifies the plugin content hash Codex binds hook approval to.
-  - [ ] C2 `aiews_report.py check --branch` resolves a branch that exists only on the remote.
+  - [x] C2 `aiews_report.py check --branch` resolves a branch that exists only on the remote: PR #39 merged into `release/0.9.500` as `ffcab5d`; author Claude Code `claude-sonnet-5-5` medium (model observed in its transcript, effort not observable); before/after exit 2 → PASS on the fixture; review by Codex `gpt-6.2-sol` in three rounds (CHANGES REQUIRED at `ce6c8f1` and `35b00be`: a false PASS of `--pushed` through a decoy ref that predates the PR, non-exact ref resolution, non-ASCII names; APPROVE at `4729dbd`, the merged head); `test_aiews_report.py` 19 OK; CI green (3 jobs) on `4729dbd`; report check: FAIL on the first report (false: hex tokens that are not commits), PASS on cycles 1 and 2.
   - [ ] C3 Further first changes only if the diagnosis supports them with the same evidence bar.
 - [ ] P5 Research PR (`feat/09500-research` → `release/0.9.500`) reviewed and merged; own report checked with `aiews_report.py check`; plan closed and `active_plan: none`; `worker_done` with links and pending decisions.
 
