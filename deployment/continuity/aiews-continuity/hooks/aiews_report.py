@@ -3,6 +3,9 @@
 
 Usage:
   aiews_report.py check --repo R --base REF [--head REF | --branch NAME] [claims...] [--json FILE]
+  --branch NAME is a branch name, never a revision (use --head for those): refs/heads/NAME when it exists; otherwise
+  the remote-tracking ref refs/remotes/REMOTE/NAME (--remote, default origin) is checked and a NOTE line says so, so a
+  reviewer needs no local branch, only a fetch. Neither, or not a valid branch name: exit 2.
 Claims (each optional; give what the report declares):
   --files a,b,...     files the report says it changed (worker_done --files-modified)
   --files-file FILE   the same list from a file (commas or one per line): the safe way to pass a Worker's list
@@ -141,11 +144,50 @@ def guard_events(repo: Path, since: str, session: str | None) -> list[dict]:
     return out
 
 
+def records(output: str) -> list[list[str]]:
+    """Git's lines split on LF only and fields on TAB only: a ref name may hold U+2028 and other characters that
+    str.splitlines() treats as line breaks, but never a control character."""
+    return [line.split("\t") for line in output.split("\n") if line]
+
+
+def exact_ref(repo: Path, refname: str) -> str:
+    """The commit of the ref named exactly REFNAME (case-sensitive), by enumeration, never by Git's lookup rules: a
+    lookup of refs/heads/X also finds refs/tags/refs/heads/X, and a case-insensitive file system finds a case variant."""
+    listing = git(repo, "for-each-ref", "--format=%(objectname)%09%(refname)", refname, check=False, strip=False)
+    oid = next((f[0] for f in records(listing) if len(f) == 2 and f[1] == refname), "")
+    return commit_exists(repo, oid) if oid else ""
+
+
+def resolve_branch(repo: Path, name: str, remote: str) -> tuple[str, str]:
+    """The commit of the branch NAME and a note: exactly refs/heads/NAME, else refs/remotes/REMOTE/NAME.
+
+    --branch is a branch name and nothing else: never a revision expression (HEAD, a tag, NAME^, NAME@{0}, a full
+    ref), which stays with --head. A name is data: it reaches Git as one argv element and only inside a full ref name
+    (refs/...), so Git cannot read it as an option. Read-only: no fetch, no branch is created.
+    """
+    valid = (name and name != "HEAD" and not name.startswith("-") and subprocess.run(
+        ["git", "check-ref-format", f"refs/heads/{name}"], capture_output=True, timeout=60).returncode == 0)
+    if not valid:
+        raise RuntimeError(f"--branch {name!r} is not a branch name; give a revision with --head instead")
+    sha = exact_ref(repo, f"refs/heads/{name}")
+    if sha:
+        return sha, ""
+    tracking = f"refs/remotes/{remote}/{name}"
+    sha = exact_ref(repo, tracking)
+    if sha:
+        return sha, f"branch {name} is not local: checked the remote-tracking ref {tracking} ({sha[:7]})"
+    raise RuntimeError(f"branch {name} exists neither locally nor as {tracking}; fetch it first "
+                       f"(git fetch {remote}) and run the check again")
+
+
 def check(args) -> tuple[int, dict]:
     repo = Path(args.repo).resolve()
     findings: list[dict] = []
-    head_ref = args.head or args.branch or "HEAD"
-    head = git(repo, "rev-parse", "--verify", f"{head_ref}^{{commit}}")
+    note = ""
+    if args.branch is not None:
+        head, note = resolve_branch(repo, args.branch, args.remote)
+    else:
+        head = git(repo, "rev-parse", "--verify", f"{args.head or 'HEAD'}^{{commit}}")
     base = git(repo, "rev-parse", "--verify", f"{args.base}^{{commit}}")
     merge_base = git(repo, "merge-base", base, head)
     changed = changed_paths(repo, f"{merge_base}..{head}")
@@ -181,8 +223,10 @@ def check(args) -> tuple[int, dict]:
             findings.append(finding("REVIEW", "pushed", "no --branch given, push not checkable"))
         else:
             listing = subprocess.run(["git", "-C", str(repo), "ls-remote", args.remote, f"refs/heads/{args.branch}"],
-                                     capture_output=True, text=True, timeout=120)
-            remote_sha = listing.stdout.split()[0] if listing.stdout.strip() else ""
+                                     capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+            # ls-remote matches a pattern by its tail (refs/heads/x/refs/heads/NAME too): only the exact ref counts
+            exact = f"refs/heads/{args.branch}"
+            remote_sha = next((f[0] for f in records(listing.stdout) if len(f) == 2 and f[1] == exact), "")
             if listing.returncode:
                 findings.append(finding("REVIEW", "pushed", f"the remote {args.remote} could not be read"))
             elif not remote_sha:
@@ -262,7 +306,8 @@ def check(args) -> tuple[int, dict]:
 
     levels = {f["level"] for f in findings}
     verdict = "FAIL" if "FAIL" in levels else "REVIEW" if "REVIEW" in levels else "PASS"
-    result = {"verdict": verdict, "repo": str(repo), "base": base, "head": head, "changed_files": len(changed),
+    result = {"verdict": verdict, "repo": str(repo), "base": base, "head": head, "note": note,
+              "changed_files": len(changed),
               "uncommitted_files": len(worktree), "commits_in_range": len(in_range), "findings": findings}
     return EXIT[verdict], result
 
@@ -291,11 +336,15 @@ def main(argv: list[str]) -> int:
     c.add_argument("--since")
     c.add_argument("--json")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):  # a branch name the console code page cannot show must not crash the check
+        sys.stdout.reconfigure(errors="backslashreplace")
     try:
         code, result = check(args)
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as error:
         print(f"ERROR: {error}")
         return 2
+    if result["note"]:
+        print(f"NOTE: {result['note']}")
     print(f"{result['verdict']}: {result['head'][:7]} against {result['base'][:7]} "
           f"({result['changed_files']} files, {result['commits_in_range']} commits)")
     for f in result["findings"]:
