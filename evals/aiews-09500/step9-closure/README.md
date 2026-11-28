@@ -5,9 +5,10 @@ recurring for Codex, the places that said `/hooks` "once", plan and context, the
 fixture carrying this version's tag (the real tag does not exist before integration), a rollback rehearsal in an
 isolated root, the six READMEs with the same content and a language selector, and the regression set.
 
-Machine: Windows 11, Python 3.13.11, Git for Windows; 2026-11-28. The candidate for the checks below is
-`release/0.9.500` with step 4 merged, this branch's release changes and PR #49 (step 5) combined with
-`git merge-tree` into a scratch tree; the checks are repeated on the final PR's head before integration.
+Machine: Windows 11, Python 3.13.11, Git for Windows; 2026-11-28. The checks below ran twice: first on a scratch
+tree combining `release/0.9.500` (step 4 merged), this branch and PR #49 before it merged; then on this branch's tree
+at `8ca70f3` (steps 4, 5 and 6 merged, the release changes and the plan), recorded here. The final PR's head is
+checked again before integration.
 
 ## What changed
 
@@ -35,6 +36,8 @@ a new setting; a wider hierarchy remains a pending Human decision.
 
 The candidate tree in a scratch Git repository (`aiews_continuity.py check .`):
 
+At `8ca70f3`, the same three results (PASS, PASS, FAIL):
+
 ```text
 == before the tag
 PASS: project control in <fixture> is consistent.                     exit 0
@@ -56,20 +59,27 @@ claude,codex --orca-bot none`. Antigravity is left out on purpose: `--root` redi
 
 | Step | Result |
 |---|---|
-| 1. `install` from a `v0.9.400` tree | exit 0, one apply (backup `20261128T105906196731Z`) |
-| 2. `install` from the candidate | exit 0, one apply (backup `20261128T105938470458Z`) |
+| 1. `install` from a `v0.9.400` tree | exit 0, one apply (backup `20261128T123346787162Z`) |
+| 2. `install` from the candidate (`8ca70f3`) | exit 0, one apply (backup `20261128T123418401139Z`) |
 | 3. `verify` from the candidate | exit 0: `core:claude`, `core:codex`, `plugin:claude` 0.9.500, `continuity:claude` 0.9.500, `plugin:codex` 0.9.500, `continuity:codex` 0.9.500, `memory` PASS; `trust:codex` MANUAL (3 of 3 hooks need `/hooks` in the isolated home, as expected) |
-| 4. `rollback --backup 20261128T105938470458Z` with the `CODEX_HOME` install printed | exit 0; it names the next backup (the 0.9.400 install) as `NEXT`, which a return to 0.9.400 does not take |
+| 4. `rollback --backup 20261128T123418401139Z` with the `CODEX_HOME` install printed | exit 0; it names the next backup (the 0.9.400 install) as `NEXT`, which a return to 0.9.400 does not take |
 | 5. `verify` from the `v0.9.400` tree | exit 0: every component PASS at 0.9.400; `trust:codex` MANUAL |
 
 Real profile files before and after (sha256 prefix), unchanged: `.codex/config.toml` `c30cf92228ba48dc`,
 `.claude/settings.json` `2471b6baaac73937`, `.claude/plugins/installed_plugins.json` `09d3c47036f0e59c`,
 `.claude/plugins/known_marketplaces.json` `1212dd771b241b08`, `.aiews/state.json` `08ee0850b441699d`; the real
-`~/.aiews/events` stayed absent. The first run of the script stopped at step 4 on a fault of the script itself (a
-carriage return kept in the Codex home path it read back); step 4 and 5 were rerun by hand on the same root, and the
-script was fixed.
+`~/.aiews/events` stayed absent. Both runs of the script stopped at step 4 on a fault of the script itself (a
+carriage return kept in the Codex home path it read back from Python's output); steps 4 and 5 were run by hand on the
+same root each time, with the results above.
 
 ## Regression set
 
-`python -B evals/aiews-09500/regressions/run.py` on this branch (before step 5 was merged): 15 PASS, 0 FAIL, 0 ERROR,
-0 SKIP of 15 cases in 28 s. Repeated on the final head.
+`python -B evals/aiews-09500/regressions/run.py` at `8ca70f3`: 15 PASS, 0 FAIL, 0 ERROR, 0 SKIP of 15 cases in 28 s;
+with `--target v0.9.400`: 4 PASS, 9 FAIL, 2 ERROR, 0 SKIP (the baseline the set was built to show).
+
+## The rest of CI, locally at `8ca70f3`
+
+Every command of `.github/workflows/aiews-checks.yml`'s `aiews-checks` job (the nine Skill validators, the four
+builds, the package and parity checks, the setup, guard, report, events, no-real-home-writes, check_trace, continuity
+and memory suites) and the Evidence Loop suite: all exit 0; the checkout stayed clean and the real `~/.aiews/events`
+absent.
