@@ -17,8 +17,8 @@ homes only; no network (the report tests use a local bare remote).
 
 ## Baseline / candidate (2026-11-28 UTC, Windows 11, Python 3.13)
 
-Candidate: `feat/09500-regressions` on top of `feat/09500-report-prose` (`f7c050d`), base `release/0.9.500`
-(`9bcd99d`). Baseline: `v0.9.400` (`2a34a14`). Run time: 23 s candidate, 18 s baseline.
+Candidate: `feat/09500-regressions` with `release/0.9.500` at `04464db` merged in (PR #44 included). Baseline:
+`v0.9.400` (`2a34a14`). Run time: 27 s candidate, 18 s baseline.
 
 | # | Failure met (kind) | Test | v0.9.400 | candidate |
 |---|---|---|---|---|
