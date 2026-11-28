@@ -1,6 +1,6 @@
 # AIE-WS (AIEWS) — current context
 
-**In progress: AIEWS 0.9.500 — research, dogfooding of 0.9.400 and first changes** ([plan](plans/jp-aiews-09500-research.md), evidence and the proposed Job Packet in `evals/aiews-09500/`), on the candidate branch `release/0.9.500` (from `main` `2a34a14`). Nothing of it is adopted until the Human integrates that branch.
+**Candidate branch `release/0.9.500` (from `main` `2a34a14`): the research and pilot for AIEWS 0.9.500** ([closed plan](plans/jp-aiews-09500-research.md), evidence in `evals/aiews-09500/`). It holds three reviewed first changes (`trust:codex` verifies the plugin content hash Codex binds hook approval to; the report check resolves a remote-only branch by exact ref; a guard liveness canary), the research with its sources, the dogfooding record of 0.9.400 and a **proposed** Job Packet (`evals/aiews-09500/JP-AIEWS-09500-proposal.md`) that authorizes nothing until the Human gives a GO. Its version is still 0.9.400; nothing of it is installed or adopted until the Human integrates the branch.
 
 **Adopted version: AIEWS 0.9.400 — from strong guides to working sensors** ([release note](../distribution/RELEASE-0.9.400.md), [plan](plans/jp-aiews-09400.md)), released by the owner at [v0.9.400](https://github.com/icaceresc/aie-ws/releases/tag/v0.9.400) (`main` `2a34a14`, 2026-11-28 UTC) and installed on the personal PC for Claude Code, Codex and Antigravity: command guard and exposure sensor in the three agents, token meter and baseline, live Evidence Loop (pre-commit gate and turn-end check), mechanical report check in the orchestration flow, shorter session-start load; OpenCode removed; Orca-owned fixes written as requests ORCA-1 to ORCA-6 (`deployment/orca/orca-requests.md`).
 
@@ -32,9 +32,9 @@ The first integral fire test is **FAIL**, preserved in `evals/four-pillars/jp092
 
 ## Runtime homes and recovery
 
-The setup engine owns `~/.aiews` (state, backups, reports, channels, `memory/`). The 0.9.203 home `~/.aiws` is kept untouched and read-only for AIEWS (it holds the 0.9.203 channels used by rollback, the protected backups — including `C:/Users/<user>/.aiws/backups/renaissance-final-20261115-a7d3`, never to be published — and the frozen 0.9.203 memory store); removing it is the Human's decision. Return to 0.9.203 only with `aiews_setup.py rollback --backup <id>` for every apply, in reverse order, each with its `CODEX_HOME`. Codex runs the renamed hooks only after the Human trusts them with `/hooks` in each Codex home (system `~/.codex` and Orca's managed account home). Historical decisions are in `project/plans/` and Git.
+The setup engine owns `~/.aiews` (state, backups, reports, channels, `memory/`). The 0.9.203 home `~/.aiws` is kept untouched and read-only for AIEWS (it holds the 0.9.203 channels used by rollback, the protected backups — including `C:/Users/<user>/.aiws/backups/renaissance-final-20261115-a7d3`, never to be published — and the frozen 0.9.203 memory store); removing it is the Human's decision. Return to 0.9.203 only with `aiews_setup.py rollback --backup <id>` for every apply, in reverse order, each with its `CODEX_HOME`. Codex runs the hooks only after the Human trusts them with `/hooks` in each Codex home (system `~/.codex` and Orca's managed account home), and asks again after every update that changes a plugin file, because it binds the approval to the plugin's contents. Historical decisions are in `project/plans/` and Git.
 
-active_plan: project/plans/jp-aiews-09500-research.md
+active_plan: none
 
 ## Optional external DLC — diagram-design (Human authorization: 2026-11-16)
 
