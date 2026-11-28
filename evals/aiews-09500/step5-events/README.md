@@ -28,6 +28,7 @@ that writes events besides allow. The final schema is the README section "Local 
 | `tools/build_continuity_plugin.py`, `deployment/setup/aiews_setup.py` | the new file in the package allowlist and in Codex's cache check |
 | `deployment/continuity/test_aiews_events.py` (new), `.github/workflows/aiews-checks.yml` | tests, run in CI |
 | `deployment/continuity/test_aiews_continuity.py` | test processes point `AIEWS_HOME` at an absent folder, never the real home |
+| `deployment/continuity/test_no_real_home_writes.py` (new, CI) | fails if a suite writes into the default AIEWS home |
 | `deployment/continuity/README.md` | the schema page and the test line |
 
 ## Evidence
@@ -119,22 +120,37 @@ compile and run `aiews_events.py`; `-B` keeps no bytecode); one event about 1.6 
 16 KiB up, flat to 256 KiB and 1 MiB (121-byte appends, 30 runs per size): the Windows real-time scanner's threshold
 on this PC, not the lock (open, lock, unlock and close of the lock file: 0.08 ms) nor the checks (0.2 ms).
 
-Decision taken (the Companion's answer did not come; the Orchestrator decided and reports it): **keep the contract
-approved at the A2 gate** (1 MiB file plus one rotated file, non-blocking lock) and document the cost. Lowering it
-would change that contract or the bound, which needs the gate again: (B) 8 KiB segments `events-v1.<n>.jsonl`, keeping
-the last 256 (same retention), estimated deny +5%, but a different layout for Monitor and tied to this PC's scanner
-threshold; (C) moving guard events out of the per-command path (converted from `guard/events.log` at turn end);
-(D) the Human relaxing the bound for denials, which are rare policy hits. Listed under decisions for later.
+Decision (A2, the Strategic Companion through the Home Chat, after the Orchestrator had chosen A when the first
+answer did not come): **A accepted**, keeping the approved contract, on the condition that this README reports every
+round and the median, and that the acceptance line is judged on the median of five or more rounds on the same machine.
+On this machine that median is +14.8%: within the line. If a later median on one machine passes 15%, the line is not
+relaxed: **B** (8 KiB segments `events-v1.<n>.jsonl`, the same schema v1, privacy and concurrency guarantees, the same
+retention) is approved in advance and is implemented instead. C (guard events moved to turn end) and D (the owner
+relaxing the bound for denials) go to the owner at the final gate.
 
 ## Not done (out of scope)
 
-No reader and no change in AIEWS Monitor's repository. No live agent session wrote to the real home: the candidate is
-not installed; the fixtures use isolated homes. Two runs from this branch's checkout wrote into the real
-`~/.aiews/events` and were removed (only what they created): a test that passed an empty `AIEWS_HOME` (fixed; the
-module now asserts the real folder is unchanged) and one report check of this PR run from the candidate's code (one
-`report.verdict` line); report checks now run from a copy of the script without the writer beside it until install. After
-  merging step 4 into this branch, one run of `test_aiews_continuity.py` wrote six `session.start` lines there (its
-  size test dropped the test `AIEWS_HOME`; found by the round-2 reviewer); fixed with `test_env()` and removed.
+No reader and no change in AIEWS Monitor's repository. The candidate is not installed; the fixtures use isolated homes.
+
+## Writes into the real AIEWS home (scope violation, recorded)
+
+Three times, code of this branch run on this PC wrote metadata into the real `~/.aiews/events/`. Each time the folder
+did not exist before; it was inspected (only the lines below, no other file) and removed whole. No content, command,
+path or value was in any line: schema v1 holds none.
+
+| When (UTC) | Cause | Created | Removed |
+|---|---|---|---|
+| 09:41 and 09:52 | `test_aiews_events.py` passed an empty `AIEWS_HOME` (empty means the default home) | `events/`, `events-v1.jsonl` (2 `report.verdict` lines), `events-v1.lock` (empty) | all three |
+| 09:58 | the Orchestrator's own `aiews_report.py check` of this PR, run from this branch's code | `events/`, `events-v1.jsonl` (1 `report.verdict` line), `events-v1.lock` | all three |
+| 10:30 | `test_aiews_continuity.py` after step 4 was merged in: its size test dropped the test `AIEWS_HOME` (found by the round-2 reviewer) | `events/`, `events-v1.jsonl` (6 `session.start` lines), `events-v1.lock` | all three |
+
+Fixes: the tests resolve the AIEWS home through an isolated variable or fixture (`test_env()`, a per-test temporary
+home, an absent home); `test_aiews_events.py` asserts at the end that the real events folder is unchanged; the
+Orchestrator runs report checks from a copy of the script with no writer beside it until install. Regression test
+`deployment/continuity/test_no_real_home_writes.py` (in CI): it runs the events, continuity, guard and report suites
+with HOME and USERPROFILE pointed at a fake user folder that holds an AIEWS home and with `AIEWS_HOME` unset, and fails
+if anything new appears there. It passes (77 s); with the step-4 bug put back for a moment it fails, naming
+`.aiews/events`, `events-v1.jsonl` and `events-v1.lock` and `test_aiews_continuity.py`.
 
 ## Decisions for later
 
