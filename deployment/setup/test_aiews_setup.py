@@ -14,20 +14,7 @@ from unittest import mock
 import aiews_setup as setup
 
 CORE = setup.CANONICAL_CORE.read_bytes()
-TOOLS = {"codex": "codex", "claude": "claude", "antigravity": "agy", "opencode": None}
-
-
-def release_skill_files():
-    ref = subprocess.run(["git", "-C", str(setup.REPO), "rev-parse", "v0.8.3^{commit}"],
-                         capture_output=True, text=True)
-    if ref.returncode or ref.stdout.strip() != "52d62e334e0b15782674911291ee78a0bb64af73":
-        raise RuntimeError("required v0.8.3 Skill baseline unavailable or unverified in Git history")
-    files = subprocess.run(["git", "-C", str(setup.REPO), "ls-tree", "-r", "--name-only",
-                            "v0.8.3", *["skills/" + n for n in setup.V083_SKILLS]],
-                           capture_output=True, text=True)
-    if files.returncode or not files.stdout.strip():
-        raise RuntimeError("required v0.8.3 Skill baseline unavailable in Git history")
-    return files.stdout.splitlines()
+TOOLS = {"codex": "codex", "claude": "claude", "antigravity": "agy"}
 
 
 class CoreStateTest(unittest.TestCase):
@@ -49,7 +36,8 @@ class CoreStateTest(unittest.TestCase):
         self.assertEqual(self.state("codex"), setup.MISSING)
         self.assertEqual(self.state("codex", b"\xef\xbb\xbf" + CORE.replace(b"\n", b"\r\n")), setup.PASS)
         self.assertEqual(self.state("claude", CORE + b"\n## Mine\n"), setup.CONFLICT)
-        self.assertEqual(self.state("opencode"), setup.UNAVAILABLE)
+        self.assertEqual(setup.detect_core("antigravity", self.env, dict(TOOLS, antigravity=None), {})["state"],
+                         setup.UNAVAILABLE)
         previous = subprocess.run(["git", "-C", str(setup.REPO), "show", "d7eeae2:worker/worker_core.md"],
                                   capture_output=True)
         if previous.returncode == 0:
@@ -102,7 +90,7 @@ class CoreStateTest(unittest.TestCase):
             self.assertEqual(env.vars[name], value)
         self.assertTrue(env.home.is_relative_to(Path(self.temp.name).resolve()))
         self.assertTrue(all(path.is_relative_to(env.home) for path in
-                            (env.aiews, env.codex, env.claude, env.gemini, env.opencode)))
+                            (env.aiews, env.codex, env.claude, env.gemini)))
         for name in ("HOME", "USERPROFILE", "AIEWS_HOME", "CODEX_HOME", "CLAUDE_CONFIG_DIR"):
             self.assertTrue(Path(env.vars[name]).is_relative_to(env.home))
 
@@ -123,13 +111,6 @@ class CoreStateTest(unittest.TestCase):
             self.assertEqual(hashlib.sha256(setup.normalize(shown.stdout)).hexdigest(), entry["sha256"])
             self.assertNotEqual(entry["sha256"], hashlib.sha256(setup.normalize(CORE)).hexdigest())
 
-    def test_missing_upgrade_baseline_is_an_error(self):
-        with mock.patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 128, "", "missing")):
-            with self.assertRaisesRegex(RuntimeError, "required v0.8.3"):
-                release_skill_files()
-        with mock.patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "untrusted\n", "")):
-            with self.assertRaisesRegex(RuntimeError, "unverified"):
-                release_skill_files()
 
 
 class LiveProbeTest(unittest.TestCase):
@@ -189,9 +170,9 @@ class LiveProbeTest(unittest.TestCase):
 class ApplyRollbackTest(unittest.TestCase):
     def test_approved_adapter_compositions_upgrade_idempotently_and_restore_exact_bytes(self):
         previous = subprocess.check_output(["git", "-C", str(setup.REPO), "show", "v0.8.3:worker/worker_core.md"])
-        all_tools = dict(TOOLS, opencode="opencode")
+        all_tools = TOOLS
         bom = b"\xef\xbb\xbf"
-        cases = [(agent, b"") for agent in ("codex", "claude", "antigravity", "opencode")] + [("claude", bom), ("codex", bom)]
+        cases = [(agent, b"") for agent in ("codex", "claude", "antigravity")] + [("claude", bom), ("codex", bom)]
         for agent, prefix in cases:
             with self.subTest(agent=agent, bom=bool(prefix)), tempfile.TemporaryDirectory() as temp:
                 env = setup.Env(Path(temp))
@@ -208,7 +189,7 @@ class ApplyRollbackTest(unittest.TestCase):
                               "` and apply it as the Environment Adapter described in section 6." +
                               (" This agent does not expand `@file` imports, so this explicit instruction replaces "
                                "the previous `@environment_adapter.md` line." if agent in ("codex", "antigravity") else "") + "\n").encode()
-                newline = b"\r\n" if agent in ("codex", "opencode") else b"\n"
+                newline = b"\r\n" if agent == "codex" else b"\n"
                 original = prefix + (previous + suffix).replace(b"\n", newline)
                 path.write_bytes(original)
                 pkgs = setup.Packages()
@@ -438,14 +419,6 @@ class ReviewRegressionTest(TempEnvCase):
         with self.assertRaisesRegex(setup.SetupError, "did not finish"):
             setup.apply(self.env, self.report("claude"), allow_repoint=False)
 
-    def test_file_at_opencode_skill_path_is_conflict(self):
-        root = self.env.opencode / "skills"
-        root.mkdir(parents=True)
-        (root / "data-analysis").write_text("user file", encoding="utf-8")
-        tools = dict(TOOLS, opencode="opencode")
-        result = setup.detect_opencode_skills(self.env, tools, self.pkgs, {})
-        self.assertEqual(result["state"], setup.CONFLICT)
-
     def test_core_change_after_diagnosis_is_preserved_and_rollback_safe(self):
         path = self.env.core_path("codex")
         for previous in (None, subprocess.run(["git", "-C", str(setup.REPO), "show",
@@ -638,65 +611,6 @@ class ReviewRegressionTest(TempEnvCase):
         results = setup.rollback(self.env, None)
         self.assertTrue(any(r["result"] == "REFERENCE" and r["path"] == residue["path"] for r in results))
         self.assertTrue(Path(residue["path"]).is_dir())
-
-    def test_opencode_083_upgrade_and_rollback(self):
-        root = self.env.opencode / "skills"
-        for name in release_skill_files():
-            content = subprocess.run(["git", "-C", str(setup.REPO), "show", "v0.8.3:" + name],
-                                     capture_output=True, check=True).stdout
-            target = root / Path(name).relative_to("skills")
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(content)
-        originals = {n: setup.tree(root / n) for n in setup.V083_SKILLS}
-        self.assertTrue(all(originals.values()))
-        state = {"files": {str(root / n): setup.fingerprint(root / n) for n in setup.V083_SKILLS}}
-        self.env.aiews.mkdir(parents=True)
-        (self.env.aiews / "state.json").write_text(json.dumps(state), encoding="utf-8")
-        tools = dict(TOOLS, opencode="opencode")
-        comp = setup.detect_opencode_skills(self.env, tools, self.pkgs, state)
-        self.assertEqual(comp["state"], setup.UPDATE)
-        report = {"facts": {"source_head": "test"}, "_pkgs": self.pkgs, "components": [comp]}
-        with mock.patch.object(setup, "find_tool", return_value=None):
-            done = setup.apply(self.env, report, allow_repoint=False)
-        self.assertTrue(all(not (root / n).exists() for n in setup.V083_SKILLS))
-        self.assertEqual(setup.tree(root / "aiews-orchestration"), self.pkgs.skill_tree("aiews-orchestration"))
-        setup.rollback(self.env, done["backup"])
-        self.assertEqual({n: setup.tree(root / n) for n in setup.V083_SKILLS}, originals)
-        self.assertFalse((root / "aiews-orchestration").exists())
-
-    def test_opencode_preserves_unknown_legacy_skill(self):
-        old = self.env.opencode / "skills" / "ai-work-system-orchestrator"
-        old.mkdir(parents=True)
-        (old / "SKILL.md").write_text("custom", encoding="utf-8")
-        result = setup.detect_opencode_skills(self.env, dict(TOOLS, opencode="opencode"), self.pkgs, {})
-        self.assertEqual(result["state"], setup.CONFLICT)
-        self.assertEqual((old / "SKILL.md").read_text(encoding="utf-8"), "custom")
-
-    def test_opencode_candidate_it_upgrade_and_rollback_preserve_owned_ids(self):
-        root = self.env.opencode / "skills"
-        for name in setup.CANDIDATE_LEGACY_SKILLS:
-            old = root / name
-            old.mkdir(parents=True)
-            (old / "SKILL.md").write_bytes(f"---\nname: {name}\n---\nold candidate\n".encode())
-        originals = {n: setup.tree(root / n) for n in setup.CANDIDATE_LEGACY_SKILLS}
-        state = {"files": {str(root / n): setup.fingerprint(root / n) for n in setup.CANDIDATE_LEGACY_SKILLS}}
-        self.env.aiews.mkdir(parents=True)
-        (self.env.aiews / "state.json").write_text(json.dumps(state), encoding="utf-8")
-        tools = dict(TOOLS, opencode="opencode")
-        comp = setup.detect_opencode_skills(self.env, tools, self.pkgs, state)
-        self.assertEqual(comp["state"], setup.UPDATE)
-        report = {"facts": {"source_head": "test"}, "_pkgs": self.pkgs, "components": [comp]}
-        with mock.patch.object(setup, "find_tool", return_value=None):
-            done = setup.apply(self.env, report, allow_repoint=False)
-        for name in setup.CANDIDATE_LEGACY_SKILLS:
-            self.assertFalse((root / name).exists())
-            self.assertEqual(setup.tree(root / ("aiews-" + name)), self.pkgs.skill_tree("aiews-" + name))
-        setup.rollback(self.env, done["backup"])
-        self.assertEqual({n: setup.tree(root / n) for n in setup.CANDIDATE_LEGACY_SKILLS}, originals)
-        self.assertTrue(all(not (root / ("aiews-" + n)).exists() for n in setup.CANDIDATE_LEGACY_SKILLS))
-        (root / "development" / "SKILL.md").write_bytes(b"user changes")
-        self.assertEqual(setup.detect_opencode_skills(self.env, tools, self.pkgs, state)["state"], setup.CONFLICT)
-
 
 class FakeCodex:
     """Stateful stand-in for the Codex CLI: commands mutate state, and may fail after mutating."""
@@ -1120,32 +1034,6 @@ class ProjectPersistenceTest(TempEnvCase):
         self.assertEqual(result["blocked"], ["plugin:codex", "continuity:codex"])
         self.assertIsNone(result["backup"])
 
-    def test_opencode_install_is_owned_idempotent_and_rolled_back(self):
-        tools = {"opencode": "opencode"}
-        comp = setup.detect_continuity_opencode(self.env, tools, self.pkgs, {})
-        self.assertEqual(comp["state"], setup.MISSING)
-        report = {"facts": {"source_head": "test"}, "_pkgs": self.pkgs, "components": [comp]}
-        done = setup.apply(self.env, report, allow_repoint=False)
-        state = setup.load_state(self.env)
-        entry = setup.opencode_entry(self.env)
-        self.assertEqual(entry.read_bytes(), (self.pkgs.continuity / "opencode" / setup.OPENCODE_ENTRY).read_bytes())
-        self.assertEqual(setup.detect_continuity_opencode(self.env, tools, self.pkgs, state)["state"], setup.PASS)
-        setup.rollback(self.env, done["backup"])
-        self.assertFalse(entry.exists())
-        self.assertFalse((self.env.opencode / setup.CONTINUITY).exists())
-
-    def test_opencode_preserves_foreign_and_disabled_content(self):
-        tools = {"opencode": "opencode"}
-        entry = setup.opencode_entry(self.env)
-        entry.parent.mkdir(parents=True)
-        entry.write_bytes(b"// my own plugin\n")
-        self.assertEqual(setup.detect_continuity_opencode(self.env, tools, self.pkgs, {})["state"], setup.CONFLICT)
-        entry.unlink()
-        entry.with_name(setup.OPENCODE_ENTRY + ".off").write_bytes(b"")
-        comp = setup.detect_continuity_opencode(self.env, tools, self.pkgs, {})
-        self.assertEqual(comp["state"], setup.CONFLICT)
-        self.assertIn("disabled by the user", comp["evidence"])
-
     def test_requirement_that_will_not_run_blocks_the_dependent(self):
         cont = {"id": "continuity:claude", "state": setup.MISSING, "actions": ["claude_install"],
                 "requires": "plugin:claude", "consent": None, "evidence": ""}
@@ -1154,18 +1042,6 @@ class ProjectPersistenceTest(TempEnvCase):
         result = setup.apply(self.env, report, allow_repoint=False)
         self.assertEqual(result["blocked"], ["continuity:claude"])
         self.assertIsNone(result["backup"])
-
-    def test_opencode_staging_never_touches_existing_files(self):
-        tools = {"opencode": "opencode"}
-        plugins = setup.opencode_entry(self.env).parent
-        plugins.mkdir(parents=True)
-        foreign = plugins / ".aiews-continuity.js.new"
-        foreign.write_bytes(b"user data\n")
-        comp = setup.detect_continuity_opencode(self.env, tools, self.pkgs, {})
-        report = {"facts": {"source_head": "test"}, "_pkgs": self.pkgs, "components": [comp]}
-        setup.apply(self.env, report, allow_repoint=False)
-        self.assertEqual(foreign.read_bytes(), b"user data\n")
-        self.assertEqual(sorted(p.name for p in plugins.iterdir()), [".aiews-continuity.js.new", setup.OPENCODE_ENTRY])
 
     def test_rollback_records_every_plugin_sharing_a_marketplace(self):
         snapshots = []
@@ -1360,7 +1236,7 @@ class FakeAgents:
         return (0, "{}", "")
 
     def patches(self, extra=()):
-        tools = {"claude": "claude", "codex": "codex", "agy": "agy", "opencode": "opencode", "orca": self.orca_tool}
+        tools = {"claude": "claude", "codex": "codex", "agy": "agy", "orca": self.orca_tool}
         return [mock.patch.object(setup, "find_tool", side_effect=lambda name: tools.get(name)),
                 mock.patch.object(setup, "run", side_effect=self.run), *extra]
 
@@ -1383,7 +1259,7 @@ class LegacyMigrationTest(TempEnvCase):
             return func(*args)
 
     def legacy_home(self):
-        """A 0.9.203-shaped ~/.aiws: channels, memory store with a snapshot, and OpenCode ownership in state.json."""
+        """A 0.9.203-shaped ~/.aiws: channels, memory store with a snapshot, and its state.json."""
         legacy, v = self.env.legacy, self.LEGACY_VERSION
         hooks = {"hooks": {"SessionStart": [{"hooks": [{"command": "python -B hooks/aiews_memory.py hook session-start"}]}]}}
         write_files(legacy / "channels" / "claude", {
@@ -1407,15 +1283,7 @@ class LegacyMigrationTest(TempEnvCase):
         finally:
             conn.close()
         write_files(legacy / "memory" / "backups", {"auto-20261120T000000000000Z.db": "snapshot bytes"})
-        opencode = self.env.opencode
-        write_files(opencode, {"skills/aiws-orchestration/SKILL.md": "---\nname: aiws-orchestration\n---\nold\n",
-                               "skills/data-analysis/SKILL.md": "---\nname: data-analysis\n---\nold\n",
-                               "plugins/aiws-continuity.js": "// AIWS 0.9.203\n",
-                               "aiws-continuity/hooks/aiews_continuity.py": "# 0.9.203\n"})
-        owned = [opencode / "skills" / "aiws-orchestration", opencode / "skills" / "data-analysis",
-                 opencode / "plugins" / "aiws-continuity.js", opencode / "aiws-continuity"]
-        (legacy / "state.json").write_text(json.dumps({"version": v, "files": {
-            str(p): setup.fingerprint(p) for p in owned}}), encoding="utf-8")
+        (legacy / "state.json").write_text(json.dumps({"version": v, "files": {}}), encoding="utf-8")
 
     def install_legacy(self, fake, orca_home):
         claude, codex = str(self.env.legacy / "channels" / "claude"), str(self.env.legacy / "channels" / "openai")
@@ -1480,8 +1348,7 @@ class LegacyMigrationTest(TempEnvCase):
         legacy_before = setup.tree(self.env.legacy)
         legacy_db = (self.env.legacy / "memory" / "memory.db").read_bytes()
         agents_before = self.snapshot_agents(fake, orca_home)
-        opencode_before = setup.tree(self.env.opencode)
-        everyone = ["codex", "claude", "antigravity", "opencode"]
+        everyone = ["codex", "claude", "antigravity"]
         real_migrate = setup.migrate_memory
         order = mock.patch.object(setup, "migrate_memory",
                                   side_effect=lambda env: fake.calls.append(("memory",)) or real_migrate(env))
@@ -1527,7 +1394,7 @@ class LegacyMigrationTest(TempEnvCase):
         self.assertEqual(calls[0], "memory")
         self.assertLess(first_new, first_retire)
         self.assertEqual([c for c in done["applied"] if c.startswith("legacy:")],
-                         ["legacy:claude", "legacy:antigravity", "legacy:opencode"])
+                         ["legacy:claude", "legacy:antigravity"])
         after = detect()
         states = self.states(after)
         self.assertEqual({k: v for k, v in states.items() if v != setup.PASS},
@@ -1598,7 +1465,6 @@ class LegacyMigrationTest(TempEnvCase):
         self.assertEqual(s1["split-brain"], setup.FAIL)  # 0.9.2 is back in charge
         self.assertEqual(s1["memory"], setup.PASS)
         self.assertEqual(self.snapshot_agents(fake, orca_home), agents_before)
-        self.assertEqual(setup.tree(self.env.opencode), opencode_before)
         self.assertEqual(setup.tree(self.env.legacy), legacy_before)
         self.assertEqual((self.env.legacy / "memory" / "memory.db").read_bytes(), legacy_db)
         self.assertEqual(self.env.memory_db.read_bytes(), new_store)  # data is kept, never rolled back
@@ -1639,16 +1505,15 @@ class LegacyMigrationTest(TempEnvCase):
                                           '[hooks.state."aiws-continuity@aiws-local:hooks/codex-hooks.json:stop:0:0"]\n'
                                           'trusted_hash = "sha256:1"\n'})
         write_files(self.env.claude, {"settings.json": {"enabledPlugins": {"ai-work-system@aiws-local": False}}})
-        clean = setup.detect_split_brain(self.env, ["claude", "codex", "antigravity", "opencode"])
+        clean = setup.detect_split_brain(self.env, ["claude", "codex", "antigravity"])
         self.assertEqual(clean["state"], setup.PASS)  # disabled entries and trust records run nothing
         self.assertIn("1 inert", clean["evidence"])
         self.assertIn("2 Codex homes", clean["evidence"])
         write_files(self.env.codex, {"hooks.json": {"Stop": [{"command": "python C:\\Users\\x\\.aiws\\memory\\x.py"}]}})
         write_files(self.env.claude, {"settings.json": {"hooks": {"Stop": [{"command": "aiws-continuity"}]}}})
-        write_files(self.env.opencode, {"plugins/aiws-continuity.js": "//"})
-        dirty = setup.detect_split_brain(self.env, ["claude", "codex", "antigravity", "opencode"])
+        dirty = setup.detect_split_brain(self.env, ["claude", "codex", "antigravity"])
         self.assertEqual(dirty["state"], setup.FAIL)
-        for where in ("hooks.json", "settings.json", "aiws-continuity.js"):
+        for where in ("hooks.json", "settings.json"):
             self.assertIn(where, dirty["evidence"])
 
     def test_codex_trust_hash_matches_what_codex_recorded(self):
@@ -1673,7 +1538,8 @@ class LegacyMigrationTest(TempEnvCase):
 
     def test_codex_trust_is_manual_until_the_recorded_hashes_match(self):
         keys = setup.codex_trust_keys()
-        self.assertEqual(len(keys), 2)  # 0.9.302: one hook per event (SessionStart, Stop)
+        self.assertEqual(len(keys), 3)  # one hook per event: SessionStart, Stop (0.9.302) and PreToolUse (guard, 0.9.400)
+        self.assertTrue(any(":pre_tool_use:0:0" in k for k in keys))
         self.assertTrue(all(k.startswith(setup.CONTINUITY_ID + ":hooks/codex-hooks.json:") for k in keys))
         tools = {"codex": "codex"}
         registered = f'[plugins."{setup.CONTINUITY_ID}"]\nenabled = true\n'
@@ -1720,24 +1586,6 @@ class LegacyMigrationTest(TempEnvCase):
         self.assertIn("disabled by the user", comp["evidence"])
         write_files(self.env.claude, {"settings.json": {"enabledPlugins": {}}})  # installed, never switched off
         self.assertEqual(setup.detect_split_brain(self.env, ["claude"])["state"], setup.FAIL)
-
-    def test_opencode_scan_covers_its_plugin_folders_and_states_its_limit(self):
-        write_files(self.env.opencode, {"plugins/aiews-continuity.js": "// AIEWS\n", "cli.json": {"plugins": []}})
-        write_files(self.env.opencode, {"plugins/aiws-continuity.js.off": "// AIWS 0.9.203, switched off\n"})
-        comp = setup.detect_split_brain(self.env, ["opencode"])
-        self.assertEqual(comp["state"], setup.PASS)  # OpenCode does not load a .off file
-        self.assertIn("inert AIWS 0.9.2 file", comp["evidence"])
-        self.assertIn("are not (none is a documented machine-wide plugin location)", comp["evidence"])
-        managed = self.env.opencode_managed
-        for files, folder in (({"plugin/renamed.js": "require('../aiws-continuity/hooks/x')"}, self.env.opencode),
-                              ({"cli.json": {"plugins": ["file:///x/plugins/aiws-continuity.js"]}}, self.env.opencode),
-                              ({"opencode.json": {"plugin": ["file:///y/aiws-continuity.js"]}}, managed)):
-            with self.subTest(files=list(files)):
-                write_files(folder, files)
-                self.assertEqual(setup.detect_split_brain(self.env, ["opencode"])["state"], setup.FAIL)
-                for rel in files:
-                    (folder / rel).unlink()
-                write_files(self.env.opencode, {"cli.json": {"plugins": []}})
 
     def test_codex_home_commands_fit_the_shell_and_always_set_codex_home(self):
         home = Path("C:/Users/O'Brien/.codex") if os.name == "nt" else Path("/home/o'brien/.codex")
@@ -1796,12 +1644,6 @@ class LegacyMigrationTest(TempEnvCase):
             setup.require_outside_legacy(store)
         self.assertEqual(setup.detect_memory(store)["state"], setup.CONFLICT)
 
-    def test_changed_legacy_opencode_files_are_preserved(self):
-        write_files(self.env.opencode, {"plugins/aiws-continuity.js": "// mine\n"})
-        comp = setup.detect_legacy_opencode(self.env, {"opencode": "opencode"}, {})
-        self.assertEqual(comp["state"], setup.CONFLICT)
-        self.assertEqual((self.env.opencode / "plugins" / "aiws-continuity.js").read_text(encoding="utf-8"), "// mine\n")
-
     def test_new_home_never_falls_back_to_the_legacy_one(self):
         with mock.patch.dict(os.environ, {"AIWS_HOME": str(Path(self.temp.name) / "legacy")}):
             os.environ.pop("AIEWS_HOME", None)
@@ -1818,7 +1660,7 @@ class LegacyMigrationTest(TempEnvCase):
 
     # ------------------------------------------------------------ 0.9.301 `install`
 
-    EVERYONE = ["codex", "claude", "antigravity", "opencode"]
+    EVERYONE = ["codex", "claude", "antigravity"]
 
     def orca_account(self, shared_cache=False, env=None):
         home = (env or self.env).orca_accounts / "acct-1" / "home"
@@ -1929,6 +1771,43 @@ class LegacyMigrationTest(TempEnvCase):
             self.assertEqual([r for r in results if r["result"] in ("FAILED", "SKIPPED")], [])
         self.assertEqual((bots / "atlas" / "SOUL.md").read_bytes(), atlas)
         self.assertFalse(setup.open_backups(self.env))
+
+    def test_install_over_a_0_9_400_opencode_install_drops_its_leftovers_without_recreating_them(self):
+        """0.9.400 also installed into OpenCode: its state.json keeps owned ~/.config/opencode paths (deleted by hand
+        since) and every channel's aiews-continuity/ has an opencode/ folder. A newer install must neither fail on nor
+        recreate those paths, must drop the channel folder, verify and roll back."""
+        fake = FakeAgents(self.env)
+        result, _ = self.install(fake, self.env)
+        self.assertEqual(result["exit"], 0)
+        old = self.env.home / ".config" / "opencode"
+        stale = {str(old / "AGENTS.md"): "x", str(old / "skills" / "data-analysis"): "x",
+                 str(old / "aiews-continuity"): "x", str(old / "plugins" / "aiews-continuity.js"): "x"}
+        channels = sorted(p for where in ("channels", "releases") for p in (self.env.aiews / where).rglob(setup.CONTINUITY))
+        self.assertTrue(channels)
+        for folder in channels:  # 0.9.400 shipped the OpenCode adapter inside the plugin folder
+            write_files(folder, {"opencode/aiews-continuity.js": "// AIEWS 0.9.400\n"})
+            self.assertNotEqual(setup.tree(folder), self.pkgs.continuity_tree)
+        state_path = self.env.aiews / "state.json"
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        for key in state["files"]:  # what 0.9.400 recorded as its own output included that folder
+            if any(Path(key) in folder.parents for folder in channels):
+                state["files"][key] = setup.fingerprint(Path(key))
+        state["files"].update(stale)
+        state_path.write_text(json.dumps(state), encoding="utf-8")
+
+        again, _ = self.install(fake, self.env)
+        self.assertEqual(again["exit"], 0)
+        self.assertFalse(old.exists())  # never recreated
+        self.assertFalse(any((folder / "opencode").exists() for folder in channels))
+        states = {(v["codex_home"], c["id"]): c["state"] for v in again["verify"] for c in v["components"]}
+        self.assertEqual({k: v for k, v in states.items() if v not in (setup.PASS, setup.UNAVAILABLE)},
+                         {(str(self.env.codex), "trust:codex"): setup.MANUAL})
+        # The stale keys are inert: nothing reads them for a path AIEWS still manages.
+        self.assertTrue(set(stale) <= set(json.loads(state_path.read_text(encoding="utf-8"))["files"]))
+        for backup in reversed([a["backup"] for a in again["applies"] if a["backup"]]):
+            results = self.go(fake, setup.rollback, self.env, backup)
+            self.assertEqual([r for r in results if r["result"] in ("FAILED", "SKIPPED")], [])
+        self.assertFalse(old.exists())
 
     def test_install_without_a_choice_asks_for_the_bot(self):
         fake = FakeAgents(self.env)

@@ -10,14 +10,14 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.303, AIE Work System: Human Driven, AI Powered, Evidence Verified" width="100%">
+    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.400, AIE Work System: Human Driven, AI Powered, Evidence Verified" width="100%">
   </picture>
 </p>
 
 <p align="center">
-  <img alt="Version 0.9.303" src="https://img.shields.io/badge/version-0.9.303-AC009B?style=flat-square">
+  <img alt="Version 0.9.400" src="https://img.shields.io/badge/version-0.9.400-AC009B?style=flat-square">
   <img alt="Home: Orca" src="https://img.shields.io/badge/home-Orca-CF02C0?style=flat-square">
-  <img alt="Agents: Claude Code, Codex, Antigravity, OpenCode" src="https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20OpenCode-6B4A78?style=flat-square">
+  <img alt="Agents: Claude Code, Codex, Antigravity" src="https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity-6B4A78?style=flat-square">
   <img alt="Ten Skills" src="https://img.shields.io/badge/Skills-10-0338E0?style=flat-square">
   <img alt="Tested on Windows 11" src="https://img.shields.io/badge/tested-Windows%2011-0078D4?style=flat-square">
   <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square">
@@ -30,7 +30,7 @@
 AIE-WS — первый продукт AIE (AIE = Analytics, Intelligence and Engineering): способ работы с
 ИИ-агентами, который даёт надёжные, проверяемые результаты. Вы ставите цель и сохраняете за собой
 решения; агенты выполняют ограниченную по объёму работу и подтверждают её доказательствами. Он
-устанавливается в уже используемые вами агенты (Claude Code, Codex, Antigravity, OpenCode) как
+устанавливается в уже используемые вами агенты (Claude Code, Codex, Antigravity) как
 инструкции, Skills и несколько небольших хуков. Это не новое приложение и не сервис. В командах и
 именах файлов он пишется `aiews`; репозиторий называется `aie-ws`.
 
@@ -54,7 +54,7 @@ AIE-WS — первый продукт AIE (AIE = Analytics, Intelligence and En
 | **Human** | CEO. Ставит цель, принимает решения, даёт GO и принимает результат. Несёт ответственность. | — |
 | **Strategic Companion** | Бот Orca, который вы настраиваете. Вместе с вами дорабатывает идею, пишет **Job Packet** (контракт миссии), по каждому решению спрашивает вас кнопками, после вашего GO запускает одного Orchestrator, сверяет его отчёты с доказательствами и сообщает вам результат. | Выполнять работу. |
 | **Project Orchestrator** | Один на миссию. Пишет план, подбирает подходящего Worker для каждой задачи, контролирует его и проверяет доказательства. На каждом гейте спрашивает Companion. | Расширять границы. Говорить с вами напрямую. |
-| **Workers** | Claude Code, Codex, Antigravity или OpenCode. Выполняют одну ограниченную задачу, проверяют её локально и отчитываются с доказательствами. | Принимать собственную работу. |
+| **Workers** | Claude Code, Codex или Antigravity. Выполняют одну ограниченную задачу, проверяют её локально и отчитываются с доказательствами. | Принимать собственную работу. |
 
 Имя, характер и настройки Companion — ваши; AIE-WS поставляет роль, а не личность.
 
@@ -80,7 +80,7 @@ AIE-WS — первый продукт AIE (AIE = Analytics, Intelligence and En
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/software-garden-dark.svg">
-    <img src="docs/software-garden-light.svg" alt="Orca — официальный дом и основной канал; агенты Claude Code, Codex, Antigravity и OpenCode работают и без Orca. Под ними — переносимое ядро AIE-WS Core: Project Persistence, Agent Memory, Evidence Loop, Orchestration, Smart Routing и десять Skills." width="680">
+    <img src="docs/software-garden-light.svg" alt="Orca — официальный дом и основной канал; агенты Claude Code, Codex и Antigravity работают и без Orca. Под ними — переносимое ядро AIE-WS Core: Project Persistence, Agent Memory, Evidence Loop, Orchestration, Smart Routing и десять Skills." width="680">
   </picture>
 </p>
 
@@ -133,7 +133,6 @@ Companion или Orchestrator в том канале, который у вас �
 | Claude Code | Да | Автоматически | Автоматически |
 | Codex (в том числе аккаунты под управлением Orca) | Да | Автоматически после однократного доверия хукам через `/hooks` | Автоматически после `/hooks` |
 | Antigravity | Да | Автоматически | Автоматически (сохранения идут через небольшую очередь из-за его песочницы) |
-| OpenCode | Да | Автоматически (проверки в конце хода приходят на следующем ходе) | Только командная строка |
 
 ## Рабочий день
 
@@ -151,6 +150,18 @@ Companion или Orchestrator в том канале, который у вас �
 Шаги 1–5 взяты из реальных сессий валидации 0.9.202 ([отчёт](evals/aiews-09202-13/REPORT.md)); шаг 6
 проверяется собственным набором тестов верификатора и проверкой релиза.
 
+## Новое в 0.9.400: проверки, которые срабатывают сами
+
+От сильных руководств к работающим датчикам; ваш способ работы не меняется.
+
+- **Защитные барьеры.** Команда, которая выводит переменные окружения, отключает песочницу, обходит хуки Git или завершает процессы по имени, отклоняется до запуска в Claude Code, Codex и Antigravity. Учётные данные, выведенные любым другим путём, сообщаются в конце хода.
+- **Стоимость задачи.** `tools/token_meter.py` считает токены по сессиям и по задачам Orca из собственных журналов агентов, с базовой линией.
+- **Живой Evidence Loop.** Ошибка, превращённая в контроль, теперь останавливает коммит, который её возвращает (pre-commit), и предупреждает в конце хода, а не только в CI.
+- **Проверенные отчёты.** `aiews_report.py check` сверяет то, что заявляет Worker (файлы, коммиты, push, PR, проверки), с Git и GitHub до того, как кто-то прочитает отчёт.
+- **Более лёгкие сессии.** Меньше текста при старте сессии; то, что может исправить только Orca, записано как запросы ([orca-requests.md](deployment/orca/orca-requests.md)).
+
+Подробности и измерения: [примечания к релизу](distribution/RELEASE-0.9.400.md).
+
 ## Установка: скажите агенту
 
 1. **Получите доступ.** Репозиторий приватный: запросите доступ к `icaceresc/aie-ws` и склонируйте его:
@@ -159,7 +170,7 @@ Companion или Orchestrator в том канале, который у вас �
    git clone https://github.com/icaceresc/aie-ws.git
    ```
 
-2. **Откройте агента в этой папке** (Claude Code, Codex, Antigravity или OpenCode) и скажите: *«Установи AIEWS»*.
+2. **Откройте агента в этой папке** (Claude Code, Codex или Antigravity) и скажите: *«Установи AIEWS»*.
 3. **Остальное он сделает сам.** Он спросит только самое необходимое (например, какой бот Orca станет вашим Strategic Companion), установит, проверит и даст короткий список того, что можете сделать только вы (например, доверить хуки в Codex). Чему следует агент: [INSTALL.md](INSTALL.md).
 
 ## Установка
@@ -168,7 +179,7 @@ Companion или Orchestrator в том канале, который у вас �
 который уже выполнен вход. Репозиторий приватный, поэтому нужен доступ к нему.
 
 ```text
-git clone --branch v0.9.303 https://github.com/icaceresc/aie-ws.git
+git clone --branch v0.9.400 https://github.com/icaceresc/aie-ws.git
 cd aie-ws
 python -B deployment/setup/aiews_setup.py plan
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
@@ -188,7 +199,7 @@ Codex. Можно и просто попросить агента: *"Install AIE
 
 ```text
 git fetch --tags
-git checkout v0.9.303
+git checkout v0.9.400
 python -B deployment/setup/aiews_setup.py plan
 # the wrapper keeps open Codex sessions working (it only runs the command if none is open); see INSTALL.md
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
@@ -211,7 +222,7 @@ python -B deployment/setup/aiews_setup.py verify
 - **Отменить установку**: `python -B deployment/setup/aiews_setup.py rollback` (один раз на каждый apply).
 - **Вернуться к 0.9.203**: `python -B deployment/setup/aiews_setup.py rollback --backup <id>` для каждого apply, в обратном порядке, для всех (откат apply домашнего каталога Orca — с тем же `CODEX_HOME`), затем `verify`. Setup отказывает в откате не по порядку и печатает `NEXT` со следующей резервной копией и её `CODEX_HOME`. Переустановка из чекаута v0.9.203 **не** отменяет 0.9.300: тот установщик управляет только `aiws-local`, поэтому оба набора плагинов остались бы активны. Хранилище 0.9.203 в `~/.aiws` не затронуто; чтобы перенести назад воспоминания, записанные в 0.9.300, выполните `aiews_memory.py export --out <file>`, а затем `import --merge <file>` (никогда не простой `import`, который заменяет хранилище). Удалять ли `~/.aiws` — решаете вы.
 
-Подробнее — в [примечаниях к релизу](distribution/RELEASE-0.9.303.md) и [deployment/continuity](deployment/continuity/README.md).
+Подробнее — в [примечаниях к релизу](distribution/RELEASE-0.9.400.md) и [deployment/continuity](deployment/continuity/README.md).
 
 ## Как мы работаем
 
@@ -223,6 +234,8 @@ python -B deployment/setup/aiews_setup.py verify
 
 ## Ограничения
 
+- **Барьер — эвристика, а не песочница.** Он останавливает известные команды и их обычные варианты, но не целенаправленный скрипт; убрать учётные данные из окружения агентов — задача Orca (запрос ORCA-1). Каждая команда оболочки стоит около 200 мс в Windows.
+- **Новые части 0.9.400 проверены вживую только с Claude Code;** для Codex и Antigravity в материалах каждого шага есть точные процедуры проверки.
 - **Agent Memory экспериментальна.** Сохранит ли агент что-либо, насколько мелко он разбивает выводы
   и использует ли воспоминание, зависит от модели. Ошибочный forget журналируется и обратим, но скрывает
   воспоминание, пока кто-нибудь не выполнит restore. Воспоминания никогда не синхронизируются между
@@ -232,8 +245,6 @@ python -B deployment/setup/aiews_setup.py verify
 - **Codex требует доверия через `/hooks`** в каждом используемом домашнем каталоге Codex и снова после
   изменения хуков (в 0.9.300 их переименовали, так что доверьте им заново).
 - **Проверялась только Windows 11.** Сессии агентов на macOS и Linux не проверялись.
-- **Живая проверка OpenCode ненадёжна**: самоотчёт его бесплатной модели о загруженных Skills не
-  является надёжным ответом, поэтому проверка может выдать `UNKNOWN`, хотя файлы установлены правильно.
 - Детали Orca проверены на Orca 1.4.265 и могут измениться вместе с ней. Мы не обещаем верных
   результатов, полной автономии или измеренной экономии: агенты всё ещё могут ошибаться; AIE-WS делает
   их работу ограниченной, видимой и проверяемой.
@@ -242,7 +253,7 @@ python -B deployment/setup/aiews_setup.py verify
 
 [Orchestration](skills/aiews-orchestration/SKILL.md) · [Worker Core](worker/aiews-worker.md) · [Skills](skills/) · [Orca](deployment/orca/README.md) ·
 [Project Persistence и Agent Memory](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) ·
-[Дистрибутивы](distribution/README.md) · [Руководство по установке](INSTALL.md) · [Примечания к релизу](distribution/RELEASE-0.9.303.md)
+[Дистрибутивы](distribution/README.md) · [Руководство по установке](INSTALL.md) · [Примечания к релизу](distribution/RELEASE-0.9.400.md)
 
 ## Благодарности и лицензия
 

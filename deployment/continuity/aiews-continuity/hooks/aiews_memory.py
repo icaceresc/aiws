@@ -621,13 +621,12 @@ def context_text(conn, scope: str, origin: str, session: str) -> str:
     parts += body
     parts += [f"CLI: {cmd}",
               '- Recall: `<CLI> search "<words>"`; full text: `<CLI> show <id>`.',
-              f'- Save what a future session would otherwise rediscover (conventions, a pattern that worked, a pitfall and its '
-              f'fix, a decision and its reason), one per memory, never conversations, logs, secrets or personal data: '
-              f'`<CLI> save --origin {origin}{sess} --title "<short title>" --content "<learning>" --tags <a,b>`.',
-              "- Keep the store true: correct a memory the code or the Human contradicts, or that duplicates another "
-              "(verify first). Maintenance is yours (logged, reversible): `review`, `tag <id> --tags a,b`, "
-              f"`merge <keep> <dup>... --reason <why> --origin {origin}`, `forget <id> --reason <why> --origin {origin}`, "
-              "`restore <id>`, `history`; mention such changes in your report. `purge` is the Human's."]
+              f'- Save one learning per memory (a convention, a pitfall and its fix, a decision and its reason), never '
+              f'conversations, logs, secrets or personal data: `<CLI> save --origin {origin}{sess} --title "<title>" '
+              f'--content "<learning>" --tags <a,b>`.',
+              "- Maintenance is yours (verify first; logged, reversible): correct, merge or forget a memory the code or the "
+              "Human contradicts, or a duplicate (`<CLI> --help` lists the commands) and mention it in your report. "
+              "`purge` is the Human's."]
     hints = review(conn, list(scopes)) if total <= HINT_MAX_MEMORIES else {"duplicates": [], "possible_contradictions": []}
     pairs = [(p, "duplicated") for p in hints["duplicates"]] + \
         [(p, "contradictory") for p in hints["possible_contradictions"]]

@@ -1,0 +1,134 @@
+{
+  "label": "after-s5",
+  "method": "tokens = ceil(utf-8 bytes / 4); latency = wall time of the hook command as the harness launches it on this OS",
+  "platform": "win32",
+  "instructions": {
+    "file": "aiews-worker.md",
+    "bytes": 12934,
+    "tokens": 3234
+  },
+  "agents": {
+    "claude": {
+      "skill_listing_tokens": 829,
+      "skills": 10,
+      "events": {
+        "SessionStart": {
+          "hooks": [
+            {
+              "hook": "Loading AIEWS context",
+              "p50_ms": 510,
+              "p95_ms": 527,
+              "stdout_bytes": 2041,
+              "context_tokens": 483,
+              "failed_runs": 0,
+              "over_deadline_runs": 0,
+              "empty_runs": 0,
+              "bad_runs": 0,
+              "deadline_s": 15
+            }
+          ],
+          "processes_per_event": 1,
+          "sum_p50_ms": 510,
+          "wall_parallel_p50_ms": 469,
+          "wall_parallel_p95_ms": 542,
+          "concurrent_agents": 1,
+          "injected_tokens": 484,
+          "parallel_failed_runs": 0,
+          "parallel_over_deadline_runs": 0
+        },
+        "Stop": {
+          "hooks": [
+            {
+              "hook": "Checking AIEWS project control",
+              "p50_ms": 925,
+              "p95_ms": 11667,
+              "stdout_bytes": 0,
+              "context_tokens": 0,
+              "failed_runs": 0,
+              "over_deadline_runs": 1,
+              "empty_runs": 0,
+              "bad_runs": 1,
+              "deadline_s": 15
+            }
+          ],
+          "processes_per_event": 1,
+          "sum_p50_ms": 925,
+          "wall_parallel_p50_ms": 848,
+          "wall_parallel_p95_ms": 1015,
+          "concurrent_agents": 1,
+          "injected_tokens": 0,
+          "parallel_failed_runs": 0,
+          "parallel_over_deadline_runs": 0
+        }
+      },
+      "tool_call_events": {
+        "PreToolUse": [
+          "PreToolUse"
+        ]
+      },
+      "with_active_plan_injected_tokens": 1728,
+      "with_active_plan_failed_or_late_runs": 0
+    },
+    "codex": {
+      "skill_listing_tokens": 829,
+      "skills": 10,
+      "events": {
+        "SessionStart": {
+          "hooks": [
+            {
+              "hook": "Loading AIEWS context",
+              "p50_ms": 1127,
+              "p95_ms": 1236,
+              "stdout_bytes": 2035,
+              "context_tokens": 482,
+              "failed_runs": 0,
+              "over_deadline_runs": 0,
+              "empty_runs": 0,
+              "bad_runs": 0,
+              "deadline_s": 15
+            }
+          ],
+          "processes_per_event": 1,
+          "sum_p50_ms": 1127,
+          "wall_parallel_p50_ms": 4538,
+          "wall_parallel_p95_ms": 8409,
+          "concurrent_agents": 1,
+          "injected_tokens": 482,
+          "parallel_failed_runs": 0,
+          "parallel_over_deadline_runs": 0
+        },
+        "Stop": {
+          "hooks": [
+            {
+              "hook": "Checking AIEWS project control",
+              "p50_ms": 1738,
+              "p95_ms": 1958,
+              "stdout_bytes": 0,
+              "context_tokens": 0,
+              "failed_runs": 0,
+              "over_deadline_runs": 0,
+              "empty_runs": 0,
+              "bad_runs": 0,
+              "deadline_s": 15
+            }
+          ],
+          "processes_per_event": 1,
+          "sum_p50_ms": 1738,
+          "wall_parallel_p50_ms": 1307,
+          "wall_parallel_p95_ms": 1782,
+          "concurrent_agents": 1,
+          "injected_tokens": 0,
+          "parallel_failed_runs": 0,
+          "parallel_over_deadline_runs": 0
+        }
+      },
+      "tool_call_events": {
+        "PreToolUse": [
+          "PreToolUse"
+        ]
+      },
+      "with_active_plan_injected_tokens": 1726,
+      "with_active_plan_failed_or_late_runs": 1
+    }
+  }
+}

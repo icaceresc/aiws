@@ -39,8 +39,12 @@ class Counting(unittest.TestCase):
         plugin = REPO / "deployment" / "continuity" / "aiews-continuity"
         for runtime in ("claude", "codex"):
             commands = m.hook_commands(plugin, runtime)
-            self.assertEqual(set(commands), {"SessionStart", "Stop"})  # no hook on any tool call
-            self.assertFalse(set(commands) & set(m.TOOL_EVENTS))
+            self.assertEqual(set(commands), {"SessionStart", "Stop", "PreToolUse"})
+            # 0.9.400: the only hook on a tool call is the AIEWS guard (one short process per shell command)
+            self.assertEqual(set(commands) & set(m.TOOL_EVENTS), {"PreToolUse"})
+            self.assertEqual(len(commands["PreToolUse"]), 1)
+            line = " ".join(commands["PreToolUse"][0].get("argv") or [commands["PreToolUse"][0].get("command", "")])
+            self.assertIn("aiews_guard.py", line)
 
 
 if __name__ == "__main__":

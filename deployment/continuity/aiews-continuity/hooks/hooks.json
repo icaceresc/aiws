@@ -1,5 +1,5 @@
 {
-  "description": "AIEWS Project Persistence and AIEWS Agent Memory for Claude Code, in one hook process per event: complete an adopted repository's project/ control and read the active mission and recall memories at session start; verify project control (read-only) and remind once to save a learning at turn end",
+  "description": "AIEWS Project Persistence and AIEWS Agent Memory for Claude Code, in one hook process per event: complete an adopted repository's project/ control and read the active mission and recall memories at session start; verify project control (read-only) and remind once to save a learning at turn end; the AIEWS guard denies the Worker Core's absolute command boundaries before a shell command runs and reports a credential printed into the session",
   "hooks": {
     "SessionStart": [
       {
@@ -36,6 +36,25 @@
             ],
             "timeout": 15,
             "statusMessage": "Checking AIEWS project control"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": [
+              "-B",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/aiews_guard.py",
+              "pre-tool",
+              "--runtime",
+              "claude"
+            ],
+            "timeout": 5
           }
         ]
       }

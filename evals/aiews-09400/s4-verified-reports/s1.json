@@ -1,0 +1,16 @@
+{
+ "verdict": "REVIEW",
+ "repo": "<this repository>",
+ "base": "4da31e28f8b897899c7d361112ec91cf5996d3ea",
+ "head": "fc8c34c001e6c3fef64a760604e153e5eea51646",
+ "changed_files": 23,
+ "uncommitted_files": 0,
+ "commits_in_range": 3,
+ "findings": [
+  {
+   "level": "REVIEW",
+   "claim": "files",
+   "detail": "13 changed file(s) not declared: deployment/continuity/README.md, deployment/continuity/test_aiews_continuity.py, deployment/continuity/test_aiews_guard.py, deployment/orca/README.md, deployment/setup/aiews_setup.py, deployment/setup/test_aiews_setup.py, evals/aiews-09400/s1-guards/bench_guard.py, evals/aiews-09400/s1-guards/live-claude-session.txt, evals/aiews-09400/s1-guards/live_probe.py, evals/aiews-09400/s1-guards/overhead.md, project/plans/jp-aiews-09400.md, tools/build_continuity_plugin.py, tools/test_measure_overhead.py"
+  }
+ ]
+}

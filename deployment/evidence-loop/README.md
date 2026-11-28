@@ -12,6 +12,41 @@ py -3.13 -B -m aiews_verify control-check --repo R --commit trusted --control re
 py -3.13 -B -m aiews_verify control-check --repo R --commit trusted --control refund --methods test_tenant --mutations '["oak-corner", "/v2/refunds"]'
 ```
 
+### Live loop (0.9.400): controls act while agents work
+
+Before 0.9.400 the verifier ran in CI and at the pre-receive gate: a fixed error that came back was caught after the
+push. The live loop runs the same `check` on work that is not committed yet:
+
+```powershell
+py -3.13 -B -m aiews_verify live-check --repo R --worktree    # registered controls on the working tree
+py -3.13 -B -m aiews_verify live-check --repo R --staged      # ... on the index (what a commit would record)
+py -3.13 -B -m aiews_verify install-precommit --repo R        # opt R into the pre-commit gate
+```
+
+- **Candidate without side effects.** HEAD is the trusted base; the candidate is a commit object built from the index
+  or, for the working tree, from a temporary index (`git add -A` with the user's own Git configuration, so line
+  endings and ignores match a real commit). Git writes the new objects only; no ref, index or file of R changes.
+- **Same decision as CI.** `check(HEAD, candidate)`: trusted tests reset, registered controls, contract probes and
+  new-test admission. SKIP (exit 0) without `evidence/controls/` at HEAD or when nothing changed.
+- **Cache.** Results are cached by (HEAD, candidate tree, verifier digest): an unchanged tree is never checked twice.
+  Verifier errors are not cached.
+- **Pre-commit gate (any agent).** `install-precommit` writes `.git/hooks/pre-commit` (never over a hook it did not
+  write, never under `core.hooksPath`). FAIL refuses the commit; REVIEW passes (the Human decides at integration); a
+  missing verifier or a verifier error lets the commit through with a warning (CI and pre-receive still check). The
+  AIEWS guard denies `--no-verify` and deleting `.git/hooks/*`, so an agent cannot skip it with a flag.
+- **Turn end (agent hooks).** The `aiews-continuity` plugin ships this package as `hooks/aiews_verify/`. In a
+  repository with `evidence/controls/`, Claude Code and Codex (`aiews_hook.py stop`) and Antigravity (`live-stop`)
+  run `live-check --worktree` and give the agent a FAIL once per tree (`AIEWS-LIVE <tree>` marker), before it
+  commits. The turn end waits at most 6 s; a longer check goes on in the background and fills the cache, and the
+  next turn end reports it. Elsewhere it costs one directory test. `AIEWS_LIVE_LOOP=off` pauses it.
+- **Where it writes.** From a source checkout: `scratch/live-loop/` (cache, temporary indexes). Installed in the
+  plugin: `<AIEWS_HOME>/live-loop/` (default `~/.aiews/live-loop/`; also its test exports). A FAIL that may come from
+  the machine (a timeout, a child without a result) is not cached; one check per tree runs at a time.
+- **`commit -a` and `commit <path>`.** Git hands the pre-commit hook a temporary index for these; the gate checks
+  that index (`GIT_INDEX_FILE`), the state actually being committed.
+
+Version `0.9.400` adds the live loop (`live.py`); `check`, `integrate` and the pre-receive gate are unchanged.
+
 Exit codes are 0 for PASS, 1 for FAIL, 3 for REVIEW, and 2 for usage or verifier errors. Each verification result identifies the resolved commits, verifier version, package digest, and per-file hashes. The package digest is SHA-256 of the UTF-8 JSON map of source filenames to SHA-256 hashes, with sorted keys. Use `--timeout SECONDS` to set the child timeout for `check`, `control-check`, and `integrate`. The default is 60 seconds per child. Scratch directories are disposable and created under `scratch/` in the verifier workspace. `AIEWS_TEST_WORK` can select a subdirectory there.
 
 Version `0.9.203` (JP-AIEWS-09203) changes only scratch cleanup: on Windows a just-exited child can hold its run
