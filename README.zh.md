@@ -10,12 +10,12 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.400，AIE Work System：Human Driven、AI Powered、Evidence Verified" width="100%">
+    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.500，AIE Work System：Human Driven、AI Powered、Evidence Verified" width="100%">
   </picture>
 </p>
 
 <p align="center">
-  <img alt="Version 0.9.400" src="https://img.shields.io/badge/version-0.9.400-AC009B?style=flat-square">
+  <img alt="Version 0.9.500" src="https://img.shields.io/badge/version-0.9.500-AC009B?style=flat-square">
   <img alt="Home: Orca" src="https://img.shields.io/badge/home-Orca-CF02C0?style=flat-square">
   <img alt="Agents: Claude Code, Codex, Antigravity" src="https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity-6B4A78?style=flat-square">
   <img alt="Ten Skills" src="https://img.shields.io/badge/Skills-10-0338E0?style=flat-square">
@@ -54,7 +54,7 @@ AIE-WS 是 AIE（AIE = Analytics, Intelligence and Engineering）的第一款产
 | **Project Orchestrator** | 每个任务一个。编写计划，为每项任务挑选合适的 Worker，监督并验证证据。在每个关卡都询问 Companion。 | 扩大范围。直接与你对话。 |
 | **Workers** | Claude Code、Codex 或 Antigravity。完成一项范围明确的任务，在本地检查，并附证据汇报。 | 自己验收自己的工作。 |
 
-Companion 的名字、个性和设置由你决定；AIE-WS 提供的是角色，而不是身份。
+**Head of Engineering，在 Orca 中用你自己的名字。** 主 bot 担任 Head of Engineering 角色，使用 AIEWS 的 Strategic Companion 配置。Orca 中显示的是你选择的名字，例如 Punky：就是你在 `install --orca-bot <name>` 中指定的 bot，而不是新的设置项。名字、个性和设置由你决定；AIE-WS 提供的是角色，而不是身份。更广的层级（专业负责人）仍是 Human 尚未作出的决定，不属于这个版本。
 
 ## 一个任务如何运行
 
@@ -129,7 +129,7 @@ Core 保持可移植：没有 Orca，同样的智能体仍以同样的方式工�
 | 智能体 | Worker Core 与 Skills | Project Persistence | Agent Memory |
 |---|---|---|---|
 | Claude Code | 是 | 自动 | 自动 |
-| Codex（也包括 Orca 管理的账号） | 是 | 用 `/hooks` 信任一次钩子后自动 | `/hooks` 之后自动 |
+| Codex（也包括 Orca 管理的账号） | 是 | 用 `/hooks` 信任钩子后自动（每次改变插件文件的更新后需再次信任） | `/hooks` 之后自动 |
 | Antigravity | 是 | 自动 | 自动（由于沙箱，保存通过一个小队列进行） |
 
 ## 一个工作日
@@ -146,6 +146,20 @@ Core 保持可移植：没有 Orca，同样的智能体仍以同样的方式工�
 
 步骤 1–5 来自 0.9.202 验证中的真实会话（[报告](evals/aiews-09202-13/REPORT.md)）；步骤 6 由验证器自带的
 测试套件和一次发布检查来确认。
+
+## 0.9.500 新内容：看得见在运行的控制
+
+0.9.400 让控制自己起作用；0.9.500 证明它们在运行，并让它们判断正确。
+
+- **真正的 Codex 信任。** `verify` 检查 Codex 信任过的内容：在改变插件文件的更新之后，它会提示每个 Codex home 都需要 `/hooks`，而不是给出错误的 PASS。
+- **守卫的存活信号。** 命令 `aiews-guard-canary` 证明守卫在某个通道上运行；已在 Claude Code、Codex 和 Antigravity 中实时看到。
+- **更公正的报告检查。** 报告正文里的十六进制数字不再导致错误的 FAIL：内容哈希通过，正文称为提交的未知 ID 给出 REVIEW，声明的提交（`--commits`）、push、PR 和测试若不属实仍然 FAIL；只在远端的分支按精确 ref 读取。
+- **回归测试集。** 已经遇到过的失败作为测试，针对 0.9.400 和候选版本运行。
+- **收尾检查。** 已打标签的发布仍写着候选版本时，`aiews_continuity.py check` 会失败；`plan` 把旧的 OpenCode 残留列为可选清理。
+- **本地事件记录。** 控制做过的事（拒绝、金丝雀、判定、会话开始）以封闭的元数据写入 `~/.aiews/events/`，不含内容、命令或值。
+- **评审说明模板。** 独立评审从同一个模板开始：只读、精确的 SHA、先做报告检查。
+
+详情与测量：[发布说明](distribution/RELEASE-0.9.500.md)。
 
 ## 0.9.400 新内容：自己起作用的控制
 
@@ -176,16 +190,16 @@ Core 保持可移植：没有 Orca，同样的智能体仍以同样的方式工�
 仓库是私有的，所以你需要有访问权限。
 
 ```text
-git clone --branch v0.9.400 https://github.com/icaceresc/aie-ws.git
+git clone --branch v0.9.500 https://github.com/icaceresc/aie-ws.git
 cd aie-ws
 python -B deployment/setup/aiews_setup.py plan
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
-python -B deployment/setup/aiews_setup.py verify
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <bot|none>
 ```
 
-`plan` 不会改动任何东西，只列出它将为每个智能体安装什么。`apply` 会先备份，并打印一个回滚 ID。
-之后请启动新的智能体会话。在 Codex 中，输入一次 `/hooks` 并信任 `aiews-continuity` 钩子，
-你使用的每个 Codex home 都要这样做。你也可以直接让智能体来做：
+`plan` 不会改动任何东西，只列出它将为每个智能体安装什么。`install` 会在每个 Codex home（系统的和 Orca 的）中，
+为检测到的每个智能体备份、应用并验证，每次应用都打印一个回滚 ID，最后列出只有你能做的事。
+之后请启动新的智能体会话。在 Codex 中，输入 `/hooks` 并信任 `aiews-continuity` 钩子，
+你使用的每个 Codex home 都要这样做；每次 AIEWS 更新改变该插件的文件之后还要再做一次（这次更新就是）。你也可以直接让智能体来做：
 *"Install AIEWS following INSTALL.md"*。详情：[INSTALL.md](INSTALL.md)。
 
 接入一个仓库：`python -B deployment/setup/aiews_setup.py init --repo <path>`。
@@ -196,29 +210,28 @@ python -B deployment/setup/aiews_setup.py verify
 
 ```text
 git fetch --tags
-git checkout v0.9.400
+git checkout v0.9.500
 python -B deployment/setup/aiews_setup.py plan
 # the wrapper keeps open Codex sessions working (it only runs the command if none is open); see INSTALL.md
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
-python -B deployment/setup/aiews_setup.py verify
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <bot|none>
 ```
 
 从 0.9.203 起，`apply` 会把你的 Agent Memory 一次性复制到新的 home，并停用旧插件。
 对于 Codex：用 `/hooks` 信任改名后的钩子，然后再次运行 `apply --agents codex --yes`，
 以停用 0.9.203 的 Codex 插件。使用 Orca 时有两个 Codex home（系统的和 Orca 的）；
 确切顺序见 [INSTALL.md](INSTALL.md#what-install-does-manual-fallback)。然后重启旧会话，并运行
-`python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py migrate --merge`。
+`python -B deployment/continuity/aiews-continuity/hooks/aiews_memory.py migrate --merge`。
 
 ## 恢复与回滚
 
-- **暂停 Agent Memory**：`python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py disable`（`enable` 可撤销）。
+- **暂停 Agent Memory**：`python -B deployment/continuity/aiews-continuity/hooks/aiews_memory.py disable`（`enable` 可撤销）。
 - **撤销一次记忆改动**：先运行 `aiews_memory.py history`，再 `restore <id>`，或者 `import`
   `~/.aiews/memory/backups/` 中的某个自动快照。
 - **迁移到另一台电脑**：`aiews_memory.py export --out <file>`，然后在那边 `import <file>`。
 - **撤销一次安装**：`python -B deployment/setup/aiews_setup.py rollback`（每次 apply 一次）。
 - **回到 0.9.203**：对每一次 apply，按相反顺序、逐一执行 `python -B deployment/setup/aiews_setup.py rollback --backup <id>`，全部执行（Orca home 那次 apply 的回滚要使用相同的 `CODEX_HOME`），然后 `verify`。Setup 会拒绝乱序的回滚，并打印 `NEXT`，给出下一个备份及其 `CODEX_HOME`。从 v0.9.203 的检出重新安装**不会**还原 0.9.300：该安装器只管理 `aiws-local`，因此两套插件会同时保持启用。`~/.aiws` 中的 0.9.203 存储没有被动过；要把 0.9.300 下写入的记忆带回去，先运行 `aiews_memory.py export --out <file>`，再运行 `import --merge <file>`（绝不要用单纯的 `import`，它会替换整个存储）。是否删除 `~/.aiws` 由你决定。
 
-更多内容见[发布说明](distribution/RELEASE-0.9.400.md)和 [deployment/continuity](deployment/continuity/README.md)。
+更多内容见[发布说明](distribution/RELEASE-0.9.500.md)和 [deployment/continuity](deployment/continuity/README.md)。
 
 ## 我们的工作方式
 
@@ -231,14 +244,14 @@ python -B deployment/setup/aiews_setup.py verify
 ## 局限
 
 - **防护是启发式的，不是沙箱。** 它拦住已知命令及其常见变体，拦不住刻意编写的脚本；把凭据移出智能体的环境是 Orca 的事（请求 ORCA-1）。在 Windows 上每个 shell 命令约多花 200 毫秒。
-- **0.9.400 的新部分只用 Claude Code 做过实时验证；** Codex 和 Antigravity 在每一步的证据里都有精确的验证步骤。
+- **实时验证并不完整。** 守卫的金丝雀已在 Claude Code、Antigravity 和 Codex（隔离的 home）中实时看到；0.9.500 的收尾检查和事件记录由测试证明，尚未在每个智能体的实时会话中验证。
 - **Agent Memory 是实验性的。** 智能体是否保存、把经验拆得多细，以及是否使用某条记忆，都取决于模型。
   错误的 forget 会被记录且可撤销，但在有人 restore 之前，那条记忆会被隐藏。
   记忆不会在电脑之间同步：请用 export 和 import。按项目划分的范围是针对单个用户的约定，
   不是安全边界。
 - **Smart Routing 是一种启发式。** 没有经过测量的最优性或节省。
-- **Codex 需要在你使用的每个 Codex home 中用 `/hooks` 授予信任**，钩子变化之后需要再次信任
-  （0.9.300 重命名了钩子，所以请重新信任）。
+- **Codex 需要在你使用的每个 Codex home 中用 `/hooks` 授予信任**，每次 AIEWS 更新改变 `aiews-continuity` 插件的文件之后
+  需要再次信任（0.9.500 就是这样的更新；0.9.300 重命名了钩子）。
 - **只在 Windows 11 上实际运行过。** macOS 和 Linux 的智能体会话没有。
 - Orca 的细节是在 Orca 1.4.265 上验证的，可能随它变化。不承诺结果正确、完全自主或经过测量的节省：
   智能体仍然可能出错；AIE-WS 让它们的工作范围明确、可见、可验证。
@@ -247,7 +260,7 @@ python -B deployment/setup/aiews_setup.py verify
 
 [Orchestration](skills/aiews-orchestration/SKILL.md) · [Worker Core](worker/aiews-worker.md) · [Skills](skills/) · [Orca](deployment/orca/README.md) ·
 [Project Persistence 与 Agent Memory](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) ·
-[分发包](distribution/README.md) · [安装手册](INSTALL.md) · [发布说明](distribution/RELEASE-0.9.400.md)
+[分发包](distribution/README.md) · [安装手册](INSTALL.md) · [发布说明](distribution/RELEASE-0.9.500.md)
 
 ## 致谢与许可
 
