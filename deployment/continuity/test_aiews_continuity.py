@@ -582,9 +582,11 @@ class ContinuityHook(unittest.TestCase):
         for forbidden in ("socket", "urllib", "http", "write_text", "write_bytes", "open(\"w", "\"wb\"", "\"a\"",
                           "os.system", "eval(", "exec(", "shell=True", "Popen", "unlink", "rmtree", "mkdir", "rename"):
             self.assertNotIn(forbidden, source, forbidden)
-        # The only process is one read-only git status without optional locks.
-        self.assertEqual(source.count("subprocess.run("), 1)
+        # The only processes are read-only git calls without optional locks: status (turn end and check) and, for the
+        # release-closure check of `check` only, rev-parse of a local tag.
+        self.assertEqual(source.count("subprocess.run("), 2)
         self.assertIn('["git", "--no-optional-locks", "status", "--porcelain=v1"', source)
+        self.assertIn('["git", "--no-optional-locks", "rev-parse", "-q", "--verify", f"refs/tags/{tag}"]', source)
 
 
 class OneProcessPerEvent(unittest.TestCase):
@@ -843,6 +845,129 @@ class OneProcessPerEvent(unittest.TestCase):
     def test_unknown_event_and_missing_payload_do_nothing(self):
         self.assertIsNone(self.run_entry("nonsense"))
         self.assertIsNone(self.run_entry("stop", payload={}))  # no repository at the process cwd
+
+
+class ReleaseClosure(unittest.TestCase):
+    """0.9.500 step 4 (S2): `check` fails when a tagged version still reads as a candidate, passes without the files."""
+
+    RELEASED = "# v1.2.3\n\nStatus: **released** as v1.2.3. Sections below keep the candidate's wording.\n"
+    CANDIDATE = "# v1.2.3\n\nStatus: **candidate**. Integration and the tag are the owner's decisions.\n"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name) / "repo"
+        self.root.mkdir()
+        self.git("init", "-q")
+        self.write("project/context.md", "# Context\n\n**Candidate: AIEWS 1.2.3.** Adopted version: AIEWS 1.2.2.\n\n"
+                   "active_plan: none\n")
+        self.write("project/plans/.gitkeep", "")
+        self.commit()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def git(self, *args):
+        return subprocess.run(["git", "-c", "user.email=t@example.invalid", "-c", "user.name=t", "-c",
+                               "core.autocrlf=false", *args], cwd=self.root, capture_output=True, text=True, check=True)
+
+    def write(self, rel, text):
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text.encode("utf-8"))
+
+    def commit(self):
+        self.git("add", "-A")
+        self.git("commit", "-qm", "c", "--allow-empty")
+
+    def check(self):
+        done = subprocess.run([sys.executable, "-B", str(SCRIPT), "check", str(self.root)], capture_output=True,
+                              text=True, timeout=30)
+        return done.returncode, done.stdout
+
+    def release(self, note):
+        self.write("distribution/plugin.json", json.dumps({"name": "x", "version": "1.2.3"}))
+        self.write("distribution/RELEASE-1.2.3.md", note)
+        self.commit()
+
+    def test_a_repository_without_the_release_files_still_passes(self):
+        self.assertEqual(self.check()[0], 0)
+        self.git("tag", "v1.2.3")  # a tag alone is not a release this check can judge
+        self.assertEqual(self.check()[0], 0)
+
+    def test_a_candidate_before_its_tag_passes(self):
+        self.release(self.CANDIDATE)
+        self.assertEqual(self.check()[0], 0)
+
+    def test_a_tagged_candidate_fails_and_its_closure_passes(self):
+        self.release(self.CANDIDATE)
+        self.git("tag", "v1.2.3")
+        code, out = self.check()
+        self.assertEqual(code, 1, out)
+        self.assertIn("distribution/RELEASE-1.2.3.md says candidate", out)
+        self.assertIn("does not name 1.2.3 as the adopted version", out)
+        self.write("distribution/RELEASE-1.2.3.md", self.RELEASED)  # "candidate" outside the Status line is fine
+        code, out = self.check()
+        self.assertEqual(code, 1, out)
+        self.assertNotIn("says candidate", out)
+        self.write("project/context.md", "# Context\n\n**Adopted version: AIEWS 1.2.3** (released).\n\nactive_plan: none\n")
+        self.assertEqual(self.check(), (0, f"PASS: project control in {self.root.resolve()} is consistent.\n"))
+
+    def test_version_matching_is_exact_and_a_missing_status_line_is_reported(self):
+        self.release("# v1.2.3\n\nNo status line here.\n")
+        self.git("tag", "v1.2.3")
+        self.write("project/context.md", "# Context\n\nAdopted version: AIEWS 1.2.30, then 11.2.3.\n\nactive_plan: none\n")
+        code, out = self.check()
+        self.assertEqual(code, 1)
+        self.assertIn("has no `Status:` line", out)
+        self.assertIn("does not name 1.2.3 as the adopted version", out)
+
+    def test_the_session_hooks_do_not_run_it(self):
+        self.release(self.CANDIDATE)
+        self.git("tag", "v1.2.3")
+        for event in ("session-start", "stop"):
+            done = subprocess.run([sys.executable, "-B", str(SCRIPT), event], input=json.dumps({"cwd": str(self.root)}),
+                                  capture_output=True, text=True, timeout=30)
+            self.assertNotIn("candidate", done.stdout)
+
+
+class SessionStartSize(unittest.TestCase):
+    """0.9.500 step 4 (S3): a 60-step plan of 300-character steps stays under Claude Code's 10,000-character cap."""
+
+    STEP = 300
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name) / "repo"
+        (self.root / ".git").mkdir(parents=True)
+        (self.root / "project" / "plans").mkdir(parents=True)
+        (self.root / "project" / "context.md").write_text("# Context\n\nactive_plan: project/plans/big.md\n",
+                                                          encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def plan(self, done: int) -> str:
+        steps = [f"- [{'x' if n < done else ' '}] " + f"S{n:02d} ".ljust(self.STEP, "w") for n in range(60)]
+        assert all(len(s) - 6 == self.STEP for s in steps)
+        return "# Big\n\nstatus: active\ncommits: authorized\n\n" + "\n".join(steps) + "\n"
+
+    def measure(self, entry: Path, done: int) -> int:
+        (self.root / "project" / "plans" / "big.md").write_text(self.plan(done), encoding="utf-8")
+        env = {k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")}
+        env["AIEWS_MEMORY_DB"] = str(Path(self.tmp.name) / "mem" / "memory.db")
+        out = subprocess.run([sys.executable, "-B", str(entry), "session-start"], input=json.dumps(
+            {"cwd": str(self.root), "session_id": "size"}), capture_output=True, text=True, env=env, timeout=60)
+        text = json.loads(out.stdout)["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("Active plan: project/plans/big.md", text)
+        return len(text)
+
+    def test_sixty_steps_of_300_characters_stay_under_the_cap(self):
+        sizes = {(entry.name, done): self.measure(entry, done)
+                 for entry in (SCRIPT, PLUGIN / "hooks" / "aiews_hook.py") for done in (0, 30, 59)}
+        if os.environ.get("AIEWS_SIZE_REPORT") == "1":
+            print(json.dumps({f"{k[0]} done={k[1]}": v for k, v in sizes.items()}), file=sys.stderr)
+        for key, size in sizes.items():
+            self.assertLess(size, 10000, key)
 
 
 if __name__ == "__main__":

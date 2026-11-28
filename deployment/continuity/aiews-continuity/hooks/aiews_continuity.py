@@ -5,9 +5,14 @@ Usage: aiews_continuity.py session-start|stop [--runtime claude|codex|antigravit
        aiews_continuity.py check [REPOSITORY]                                        (CLI; exit 1 on findings)
 
 One core for every runtime; the native adapters only call it. Read-only by design: it opens `project/context.md` and
-files directly inside `project/plans/`, never follows links, writes nothing and uses no network. Its only process is
-one optional, read-only `git status` (no optional locks) at turn end, to see whether a closed plan is uncommitted.
+files directly inside `project/plans/`, never follows links, writes nothing and uses no network. Its only processes are
+read-only Git calls without optional locks: `git status` at turn end and in `check`, to see whether a closed plan is
+uncommitted, and `git rev-parse` of a local tag in `check` only (release closure, below).
 Without project control or an active plan it prints nothing. Errors print nothing and exit 0 (fail open).
+`check` also runs the release-closure check (0.9.500): in a repository whose `distribution/plugin.json` names a version
+that has `distribution/RELEASE-<version>.md` and a local tag `v<version>`, the release note's `Status:` line must not
+say candidate and `project/context.md` must name that version as adopted. It reads local files and runs one local,
+read-only `git rev-parse` (no network, no `gh`); the session hooks do not run it. Without those files it is skipped.
 It never edits, closes, approves or marks a plan; the writer named by the mission does that (Worker Core section 7).
 AIEWS_CONTINUITY=off disables it; AIEWS_CONTINUITY_DEBUG=1 prints errors to stderr.
 
@@ -304,10 +309,16 @@ def plan_files(root: Path, pointer: str | None) -> tuple[list[tuple[str, bool]],
     return [(n, found[n]) for n in names if n in kept], len(names)
 
 
-def dirty_project(root: Path) -> set[str] | None:
-    """Uncommitted paths under project/ (read-only `git status`, no optional locks); None when unavailable."""
+def git_env() -> dict:
+    """The few variables a read-only `git` needs, without optional locks."""
     env = {k: v for k, v in os.environ.items() if k in ("PATH", "SYSTEMROOT", "HOME", "USERPROFILE", "LANG")}
     env["GIT_OPTIONAL_LOCKS"] = "0"
+    return env
+
+
+def dirty_project(root: Path) -> set[str] | None:
+    """Uncommitted paths under project/ (read-only `git status`, no optional locks); None when unavailable."""
+    env = git_env()
     try:
         done = subprocess.run(["git", "--no-optional-locks", "status", "--porcelain=v1", "-z",
                                "--untracked-files=all", "--", "project"], cwd=str(root), env=env,
@@ -384,6 +395,59 @@ def verify(root: Path, git: bool = True) -> list[str]:
     return findings
 
 
+RELEASE_STATUS = re.compile(r"^Status:[ \t]*(.*)$", re.IGNORECASE | re.MULTILINE)
+VERSION_FORM = re.compile(r"^[0-9]+(?:\.[0-9]+){1,3}$")
+
+
+def local_tag(root: Path, tag: str) -> bool | None:
+    """Whether the tag exists in the local repository (read-only `git rev-parse`, no network); None when unknown."""
+    try:
+        done = subprocess.run(["git", "--no-optional-locks", "rev-parse", "-q", "--verify", f"refs/tags/{tag}"],
+                              cwd=str(root), env=git_env(), stdin=subprocess.DEVNULL, capture_output=True,
+                              timeout=GIT_TIMEOUT)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.returncode == 0 if done.returncode in (0, 1) else None
+
+
+def release_closure(root: Path) -> list[str]:
+    """Findings of the release-closure check (empty when consistent or not applicable). Never changes anything.
+
+    Applies only when `distribution/plugin.json` names a version, `distribution/RELEASE-<version>.md` exists and the
+    local tag `v<version>` exists: the version was released, so its note must not still be a candidate and the context
+    must name it as the adopted version (the drift 0.9.400 was tagged with: both still said candidate)."""
+    folder, manifest = root / "distribution", root / "distribution" / "plugin.json"
+    if not plain(folder, "distribution/", "dir") or not plain(manifest, "distribution/plugin.json", "file"):
+        return []
+    try:
+        data = json.loads(decode(read_bounded(manifest, "distribution/plugin.json")))
+    except ValueError:
+        return ["distribution/plugin.json is not valid JSON; the release-closure check could not read the version."]
+    version = data.get("version") if isinstance(data, dict) else None
+    if not isinstance(version, str) or not VERSION_FORM.match(version):
+        return []
+    note_rel = f"distribution/RELEASE-{version}.md"
+    if not plain(root / note_rel, note_rel, "file") or not local_tag(root, f"v{version}"):
+        return []  # no release note, not tagged yet, or Git unreadable: nothing to close
+    findings = []
+    statuses = RELEASE_STATUS.findall(outside_code(decode(read_bounded(root / note_rel, note_rel))))
+    if not statuses:
+        findings.append(f"{note_rel} has no `Status:` line, but tag v{version} exists; state that it was released.")
+    elif re.search(r"\bcandidate\b", statuses[0], re.IGNORECASE) and \
+            not re.search(r"\b(released|published)\b", statuses[0], re.IGNORECASE):
+        findings.append(f"{note_rel} says candidate (not released or published) in its `Status:` line, but tag "
+                        f"v{version} exists; state that it was released.")
+    context = root / "project" / "context.md"
+    if plain(root / "project", "project/", "dir") and plain(context, "project/context.md", "file"):
+        text = outside_code(decode(read_bounded(context, "project/context.md")))
+        adopted = re.compile(r"adopted version\b[^\n]{0,80}?(?<![0-9.])" + re.escape(version) + r"(?![0-9]|\.[0-9])",
+                             re.IGNORECASE)
+        if not adopted.search(text):
+            findings.append(f"project/context.md does not name {version} as the adopted version (an `Adopted version: "
+                            f"AIEWS {version}` line), but tag v{version} exists.")
+    return findings
+
+
 def transcript_has(payload: dict, marker: str) -> bool:
     """Whether this session's own transcript (path given by the runtime) already holds the warning.
 
@@ -453,6 +517,10 @@ def main(argv: list[str]) -> int:
             findings = verify(root)
         except Refused as notice:
             findings = [str(notice)]
+        try:
+            findings += release_closure(root)
+        except Refused as notice:
+            findings.append(str(notice))
         print("\n".join(f"FAIL: {f}" for f in findings) or f"PASS: project control in {root} is consistent.")
         return 1 if findings else 0
     if event not in ("session-start", "stop"):
