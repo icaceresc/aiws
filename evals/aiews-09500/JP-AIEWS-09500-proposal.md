@@ -5,7 +5,7 @@ Orchestrator of mission JP-AIEWS-09500-R for the Strategic Companion to review a
 are not steps of that mission and nobody may execute them from this file: a GO turns it into a dispatched Job
 Packet with its own plan in `project/plans/`.
 
-Language of the report: Spanish. Evidence: [research.md](research.md) (sources and matrix; ids such as V2 or G1
+Language of the reports: Spanish (step READMEs in English, as the repository's evidence is). Evidence: [research.md](research.md) (sources and matrix; ids such as V2 or G1
 below are its rows) and [dogfooding.md](dogfooding.md) (0.9.400 in real use).
 
 ## Objective
@@ -45,7 +45,7 @@ deciding them yet (research, sections 2.4 and 2.5).
 
 - **In:** the steps below, on `feat/09500-*` branches with PRs into `release/0.9.500`.
 - **Out:** `main`, tags and releases; AIEWS Monitor's repository (this packet only defines the record it would
-  read, step 4); Orca itself (requests stay in `deployment/orca/orca-requests.md`); the user's own agent settings,
+  read, step 5); Orca itself (requests stay in `deployment/orca/orca-requests.md`); the user's own agent settings,
   credentials and homes; the work workstation.
 - **Prohibited:** installing a candidate into the real homes (use an isolated root or a fixture); any flag,
   setting or identity change that switches a control off; personal data, credentials or transcripts in specs,
@@ -59,31 +59,39 @@ is the A2 gate, the Human the A3 gate. Each step is done when its acceptance lin
 outputs in a step README under `evals/aiews-09500/`, its PR has green CI and an independent review with nothing
 open.
 
+How a candidate is exercised live without installing it (shown in the pilot): Claude Code loads the candidate
+plugin with `--plugin-dir`; Antigravity loads a workspace-level hook from a disposable repository
+(`.agents/hooks.json`); Codex has no such route, because its hooks need the Human's `/hooks` trust, so a live Codex
+check of a candidate happens only after the Human installs it (the validation before integration). No step asks
+anyone to switch a control off: "the guard is not running" is tested with a fixture whose guard log has no canary
+event, never by pausing a real guard.
+
 | # | Step | Depends on | Baseline (0.9.400) | Measurable acceptance | Stop condition |
 |---|---|---|---|---|---|
-| 1 | **Trust and liveness after install.** `verify --live` runs the canary on each detected channel and reports it per channel; `install` ends by naming every Codex home that needs `/hooks` and why (rows G1, I1) | C1, C3 merged | `trust:codex` PASS with stale content; live probe on Codex 0 of 3 denials (`dogfooding.md` sections 2 and 3) | In an isolated root where one plugin file changed after trust: `verify` says 3 of 3 hooks need `/hooks` (was PASS). On the personal PC, `verify --live` shows one `canary` event per channel, 3 of 3; with the guard paused at launch the same check reports that channel as not live | The canary cannot run on a channel without bypassing a trust or permission step: stop, report that channel as MANUAL |
-| 2 | **Report check that judges correctly.** Unknown hex ids in prose become REVIEW (V2, needs the Companion's decision below); a `--reviewed-sha` claim is compared with the PR head (V1); `token_meter.py tasks` prints the models seen per task so a report quotes observation, not self-report (C-2) | C2 merged | 2 of 3 delivery reports falsely FAILed (4 tokens: two fixture commits, one memory id, one hash prefix); observed model available only through a separate `summary` call | Replaying the three delivery reports of the research mission (kept as fixtures) gives 0 false FAIL and still FAILs a fabricated id passed with `--commits`; a review of an older SHA than the PR head gives FAIL; `tasks --task <id>` shows the model column for a Claude Code and a Codex task | The decision on V2 is "keep FAIL": drop that part, keep the rest |
-| 3 | **Closure and start checks.** A release-closure check (tag of the declared version exists ⇒ release note and context do not say candidate) wired into `aiews_continuity.py check`; a test that the session-start block of a worst-case fixture stays under Claude Code's 10,000-character cap; `plan` lists leftovers of removed channels as an optional cleanup (S2, S3, I3) | — | Context and release note said "candidate" after the release and the check passed; no size test; OpenCode entries still in `state.json` | Fixture with a tag and a "candidate" release note: check fails (was PASS); worst-case block measured and under the cap, with the number in the README; `plan` on a state with OpenCode entries lists them and changes nothing | A check would need network access or `gh` at session time: keep it in `check` on demand and in CI only |
-| 4 | **One local record of what the controls did.** An append-only event file under the AIEWS home with a versioned schema: guard deny, exposure and canary; report-check verdict; live-loop verdict; session start with channel and version. Writers only; no reader, no transcript text, no command, no value (S4). This is the contract AIEWS Monitor would consume | 1 (canary kind), Companion's decision on the schema | Three unrelated outputs; allows and starts leave no trace | A scripted fixture mission produces at least one event of each kind; a test proves no event holds a command, an output or a credential value; the schema is one page in `deployment/continuity/README.md` with a version field; the per-command overhead of the guard stays within the 0.9.400 measurement (about 200 ms p50 on Windows) | The record would need content to be useful: stop and bring the question to the Human |
-| 5 | **Regression set from real failures, and a reviewer brief.** One scripted case per failure already met, each with a deterministic grader: stale Codex trust; remote-only branch and decoy ref; probe refused by the model; hex-id false FAIL; closure drift; guard expected-deny and expected-allow lists including the three false positives of the pilot; unreported guard denial; the fire test's exposure (V3). A reviewer brief template beside the Job Packet template (V5) | 1 to 3 | No such set; each failure was rediscovered by hand | At least 8 offline cases in CI, each shown failing on a `v0.9.400` checkout and passing on the candidate (a table of 8 × 2 results); the live subset (canary per channel) runs with one command; the reviewer brief is used by the reviews of steps 6 and 7 | A case cannot be made deterministic: keep it as a documented manual check, not a flaky test |
-| 6 | **Measure before designing.** Four small experiments, no product change: (M1) does Codex count the global `AGENTS.md` toward its 32 KiB project budget; (M2) are all ten AIEWS Skill descriptions listed on each channel with the usual plugins; (C-1) do Antigravity's headless output and transcript carry usage a meter can read; (C-4) five paired runs of one small task on two setups, with cost and review outcome | 2 (models per task) | UNKNOWN for all four | A results table with a yes/no or a number for each, the command that produced it, and one line each: act (with a proposed step) or leave | C-4 would exceed a fifth of a provider's 5-hour window: split it across windows or stop |
-| 7 | **Text for the cases the sandboxes create.** When a runtime denies `.git`, the Worker leaves the tree and reports the exact error, and the Orchestrator commits by path after its checks; a headless Antigravity run is judged by artifacts, never by exit code 0 (G3) | Human's decision below (it changes the Worker Core) | Met twice in validation, handled from memory | The paragraph exists in its owner file; the Worker Core's size after it is reported against 12,934 bytes; one fixture run on Codex `workspace-write` ends with the tree left and the error reported | The Human prefers another rule: follow it |
-| 8 | **Closure 0.9.500.** Version, release note with the `/hooks` step stated as recurring for Codex, the six READMEs (which still say `/hooks` "once"), plan and context closed; final PR `release/0.9.500` → `main` opened and not merged | 1 to 5 (6 and 7 if decided) | — | All CI jobs green on the final PR; `aiews_continuity.py check` PASS with the closure check of step 3; a rollback rehearsal in an isolated root | — |
+| 1 | **Trust and liveness after install.** `verify --live` runs the canary on each detected channel and reports it per channel; `install` ends by naming every Codex home that needs `/hooks` and why (rows G1, I1) | C1, C3 merged | `trust:codex` PASS with stale content; live probe on Codex 0 of 3 denials (`dogfooding.md` sections 2 and 3) | (a) In an isolated root where one plugin file changed after trust, `verify` says 3 of 3 hooks need `/hooks` (was PASS). (b) A unit test of the live check: a fixture log with a `canary` event for a channel gives "live", a log without one gives "not live". (c) With the candidate loaded by the routes above, one `canary` event each for Claude Code and Antigravity, 2 of 2. (d) Codex: the exact command and the expected line are in the step README as a Human validation item, not as a result | The canary cannot run on a channel without bypassing a trust or permission step: stop, report that channel as MANUAL |
+| 2 | **Report check that judges correctly.** A `--reviewed-sha` claim is compared with the PR head (V1); `token_meter.py tasks` prints the models seen per task so a report quotes observation, not self-report (C-2); and, only if the Companion decides so below, an unknown hex id in prose gives REVIEW instead of FAIL (V2) | C2 merged; V2 on its decision | 2 of 3 first delivery reports falsely FAILed, 4 tokens (`dogfooding.md` section 5); the observed model is available only through a separate `summary` call | A review of an older SHA than the PR head gives FAIL; `tasks --task <id>` shows the model column for a Claude Code and a Codex task. With V2: the report texts in `evals/aiews-09500/report-check-fixtures/` give 0 false FAIL, and a fabricated id passed with `--commits` still gives FAIL | The decision on V2 is "keep FAIL": that part is dropped, the rest stands |
+| 3 | **Regression set from real failures.** One scripted offline case per failure already met, each with a deterministic grader (V3): stale Codex trust (content hash, canonical home path); remote-only branch, decoy ref and non-ASCII branch name; the canary answered in each agent's payload shape and absent when the guard is paused in a fixture; the guard's expected-deny and expected-allow lists, with the three false positives met in the pilot recorded as they are today (G4); an unreported guard denial gives REVIEW; the fire test's exposure. With V2, the hex-id reports | C1, C2, C3 merged | No such set; each failure was rediscovered by hand | At least 7 offline cases under one runner in CI, each shown failing on a `v0.9.400` checkout and passing on the candidate (a table of cases × 2 results); the runner finishes in under 5 minutes on the CI's Ubuntu job | A case cannot be made deterministic: keep it as a documented manual check, not a flaky test |
+| 4 | **Closure and start checks.** A release-closure check in `aiews_continuity.py check`: when the repository has `distribution/RELEASE-<version>.md` for the version in `distribution/plugin.json` and a Git tag `v<version>` exists locally, that release note must not say candidate and `project/context.md` must name the version as adopted; without those files the check is skipped (S2). A test that the continuity text stays under Claude Code's 10,000-character cap for a fixture with a 60-step plan whose steps are 300 characters each (S3). `plan` lists leftovers of removed channels as an optional cleanup (I3) | — | Context and release note said "candidate" after the release and the check passed; no size test; OpenCode entries still in `state.json` | The closure fixture (tag present, "candidate" release note) fails the check (was PASS) and a repository without those files still passes; the measured size for the stated fixture is in the README and under the cap; `plan` on a state file with OpenCode entries lists them and changes nothing | A check would need the network or `gh` at session time: keep it local (tags already fetched) or leave it to CI |
+| 5 | **One local record of what the controls did.** An append-only event file under the AIEWS home with a versioned schema: guard deny, exposure and canary; report-check verdict; live-loop verdict; session start with channel and version. Writers only; no reader, no transcript text, no command, no value (S4). This is the contract AIEWS Monitor would consume | 1; the Companion's decision on the schema | Three unrelated outputs; allows and starts leave no trace | A scripted fixture produces at least one event of each kind; a test proves no event holds a command, an output or a credential value; the schema is one page in `deployment/continuity/README.md` with a version field; `evals/aiews-09400/s1-guards/bench_guard.py`, run before and after on the same machine, shows the guard's subprocess p50 within 15% | The record would need content to be useful: stop and bring the question to the Human |
+| 6 | **Reviewer brief.** A template beside the Job Packet template with the rules every review of the pilot had to restate: read-only, one uniquely named scratch folder, never delete, reviewed SHA recorded, test strings in files, verdict and severities (V5) | — | Rewritten by hand for each of the pilot's reviews | The template exists and the reviews of this mission's later steps are dispatched from it (their packets cite it) | — |
+| 7 | **Measure before designing.** Four small experiments, no product change: (M1) does Codex count the global `AGENTS.md` toward its 32 KiB project budget; (M2) are all ten AIEWS Skill descriptions listed on each channel with the usual plugins; (C-1) do Antigravity's headless output and transcript carry usage a meter can read; (C-4, only with the Human's decision) five paired runs of one small task on two setups, with cost and review outcome | 2 (models per task) for C-4 | UNKNOWN for all four | A results table with a yes/no or a number for each, the command that produced it, and one line each: act (with a proposed step) or leave | C-4 would exceed a fifth of a provider's 5-hour window: split it across windows or stop |
+| 8 | **Text for the cases the sandboxes create** (only with the Human's decision). When a runtime denies `.git`, the Worker leaves the tree and reports the exact error, and the Orchestrator commits by path after its checks (Worker Core); a headless Antigravity run is judged by its artifacts, never by exit code 0 (Orca loop reference) (G3) | Human's decision below | Met in the 0.9.400 validation, handled from memory | Both paragraphs exist in their owner files; the Worker Core's size after the change is reported against 12,934 bytes; `evals/aiws-orchestration/validate.py` passes; one fixture run on Codex `workspace-write` ends with the tree left and the error reported | The Human prefers another rule: follow it |
+| 9 | **Closure 0.9.500.** Version, release note with the `/hooks` step stated as recurring for Codex, the places that still say `/hooks` "once" (six READMEs, `INSTALL.md`), plan and context closed; final PR `release/0.9.500` → `main` opened and not merged | 1 to 6 (7 and 8 as decided) | — | All CI jobs green on the final PR; `aiews_continuity.py check` PASS; the closure check of step 4 demonstrated on a fixture carrying this version (the real tag does not exist before integration); a rollback rehearsal in an isolated root | A CI job fails on the final PR: fix it or report it, never present the PR as ready |
 
-Steps 1, 2 (without V2), 3 and 5 can start at GO with no further decision. Step 4 needs the Companion's approval
-of the schema. Steps 6 (C-4 only) and 7 wait for the decisions below.
+Steps 1, 2 (V1 and C-2), 4 and 6 can start at GO with no further decision; step 3 starts when C1, C2 and C3 are
+merged. Step 5 needs the Companion's approval of the schema. C-4 in step 7 and all of step 8 wait for the Human.
 
 ## Decisions requested
 
 **From the Companion (A2).**
 1. V2: an unknown hex id in a report's prose gives REVIEW instead of FAIL. Evidence: 2 false FAILs in 3 reports
    of the pilot; explicit `--commits` keep FAIL. Recommendation: yes.
-2. The schema of the event record of step 4, before code.
+2. The schema of the event record of step 5, before code.
 
 **From the Human (A3).** Each has its evidence in `research.md`; none is assumed.
 1. Integrating `release/0.9.500` into `main`, and the tag.
 2. C-4, paired runs: it spends quota to buy the first measured routing evidence (about ten extra small tasks).
-3. A paragraph in the Worker Core for the `.git` case (step 7). The Worker Core is loaded in every session of
+3. A paragraph in the Worker Core for the `.git` case (step 8). The Worker Core is loaded in every session of
    every agent.
 4. Native deny rules as optional hardening (G2): Claude Code runs unsandboxed on native Windows and the vendor's
    documented place for a hard deny is the permission system, which lives in the user's own settings. Options:
@@ -93,9 +101,9 @@ of the schema. Steps 6 (C-4 only) and 7 wait for the decisions below.
    administers.
 6. A project-declared check command for the turn-end loop (V4), so the Evidence Loop can act in repositories that
    do not follow its fixture layout, AIEWS's own included. It changes what the loop trusts.
-7. The bot hierarchy (Head of Engineering, specialist leads). The sources price each layer (a session start of
-   about 51,000 tokens per worker here; "over 20x" for a full planner/generator/evaluator harness in Anthropic's
-   comparison) and support an independent verifier role more directly than a relay role. A decision would need,
+7. The bot hierarchy (Head of Engineering, specialist leads). The sources price each layer ("over 20x" for a full planner/generator/evaluator harness in Anthropic's one
+   comparison; here, 51,280 to 55,050 tokens read at the first call of each of four Claude Code sessions, a figure
+   not available for Codex or Antigravity) and support an independent verifier role more directly than a relay role. A decision would need,
    per role, the failure it prevents and how that is measured. Not recommended as decided either way.
 
 ## Authority (as proposed)
@@ -116,14 +124,14 @@ a fifth of its 5-hour window with no sufficient alternative.
 
 ## Report
 
-One `worker_done` per step and one at closure, three sentences each, with the step README as the detailed report
-in Spanish or English as the Companion prefers: changes by file, checks and results, skipped checks and why,
+One `worker_done` per step and one at closure, three sentences each, with the step README as the detailed
+record: changes by file, checks and results, skipped checks and why,
 verified versus expected, requested versus observed setup, cost of the step from the token meter, open issues,
 repository state.
 
 ## Dependencies outside this repository (listed, not started)
 
-- **AIEWS Monitor:** would read the event record of step 4 (schema version, file location, rotation) and the token
+- **AIEWS Monitor:** would read the event record of step 5 (schema version, file location, rotation) and the token
   meter's JSON output; it needs the canary kind to show "guard live per channel", and a stable task id in events
   (the Orca task id already present in a worker's first prompt). Nothing in Monitor's repository is edited by this
   packet.

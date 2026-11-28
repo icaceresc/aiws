@@ -1,0 +1,26 @@
+# C1 verification report
+
+PR [#40](https://github.com/icaceresc/aie-ws/pull/40) is open against `release/0.9.500`. Commit `51da7681a6eb25de341092145e092cfd24178479` is on `feat/09500-codex-trust` locally and remotely. The source worktree is clean.
+
+## Changed files
+
+- `deployment/setup/aiews_setup.py` fingerprints the installed bundle and checks modern approval or the legacy baseline for each hook. An unreadable bundle or baseline produces MANUAL evidence. Matching modern approvals remain valid with a readable stale baseline, and Codex can pin a missing baseline on first execution.
+- `deployment/setup/test_aiews_setup.py` covers the fixed fingerprint, stale and matching approvals, legacy migration behavior, unreadable content and baselines, and preservation of fixture trust files.
+- `INSTALL.md` describes what `trust:codex` checks and renewed `/hooks` approval in each home after bundle-changing releases.
+
+## Evidence
+
+The same fixture had three matching declaration hashes and a content hash recorded before changing an extra bundle file. Output excerpts omit the fixture path and shell invocation.
+
+- `release/0.9.500`: `PASS` — “the 3 aiews-continuity hooks are trusted (recorded hashes match their content)”
+- `feat/09500-codex-trust`: `MANUAL` — “3 of 3 aiews-continuity hooks not trusted for their current content (plugin contents changed since they were trusted)” with the instruction to trust them with `/hooks` in that home.
+- System Codex home: `d84f6c17599b match`
+- Orca-managed Codex home: `d84f6c17599b match`
+- All four focused setup tests passed.
+- Initial `python -B deployment/setup/test_aiews_setup.py`: 116 run, 114 passed, 1 skipped and 1 failed. The required in-worktree `TEMP` override placed package output inside the active checkout, causing the assertion in `PackagesTest.test_packages_are_built_outside_the_checkout` to fail. This failure came from the temporary-directory placement.
+- The first disposable-clone attempt stopped early because I omitted historical tags and two tests needed `v0.8.3`. I fetched the tags from the local source repository and reran without changing the tests.
+- Final approved disposable-clone run: 116 run, 115 passed, 1 skipped, 0 failures. The three tested files matched the worktree bytes and the package test passed.
+- The full-suite skip was an existing symlink test. A separate real fixture symlink attempt was also denied with Windows error 1314, “A required privilege is not held by the client.” Simulated symlink metadata verified rejection with the entry named. Commit, push and PR creation succeeded.
+- `git diff --check` and staged diff checks passed. The commit contains the three listed files and no `dist/` files. The separate package builders and verifier were skipped because their inputs were unchanged.
+
+Agent Codex, model GPT-6 as identified by the runtime instructions, exact model variant and effort UNKNOWN. Scratch clone and test directories remain in place as approved. GitHub Actions was in progress when checked. The PR remains open for review and integration.
