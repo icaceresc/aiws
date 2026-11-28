@@ -4,8 +4,10 @@
 
 *Rigor, sin burocracia · Excelencia, sin perfección · Autonomía, sin irresponsabilidad.*
 
-Status: **candidate** (JP-AIEWS-09400). Integration into `main` and the tag `v0.9.400` are the owner's decisions,
-after testing on the personal PC; the install commands in the READMEs name that tag.
+Status: **released** as [v0.9.400](https://github.com/icaceresc/aie-ws/releases/tag/v0.9.400) (2026-11-28 UTC, `main`
+`2a34a14`), integrated and tagged by the owner after testing on the personal PC (JP-AIEWS-09400). The sections below
+keep their wording from the candidate; what the personal-PC validation found is in
+[evals/aiews-09500/dogfooding.md](../evals/aiews-09500/dogfooding.md).
 
 Until 0.9.303 AIEWS had strong guides and weak sensors: rules in prose, checks in CI. 0.9.400 makes the controls act
 by themselves and checks what is reported. The way the Human works does not change: one bot that delegates to an
