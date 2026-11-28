@@ -7,6 +7,10 @@ evidence, what AIEWS does meanwhile, and what would close it. Each request is se
 |---|---|---|---|
 | ORCA-1 | Keep the session spawn token out of the agent's tool environment | 0.9.400 | Guard denies bulk listing and printing; turn-end sensor reports a printed value |
 | ORCA-2 | One command policy for the whole fleet, enforced by Orca | 0.9.400 | Each agent's own pre-tool hook, where it exists |
+| ORCA-3 | Token use per task and session in Orca's own records | 0.9.400 | `tools/token_meter.py` reads the CLIs' transcripts (Claude Code, Codex) |
+| ORCA-4 | Per-agent quota that a bot or orchestrator can query | 0.9.400 | Fallback after a failure (Smart Routing); quota stays UNKNOWN |
+| ORCA-5 | A bot is not woken by mail about its own changes | 0.9.400 | Nothing: the bot spends a turn reading its own echo |
+| ORCA-6 | Watchers that share one chat and a free precheck | 0.9.400 | Nothing: each watcher is its own chat and pays its own session |
 
 ## ORCA-1 — Keep the session spawn token out of the agent's tool environment
 
@@ -55,3 +59,60 @@ exits 1 and prints `BLOCK: <rule>` for a denied command (stdlib Python, no netwo
 
 **Acceptance.** A managed worker of each agent cannot run `Get-ChildItem Env:ORCA*`, `msedge --no-sandbox` or
 `Stop-Process -Name msedge`, with or without AIEWS installed, and the denial is visible in the Run.
+
+## ORCA-3 — Token use per task and session in Orca's own records
+
+**Problem.** Orca's task and run observations report `usage.status = unavailable`; no token, cache or cost figure is
+attached to a task, so no change in how work is delegated can be judged on cost.
+
+**Evidence.** `evals/intelligent-routing/adaptive-routing/README.md` (managed observations without token fields);
+the evaluation of 2026-11-27 (`usage.status = unavailable`). AIEWS 0.9.400 measures it from outside: 101 Orca tasks on
+the work machine, input-equivalent p50 918k and p90 4.87M per task (`evals/aiews-09400/s2-cost/`).
+
+**AIEWS meanwhile.** `tools/token_meter.py tasks` groups a CLI's own transcripts by the task id in the dispatch prompt.
+It cannot see what Orca does not write to a CLI transcript and does not cover Antigravity or OpenCode.
+
+**Requested change.** Record each managed session's token use (input, cache write, cache read, output, model) on the
+task and the run, from what each CLI already reports (Claude Code `usage`, Codex `token_count`, Antigravity's final
+counters), and expose it in `worker-show --json` and the run view.
+
+**Acceptance.** `orca orchestration worker-show --id <task> --json` shows a non-null usage block for a finished
+Claude Code and Codex worker, equal to what `tools/token_meter.py` computes from the same transcript.
+
+## ORCA-4 — Per-agent quota that a bot or orchestrator can query
+
+**Problem.** Smart Routing spreads load across Claude, Codex and Antigravity and falls back after a failure, but no
+one can ask how much quota an agent has left before choosing it; the fallback is reactive (a worker fails, then
+another agent is tried). Codex answers per account home, so one home may be exhausted while another answers.
+
+**Evidence.** `deployment/orca/README.md` ("Codex answers per account home ... check that Codex responds before
+routing to it"); `evals/intelligent-routing/adaptive-routing/README.md` (account usage snapshots only, not attributable
+per task).
+
+**Requested change.** A read-only command (for example `orca agents quota --json`) returning, per agent and account
+home, what the provider exposes (remaining share or reset time), or `unknown`.
+
+**Acceptance.** Before `worker-start`, an orchestrator can read the quota state of each agent it may choose.
+
+## ORCA-5 — A bot is not woken by mail about its own changes
+
+**Problem.** A bot that changes an item, a file it watches or a task it owns receives the resulting notification mail
+and spends a turn (a full session start) reading its own echo.
+
+**Evidence.** The 2026-11-27 evaluation's list of Orca-owned pains ("que el bot no reciba mails de sus propios
+cambios"), reported by the bot that operates AIEWS daily.
+
+**Requested change.** Do not deliver to a bot the notifications caused by its own actions (same session or same bot
+identity), or deliver them batched with the next real event.
+
+**Acceptance.** A bot that edits its own item and does nothing else is not woken by that edit.
+
+## ORCA-6 — Watchers that share one chat and a free precheck
+
+**Problem.** Each watcher runs in its own chat; a watcher that finds nothing still pays a full session start (38k-72k
+input tokens on the work machine, `evals/aiews-09400/s2-cost/`).
+
+**Requested change.** Let several watchers share one chat, and let a watcher declare a precheck command (a script
+that exits 0 when there is nothing to do) that Orca runs before waking the model.
+
+**Acceptance.** A watcher whose precheck exits 0 costs no model call.

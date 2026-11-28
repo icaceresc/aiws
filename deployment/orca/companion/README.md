@@ -39,3 +39,11 @@ Then paste the SOUL block into the new bot. It starts by reading and reporting o
 5. The Orchestrator finishes with one `worker_done`. The bot checks the evidence, reports to you, and closes or cancels the item.
 
 You decide and are responsible; the bot never executes the work and never accepts a report as proof.
+
+## Short memory (0.9.400)
+
+A bot reads its `MEMORY.md` at the start of every chat, so each line there is paid in every session. Keep it an
+index: one line per topic (what it is, where the detail lives), details in topic files it links and reads only when
+the topic comes up. Move finished missions, long histories and logs out of it; keep decisions that still bind and
+pointers. The Companion block asks for this (`Short memory`); setup never edits `MEMORY.md`, so the bot (or you)
+applies it. To see what a bot's memory costs, count its size: about 4 bytes per token.
