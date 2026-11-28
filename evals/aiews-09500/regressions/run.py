@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import re
 import shutil
 import subprocess
 import sys
@@ -30,10 +31,12 @@ CASES = [  # (failure met, suite, test id)
      "LegacyMigrationTest.test_codex_trust_checks_bundle_approval_and_legacy_baseline"),
     ("Codex trust needs every recorded hash to match", SETUP,
      "LegacyMigrationTest.test_codex_trust_is_manual_until_the_recorded_hashes_match"),
+    ("Codex trust read through a home alias or another drive-letter case", SETUP,
+     "LegacyMigrationTest.test_codex_legacy_trust_checks_canonical_and_lexical_home"),
     ("Branch only on the remote: report check exits 2", REPORT, "Report.test_remote_only_branch_passes"),
     ("Remote branch moved after the fetch: stale push", REPORT,
      "Report.test_remote_only_branch_moved_after_fetch_fails_pushed"),
-    ("Branch behind its remote: stale push", REPORT, "Report.test_stale_push_fails"),
+    ("Local commit not pushed: the remote branch is behind (stale push)", REPORT, "Report.test_stale_push_fails"),
     ("Decoy remote ref passes --pushed", REPORT, "Report.test_pushed_compares_only_the_exact_remote_ref"),
     ("Non-ASCII branch name fails on Windows", REPORT, "Report.test_non_ascii_branch_names_are_pushed"),
     ("Canary answered in each runtime's deny shape and logged", GUARD,
@@ -77,16 +80,32 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     tree, label = tree_for(args.target)
     print(f"Target: {label}\n\n| # | Failure met | Test | Result |\n|---|---|---|---|")
-    failed, start = 0, time.monotonic()
+    counts, start = {}, time.monotonic()
     for number, (failure, suite, test) in enumerate(CASES, 1):
         done = subprocess.run([sys.executable, "-B", str(tree / suite), test], cwd=tree, capture_output=True,
                               text=True, encoding="utf-8", errors="replace", timeout=600)
-        tail = (done.stderr.strip().splitlines() or ["?"])[-1]
-        result = "PASS" if done.returncode == 0 else f"FAIL ({tail[:60]})"
-        failed += done.returncode != 0
+        result = outcome(done.returncode, done.stderr)
+        counts[result.split()[0]] = counts.get(result.split()[0], 0) + 1
         print(f"| {number} | {failure} | `{Path(suite).name}` `{test}` | {result} |")
-    print(f"\n{len(CASES) - failed} of {len(CASES)} pass in {time.monotonic() - start:.0f} s")
-    return 1 if failed else 0
+    summary = ", ".join(f"{counts.get(k, 0)} {k}" for k in ("PASS", "FAIL", "ERROR", "SKIP"))
+    print(f"\n{summary} of {len(CASES)} cases in {time.monotonic() - start:.0f} s")
+    return 0 if counts.get("PASS", 0) == len(CASES) else 1
+
+
+def outcome(code: int, stderr: str) -> str:
+    """PASS only for a test that ran and passed; SKIP when unittest skipped it (a platform limit, never a pass);
+    ERROR when it stopped on an exception, e.g. an API the target lacks (the behavior was not reached); FAIL when an
+    assertion about the behavior failed (with errors too, the first failing assertion decides)."""
+    lines = stderr.strip().splitlines() or ["?"]
+    last = lines[-1]
+    if code == 0:
+        return "SKIP" if "skipped=" in last else "PASS"
+    if "failures=" in last:
+        return "FAIL"
+    if "errors=" in last:
+        cause = next((line for line in reversed(lines) if re.match(r"\w+(Error|Exception)\b", line)), last)
+        return f"ERROR ({cause[:70]})"
+    return f"FAIL ({last[:60]})"
 
 
 if __name__ == "__main__":

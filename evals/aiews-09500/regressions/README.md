@@ -18,27 +18,43 @@ homes only; no network (the report tests use a local bare remote).
 ## Baseline / candidate (2026-11-28 UTC, Windows 11, Python 3.13)
 
 Candidate: `feat/09500-regressions` with `release/0.9.500` at `04464db` merged in (PR #44 included). Baseline:
-`v0.9.400` (`2a34a14`). Run time: 27 s candidate, 18 s baseline.
+`v0.9.400` (`2a34a14`). Run time: 28 s candidate, 20 s baseline.
+
+Results: PASS (the test ran and passed), FAIL (an assertion about the behavior failed), ERROR (the test stopped on an
+exception before reaching the behavior, e.g. an API the target lacks), SKIP (unittest skipped it on this platform:
+never counted as passed). Exit 0 only when every case is PASS.
 
 | # | Failure met (kind) | Test | v0.9.400 | candidate |
 |---|---|---|---|---|
-| 1 | Codex approval with stale plugin content reads as trusted (regression, C1) | `LegacyMigrationTest.test_codex_trust_checks_bundle_approval_and_legacy_baseline` | FAIL | PASS |
+| 1 | Codex approval with stale plugin content reads as trusted (regression, C1) | `LegacyMigrationTest.test_codex_trust_checks_bundle_approval_and_legacy_baseline` | ERROR [a] | PASS |
 | 2 | Codex trust needs every recorded hash to match (control) | `LegacyMigrationTest.test_codex_trust_is_manual_until_the_recorded_hashes_match` | PASS | PASS |
-| 3 | Branch only on the remote: report check exits 2 (regression, C2) | `Report.test_remote_only_branch_passes` | FAIL | PASS |
-| 4 | Remote-only branch moved after the fetch: stale push (regression, C2) | `Report.test_remote_only_branch_moved_after_fetch_fails_pushed` | FAIL | PASS |
-| 5 | Local branch behind its remote: stale push (control) | `Report.test_stale_push_fails` | PASS | PASS |
-| 6 | Decoy remote ref passes `--pushed` (regression, C2 review) | `Report.test_pushed_compares_only_the_exact_remote_ref` | FAIL | PASS |
-| 7 | Non-ASCII branch name (control on a local branch) | `Report.test_non_ascii_branch_names_are_pushed` | PASS | PASS |
-| 8 | Canary answered in each runtime's deny shape and logged (regression, C3) | `CommandGuard.test_canary_has_the_runtime_deny_shape_and_its_own_log_kind` | FAIL | PASS |
-| 9 | Canary in Codex shell argv (regression, C3) | `CommandGuard.test_canary_in_codex_shell_argv_with_and_without_trailing_arguments` | FAIL | PASS |
-| 10 | The canary word as data runs (control) | `CommandGuard.test_canary_as_data_runs` | PASS | PASS |
-| 11 | Free-text hex token gives a false FAIL (regression, D2) | `Report.test_unknown_hex_in_free_text_never_fails_by_itself` | FAIL | PASS |
-| 12 | Unknown id called a commit: REVIEW with explanation (regression, D2) | `Report.test_unknown_id_called_a_commit_needs_review` | FAIL | PASS |
-| 13 | Explicit false claims keep FAIL (control of D2; fails on 0.9.400 only because the prose hash adds a false FAIL) | `Report.test_explicit_false_claims_keep_fail_beside_clean_prose` | FAIL | PASS |
-| 14 | Pilot reports: no false FAIL (regression, D2) | `Report.test_pilot_reports_give_no_false_fail` | FAIL | PASS |
+| 3 | Codex trust read through a home alias or another drive-letter case (regression, C1 review) | `LegacyMigrationTest.test_codex_legacy_trust_checks_canonical_and_lexical_home` | ERROR [a] | PASS |
+| 4 | Branch only on the remote: report check exits 2 (regression, C2) | `Report.test_remote_only_branch_passes` | FAIL | PASS |
+| 5 | Remote-only branch moved after the reviewer's fetch: the reviewer's ref is behind (regression, C2) | `Report.test_remote_only_branch_moved_after_fetch_fails_pushed` | FAIL [b] | PASS |
+| 6 | Local commit not pushed: the remote branch is behind the local one (control) | `Report.test_stale_push_fails` | PASS | PASS |
+| 7 | Decoy remote ref passes `--pushed` (regression, C2 review) | `Report.test_pushed_compares_only_the_exact_remote_ref` | FAIL [b] | PASS |
+| 8 | Non-ASCII branch name (control on a local branch; SKIP where Git rejects U+2028) | `Report.test_non_ascii_branch_names_are_pushed` | PASS | PASS |
+| 9 | Canary answered in each runtime's deny shape and logged (regression, C3) | `CommandGuard.test_canary_has_the_runtime_deny_shape_and_its_own_log_kind` | FAIL | PASS |
+| 10 | Canary in Codex shell argv (regression, C3) | `CommandGuard.test_canary_in_codex_shell_argv_with_and_without_trailing_arguments` | FAIL | PASS |
+| 11 | The canary word as data runs (control) | `CommandGuard.test_canary_as_data_runs` | PASS | PASS |
+| 12 | Free-text hex token gives a false FAIL (regression, D2) | `Report.test_unknown_hex_in_free_text_never_fails_by_itself` | FAIL | PASS |
+| 13 | Unknown id called a commit: REVIEW with explanation (regression, D2) | `Report.test_unknown_id_called_a_commit_needs_review` | FAIL | PASS |
+| 14 | Explicit false claims keep FAIL (control of D2; fails on 0.9.400 only because the prose hash adds a false FAIL) | `Report.test_explicit_false_claims_keep_fail_beside_clean_prose` | FAIL | PASS |
+| 15 | Pilot reports: no false FAIL (regression, D2) | `Report.test_pilot_reports_give_no_false_fail` | FAIL | PASS |
 
-Summary: candidate 14 of 14; v0.9.400 4 of 14 (the four controls). "Control" cases guard behavior that was already
-right and must stay right; "regression" cases fail on the published version.
+Summary: candidate 15 PASS of 15; v0.9.400 4 PASS, 9 FAIL, 2 ERROR (the four controls pass). "Control" cases guard
+behavior that was already right and must stay right; "regression" cases do not pass on the published version.
+
+Notes on what a baseline result does and does not show:
+
+- [a] On 0.9.400 the test stops with `AttributeError: ... codex_plugin_content_hash` while preparing its fixture,
+  before the trust check runs: the published version lacks the content hash altogether, which is the defect, but
+  the row does not exercise 0.9.400's trust verdict. That verdict was observed separately on a fixture with stale
+  content: PASS on 0.9.400, MANUAL 3 of 3 with C1 (`project/plans/jp-aiews-09500-research.md`, step C1).
+- [b] On 0.9.400 both tests stop at the first `check --branch` of a branch that exists only as a remote-tracking ref
+  (exit 2, `Needed a single revision`, the failure of row 4), so the moved-remote and decoy halves are not reached
+  there. The decoy false PASS of `--pushed` was observed at the C2 review on `ce6c8f1`, a revision that already
+  resolved remote-only branches (same plan, step C2).
 
 ## What stays manual or live
 
