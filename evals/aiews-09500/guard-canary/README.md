@@ -37,7 +37,7 @@ The Orchestrator observed the live results below on 2026-11-28 UTC at PR head `0
 | Runtime | Offline hook subprocess | Headless session |
 |---|---|---|
 | Claude Code | Deny response and `canary / aiews-guard-canary / claude` | PASS with Claude Code 2.1.332 and `live_canary.py --agent claude`. One event, `kind=canary` and `runtime=claude`. |
-| Codex | Deny response and `canary / aiews-guard-canary / codex` | Pending candidate installation and hook trust. |
+| Codex | Deny response and `canary / aiews-guard-canary / codex` | PASS on 2026-11-28 with codex-cli 0.172.0 and the candidate `9bcd99d` installed in an isolated `CODEX_HOME`, hooks trusted with `/hooks`: one event, `kind=canary` and `runtime=codex` ([evidence](../codex-live/README.md)). The usual Codex homes keep 0.9.400. |
 | Antigravity | Deny response and `canary / aiews-guard-canary / antigravity` | PASS with Antigravity CLI 1.5.18 and the candidate guard loaded by `.agents/hooks.json` in a disposable repository. One event, `kind=canary` and `runtime=antigravity`. Global configuration stayed unchanged. |
 
 A policy boundary wins when it appears in the same call as the canary. In the absence of a policy match, a canary
