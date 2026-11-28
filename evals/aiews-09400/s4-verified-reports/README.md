@@ -26,9 +26,10 @@ Exit 0 PASS, 1 FAIL, 3 REVIEW, 2 usage error; `--json FILE` keeps the result.
 
 ## Where it runs in the flow
 
-- **Never put a Worker's text on a command line.** The orchestrator saves the report to a file and passes
-  `--report FILE`; `--body` exists only for text the orchestrator wrote itself (a report containing `$(...)` would
-  otherwise run in the orchestrator's shell).
+- **Never put a Worker's text on a command line.** The orchestrator saves the report and the file list to files
+  and passes `--report FILE` and `--files-file FILE`, and single-quotes a branch name it did not choose; `--body`
+  and `--files` exist only for values the orchestrator wrote itself (a report, file name or branch containing `$(...)`
+  would otherwise run in the orchestrator's shell).
 - **Orchestrator, on each `worker_done`** ([orca-loop.md](../../../skills/aiews-orchestration/references/orca-loop.md)
   step 6): first the mechanical check; a FAIL goes back to the Worker with the finding and is never accepted; a
   REVIEW is asked about before accepting. Then diffs, acceptance checks and the trace, as before.
@@ -56,7 +57,8 @@ No claim in the three reports was false.
 Reviewer: a separate Claude Sonnet agent, read-only. Round 1: one major, the integration text built a shell command
 line containing the Worker's report (`--body "<its report text>"`), so a report with `$(...)` would run in the
 orchestrator's shell; fixed: the report goes through a file (`--report FILE`) and the text forbids pasting Worker
-text. A second major, false FAILs: `git status` output was stripped (the first ` M file` line lost a character), and
+text. Round 2: the file list and branch name in the template were still on the command line; fixed with
+`--files-file` and single quotes. A second major in round 1, false FAILs: `git status` output was stripped (the first ` M file` line lost a character), and
 accented names came back quoted; fixed with `-z` parsing and `core.quotepath=off`. Minors fixed: renames and files
 created then renamed in the range, an unreadable remote is REVIEW, number-like and hex words, a PR must be for the
 checked branch (or its merge commit inside HEAD for squash merges), the test timeout stops the process tree, REVIEW
@@ -67,7 +69,7 @@ time window, because an orchestrator does not know a Worker's agent session id.
 
 | Check | Result |
 |---|---|
-| `python -B deployment/continuity/test_aiews_report.py` | 8 tests OK on a disposable repository with a bare remote: a true report PASSes (files, commits, push, clean, test, prose with task and dispatch ids that are not commits); false claims FAIL one by one (file never touched, commit outside the range, invented commit, not pushed, dirty tree, failing test, invented commit in the prose) with the undeclared file as REVIEW; a stale push FAILs; uncommitted files count when checking the working copy; guard events not mentioned need REVIEW, mentioned ones pass, events in another folder or before the work began are ignored; review-round cases (a status line starting with a space, an accented file name, a file created then renamed in the range, a `./` prefix, number-like and hex words in prose) PASS; an unreadable remote is REVIEW; usage error exits 2 |
+| `python -B deployment/continuity/test_aiews_report.py` | 9 tests OK on a disposable repository with a bare remote: a true report PASSes (files, commits, push, clean, test, prose with task and dispatch ids that are not commits); false claims FAIL one by one (file never touched, commit outside the range, invented commit, not pushed, dirty tree, failing test, invented commit in the prose) with the undeclared file as REVIEW; a stale push FAILs; uncommitted files count when checking the working copy; guard events not mentioned need REVIEW, mentioned ones pass, events in another folder or before the work began are ignored; review-round cases (a status line starting with a space, an accented file name, a file created then renamed in the range, a `./` prefix, number-like and hex words in prose) PASS; an unreadable remote is REVIEW; usage error exits 2 |
 | `python -B evals/aiws-orchestration/validate.py` | PASS (Skill structure after the orca-loop and Companion edits) |
 | `python -B tools/test_plugin_skill_parity.py`, `tools/build_continuity_plugin.py` | OK; the plugin carries `hooks/aiews_report.py` |
 

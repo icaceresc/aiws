@@ -90,6 +90,12 @@ class Report(unittest.TestCase):
         self.assertEqual(claims["prose names 1234abc"], "FAIL")
         self.assertEqual(claims["files"], "REVIEW")  # c.txt changed and was not declared
 
+    def test_file_list_from_a_file(self):
+        listing = Path(self.tmp.name) / "files.txt"
+        listing.write_text("b.txt\r\nc.txt\n", encoding="utf-8")
+        code, result = self.run_check("--branch", "feat/x", "--files-file", str(listing))
+        self.assertEqual((code, result["verdict"]), (0, "PASS"), result)
+
     def test_stale_push_fails(self):
         git(self.repo, "push", "-q", "origin", "feat/x")
         self.write("d.txt", "d\n")

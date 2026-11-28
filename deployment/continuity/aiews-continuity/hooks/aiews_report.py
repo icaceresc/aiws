@@ -5,6 +5,7 @@ Usage:
   aiews_report.py check --repo R --base REF [--head REF | --branch NAME] [claims...] [--json FILE]
 Claims (each optional; give what the report declares):
   --files a,b,...     files the report says it changed (worker_done --files-modified)
+  --files-file FILE   the same list from a file (commas or one per line): the safe way to pass a Worker's list
   --commits s1,s2     commits the report names
   --pushed            the report says the branch is pushed (needs --branch; remote --remote, default origin)
   --clean             the report says nothing is left uncommitted
@@ -154,6 +155,9 @@ def check(args) -> tuple[int, dict]:
     present = {key(p) for p in changed | worktree}
     in_range = set(git(repo, "rev-list", f"{merge_base}..{head}").splitlines())
 
+    if args.files_file:
+        args.files = ",".join(x for x in (args.files, Path(args.files_file).read_text(
+            encoding="utf-8", errors="replace").replace("\r", "").replace("\n", ",")) if x)
     declared = split(args.files)
     for path in declared:
         if key(path) not in present:
@@ -274,6 +278,7 @@ def main(argv: list[str]) -> int:
     where.add_argument("--branch")
     c.add_argument("--remote", default="origin")
     c.add_argument("--files")
+    c.add_argument("--files-file")
     c.add_argument("--commits")
     c.add_argument("--pushed", action="store_true")
     c.add_argument("--clean", action="store_true")
