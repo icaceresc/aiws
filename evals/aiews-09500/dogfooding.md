@@ -50,7 +50,7 @@ mean "the hooks run".
 | Orca's managed Codex home | read | Its `sessions` folder is a link to the system home's: one set of rollouts, no double count |
 | Requested versus observed setup | read | Orca records the requested agent, model and effort of a worker (`worker-show --json --full`, `launch.requested`) and nothing observed; the meter knows the model of every call (`summary --group-by model --task <id>`, and the JSON output) but its `tasks` and `sessions` tables do not print it; effort is not observable anywhere. Every worker answered "effort UNKNOWN" |
 | First-call context | live | 51,280 to 55,050 tokens for the four Claude Code sessions of the mission (Sonnet author, Sonnet reviewer, Opus reviewer, Fable orchestrator); the meter records no first-call figure for Codex |
-| Headroom | live | `orca account list --json` (Orca 1.4.280) returns, per provider, the 5-hour and weekly share used and the reset time for Claude and Codex (and a Fable weekly line); Codex rollouts carry the same windows. Antigravity: no figure. During the mission the 5-hour share went from 43% to 63% used on Claude and from 9% to 52% on Codex. AIEWS's Smart Routing text and request ORCA-4 still called this UNKNOWN (corrected in this mission's research PR) |
+| Headroom | live | `orca account list --json` (Orca 1.4.280) returns, per provider, the 5-hour and weekly share used and the reset time for Claude and Codex (and a Fable weekly line); Codex rollouts carry the same windows. Antigravity: no figure. During the mission the 5-hour share went from 43% to 67% used on Claude and from 9% to 63% on Codex. AIEWS's Smart Routing text and request ORCA-4 still called this UNKNOWN (corrected in this mission's research PR) |
 
 Baseline caution (S2 of 0.9.400): its 662 sessions are Claude Code sessions of the **work** workstation over one month
 of mixed work; "73%" is the share of cache reads in input-equivalent tokens (a price-weighted input measure), not
@@ -77,19 +77,21 @@ in the transcript; effort is never observable.
 | Session | Requested | Model observed | Calls or turns | `in_eq` | Output tokens |
 |---|---|---|---:|---:|---:|
 | C1 author (3 turns of work plus 2 corrections) | Codex · `gpt-6.2-sol` · medium | `gpt-6.2-sol` | 5 turns | 1,153,932 | 30,995 |
-| C1 reviewer (3 rounds) | Claude Code · `claude-sonnet-5-5` · high | `claude-sonnet-5-5` | 51 calls at round 2; round 3 not yet in this snapshot | 913,012 | 69,469 |
+| C1 reviewer (3 rounds) | Claude Code · `claude-sonnet-5-5` · high | `claude-sonnet-5-5` | 51 calls | 913,012 | 69,469 |
 | C2 author (work plus 2 corrections) | Claude Code · `claude-sonnet-5-5` · medium | `claude-sonnet-5-5` | 45 calls | 549,498 | 34,172 |
 | C2 reviewer (3 rounds) | Codex · `gpt-6.2-sol` · medium | `gpt-6.2-sol` | 3 turns | 461,736 | 16,480 |
 | C3 author (work plus the scope-reducing correction) | Codex · `gpt-6.2-sol` · high | `gpt-6.2-sol` | 2 turns | 1,188,935 | 63,382 |
-| C3 reviewer (round 1) | Claude Code · `claude-opus-5-5` · high | `claude-opus-5-5` | 41 calls | 850,341 | 56,692 |
+| C3 reviewer (2 rounds) | Claude Code · `claude-opus-5-5` · high | `claude-opus-5-5` | 58 calls | 1,299,720 | 77,503 |
 | R1 research and the review of the research PR | Antigravity · `gemini-3.8-flash-medium`; `gemini-4-neon-medium` | not read by the meter | UNKNOWN | UNKNOWN | UNKNOWN |
-| Orchestrator (a running session: a snapshot) | Claude Code · `claude-fable-5-2` | `claude-fable-5-2` | 152 calls | 5,458,886, of which 675,221 in page-fetch helpers | 238,628 |
+| Orchestrator (a running session: a snapshot taken after the third merge) | Claude Code · `claude-fable-5-2` | `claude-fable-5-2` | 160 calls | 5,876,224, of which 675,221 in page-fetch helpers | 250,903 |
 
-Reading: the orchestrator's own session is about half of the mission's measured input-equivalent tokens; the three
-code deliveries, each with its independent review, cost between 1.0 and 2.1 million `in_eq` per delivery. One
+Reading: the rows above add up to 11.4 million `in_eq`; the orchestrator's own session is about half of it, and the
+three code deliveries, each with its independent review, cost 2.07 (C1), 1.01 (C2) and 2.49 (C3) million `in_eq`. One
 mission, no paired runs: these are observations, not a comparison of setups. Elapsed wall clock, from Orca's and GitHub's
 timestamps (UTC, 2026-11-28): the orchestrator was dispatched at 02:18; first workers started 02:26; C2 merged 02:50
-after three review rounds; C1 merged 03:07 after three review rounds; up to four workers ran in parallel.
+after three review rounds; C1 merged 03:07 after three review rounds; C3 merged 03:27 after two review rounds; up to four workers ran in parallel. Over the same
+hour Orca's figure for the 5-hour window went from 43% to 67% used on Claude and from 9% to 63% on Codex (other
+sessions on the same accounts, if any, are included in those shares).
 
 ## 7. Outcome of the first changes
 
@@ -97,7 +99,7 @@ after three review rounds; C1 merged 03:07 after three review rounds; up to four
 |---|---|---|---|---|
 | C1 `trust:codex` verifies Codex's plugin content hash | [#40](https://github.com/icaceresc/aie-ws/pull/40) | Merged into `release/0.9.500` as `e5147b4`. Before/after on a fixture with stale content: PASS → MANUAL, 3 of 3 hooks; the function reproduces the value Codex recorded in both real homes | Claude Code `claude-sonnet-5-5`, three rounds: at `51da768` a false PASS when the Codex home is reached through a junction or another drive-letter case, junctions hashed as directories, an uncreatable baseline; at `b916979` a false MANUAL for a linked `.hook-trust` (the layout of Orca's managed Codex home); APPROVE at `caa2668`, the merged head | Setup suite 118 of 119 (one Windows symlink skip); CI green on `caa2668` |
 | C2 report check: remote-only branch | [#39](https://github.com/icaceresc/aie-ws/pull/39) | Merged into `release/0.9.500` as `ffcab5d`. Before/after on the fixture: exit 2 → PASS | Codex `gpt-6.2-sol`, three rounds: at `ce6c8f1` a false PASS of `--pushed` through a decoy ref (a defect that predates the PR) and a tag or revision accepted as a branch; at `35b00be` refs shadowed by full-looking names, and non-ASCII branch names falsely failing on Windows; APPROVE at `4729dbd`, the merged head | `test_aiews_report.py` 19 OK; CI green on `4729dbd` |
-| C3 guard: liveness canary | [#42](https://github.com/icaceresc/aie-ws/pull/42) | See the plan for the final state. First version (`0bd56e7`) also denied launch flags that switch hooks off; the review found it lost existing denials for Codex payloads, covered a fraction of the real switches and added a slow path, so that half was withdrawn. Canary live at `0695a65`: Claude Code PASS (plugin loaded from the checkout), Antigravity PASS (candidate guard through a workspace-level hook in a disposable repository); Codex pending until a candidate is installed and trusted | Claude Code `claude-opus-5-5`: CHANGES REQUIRED at `0bd56e7` (a differential of 5,798 verdicts against the base: 110 lost denials); second round on the canary-only head | Guard suite and base-parity differential in the PR |
+| C3 guard: liveness canary | [#42](https://github.com/icaceresc/aie-ws/pull/42) | Merged into `release/0.9.500` as `cd9c231`. First version (`0bd56e7`) also denied launch flags that switch hooks off; the review found it lost existing denials for Codex payloads, covered a fraction of the real switches and added a slow path, so that half was withdrawn. Canary live at `0695a65`: Claude Code PASS (plugin loaded from the checkout), Antigravity PASS (candidate guard through a workspace-level hook in a disposable repository); Codex pending until a candidate is installed and trusted | Claude Code `claude-opus-5-5`: CHANGES REQUIRED at `0bd56e7` (a differential of 5,798 verdicts against the base: 110 lost denials, a quadratic tokenizer); APPROVE at `0695a65`, the merged head (7,747 comparisons, 0 differences on inputs without the canary word; only `pre_tool`, `deny_output` and `main` changed) | Guard suite 30 OK; CI green on `0695a65` |
 | Docs: 0.9.400 release status, headroom command, ORCA-4 state, recurring Codex trust | [#41](https://github.com/icaceresc/aie-ws/pull/41) | With this document | Antigravity `gemini-4-neon-medium`: CHANGES REQUIRED at `1c37bea`, answered | Orchestration validator and continuity check PASS |
 
 A reviewer deviation, self-reported: the C1 reviewer deleted its own fixture folders inside its scratch folder in
@@ -137,5 +139,5 @@ round 2, against its brief; nothing else was touched. The research worker wrote 
 
 One workstation, one evening, one mission; single live sessions per agent and probe, not a reliability estimate.
 Antigravity and Codex were exercised through Orca workers and headless probes, not through long interactive
-sessions. The work workstation was not touched. Cost figures are a snapshot taken before the last review round
-finished.
+sessions. The work workstation was not touched. Cost figures are a snapshot taken after the third merge; the
+orchestrator's session and the last review of the research PR continued after it.

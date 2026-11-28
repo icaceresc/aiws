@@ -36,10 +36,12 @@ deciding them yet (research, sections 2.4 and 2.5).
 
 | Change | Problem it closes | State |
 |---|---|---|
-| C1 `trust:codex` verifies Codex's plugin content hash | False PASS while Codex runs no AIEWS hook | see the plan `project/plans/jp-aiews-09500-research.md` for PR, reviewed SHA and CI |
-| C2 `aiews_report.py check --branch`: remote-only branch, exact refs, exact `ls-remote` match | Exit 2 on a reviewer's clone; a false PASS on a stale branch found in review | same |
-| C3 guard: liveness canary | No model-independent proof that the guard runs on a channel | same. The second half first attempted in C3, denying launch flags that switch hooks off, was withdrawn after review and is decision 8 below |
-| Docs: release status of 0.9.400, headroom command in Smart Routing, state of ORCA-4 | Closure drift; quota treated as UNKNOWN though Orca reports it | research PR |
+| C1 `trust:codex` verifies Codex's plugin content hash | False PASS while Codex runs no AIEWS hook | PR #40 merged as `e5147b4`; reviewed head `caa2668` (Claude Sonnet, three rounds); CI green |
+| C2 `aiews_report.py check --branch`: remote-only branch, exact refs, exact `ls-remote` match | Exit 2 on a reviewer's clone; a false PASS on a stale branch found in review | PR #39 merged as `ffcab5d`; reviewed head `4729dbd` (Codex, three rounds); CI green |
+| C3 guard: liveness canary | No model-independent proof that the guard runs on a channel | PR #42 merged as `cd9c231`; reviewed head `0695a65` (Claude Opus, two rounds); CI green; live PASS on Claude Code and Antigravity, Codex pending the Human's install. The second half first attempted in C3, denying launch flags that switch hooks off, was withdrawn after review and is decision 8 below |
+| Docs: release status of 0.9.400, headroom command in Smart Routing, state of ORCA-4, recurring Codex trust | Closure drift; quota treated as UNKNOWN though Orca reports it | research PR #41 |
+
+Details, costs and the review findings are in `dogfooding.md`, sections 6 and 7.
 
 ## Scope
 
