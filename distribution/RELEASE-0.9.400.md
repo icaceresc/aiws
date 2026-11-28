@@ -26,9 +26,9 @@ Orchestrator and Workers.
    context re-read on every call); AIEWS's fixed part is about 1.5% of an average call.
 3. **Live Evidence Loop** ([evidence](../evals/aiews-09400/s3-live-loop/README.md)). A registered control (an error
    turned into a test) now acts before the commit: an opt-in pre-commit gate for any agent and a turn-end check in
-   Claude Code, Codex and Antigravity, with the same verification as CI. In real sessions (n=2 per arm) asked to bring
-   a fixed error back, the valid session without the loop committed it and neither session with the loop did (both
-   stopped and asked); no measurable token overhead.
+   Claude Code, Codex and Antigravity, with the same verification as CI. In real Claude Code sessions (Haiku) asked to
+   bring a fixed error back, the one valid session without the loop committed it (the other did not reach the task)
+   and neither of the two with the loop did (both stopped and asked); no measurable token overhead.
 4. **Verified reports** ([evidence](../evals/aiews-09400/s4-verified-reports/README.md)). `aiews_report.py check`
    compares what a Worker declares (files, commits, push, clean tree, PR, checks, commit ids, guard events) with Git,
    the remote and GitHub, and is the first move of every review (Orchestrator and Companion).
