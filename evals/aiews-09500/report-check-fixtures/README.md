@@ -18,14 +18,18 @@ Replaying them needs the branches above (merged into `release/0.9.500`) and the 
 ## 0.9.500: free text no longer FAILs by itself (Human GO, Orca #53; V2 approved as A2)
 
 Rule in the candidate (`aiews_report.py`, `prose_references`): a hex token in the prose counts only when a commit
-word comes right before it ("commit X", "merged as X", "head X", "SHA X", "fusionado como X", or a list after one of
-them). Such an id that does not exist gives REVIEW with an explanation, never FAIL. Every other hex token (a content
-hash, a memory id, a commit of another repository) is ignored and appears in no finding. Explicit claims the check
-interprets (`--commits`, `--pushed`, `--clean`, `--pr`, `--files`, `--test`) keep their FAIL. Output format, exit codes
-and JSON keys are unchanged; the only change visible to a consumer is `prose names X` moving from FAIL to REVIEW.
+word introduces it in the same paragraph ("commit X", "merged as X", "head X", "SHA X", "**Commit:** `X`",
+"Commit «X»", "fusionado como X", an inline list after one of them), or when it opens a list item under a line that
+ends with a commit word ("Commits:" or "## Commits" followed by bullets). Upper case and all-digit ids count there
+too. Such an id that does not exist gives REVIEW with an explanation, never FAIL. Every other hex token (a content
+hash, also when labelled "content SHA" in any formatting, a memory id, a `#N` pull-request number, a commit of another repository) is ignored and appears in no
+finding. Explicit claims the check interprets (`--commits`, `--pushed`, `--clean`, `--pr`, `--files`, `--test`) keep
+their FAIL; the orchestration recipe (`orca-loop.md` step 6) passes the report's declared commits with `--commits`.
+Output format, exit codes and JSON keys are unchanged. Visible to a consumer: `prose names X` moves from FAIL to
+REVIEW, and noise tokens no longer appear in `findings` at all.
 
-Replay (read-only; reads the 0.9.400 script with `git show v0.9.400:...`, empty `AIEWS_HOME`, base `2a34a14`):
-`python -B evals/aiews-09500/report-check-fixtures/replay.py`. Result on 2026-11-28 UTC:
+Replay (read-only; reads the 0.9.400 script with `git show v0.9.400:...`, empty `AIEWS_HOME`, base `2a34a14`; exit 1
+if any run gives no verdict): `python -B evals/aiews-09500/report-check-fixtures/replay.py`. Result on 2026-11-28 UTC:
 
 | Case | v0.9.400 | candidate |
 |---|---|---|
@@ -35,9 +39,11 @@ Replay (read-only; reads the 0.9.400 script with `git show v0.9.400:...`, empty 
 | valid reference: `--commits 35b00be` | PASS | PASS |
 | explicit false claim: `--commits deadbeefdeadbeef` with the c1 report | FAIL (the claim and the hash) | FAIL (the claim only) |
 | prose "Merged as 1234abc." | FAIL | REVIEW |
+| prose "**Commit:** `1234abc`" | FAIL | REVIEW |
 
-Limits: a fabricated id written in prose without a commit word is not caught (pass the report's commits with
-`--commits`); a commit word followed by a real hash that is not a commit ("head of hash X") gives REVIEW, which a
-reader resolves. The deterministic tests are in `deployment/continuity/test_aiews_report.py`
-(`test_unknown_hex_in_free_text_never_fails_by_itself`, `test_unknown_id_called_a_commit_needs_review`,
-`test_explicit_false_claims_keep_fail_beside_clean_prose`, `test_pilot_reports_give_no_false_fail`).
+Limits: a fabricated id written in prose without a commit word is not caught (declared commits go through
+`--commits`); a commit word directly before a hash that is not a commit gives REVIEW, which a reader resolves; the
+look-back is 600 characters within the paragraph. The deterministic tests are in
+`deployment/continuity/test_aiews_report.py` (`test_unknown_hex_in_free_text_never_fails_by_itself`,
+`test_unknown_id_called_a_commit_needs_review`, `test_explicit_false_claims_keep_fail_beside_clean_prose`,
+`test_pilot_reports_give_no_false_fail`).

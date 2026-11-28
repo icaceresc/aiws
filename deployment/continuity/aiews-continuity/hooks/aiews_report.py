@@ -17,7 +17,7 @@ Claims (each optional; give what the report declares):
   --test "CMD"        a check the report says passes; the ORCHESTRATOR supplies the command, never the report
                       (repeatable; run in R with a timeout, exit 0 expected)
   --report FILE       the report's prose, saved to a file by the orchestrator: a hex id it calls a commit ("commit
-                      X", "merged as X", "head X") must exist, and the AIEWS guard's events in this repository's
+                      X", "merged as X", "**Commit:** X", a list under "Commits:") must exist (else REVIEW), and the AIEWS guard's events in this repository's
                       folder since the work began must be mentioned.
                       Never paste a Worker's text into a command line (`$(...)` would run in your shell); --body is
                       only for text you wrote yourself.
@@ -48,27 +48,53 @@ import subprocess
 import sys
 from pathlib import Path
 
-SHA = re.compile(r"(?<![0-9A-Za-z_.])(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}(?![0-9A-Za-z_])")
 EXIT = {"PASS": 0, "FAIL": 1, "REVIEW": 3}
-# a commit word, then at most a few short words, quotes or punctuation, right before the token
-COMMIT_WORDS = re.compile(r"(?i)(?<![\w-])(?:commits?|sha|head|merged|merge|squashed|rebased|reverted|cherry-picked|"
-                          r"fusionad[oa]s?|confirmaci[oó]n)(?![\w-])[\s`'\"(:#=,]*"
-                          r"(?:(?:as|at|in|into|is|was|en|como|es)[\s`'\"(:#=,]+)?"  # "merged as X", "head is X"
-                          r"(?:[0-9a-f]{7,40}(?:[\s`'\"(),]|\band\b|\bor\b|\by\b|\bo\b)+)*$")  # earlier ids of a list
+# Prose references (0.9.500): a hex token counts only when a commit word introduces it, in the same paragraph.
+ID = re.compile(r"(?<![0-9A-Za-z_.#])[0-9a-fA-F]{7,40}(?![0-9A-Za-z_])")
+SEP = r"[\s`'\"(),:;#=*_«»“”‘’\[\]>]"  # spaces, quotes, Markdown emphasis and code marks, label punctuation
+WORD = (r"(?<![\w-])(?:commits?|sha|head|"
+        r"merged|merge|squashed|rebased|reverted|cherry-picked|fusionad[oa]s?|confirmaci[oó]n(?:es)?)(?![\w-])")
+COMMIT_WORDS = re.compile(rf"(?i){WORD}{SEP}*(?:(?:as|at|in|into|is|was|en|como|es){SEP}+)?"  # "merged as X"
+                          rf"(?:[0-9a-f]{{7,40}}(?:{SEP}|\band\b|\bor\b|\by\b|\bo\b)+)*$")  # earlier ids of a list
+QUALIFIED = re.compile(rf"(?i)(?<![\w-])(?:content|plugin|bundle|file|tree|blob|hash){SEP}*sha$")
+LABEL = re.compile(rf"(?i){WORD}{SEP}*$")  # a line that introduces a list: "Commits:", "**Commits**", "## Commits"
+BULLET = re.compile(r"\s*(?:[-*+]|\d+[.)])\s")
+ITEM_START = re.compile(rf"\s*(?:[-*+]|\d+[.)])\s{SEP}*")
+PARAGRAPH = re.compile(r"\n[ \t]*\n")
 GUARD_WORDS = re.compile(r"guard|blocked|denied|bloque|deneg|exposure|exposici|credencial|credential", re.IGNORECASE)
 
 
+def introduces(pattern: re.Pattern, text: str) -> bool:
+    """PATTERN ends TEXT with a commit word, and that word is not a qualified hash ("content SHA", "plugin `SHA`",
+    "**Content SHA:**"): a hash of something else, not a commit."""
+    found = pattern.search(text)
+    if not found:
+        return False
+    word_end = found.start() + len(re.match(r"[\w-]+", text[found.start():]).group(0))
+    return not QUALIFIED.search(text[:word_end])
+
+
 def prose_references(body: str) -> list[str]:
-    """Hex tokens the prose presents as commits: a commit word shortly before the token ("commit X", "merged as X",
-    "at head X", "SHA `X`"). Any other hex token in free text (a content hash, a memory id, a commit of another
-    repository) is not a claim this check can interpret, and is left out of the result."""
+    """Hex tokens the prose presents as commits, in lower case: a commit word shortly before the token in the same
+    paragraph ("commit X", "merged as X", "**Commit:** `X`", "commits X, Y and Z"), or the token opening a list item
+    under a line that ends with a commit word ("Commits:" followed by bullets, one blank line allowed). Any other hex
+    token in free text (a content hash, a memory id, a commit of another repository) is not a claim this check can
+    interpret, and is left out of the result."""
     out = set()
-    for match in SHA.finditer(body):
-        sha = match.group(0)
-        if re.fullmatch(r"\d+e\d+", sha):
-            continue  # a number in scientific notation, not an id
-        if COMMIT_WORDS.search(body[max(0, match.start() - 160):match.start()]):
-            out.add(sha)
+    for match in ID.finditer(body):
+        before = body[max(0, match.start() - 600):match.start()]
+        paragraph = PARAGRAPH.split(before)[-1]
+        introduced = introduces(COMMIT_WORDS, paragraph)
+        lines = before.split("\n")
+        if not introduced and len(lines) > 1 and ITEM_START.fullmatch(lines[-1]):
+            rest = lines[:-1]  # walk back over the list, and one blank line, to the line that introduces it
+            while rest and (BULLET.match(rest[-1]) or (rest[-1][:1] in (" ", "\t") and rest[-1].strip())):
+                rest.pop()
+            if rest and not rest[-1].strip():
+                rest.pop()
+            introduced = bool(rest) and introduces(LABEL, rest[-1])
+        if introduced:
+            out.add(match.group(0).lower())
     return sorted(out)
 
 
