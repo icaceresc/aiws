@@ -2,6 +2,7 @@
 
 The packet an Orchestrator sends to an independent reviewer (an Orca worker of **another agent family** than the
 author, chosen with the [Smart Routing table](../smart-routing.md)), beside the [Job Packet template](job-packet-template.md).
+Each independent review starts a **new** reviewer session; only later rounds of the same review may continue it.
 Fill every `<...>`; delete nothing below the line. The rules restate the orchestration Skill
 ([worker-routing.md](../../../skills/aiews-orchestration/references/worker-routing.md), independent review row;
 [orca-loop.md](../../../skills/aiews-orchestration/references/orca-loop.md), step 6;
@@ -17,7 +18,9 @@ reports the setup it observes.
 
 - Repository `<owner/repo>`, PR `#<N>` from `<branch>` into `<base branch>`.
 - **Exact SHA under review: `<40-hex head SHA>`** against base `<40-hex base SHA>`. Review that commit and nothing
-  else: `git fetch` and check out the SHA, not the branch name. If the PR head has moved past it, stop and say so.
+  else: `git fetch` and `git checkout --detach <SHA>`, never the branch name. Before and after the review,
+  `git rev-parse HEAD` and the PR head (`gh pr view <N> --json headRefOid`) must both equal that SHA; if either
+  differs, stop and report the three values.
 - Acceptance the change must meet (from the Job Packet, not the author's summary): <the step's acceptance lines>.
 - Checks to run: <exact commands, written by the Orchestrator>.
 - Out of scope for findings: <what the packet excludes>.
@@ -26,10 +29,13 @@ You get the diff and the criteria, not the author's reasoning: judge the change,
 
 ## Rules (read-only review)
 
-1. **First step: the report check.** Run `python -B "<hooks>/aiews_report.py" check --repo . --base <base SHA>
-   --branch '<branch>' --files-file <list file> --commits <declared commits> --pr <N> --test "<check>" --report
-   <report file>` on the author's report, saved to files by the Orchestrator (paths below). Quote its verdict
-   (PASS, REVIEW or FAIL) and every finding in your review. Report files: <report file>, <files list>.
+1. **First step: the report checks.** (a) The Orchestrator's check of the author's report, run on the author's
+   tree as [orca-loop.md](../../../skills/aiews-orchestration/references/orca-loop.md) step 6 says (with
+   `--commits`, `--pushed`, `--clean` and `--pr`): its verdict and findings are <pasted here by the Orchestrator>;
+   quote them. (b) Your own check of the exact SHA: `python -B "<hooks>/aiews_report.py" check --repo . --base <base
+   SHA> --head <SHA> --files-file <list file> --commits <declared commits> --pr <N> --test "<check>" --report <report
+   file>`, with `--head <SHA>`, never `--branch`, so no other local or remote commit is judged. Quote its verdict
+   (PASS, REVIEW or FAIL) and every finding. Report files saved by the Orchestrator: <report file>, <files list>.
 2. **Read-only.** Do not edit, stage, commit, push, merge, tag, comment on GitHub, open or close PRs or issues, or
    change any setting, hook or credential. Never switch a control off to test it (no `--no-verify`, no
    `AIEWS_GUARD=off`, no sandbox or permission flags).
