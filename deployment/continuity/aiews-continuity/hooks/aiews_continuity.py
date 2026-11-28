@@ -226,6 +226,29 @@ def step_list(steps: list[str]) -> str:
     return "\n".join(shown)
 
 
+DONE_KEEP = 100  # characters of a completed step shown at session start (0.9.400); the file keeps its evidence
+
+
+def short_done(raw: str) -> str:
+    """The plan as injected at session start: each completed step cut to its first DONE_KEEP characters, because what
+    resuming needs is what is open; the evidence of what is done stays in the plan file (read it before closing)."""
+    out, cut, fence = [], 0, None
+    for line in raw.split("\n"):
+        opened = FENCE_OPEN.match(line)
+        if fence is None and opened:
+            fence = opened.group(1)[0] * 3  # inside a code block nothing is a step
+        elif fence is not None and line.strip().startswith(fence):
+            fence = None
+        match = None if fence is not None else re.match(r"^([-*][ \t]+\[[xX]\][ \t]+)(.+)$", line)
+        if match and len(match.group(2)) > DONE_KEEP:
+            line = match.group(1) + match.group(2)[:DONE_KEEP].rstrip() + " [...]"
+            cut += 1
+        out.append(line)
+    if cut:
+        out.append(f"(AIEWS: {cut} completed step(s) shortened here; their evidence is in the plan file.)")
+    return "\n".join(out)
+
+
 def session_start(root: Path) -> str:
     try:
         plan = active_plan(root)
@@ -255,7 +278,7 @@ def session_start(root: Path) -> str:
             f"steps done: {len(state['done'])}, open: {len(state['open'])}\n"
             f"Next open step: {state['open'][0][:300]}{' [...]' if len(state['open'][0]) > 300 else ''}\n"
             + frame("OPEN-STEPS", step_list(state["open"])) + "\n")
-    body = whole_or_reference("PLAN", rel, data, raw, MAX_OUTPUT - units(head) - 400)
+    body = whole_or_reference("PLAN", rel, data, short_done(raw), MAX_OUTPUT - units(head) - 400)
     out = head + body
     context = root / "project" / "context.md"
     cdata = read_bounded(context, "project/context.md")
