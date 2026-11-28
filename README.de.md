@@ -197,14 +197,14 @@ unterstützten Agenten, bereits angemeldet. Das Repository ist privat, du brauch
 git clone --branch v0.9.500 https://github.com/icaceresc/aie-ws.git
 cd aie-ws
 python -B deployment/setup/aiews_setup.py plan
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <bot|none>
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
 ```
 
 `plan` ändert nichts und listet auf, was es für jeden Agenten installieren würde. `install` sichert,
-wendet an und prüft jeden erkannten Agenten in jedem Codex-Home (dem des Systems und dem von Orca), gibt
+wendet an und prüft jeden erkannten Agenten, und Codex in jedem Codex-Home (dem des Systems und dem von Orca), gibt
 für jede Anwendung eine Rollback-ID aus und endet mit dem, was nur du tun kannst. Starte danach neue
 Agentensitzungen. Gib in Codex `/hooks` ein und vertraue den `aiews-continuity`-Hooks in jedem Codex-Home, das
-du nutzt, erneut nach jedem AIEWS-Update, das eine Datei dieses Plugins ändert (dieses tut es). Du kannst auch einfach deinen Agenten bitten: *„Install AIEWS following INSTALL.md"*.
+du nutzt, erneut nach jedem AIEWS-Update, das eine Datei dieses Plugins ändert (dieses tut es). Du kannst auch einfach deinen Agenten bitten: *„Install AIEWS following INSTALL.md"*. Ersetze in den Befehlen `none` durch den Namen deines Orca-Bots, damit er dein Head of Engineering wird.
 Details: [INSTALL.md](INSTALL.md).
 
 Um ein Repository zu übernehmen: `python -B deployment/setup/aiews_setup.py init --repo <path>`.
@@ -218,7 +218,7 @@ git fetch --tags
 git checkout v0.9.500
 python -B deployment/setup/aiews_setup.py plan
 # the wrapper keeps open Codex sessions working (it only runs the command if none is open); see INSTALL.md
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <bot|none>
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
 ```
 
 Ab 0.9.203 kopiert `apply` deinen Agent Memory einmalig in das neue Zuhause und zieht die alten Plugins zurück.
