@@ -903,7 +903,7 @@ class ReleaseClosure(unittest.TestCase):
         self.git("tag", "v1.2.3")
         code, out = self.check()
         self.assertEqual(code, 1, out)
-        self.assertIn("distribution/RELEASE-1.2.3.md has `Status: candidate`", out)
+        self.assertIn("distribution/RELEASE-1.2.3.md has `Status: **candidate**.", out)
         self.assertIn("does not name 1.2.3 as the adopted version", out)
         self.write("distribution/RELEASE-1.2.3.md", self.RELEASED)  # "candidate" outside the Status line is fine
         code, out = self.check()
@@ -927,10 +927,15 @@ class ReleaseClosure(unittest.TestCase):
         self.git("tag", "v1.2.3")
         self.write("project/context.md", "# Context\n\n**Adopted version: AIEWS 1.2.3** (released).\n\nactive_plan: none\n")
         self.assertEqual(self.check()[0], 0)
-        for note, finding in (("Status: **candidate** (not released or published).\n", "has `Status: candidate`"),
+        must = "the status must start with released or published"
+        for note, finding in (("Status: **candidate** (not released or published).\n", must),
                               ("Status:\n", "has `Status: (empty)`"),
                               ("Status: **released**\n\nStatus: **candidate**\n", "has 2 `Status:` lines"),
-                              ("Status: release candidate\n", "has `Status: release`")):
+                              ("Status: release candidate\n", must),
+                              # Review round 2 of PR #48: strikethrough, a compound word, an indented second line.
+                              ("Status: ~~released~~ candidate.\n", must),
+                              ("Status: **released-candidate**.\n", must),
+                              ("Status: **released**\n  Status: **candidate**\n", "has 2 `Status:` lines")):
             self.write("distribution/RELEASE-1.2.3.md", "# v1.2.3\n\n" + note)
             code, out = self.check()
             self.assertEqual(code, 1, note)
@@ -938,7 +943,10 @@ class ReleaseClosure(unittest.TestCase):
         self.write("distribution/RELEASE-1.2.3.md", "# v1.2.3\n\n**Status:** published.\n")  # a bold label is fine
         self.assertEqual(self.check()[0], 0)
         for context in ("Adopted version: AIEWS 1.2.2. Candidate: AIEWS 1.2.3.", "Adopted version: AIEWS 1.2.3-rc.1.",
-                        "Adopted version: 1.2.30", "The adopted version is unclear; 1.2.3 is a candidate."):
+                        "Adopted version: 1.2.30", "The adopted version is unclear; 1.2.3 is a candidate.",
+                        # Review round 2: a historical or negative mention, or another version adopted first.
+                        "Previous adopted version: AIEWS 1.2.3.", "Not the adopted version: AIEWS 1.2.3.",
+                        "**Adopted version: AIEWS 1.2.4**\n\nPrevious adopted version: AIEWS 1.2.3."):
             self.write("project/context.md", f"# Context\n\n{context}\n\nactive_plan: none\n")
             code, out = self.check()
             self.assertEqual(code, 1, context)
@@ -951,6 +959,9 @@ class ReleaseClosure(unittest.TestCase):
         self.write("distribution/plugin.json", "{")
         self.commit()
         self.assertEqual(self.check()[0], 0)
+        (self.root / "distribution" / "RELEASE-1.2.3.md").mkdir()  # a folder with a note's name is not a note
+        self.assertEqual(self.check()[0], 0)
+        (self.root / "distribution" / "RELEASE-1.2.3.md").rmdir()
         self.write("distribution/RELEASE-1.2.3.md", self.RELEASED)
         code, out = self.check()
         self.assertEqual(code, 1)

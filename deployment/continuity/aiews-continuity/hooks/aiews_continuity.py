@@ -395,12 +395,17 @@ def verify(root: Path, git: bool = True) -> list[str]:
     return findings
 
 
-# A release note's status: one `Status:` line (the label may be bold); its first word, without emphasis, is the state.
-RELEASE_STATUS = re.compile(r"^[*_]*Status:[*_]*[ \t]*(.*)$", re.IGNORECASE | re.MULTILINE)
+# A release note's status: exactly one `Status:` line, at any indentation (the label may be bold); its first word,
+# without emphasis and followed by a space, punctuation or the end, is the state (`released-candidate` and
+# `~~released~~ candidate` are not `released`).
+RELEASE_STATUS = re.compile(r"^[ \t]*[*_]*Status:[*_]*[ \t]*(.*)$", re.IGNORECASE | re.MULTILINE)
+STATUS_WORD = re.compile(r"[*_]*([A-Za-z][A-Za-z-]*)[*_]*(?=[ \t.,;:(]|$)")
 RELEASED_WORDS = ("released", "published")
-# The adopted version in project/context.md: the value right after an `Adopted version:` label (bold allowed), with an
-# optional product name and `v`; the whole token must equal the version (no prerelease suffix, no longer number).
-ADOPTED = re.compile(r"adopted version:[*_]*[ \t]*[*_]*[ \t]*(?:AIEWS[ \t]+)?v?([0-9][0-9A-Za-z.+-]*)", re.IGNORECASE)
+# The adopted version in project/context.md: the first line that starts with an `Adopted version:` label (bold, a list
+# mark or a quote allowed before it); the value right after it, with an optional product name and `v`, must equal the
+# version (no prerelease suffix, no longer number). "Previous adopted version: ..." does not start a line with the label.
+ADOPTED = re.compile(r"^[ \t>*_-]*adopted version:[*_]*[ \t]*[*_]*[ \t]*(?:AIEWS[ \t]+)?v?([0-9][0-9A-Za-z.+-]*)",
+                     re.IGNORECASE | re.MULTILINE)
 VERSION_FORM = re.compile(r"^[0-9]+(?:\.[0-9]+){1,3}$")
 
 
@@ -427,7 +432,8 @@ def release_closure(root: Path) -> list[str]:
     try:
         data = json.loads(decode(read_bounded(manifest, "distribution/plugin.json")))
     except ValueError:
-        notes = any(e.name.startswith("RELEASE-") and e.name.endswith(".md") for e in os.scandir(folder))
+        notes = any(e.name.startswith("RELEASE-") and e.name.endswith(".md") and e.is_file(follow_symlinks=False)
+                    for e in os.scandir(folder))
         return ["distribution/plugin.json is not valid JSON; the release-closure check could not read the version."
                 ] if notes else []
     version = data.get("version") if isinstance(data, dict) else None
@@ -438,17 +444,20 @@ def release_closure(root: Path) -> list[str]:
         return []  # no release note, not tagged yet, or Git unreadable: nothing to close
     findings = []
     statuses = RELEASE_STATUS.findall(outside_code(decode(read_bounded(root / note_rel, note_rel))))
-    words = [(re.findall(r"[A-Za-z]+", s) or [""])[0].lower() for s in statuses]
     if len(statuses) != 1:
         findings.append(f"{note_rel} has {len(statuses)} `Status:` lines, but tag v{version} exists; keep exactly one, "
                         "starting with released or published.")
-    elif words[0] not in RELEASED_WORDS:
-        findings.append(f"{note_rel} has `Status: {words[0] or '(empty)'}`, but tag v{version} exists; the status must "
-                        "start with released or published.")
+    else:
+        word = STATUS_WORD.match(statuses[0].strip())
+        if not word or word.group(1).lower() not in RELEASED_WORDS:
+            shown = statuses[0].strip().replace("`", "")[:40] or "(empty)"
+            findings.append(f"{note_rel} has `Status: {shown}`, but tag v{version} exists; the status must start with "
+                            "released or published.")
     context = root / "project" / "context.md"
     if plain(root / "project", "project/", "dir") and plain(context, "project/context.md", "file"):
         text = outside_code(decode(read_bounded(context, "project/context.md")))
-        if version not in [value.rstrip(".,;:)") for value in ADOPTED.findall(text)]:
+        first = ADOPTED.search(text)
+        if not first or first.group(1).rstrip(".,;:)") != version:
             findings.append(f"project/context.md does not name {version} as the adopted version (an `Adopted version: "
                             f"AIEWS {version}` line), but tag v{version} exists.")
     return findings

@@ -2474,7 +2474,8 @@ def leftovers_markdown(items: list[dict]) -> str:
              "", "| Kind | Path | Exists |", "|---|---|---|"]
     lines += [f"| {i['kind']} | `{i['path']}` | {'yes' if i['exists'] else 'no'} |" for i in items]
     lines += ["", "`state-entry`: recorded in `state.json`, inert. `channel-folder`: in the active channel, replaced "
-                  "by the next install. `release-folder`: in a kept earlier release, left as it is by install."]
+                  "by the next install. `release-folder`: under `releases/`; install re-prepares only the current "
+                  "version's folder, so an earlier release's stays."]
     return "\n".join(lines) + "\n"
 
 

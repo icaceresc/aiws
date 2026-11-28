@@ -12,10 +12,12 @@ Machine: Windows 11, Python 3.13, Git for Windows; 2026-11-28. Base `release/0.9
 `aiews_continuity.py check` gained `release_closure()` (`deployment/continuity/aiews-continuity/hooks/`): when
 `distribution/plugin.json` names a version with `distribution/RELEASE-<version>.md` and a **local** tag
 `v<version>` (`git rev-parse -q --verify refs/tags/v<version>`, no network), the note must have exactly one `Status:`
-line (bold label allowed) whose first word is `released` or `published`, and `project/context.md` must have an
-`Adopted version:` label whose value is exactly that version (no prerelease suffix, no longer number). Without those
-files, or before the tag exists, it is skipped; an invalid `plugin.json` is a finding only beside release notes. Only `check` runs it; the session-start and turn-end
-hooks do not (no added process at session time).
+line at any indentation (bold label allowed) whose first word, followed by a space, punctuation or the end, is
+`released` or `published` (`released-candidate` and `~~released~~ candidate` are not), and the first line of
+`project/context.md` that starts with an `Adopted version:` label must give exactly that version (no prerelease
+suffix, no longer number; "Previous adopted version: ..." does not count). Without those files, or before the tag
+exists, it is skipped; an invalid `plugin.json` is a finding only beside a release-note file. Only `check` runs it;
+the session-start and turn-end hooks do not (no added process at session time).
 
 **Real case that passed and now fails: the tree tagged `v0.9.400`**, whose note said `Status: **candidate**` and whose
 context still named 0.9.303 as adopted. Reproduce (in a scratch folder):
@@ -25,7 +27,7 @@ git archive v0.9.400 | tar -x -C <dir>     # then in <dir>: git init, add, commi
 python -B <base>/aiews_continuity.py check <dir>        # release/0.9.500 before this step
 PASS: project control in <dir> is consistent.            exit 0
 python -B <candidate>/aiews_continuity.py check <dir>   # this step
-FAIL: distribution/RELEASE-0.9.400.md has `Status: candidate`, but tag v0.9.400 exists; the status must start with released or published.
+FAIL: distribution/RELEASE-0.9.400.md has `Status: **candidate** (JP-AIEWS-09400). Integrat`, but tag v0.9.400 exists; the status must start with released or published.
 FAIL: project/context.md does not name 0.9.400 as the adopted version (an `Adopted version: AIEWS 0.9.400` line), but tag v0.9.400 exists.
 exit 1
 ```
@@ -41,7 +43,8 @@ before its tag → PASS; tagged candidate → FAIL with both findings, then the 
 context, then both fixed → PASS; exact version matching (`1.2.30` and `11.2.3` do not count for `1.2.3`) and a note
 without a `Status:` line is reported; the false PASS cases of review round 1 (a negated candidate status, an empty
 status, two contradictory status lines, `release candidate`; `Adopted version: AIEWS 1.2.2. Candidate: AIEWS 1.2.3.`,
-`1.2.3-rc.1`) now FAIL while `**Status:** published.` and `Adopted version: v1.2.3.` pass; an invalid manifest fails
+`1.2.3-rc.1`) and of round 2 (`~~released~~ candidate`, `released-candidate`, an indented second `Status:` line;
+`Previous adopted version: AIEWS 1.2.3.`, `Not the adopted version: ...`, another version adopted first) now FAIL while `**Status:** published.` and `Adopted version: v1.2.3.` pass; an invalid manifest fails
 only beside release notes; the session hooks do not emit it. The offline test now allows exactly two
 read-only Git calls (`status`, `rev-parse` of a tag).
 
@@ -68,7 +71,7 @@ memories, `aiews_hook.py` drops memory before exceeding its 9,800-unit cap (test
 (`--json`: `optional_cleanup`, always present, `[]` when none): `state-entry` rows for paths under
 `~/.config/opencode` that `state.json` still records (with whether each exists), `channel-folder` rows for an
 `opencode/` folder in the active channel (`channels/`, replaced by the next install) and `release-folder` rows for one
-in a kept earlier release (`releases/`, left as it is by install). It never writes, moves or deletes them, and
+under `releases/` (install re-prepares only the current version's folder; an earlier release's stays). It never writes, moves or deletes them, and
 the exit code is unchanged. No retired channel is restored: setup still neither reads nor writes `~/.config/opencode`
 beyond these existence checks.
 
