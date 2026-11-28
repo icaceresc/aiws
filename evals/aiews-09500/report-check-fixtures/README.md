@@ -22,7 +22,7 @@ word introduces it in the same paragraph ("commit X", "merged as X", "head X", "
 "Commit «X»", "fusionado como X", an inline list after one of them), or when it opens a list item under a line that
 ends with a commit word ("Commits:" or "## Commits" followed by bullets). Upper case and all-digit ids count there
 too. Such an id that does not exist gives REVIEW with an explanation, never FAIL. Every other hex token (a content
-hash, also when labelled "content SHA", a memory id, a commit of another repository) is ignored and appears in no
+hash, also when labelled "content SHA" in any formatting, a memory id, a `#N` pull-request number, a commit of another repository) is ignored and appears in no
 finding. Explicit claims the check interprets (`--commits`, `--pushed`, `--clean`, `--pr`, `--files`, `--test`) keep
 their FAIL; the orchestration recipe (`orca-loop.md` step 6) passes the report's declared commits with `--commits`.
 Output format, exit codes and JSON keys are unchanged. Visible to a consumer: `prose names X` moves from FAIL to

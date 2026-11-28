@@ -50,12 +50,13 @@ from pathlib import Path
 
 EXIT = {"PASS": 0, "FAIL": 1, "REVIEW": 3}
 # Prose references (0.9.500): a hex token counts only when a commit word introduces it, in the same paragraph.
-ID = re.compile(r"(?<![0-9A-Za-z_.])[0-9a-fA-F]{7,40}(?![0-9A-Za-z_])")
+ID = re.compile(r"(?<![0-9A-Za-z_.#])[0-9a-fA-F]{7,40}(?![0-9A-Za-z_])")
 SEP = r"[\s`'\"(),:;#=*_«»“”‘’\[\]>]"  # spaces, quotes, Markdown emphasis and code marks, label punctuation
-WORD = (r"(?<![\w-])(?:commits?|(?<!content )(?<!plugin )(?<!bundle )(?<!file )(?<!tree )(?<!blob )sha|head|"
+WORD = (r"(?<![\w-])(?:commits?|sha|head|"
         r"merged|merge|squashed|rebased|reverted|cherry-picked|fusionad[oa]s?|confirmaci[oó]n(?:es)?)(?![\w-])")
 COMMIT_WORDS = re.compile(rf"(?i){WORD}{SEP}*(?:(?:as|at|in|into|is|was|en|como|es){SEP}+)?"  # "merged as X"
                           rf"(?:[0-9a-f]{{7,40}}(?:{SEP}|\band\b|\bor\b|\by\b|\bo\b)+)*$")  # earlier ids of a list
+QUALIFIED = re.compile(rf"(?i)(?<![\w-])(?:content|plugin|bundle|file|tree|blob|hash){SEP}*sha$")
 LABEL = re.compile(rf"(?i){WORD}{SEP}*$")  # a line that introduces a list: "Commits:", "**Commits**", "## Commits"
 BULLET = re.compile(r"\s*(?:[-*+]|\d+[.)])\s")
 ITEM_START = re.compile(rf"\s*(?:[-*+]|\d+[.)])\s{SEP}*")
@@ -72,7 +73,14 @@ def prose_references(body: str) -> list[str]:
     out = set()
     for match in ID.finditer(body):
         before = body[max(0, match.start() - 600):match.start()]
-        introduced = bool(COMMIT_WORDS.search(PARAGRAPH.split(before)[-1]))
+        paragraph = PARAGRAPH.split(before)[-1]
+        found = COMMIT_WORDS.search(paragraph)
+        # "content SHA", "plugin `SHA`", "**Content SHA:**": a hash of something else, not a commit
+        if found:
+            word_end = found.start() + len(re.match(r"[\w-]+", paragraph[found.start():]).group(0))
+            introduced = not QUALIFIED.search(paragraph[:word_end])
+        else:
+            introduced = False
         lines = before.split("\n")
         if not introduced and len(lines) > 1 and ITEM_START.fullmatch(lines[-1]):
             rest = lines[:-1]  # walk back over the list, and one blank line, to the line that introduces it

@@ -106,7 +106,9 @@ class Report(unittest.TestCase):
     def test_unknown_hex_in_free_text_never_fails_by_itself(self):
         body = (f"Merged as {self.c2[:7]}. Content hash d84f6c17599b match; agent memory c4841ffc; the fixture "
                 "printed 'PASS: 8194dee against 47f2577'. Content SHA: d84f6c17599b.\n\nLatest commit\n\n"
-                "d84f6c17599b starts this paragraph.\nNotes:\n- c4841ffc memory\n")
+                "d84f6c17599b starts this paragraph.\nNotes:\n- c4841ffc memory\n\nContent `SHA`: d84f6c17599b; "
+                "Content  SHA: d84f6c17599b; **Content SHA:** d84f6c17599b; plugin sha d84f6c17599b.\n\n"
+                "Merge #1234567 and PR #7654321.")
         code, result = self.run_check("--branch", "feat/x", "--body", body)
         self.assertEqual((code, result["verdict"], result["findings"]), (0, "PASS", []), result)
 
@@ -121,6 +123,11 @@ class Report(unittest.TestCase):
             self.assertEqual({f["level"] for f in result["findings"]}, {"REVIEW"}, body)
             self.assertNotIn(f"prose names {self.c1[:7]}", self.claims(result), body)  # a real commit is no finding
             self.assertIn("--commits", result["findings"][0]["detail"])
+        long = [f"{i:07x}a" for i in range(23)]
+        code, result = self.run_check("--branch", "feat/x", "--body", "commits " + ", ".join(long))
+        self.assertEqual(self.claims(result), {f"prose names {i}": "REVIEW" for i in long})
+        code, result = self.run_check("--branch", "feat/x", "--body", "Content SHA d84f6c17599b; commit 1234abc.")
+        self.assertEqual(self.claims(result), {"prose names 1234abc": "REVIEW"})  # the qualifier stays local
 
     def test_explicit_false_claims_keep_fail_beside_clean_prose(self):
         code, result = self.run_check("--branch", "feat/x", "--commits", f"{self.c1[:7]},deadbeefdeadbeef",
