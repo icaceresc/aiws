@@ -128,6 +128,10 @@ class Report(unittest.TestCase):
         self.assertEqual(self.claims(result), {f"prose names {i}": "REVIEW" for i in long})
         code, result = self.run_check("--branch", "feat/x", "--body", "Content SHA d84f6c17599b; commit 1234abc.")
         self.assertEqual(self.claims(result), {"prose names 1234abc": "REVIEW"})  # the qualifier stays local
+        body = ("**Content SHA:**\n- d84f6c17599b plugin\n- c4841ffcab bundle\n\n## Commits\n\n"
+                f"- `{self.c1[:7]}` one\n- 1234abc two\n")
+        code, result = self.run_check("--branch", "feat/x", "--body", body)
+        self.assertEqual(self.claims(result), {"prose names 1234abc": "REVIEW"})  # hashes listed under a hash label
 
     def test_explicit_false_claims_keep_fail_beside_clean_prose(self):
         code, result = self.run_check("--branch", "feat/x", "--commits", f"{self.c1[:7]},deadbeefdeadbeef",

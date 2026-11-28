@@ -64,6 +64,16 @@ PARAGRAPH = re.compile(r"\n[ \t]*\n")
 GUARD_WORDS = re.compile(r"guard|blocked|denied|bloque|deneg|exposure|exposici|credencial|credential", re.IGNORECASE)
 
 
+def introduces(pattern: re.Pattern, text: str) -> bool:
+    """PATTERN ends TEXT with a commit word, and that word is not a qualified hash ("content SHA", "plugin `SHA`",
+    "**Content SHA:**"): a hash of something else, not a commit."""
+    found = pattern.search(text)
+    if not found:
+        return False
+    word_end = found.start() + len(re.match(r"[\w-]+", text[found.start():]).group(0))
+    return not QUALIFIED.search(text[:word_end])
+
+
 def prose_references(body: str) -> list[str]:
     """Hex tokens the prose presents as commits, in lower case: a commit word shortly before the token in the same
     paragraph ("commit X", "merged as X", "**Commit:** `X`", "commits X, Y and Z"), or the token opening a list item
@@ -74,13 +84,7 @@ def prose_references(body: str) -> list[str]:
     for match in ID.finditer(body):
         before = body[max(0, match.start() - 600):match.start()]
         paragraph = PARAGRAPH.split(before)[-1]
-        found = COMMIT_WORDS.search(paragraph)
-        # "content SHA", "plugin `SHA`", "**Content SHA:**": a hash of something else, not a commit
-        if found:
-            word_end = found.start() + len(re.match(r"[\w-]+", paragraph[found.start():]).group(0))
-            introduced = not QUALIFIED.search(paragraph[:word_end])
-        else:
-            introduced = False
+        introduced = introduces(COMMIT_WORDS, paragraph)
         lines = before.split("\n")
         if not introduced and len(lines) > 1 and ITEM_START.fullmatch(lines[-1]):
             rest = lines[:-1]  # walk back over the list, and one blank line, to the line that introduces it
@@ -88,7 +92,7 @@ def prose_references(body: str) -> list[str]:
                 rest.pop()
             if rest and not rest[-1].strip():
                 rest.pop()
-            introduced = bool(rest) and bool(LABEL.search(rest[-1]))
+            introduced = bool(rest) and introduces(LABEL, rest[-1])
         if introduced:
             out.add(match.group(0).lower())
     return sorted(out)
