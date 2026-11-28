@@ -113,17 +113,22 @@ def valid(event) -> bool:
     return True
 
 
-def linked(path: Path) -> bool:
-    info = os.lstat(path)
+def is_link(info: os.stat_result) -> bool:
     return stat.S_ISLNK(info.st_mode) or bool(getattr(info, "st_file_attributes", 0) & REPARSE_POINT)
 
 
-def unlinked_dir(path: Path) -> bool:
-    """A directory reached without any link or junction on its path, from the anchor to the leaf."""
-    for part in (*reversed(list(path.parents)[:-1]), path):
-        if linked(part):
+def linked(path: Path) -> bool:
+    return is_link(os.lstat(path))
+
+
+def unlinked_dir(path: Path, parents: bool = True) -> bool:
+    """A directory reached without any link or junction on its path, from the anchor to the leaf (or, with
+    `parents=False`, only the leaf, for a folder created inside a directory already checked)."""
+    for part in (*reversed(list(path.parents)[:-1]), path) if parents else (path,):
+        info = os.lstat(part)
+        if is_link(info):
             return False
-    return stat.S_ISDIR(os.lstat(path).st_mode)
+    return stat.S_ISDIR(info.st_mode)
 
 
 def folder() -> Path | None:
@@ -135,7 +140,7 @@ def folder() -> Path | None:
             return None
         events = home / "events"
         events.mkdir(exist_ok=True)
-        return events if unlinked_dir(events) else None
+        return events if unlinked_dir(events, parents=False) else None
     except OSError:
         return None
 
@@ -147,7 +152,7 @@ def open_plain(path: Path, flags: int) -> int | None:
     try:
         opened, named = os.fstat(fd), os.lstat(path)
         same = (opened.st_dev, opened.st_ino) == (named.st_dev, named.st_ino)
-        if same and stat.S_ISREG(opened.st_mode) and opened.st_nlink == 1 and not linked(path):
+        if same and stat.S_ISREG(opened.st_mode) and opened.st_nlink == 1 and not is_link(named):
             return fd
     except OSError:
         pass

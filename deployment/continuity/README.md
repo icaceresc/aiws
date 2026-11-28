@@ -113,7 +113,8 @@ reads it, and no control depends on it. Schema approved by the Strategic Compani
 evidence in `evals/aiews-09500/step5-events/`.
 
 - **Where.** `<AIEWS_HOME>/events/events-v1.jsonl` (`AIEWS_HOME`, else `~/.aiews`), only when the AIEWS home already
-  exists; never through a link, junction or a file with more than one hard link. Writer: `hooks/aiews_events.py`.
+  exists; never when a link or junction is anywhere on its path, never through a file with more than one hard link
+  (checked on the opened file itself). Writer: `hooks/aiews_events.py`.
 - **Format.** JSON Lines, ASCII, one event per line of at most 512 bytes, fields in this order:
 
 | Field | Type and allowed values |
@@ -130,8 +131,8 @@ evidence in `evals/aiews-09500/step5-events/`.
 | `guard.exposure` | `vars`: integer 1..4096, number of credential variables found (no names, no values); `notified`: boolean | the turn-end exposure sensor |
 | `guard.canary` | none | `aiews_guard.py pre-tool` on `aiews-guard-canary` |
 | `report.verdict` | `verdict`: `PASS`, `REVIEW`, `FAIL`; `fail`, `review`: integers 0..9999, findings per level | `aiews_report.py check` (`channel: cli`) |
-| `loop.verdict` | `verdict`: `PASS`, `REVIEW`, `FAIL`, `SKIP`, `ERROR`; `where`: `pre-commit` (`channel: cli`) or `turn-end` (`channel: unknown`: the background check does not know the agent) | `aiews_verify live-check`, only when packaged in this plugin |
-| `session.start` | none | `aiews_hook.py` (Claude Code, Codex) and `aiews_continuity.py` (Antigravity) at session start |
+| `loop.verdict` | `verdict`: `PASS`, `REVIEW`, `FAIL`, `SKIP`, `ERROR`; `where`: `pre-commit` (`channel: cli`) or `turn-end` (the agent's channel) | at turn end, the live loop after its check returned and the notice is decided; at pre-commit, `live-check --staged --brief` after the gate's answer; only when packaged in this plugin |
+| `session.start` | none | `aiews_hook.py` (Claude Code, Codex) and `aiews_continuity.py` (Antigravity) at session start, unless `AIEWS_CONTINUITY=off` |
 
 Example: `{"v":1,"at":"2026-11-28T12:00:00Z","kind":"guard.deny","channel":"codex","aiews":"0.9.500","rule":"hook-bypass"}`.
 
@@ -152,11 +153,14 @@ Example: `{"v":1,"at":"2026-11-28T12:00:00Z","kind":"guard.deny","channel":"code
 - **Failure never changes a control.** Each emitter writes after its control decided, inside `try`/`except`; the
   answer, exit code and output are the same with a broken or absent record (tested). The guard's own
   `guard/events.log` (used by the report check and the exposure dedupe) is unchanged.
-- **Independence.** Standard library only, no network, no process. The guard imports the writer only when it denies,
-  answers the canary or reports an exposure. The Evidence Loop gains no dependency: `live-check` loads
-  `hooks/aiews_events.py` by its exact path only when packaged beside it; the standalone verifier records nothing.
-- **Switches.** No switch of its own: a paused control (`AIEWS_GUARD=off`, `AIEWS_LIVE_LOOP=off`, `AIEWS_CONTINUITY=off`)
-  writes no event.
+- **Independence.** Standard library only, no network, no process. Every emitter loads `aiews_events.py` from its own
+  folder by exact path (never by module name, so another `aiews_events` on `sys.path` never runs), and only when it has
+  an event: the guard when it denies, answers the canary or reports an exposure. The Evidence Loop gains no dependency:
+  it loads `hooks/aiews_events.py` by exact path only when packaged beside it; the standalone verifier records nothing.
+- **Cost.** About 3 ms to load the writer and 8 to 10 ms per event on Windows (two file opens, lock, append); the
+  allowed shell command does not pay it. Guard benchmark: `evals/aiews-09500/step5-events/`.
+- **Switches.** No switch of its own: a paused control (`AIEWS_GUARD=off`, `AIEWS_LIVE_LOOP=off`, `AIEWS_CONTINUITY=off`
+  for `session.start`) writes no event.
 
 ## Disable, remove, roll back
 
