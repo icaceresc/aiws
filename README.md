@@ -10,12 +10,12 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.400, the AIE Work System: Human Driven, AI Powered, Evidence Verified" width="100%">
+    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.500, the AIE Work System: Human Driven, AI Powered, Evidence Verified" width="100%">
   </picture>
 </p>
 
 <p align="center">
-  <img alt="Version 0.9.400" src="https://img.shields.io/badge/version-0.9.400-AC009B?style=flat-square">
+  <img alt="Version 0.9.500" src="https://img.shields.io/badge/version-0.9.500-AC009B?style=flat-square">
   <img alt="Home: Orca" src="https://img.shields.io/badge/home-Orca-CF02C0?style=flat-square">
   <img alt="Agents: Claude Code, Codex, Antigravity" src="https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity-6B4A78?style=flat-square">
   <img alt="Ten Skills" src="https://img.shields.io/badge/Skills-10-0338E0?style=flat-square">
@@ -56,7 +56,7 @@ repository is `aie-ws`.
 | **Project Orchestrator** | One per mission. Writes the plan, picks the right Worker for each task, supervises it and verifies the evidence. Asks the Companion at every gate. | Widen the scope. Talk to you directly. |
 | **Workers** | Claude Code, Codex or Antigravity. Do one bounded task, check it locally and report with evidence. | Accept their own work. |
 
-Name, personality and settings of the Companion are yours; AIE-WS ships the role, not an identity.
+**Head of Engineering, with your own name in Orca.** The main bot holds the Head of Engineering role and uses AIEWS's Strategic Companion profile. Orca shows it under the name you choose, for example Punky: it is the bot you name in `install --orca-bot <name>`, not a new setting. Name, personality and settings are yours; AIE-WS ships the role, not an identity. A wider hierarchy (specialist leads) is still a pending Human decision, not part of this version.
 
 ## How a mission runs
 
@@ -131,7 +131,7 @@ What was seen working in real sessions for 0.9.202 (0.9.300 keeps the capabiliti
 | Agent | Worker Core and Skills | Project Persistence | Agent Memory |
 |---|---|---|---|
 | Claude Code | Yes | Automatic | Automatic |
-| Codex (also Orca-managed accounts) | Yes | Automatic after you trust the hooks once with `/hooks` | Automatic after `/hooks` |
+| Codex (also Orca-managed accounts) | Yes | Automatic after you trust the hooks with `/hooks` (again after each update that changes them) | Automatic after `/hooks` |
 | Antigravity | Yes | Automatic | Automatic (saves go through a small queue because of its sandbox) |
 
 ## A working day
@@ -148,6 +148,20 @@ What was seen working in real sessions for 0.9.202 (0.9.300 keeps the capabiliti
 
 Steps 1–5 come from real sessions in the 0.9.202 validation ([report](evals/aiews-09202-13/REPORT.md)); step 6 is
 checked by the verifier's own suite and a release check.
+
+## New in 0.9.500: controls you can see working
+
+0.9.400 made the controls act; 0.9.500 shows that they run and makes them judge correctly.
+
+- **Real Codex trust.** `verify` checks the content Codex trusted: after an update that changes the hooks it says `/hooks` is needed in each Codex home, instead of a false PASS.
+- **Guard liveness.** The command `aiews-guard-canary` proves the guard is running on a channel; seen live on Claude Code, Codex and Antigravity.
+- **A fairer report check.** A hex number in a report's prose gives REVIEW, not a false FAIL; declared commits, push, PR and tests still FAIL when false; remote-only branches are read by exact ref.
+- **Regression set.** The failures already met run as tests against 0.9.400 and the candidate.
+- **Closure checks.** `aiews_continuity.py check` fails when a tagged release still reads as a candidate; `plan` lists old OpenCode leftovers as an optional cleanup.
+- **Local event record.** What the controls did (denials, canaries, verdicts, session starts) goes to `~/.aiews/events/` as closed metadata, with no content, commands or values.
+- **Reviewer brief.** Independent reviews start from one template: read-only, exact SHA, report check first.
+
+Details and measurements: [release notes](distribution/RELEASE-0.9.500.md).
 
 ## New in 0.9.400: controls that act by themselves
 
@@ -178,7 +192,7 @@ You need Git, Python 3.9 or later (3.13 for the Evidence Loop) and at least one 
 already signed in. The repository is private, so you need access to it.
 
 ```text
-git clone --branch v0.9.400 https://github.com/icaceresc/aie-ws.git
+git clone --branch v0.9.500 https://github.com/icaceresc/aie-ws.git
 cd aie-ws
 python -B deployment/setup/aiews_setup.py plan
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
@@ -186,8 +200,8 @@ python -B deployment/setup/aiews_setup.py verify
 ```
 
 `plan` changes nothing and lists what it would install for each agent. `apply` backs up first
-and prints a rollback id. Start new agent sessions afterwards. In Codex, type `/hooks` once and
-trust the `aiews-continuity` hooks, in every Codex home you use. You can also just ask your agent:
+and prints a rollback id. Start new agent sessions afterwards. In Codex, type `/hooks` and
+trust the `aiews-continuity` hooks in every Codex home you use, again after every update that changes them. You can also just ask your agent:
 *"Install AIEWS following INSTALL.md"*. Details: [INSTALL.md](INSTALL.md).
 
 To adopt a repository: `python -B deployment/setup/aiews_setup.py init --repo <path>`.
@@ -198,7 +212,7 @@ From your existing clone (an older one may be named `ai-work-system`; GitHub red
 
 ```text
 git fetch --tags
-git checkout v0.9.400
+git checkout v0.9.500
 python -B deployment/setup/aiews_setup.py plan
 # the wrapper keeps open Codex sessions working (it only runs the command if none is open); see INSTALL.md
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
@@ -220,7 +234,7 @@ retire the 0.9.203 Codex plugin. With Orca there are two Codex homes (the system
 - **Undo an installation**: `python -B deployment/setup/aiews_setup.py rollback` (once per apply).
 - **Back to 0.9.203**: `python -B deployment/setup/aiews_setup.py rollback --backup <id>` for every apply, in reverse order, all of them (the Orca-home apply's rollback with the same `CODEX_HOME`), then `verify`. Setup refuses an out-of-order rollback and prints `NEXT` with the next backup and its `CODEX_HOME`. Reinstalling from a v0.9.203 checkout does **not** revert 0.9.300: that installer manages only `aiws-local`, so both plugin sets would stay active. The 0.9.203 store in `~/.aiws` is untouched; to carry memories written under 0.9.300 back, run `aiews_memory.py export --out <file>` and then `import --merge <file>` (never a plain `import`, which replaces the store). Removing `~/.aiws` is your decision.
 
-More in [the release notes](distribution/RELEASE-0.9.400.md) and [deployment/continuity](deployment/continuity/README.md).
+More in [the release notes](distribution/RELEASE-0.9.500.md) and [deployment/continuity](deployment/continuity/README.md).
 
 ## How we work
 
@@ -233,7 +247,7 @@ More in [the release notes](distribution/RELEASE-0.9.400.md) and [deployment/con
 ## Limitations
 
 - **The guard is a heuristic, not a sandbox.** It stops the known commands and their common variants, not a determined script; keeping credentials out of the agents' environment is Orca's (request ORCA-1). Each shell command pays about 200 ms on Windows.
-- **0.9.400's new pieces were verified live with Claude Code only;** Codex and Antigravity have exact test procedures in each step's evidence.
+- **Live checks are partial.** The guard canary was seen live on Claude Code, Antigravity and Codex (in an isolated home); the 0.9.500 closure checks and event record are proven by tests, not yet in a live session on every agent.
 - **Agent Memory is experimental.** Whether an agent saves, how finely it splits learnings and
   whether it uses a memory depend on the model. A wrong forget is logged and reversible, but hides
   the memory until someone restores it. Memories never sync between computers: export and import them.
@@ -250,7 +264,7 @@ More in [the release notes](distribution/RELEASE-0.9.400.md) and [deployment/con
 
 [Orchestration](skills/aiews-orchestration/SKILL.md) · [Worker Core](worker/aiews-worker.md) · [Skills](skills/) · [Orca](deployment/orca/README.md) ·
 [Project Persistence and Agent Memory](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) ·
-[Distributions](distribution/README.md) · [Install runbook](INSTALL.md) · [Release notes](distribution/RELEASE-0.9.400.md)
+[Distributions](distribution/README.md) · [Install runbook](INSTALL.md) · [Release notes](distribution/RELEASE-0.9.500.md)
 
 ## Credits and license
 

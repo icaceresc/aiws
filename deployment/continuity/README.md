@@ -1,4 +1,4 @@
-# AIEWS Project Persistence and Agent Memory (`aiews-continuity`, 0.9.400)
+# AIEWS Project Persistence and Agent Memory (`aiews-continuity`, 0.9.500)
 
 AIEWS keeps mission continuity in each managed repository, and nowhere else:
 
