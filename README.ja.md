@@ -27,12 +27,12 @@
 ## 解決する問題
 
 AI エージェントはコードを速く書きますが、証拠なしに「完了」と言い、範囲を外れ、セッションが変わるとすべてを忘れます。
+
 AIE-WS はあなたを AI エンジニアリングチームの CEO にします。すべてのミッションに書面の契約があり、すべての結果が証拠とともに戻ってきます。
+
 そのコントロールは表示灯付きのアラームのように働きます。ただ存在するだけでなく、オンであることを見せてくれます。
 
-AIE-WS は新しいアプリではありません。すでに使っているエージェント（Claude Code、Codex、Antigravity）にインストールされ、
-指示、Skills、いくつかの小さなフックを追加します。コマンドでは `aiews` と書きます。AIE の最初の製品です（AIE =
-Analytics, Intelligence and Engineering）。
+AIE-WS は新しいアプリではありません。すでに使っているエージェント（Claude Code、Codex、Antigravity）にインストールされ、指示、Skills、いくつかの小さなフックを追加します。コマンドでは `aiews` と書きます。AIE の最初の製品です（AIE = Analytics, Intelligence and Engineering）。
 
 ## あなたの AI エンジニアリングチーム
 
@@ -50,12 +50,9 @@ Analytics, Intelligence and Engineering）。
 | 🗺️ **Project Orchestrator** | ミッションごとに 1 つ。計画を書き、**Smart Routing** で各 Worker を選び、証拠を検証します。 | 範囲を広げること。 |
 | 🛠️ **Workers** | 範囲の決まったタスクを 1 つ行い、ローカルで確認し、証拠付きで報告します。 | 自分の作業を自分で受け入れること。 |
 
-- **Head of Engineering** はプログラムではなく役割です。その役割に Orca のボットを 1 つ選びます（`install --orca-bot <name>`）。
-  ボットはあなたが付けた名前のままです（例：Punky）。AIE-WS はこの役割をそのボットの *Strategic Companion* プロファイルとしてインストールします。
-- **Job Packet**：ミッションの契約。目標、範囲、変えてよいものと変えてはいけないもの、チェック、停止条件、
-  そしてあなたに残る決定（[テンプレート](deployment/orca/companion/job-packet-template.md)）。
-- **Smart Routing**：タスクの種類ごとにエージェント、モデル、労力を提案する保守された表で、独立レビューは常に別の
-  エージェントファミリーに割り当てます（[表](deployment/orca/smart-routing.md)）。経験則であり、測定された最適解ではありません。
+- **Head of Engineering** はプログラムではなく役割です。その役割に Orca のボットを 1 つ選びます（`install --orca-bot <name>`）。ボットはあなたが付けた名前のままです（例：Punky）。AIE-WS はこの役割をそのボットの *Strategic Companion* プロファイルとしてインストールします。
+- **Job Packet**：ミッションの契約。目標、範囲、変えてよいものと変えてはいけないもの、チェック、停止条件、そしてあなたに残る決定（[テンプレート](deployment/orca/companion/job-packet-template.md)）。
+- **Smart Routing**：タスクの種類ごとにエージェント、モデル、労力を提案する保守された表で、独立レビューは常に別のエージェントファミリーに割り当てます（[表](deployment/orca/smart-routing.md)）。経験則であり、測定された最適解ではありません。
 - **3 つのエージェント**：Claude Code、Codex、Antigravity。OpenCode は 0.9.400 で削除されました。`plan` はその残りを任意の掃除として一覧表示し、何も変更しません。
 
 ## 表示灯付きのアラーム：動いていることを証明するセンサー
@@ -72,41 +69,38 @@ Analytics, Intelligence and Engineering）。
 | | コントロール | すること | 表示灯：オンだと分かる方法 |
 |---|---|---|---|
 | 🛡️ | **ガード** | シェルコマンドの実行前に、環境の一覧表示、サンドボックスの無効化、Git フックの回避、名前によるプロセスの終了を拒否します。 | `aiews-guard-canary` はガードが動いているときだけ応答を受けます。3 つのエージェントすべてでライブ確認済み。 |
-| 🔁 | **Evidence Loop** | すでに修正され、コントロールとして記録された不具合は、エージェントがテストを編集しても戻ってこられません。 | コントロールが登録されたリポジトリでは、FAIL がターンの終わりにエージェントへ警告し、pre-commit ゲートがインストールされている場所ではコミットを止めます。 |
-| 🧾 | **報告チェック** | `aiews_report.py check` は Worker の申告（ファイル、コミット、push、PR、テスト）を Git と GitHub と比べます。 | 誰かが報告を読む前の判定：PASS、REVIEW、FAIL。 |
-| 🔢 | **トークンメーター** | `tools/token_meter.py` はエージェント自身のトランスクリプトから、セッションごと・Orca タスクごとのトークンを測ります。 | タスクごとに 1 行。読めないもの（Antigravity）はゼロではなく UNKNOWN と表示されます。 |
-| 🧠 | **継続性とメモリ** | 計画は `project/` に、学びは Agent Memory に残ります。どのエージェントの新しいセッションも、何が決まったかを知った状態で始まります。 | 毎ターンの終わりに、計画とコンテキストが食い違えばエージェントに警告します。さらに `aiews_continuity.py check` は、タグ付きリリースがまだ候補版と書かれていると失敗します。 |
+| 🔁 | **Evidence Loop** | 信頼済みのテストを別プロセスで実行し、すでに修正された不具合のために記録されたコントロールも実行します。エージェントがテストを編集しても、修正済みの不具合が気づかれずに戻ることはありません。 | 変更ごとの判定：PASS、REVIEW、FAIL。コントロールが登録されたリポジトリでは、FAIL がターンの終わりにエージェントへ警告します。任意の pre-commit ゲートは FAIL のコミットを拒否します（REVIEW は通過し、統合時にあなたが決めます）。 |
+| 🧾 | **報告チェック** | `aiews_report.py check` は Worker の申告（ファイル、コミット、push、PR）を Git と GitHub と比べ、Orchestrator が指定したテストコマンドを実行します。 | 誰かが報告を読む前の判定：PASS、REVIEW、FAIL。 |
+| 🔢 | **トークンメーター** | `tools/token_meter.py` はエージェント自身のトランスクリプトから、セッションごと・Orca タスクごとのトークンを測ります。 | 読めるセッションについて、Orca タスクごとに 1 行（タスク ID のないセッションはセッションごと）。Antigravity はゼロではなく UNKNOWN として別に報告されます。 |
+| 🧠 | **継続性とメモリ** | 計画は `project/` にディスク上で残り、学びは Agent Memory に残ります。AIEWS のフックが動く場所では（Codex では `/hooks` の後だけ）、どのエージェントの新しいセッションも有効な計画とプロジェクトのメモリを持って始まります。開始時の予算に収まらない計画は、そのパスを示す警告に置き換えられます。 | 毎ターンの終わりに、計画とコンテキストが食い違えばフックがエージェントに警告します。さらに `aiews_continuity.py check` は、タグ付きリリースがまだ候補版と書かれていると失敗します。 |
 | 📼 | **イベント記録 v1** | ブラックボックス。イベントごとに 1 行：拒否、カナリア、判定、セッション開始。内容、コマンド、値、パスは含みません。 | `~/.aiews/events/` の行。 |
-| 🧪 | **回帰セット** | すでに経験した 15 の失敗をテストとして保存（`evals/aiews-09500/regressions/run.py`）。 | 0.9.500 では 15 件中 15 件が合格。0.9.400 では 4 件のコントロールケースだけが合格します。 |
+| 🧪 | **回帰セット** | すでに経験した失敗から作った 15 のテストケース：11 の回帰と、もともと正しかった動作の 4 つのコントロール（`evals/aiews-09500/regressions/run.py`）。 | 0.9.500 では 15 件中 15 件が合格。0.9.400 では 4 つのコントロールだけが合格します。 |
 
 ## ミッションの流れ：最初から最後まで
 
 ```mermaid
 flowchart TD
     A["💡 アイデア"] --> B["📝 Job Packet<br/>あなた + Head of Engineering"]
-    B --> C{"✅ GO<br/>あなたの決定"}
+    B --> C(["✅ GO<br/>あなたの決定"])
     C --> D["🗺️ project/ の計画<br/>Project Orchestrator"]
     D --> E["🧭 Smart Routing<br/>エージェント・モデル・労力を選ぶ"]
     E --> F["🛠️ Workers<br/>それぞれ範囲の決まったタスク · ガード オン"]
     F --> G["🔍 証拠<br/>テスト · Evidence Loop · 報告チェック"]
     G --> H["👀 独立レビュー<br/>別のエージェントファミリー"]
-    H --> I{"🏁 受け入れる<br/>または方向を変える"}
+    H --> I(["🏁 受け入れる<br/>または方向を変える"])
 ```
 
 1. **Job Packet。** あなたと Head of Engineering がアイデアを契約にします。
 2. **GO。** あなたが決めます。それまでは何も動きません。
-3. **計画。** Orchestrator は計画を `project/plans/` に記録します。どのエージェントのどのセッションでも続きができます。
-4. **ルーティングと作業。** Smart Routing が各タスクに合った Worker を選び、ガードがすべてのシェルコマンドを見張ります。
-5. **証拠。** テスト、Evidence Loop、報告チェックが Worker の言うことを検証します。
+3. **計画。** Orchestrator は計画を `project/plans/` に記録します。どのエージェントの別のセッションでも、そこから続けられます。
+4. **ルーティングと作業。** Smart Routing が各タスクに合った Worker を選びます。AIEWS のフックが動く場所では、ガードがすべてのシェルコマンドを確認します。
+5. **証拠。** テストと Evidence Loop がコードを確認し、報告チェックが Worker の主張を Git と GitHub と比べます。
 6. **レビュー。** 別ファミリーのエージェントが正確なコミットを読み取り専用でレビューします（[レビュアー向けブリーフ](deployment/orca/companion/reviewer-brief-template.md)）。
-7. **あなたの判断。** 受け入れるか、方向を変えます。重要な決定はすべて、驚きではなく質問としてあなたに戻ってきます。
+7. **あなたの判断。** 受け入れるか、方向を変えます。Job Packet があなたに留保したことは質問としてあなたに戻り、それ以外の決定は Job Packet が与える権限に従います。
 
 ## インストール、アップデート、ロールバック
 
-**1 ステップでインストール。** リポジトリをクローンし（非公開です：`icaceresc/aie-ws` へのアクセスを依頼してください）、
-そのフォルダで Claude Code、Codex、Antigravity のいずれかを開いて *「Install AIEWS」* と伝えます。エージェントは
-[INSTALL.md](INSTALL.md) に従い、必要なことだけを尋ね（例えばどの Orca ボットを Head of Engineering にするか）、
-インストールし、検証し、あなたにしかできない手順を渡します。
+**1 ステップでインストール。** リポジトリをクローンし（非公開です：`icaceresc/aie-ws` へのアクセスを依頼してください）、そのフォルダで Claude Code、Codex、Antigravity のいずれかを開いて *「Install AIEWS」* と伝えます。エージェントは[INSTALL.md](INSTALL.md) に従い、必要なことだけを尋ね（例えばどの Orca ボットを Head of Engineering にするか）、インストールし、検証し、あなたにしかできない手順を渡します。
 
 必要なもの：Git、Python 3.9 以上（Evidence Loop には 3.13）、サインイン済みの 3 つのエージェントのうち少なくとも 1 つ。
 
@@ -121,8 +115,7 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 ```
 
 `plan` は何も変更しません。`install` は検出したすべてのエージェントをバックアップ・適用・検証し（Codex はシステムの
-ものと Orca のもの、すべての Codex ホームで）、あなたにしかできないことで終わります。`none` を Orca ボットの名前に
-置き換えると、そのボットが Head of Engineering になります。リポジトリを採用するには：`python -B deployment/setup/aiews_setup.py init --repo <path>`。
+ものと Orca のもの、すべての Codex ホームで）、あなたにしかできないことで終わります。`none` を Orca ボットの名前に置き換えると、そのボットが Head of Engineering になります。リポジトリを採用するには：`python -B deployment/setup/aiews_setup.py init --repo <path>`。
 </details>
 
 **Codex：アップデートのたびに `/hooks`。**
@@ -132,10 +125,9 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 3. 使っているすべての Codex ホーム（システムのものと Orca のもの）で繰り返します。
 4. 開いているエージェントのセッションを再起動します。
 
-プラグインのファイルを変更するアップデートのたびに、もう一度行ってください（0.9.500 は変更します）。それまでは Codex で
-ガードは動かず、`verify` は `trust:codex` を MANUAL と表示します。
+プラグインのファイルを変更するアップデートのたびに、もう一度行ってください（0.9.500 は変更します）。それまでは Codex でガードは動かず、`verify` は `trust:codex` を MANUAL と表示します。
 
-**アップデート**（自分のクローンから）：
+**アップデート**（自分のクローンから）。`none` を Orca ボットの名前に置き換えると、その Head of Engineering プロファイルも更新されます。`none` は Orca がないとき、またはボットを選んでいないときだけ使います：
 
 ```text
 git fetch --tags
@@ -143,16 +135,14 @@ git checkout v0.9.500
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
 ```
 
-**ロールバック。** `python -B deployment/setup/aiews_setup.py rollback` は最後の apply を取り消します。0.9.400 に戻すには、
-アップグレードの各 apply について `rollback --backup <id>` を逆順に、それぞれ `install` が表示した `CODEX_HOME` で実行し、
-その後 `v0.9.400` のチェックアウトから `verify` を実行します。
+**ロールバック。** `install` は最後に、それを取り消すコマンド（`To undo this install`）を、必要な場合は Codex ホーム付きで表示します。それを実行してください。`rollback` だけなら最後の apply を取り消します。0.9.400 に戻すには、アップグレードの各 apply について `rollback --backup <id>` を逆順に、それぞれ `install` が表示した `CODEX_HOME` で実行し、その後 `v0.9.400` のチェックアウトから `verify` を実行します。
 
 <details>
 <summary>Agent Memory：一時停止、取り消し、移動</summary>
 
-- 一時停止：`python -B deployment/continuity/aiews-continuity/hooks/aiews_memory.py disable`（`enable` で元に戻ります）。
-- メモリの変更を取り消す：`aiews_memory.py history` の後 `restore <id>`、または `~/.aiews/memory/backups/` の自動スナップショットの 1 つを `import`。
-- 別のコンピューターへ移す：`aiews_memory.py export --out <file>` の後、移動先で `import <file>`。
+- 一時停止：`python -B deployment/continuity/aiews-continuity/hooks/aiews_memory.py disable`（`enable` で元に戻ります）。以下のコマンドも同じ接頭辞で実行します。
+- forget や merge を取り消す：`history` の後 `restore <id>`。`~/.aiews/memory/backups/` の自動スナップショットを import すると、ストア全体が置き換わります。
+- 別のコンピューターへ移す：`export --out <file>` の後、移動先で `import --merge <file>`。`--merge` なしの `import` は（コピーを保存した後）ストアを置き換えます。
 
 詳しくは [deployment/continuity](deployment/continuity/README.md)。
 </details>
@@ -164,7 +154,7 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 - **本物の Codex 信頼。** `verify` は Codex が実際に信頼した内容を確認するため、変更されたプラグインは誤った PASS ではなく MANUAL と表示されます。
 - **ガードのカナリア。** `aiews-guard-canary` は、モデルに関係なく、あるチャネルでガードが動いていることを証明します。
 - **より公正な報告チェック。** 報告の本文中の 16 進数が誤った FAIL を生まなくなりました。リモートにだけあるブランチは正確な ref で読みます。
-- **回帰セット。** すでに経験した失敗の 15 のテストを、0.9.400 と候補版に対して実行します。
+- **回帰セット。** すでに経験した失敗から作った 15 のテストケース（11 の回帰、4 つのコントロール）を、0.9.400 と候補版に対して実行します。
 - **クローズチェック。** タグ付きリリースがまだ候補版と書かれていると `aiews_continuity.py check` が失敗します。
 - **イベント記録 v1。** `~/.aiews/events/events-v1.jsonl` にあるローカルのブラックボックス。
 - **レビュアー向けブリーフ。** すべての独立レビューは 1 つのテンプレートから始まります：読み取り専用、正確な SHA、まず報告チェック。
@@ -173,15 +163,11 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 
 ## 正直な制限
 
-- **ガードはサンドボックスではなく経験則です。** 既知のコマンドとそのよくある変種を止めますが、意図的なスクリプトは
-  止められません。Windows ではシェルコマンドごとに約 200 ms かかります。
+- **ガードはサンドボックスではなく経験則です。** 既知のコマンドとそのよくある変種を止めますが、意図的なスクリプトは止められません。Windows ではシェルコマンドごとに約 200 ms かかります。
 - **Codex には `/hooks` が必要です。** 各 Codex ホームで、プラグインのファイルを変更するアップデートのたびに再度必要です。
-- **ライブ確認は部分的です。** カナリアは 3 つのエージェントすべてでライブ確認されました（Codex は隔離されたホームで）。
-  クローズチェックとイベント記録はテストで証明されていますが、まだすべてのエージェントでライブ確認されていません。
-- **イベント記録はイベントを落とすことがあります**（ロックが取られている、ディスクエラー、AIEWS ホームがない）。AIEWS は
-  それを決して読まず、コントロールを止めることもありません。
-- **Agent Memory は実験的です。** エージェントがメモリを保存・使用するかはモデル次第です。メモリはコンピューター間で
-  同期されません。
+- **ライブ確認は部分的です。** カナリアは 3 つのエージェントすべてでライブ確認されました（Codex は隔離されたホームで）。クローズチェックとイベント記録はテストで証明されていますが、まだすべてのエージェントでライブ確認されていません。
+- **イベント記録はイベントを落とすことがあります**（ロックが取られている、ディスクエラー、AIEWS ホームがない）。AIEWS はそれを決して読まず、コントロールを止めることもありません。
+- **Agent Memory は実験的です。** エージェントがメモリを保存・使用するかはモデル次第です。メモリはコンピューター間で同期されません。
 - **Smart Routing は経験則です。** 測定された節約はありません。
 - **試したのは Windows 11 だけです。** macOS と Linux のセッションは試していません。
 - 正しい結果や完全な自律は約束しません。エージェントは今でも間違えることがあります。AIE-WS はその作業を範囲のある、見える、検証できるものにします。
@@ -189,11 +175,8 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 ## リンク
 
 - **はじめに：** [INSTALL.md](INSTALL.md) · [0.9.500 リリースノート](distribution/RELEASE-0.9.500.md)
-- **チームの働き方：** [Worker Core](worker/aiews-worker.md) · [オーケストレーション](skills/aiews-orchestration/SKILL.md) ·
-  [Head of Engineering のプロファイル](deployment/orca/companion/README.md) · [Job Packet テンプレート](deployment/orca/companion/job-packet-template.md) ·
-  [Smart Routing](deployment/orca/smart-routing.md) · [レビュアー向けブリーフ](deployment/orca/companion/reviewer-brief-template.md)
-- **コントロール：** [ガード、継続性、メモリ、イベント記録](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) ·
-  [回帰セット](evals/aiews-09500/regressions/README.md) · [トークンメーター](tools/token_meter.py)
+- **チームの働き方：** [Worker Core](worker/aiews-worker.md) · [オーケストレーション](skills/aiews-orchestration/SKILL.md) · [Head of Engineering のプロファイル](deployment/orca/companion/README.md) · [Job Packet テンプレート](deployment/orca/companion/job-packet-template.md) · [Smart Routing](deployment/orca/smart-routing.md) · [レビュアー向けブリーフ](deployment/orca/companion/reviewer-brief-template.md)
+- **コントロール：** [ガード、継続性、メモリ、イベント記録](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) · [回帰セット](evals/aiews-09500/regressions/README.md) · [トークンメーター](tools/token_meter.py)
 - **公式ホーム Orca：** [Orca](https://github.com/stablyai/orca) · [Orca での AIE-WS](deployment/orca/README.md) · [Orca への要望](deployment/orca/orca-requests.md)
 
 <details>
@@ -219,6 +202,4 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 >
 > *官僚主義なき厳密さ · 完璧主義なき卓越 · 無責任なき自律*
 
-**クレジットとライセンス。** AIE-WS：[MIT ライセンス](LICENSE)。国旗アイコン：[lipis/flag-icons](https://github.com/lipis/flag-icons)（[MIT](docs/flags/LICENSE)）。
-Project Persistence は [Planning with Files](https://github.com/OthmanAdi/planning-with-files)（MIT）のアイデアを取り入れています。
-Agent Memory は [Engram](https://github.com/Gentleman-Programming/engram)（MIT）に着想を得ました。AIE-WS はそれに依存せず、そのコードも含みません。
+**クレジットとライセンス。** AIE-WS：[MIT ライセンス](LICENSE)。国旗アイコン：[lipis/flag-icons](https://github.com/lipis/flag-icons)（[MIT](docs/flags/LICENSE)）。Project Persistence は [Planning with Files](https://github.com/OthmanAdi/planning-with-files)（MIT）のアイデアを取り入れています。Agent Memory は [Engram](https://github.com/Gentleman-Programming/engram)（MIT）に着想を得ました。AIE-WS はそれに依存せず、そのコードも含みません。

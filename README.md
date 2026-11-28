@@ -27,7 +27,9 @@
 ## The problem it solves
 
 AI agents write code fast, but they say "done" without proof, drift out of scope and forget everything between sessions.
+
 AIE-WS makes you the CEO of an AI engineering team: every mission has a written contract, and every result comes back with evidence.
+
 Its controls work like alarms with a pilot light: they do not only exist, they show you that they are on.
 
 AIE-WS is not a new app. It installs into the agents you already use: Claude Code, Codex and Antigravity. It adds
@@ -72,34 +74,34 @@ Each control does not only exist. It shows you that it is on.
 | | Control | What it does | Pilot light: how you see it is on |
 |---|---|---|---|
 | 🛡️ | **Guard** | Before a shell command runs, it denies listing the environment, disabling a sandbox, skipping Git hooks or killing processes by name. | `aiews-guard-canary` gets an answer only when the guard is running. Seen live on all three agents. |
-| 🔁 | **Evidence Loop** | A defect already fixed and recorded as a control cannot come back, even if the agent edits the tests. | In a repository with registered controls, a FAIL warns the agent at turn end and, where the pre-commit gate is installed, stops the commit. |
-| 🧾 | **Report check** | `aiews_report.py check` compares what a Worker declares (files, commits, push, PR, tests) with Git and GitHub. | A verdict before anyone reads the report: PASS, REVIEW or FAIL. |
-| 🔢 | **Token meter** | `tools/token_meter.py` measures tokens per session and per Orca task from the agents' own transcripts. | One row per task. What it cannot read (Antigravity) shows as UNKNOWN, never zero. |
-| 🧠 | **Continuity and memory** | The plan lives in `project/`, learnings in Agent Memory: a new session of any agent starts knowing what was decided. | At every turn end it warns the agent when plan and context disagree; `aiews_continuity.py check` also fails when a tagged release still reads as a candidate. |
+| 🔁 | **Evidence Loop** | Runs the trusted tests in a separate process, plus the controls recorded for defects already fixed, so a fixed defect cannot come back unnoticed, even if the agent edits the tests. | A verdict per change: PASS, REVIEW or FAIL. In a repository with registered controls, a FAIL warns the agent at turn end; the opt-in pre-commit gate refuses a commit that FAILs (REVIEW passes: you decide at integration). |
+| 🧾 | **Report check** | `aiews_report.py check` compares what a Worker declares (files, commits, push, PR) with Git and GitHub, and runs the test commands the Orchestrator supplies. | A verdict before anyone reads the report: PASS, REVIEW or FAIL. |
+| 🔢 | **Token meter** | `tools/token_meter.py` measures tokens per session and per Orca task from the agents' own transcripts. | One row per Orca task (or per session without a task id) among the sessions it can read. Antigravity is reported apart as UNKNOWN, never as zero. |
+| 🧠 | **Continuity and memory** | The plan stays on disk in `project/`, learnings in Agent Memory. Where the AIEWS hooks run (in Codex only after `/hooks`), a new session of any agent starts with the active plan and the project's memories; a plan too large for the start budget is replaced by a warning with its path. | At every turn end the hooks warn the agent when plan and context disagree; `aiews_continuity.py check` also fails when a tagged release still reads as a candidate. |
 | 📼 | **Event record v1** | The black box. One line per event: denials, canaries, verdicts and session starts. No content, commands, values or paths. | The lines in `~/.aiews/events/`. |
-| 🧪 | **Regression set** | The 15 failures already met, kept as tests (`evals/aiews-09500/regressions/run.py`). | 15 of 15 pass on 0.9.500; on 0.9.400 only the 4 control cases pass. |
+| 🧪 | **Regression set** | 15 test cases from failures already met: 11 regressions and 4 controls of behavior that was already right (`evals/aiews-09500/regressions/run.py`). | 15 of 15 pass on 0.9.500; on 0.9.400 only the 4 controls pass. |
 
 ## A mission, end to end
 
 ```mermaid
 flowchart TD
     A["💡 Idea"] --> B["📝 Job Packet<br/>you + Head of Engineering"]
-    B --> C{"✅ GO<br/>your decision"}
+    B --> C(["✅ GO<br/>your decision"])
     C --> D["🗺️ Plan in project/<br/>Project Orchestrator"]
     D --> E["🧭 Smart Routing<br/>picks agent, model, effort"]
     E --> F["🛠️ Workers<br/>one bounded task each · guard on"]
     F --> G["🔍 Evidence<br/>tests · Evidence Loop · report check"]
     G --> H["👀 Independent review<br/>another agent family"]
-    H --> I{"🏁 You accept<br/>or redirect"}
+    H --> I(["🏁 You accept<br/>or redirect"])
 ```
 
 1. **Job Packet.** You and the Head of Engineering turn an idea into a contract.
 2. **GO.** You decide. Nothing runs before it.
-3. **Plan.** The Orchestrator records the plan in `project/plans/`, so any session of any agent can continue it.
-4. **Routing and work.** Smart Routing picks the right Worker for each task; the guard watches every shell command.
-5. **Evidence.** Tests, the Evidence Loop and the report check verify what the Worker says.
+3. **Plan.** The Orchestrator records the plan in `project/plans/`, so another session, of any agent, can continue from it.
+4. **Routing and work.** Smart Routing picks the right Worker for each task; where the AIEWS hooks run, the guard checks every shell command.
+5. **Evidence.** Tests and the Evidence Loop check the code; the report check compares the Worker's claims with Git and GitHub.
 6. **Review.** An agent of another family reviews the exact commit, read-only ([reviewer brief](deployment/orca/companion/reviewer-brief-template.md)).
-7. **Your call.** You accept or redirect. Every material decision comes back to you as a question, never as a surprise.
+7. **Your call.** You accept or redirect. What the Job Packet reserves for you comes back to you as a question; other decisions follow the authority the Job Packet gives.
 
 ## Install, update, roll back
 
@@ -135,7 +137,7 @@ Head of Engineering. To adopt a repository: `python -B deployment/setup/aiews_se
 Do this again after every update that changes a plugin file (0.9.500 does). Until then the guard does not run in Codex,
 and `verify` shows `trust:codex` as MANUAL.
 
-**Update** from your clone:
+**Update** from your clone. Replace `none` with your Orca bot's name so its Head of Engineering profile is updated too; use `none` only without Orca or without a chosen bot:
 
 ```text
 git fetch --tags
@@ -143,16 +145,17 @@ git checkout v0.9.500
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
 ```
 
-**Roll back.** `python -B deployment/setup/aiews_setup.py rollback` undoes the latest apply. To return to 0.9.400, run
-`rollback --backup <id>` for every apply of the upgrade, in reverse order, each with the `CODEX_HOME` that `install`
-printed for it, then `verify` from a checkout of `v0.9.400`.
+**Roll back.** `install` ends by printing the commands that undo it (`To undo this install`), with the Codex home where one
+is needed: run those. `rollback` alone undoes the latest apply. To return to 0.9.400, run `rollback --backup <id>` for
+every apply of the upgrade, in reverse order, each with the `CODEX_HOME` that `install` printed for it, then `verify`
+from a checkout of `v0.9.400`.
 
 <details>
 <summary>Agent Memory: pause, undo, move</summary>
 
-- Pause: `python -B deployment/continuity/aiews-continuity/hooks/aiews_memory.py disable` (`enable` undoes it).
-- Undo a memory change: `aiews_memory.py history`, then `restore <id>`, or `import` one of the automatic snapshots in `~/.aiews/memory/backups/`.
-- Move to another computer: `aiews_memory.py export --out <file>`, then `import <file>` there.
+- Pause: `python -B deployment/continuity/aiews-continuity/hooks/aiews_memory.py disable` (`enable` undoes it). The commands below take the same prefix.
+- Undo a forget or a merge: `history`, then `restore <id>`. Importing an automatic snapshot from `~/.aiews/memory/backups/` replaces the whole store.
+- Move to another computer: `export --out <file>`, then `import --merge <file>` there. Without `--merge`, `import` replaces the store (after saving a copy).
 
 More in [deployment/continuity](deployment/continuity/README.md).
 </details>
@@ -164,7 +167,7 @@ More in [deployment/continuity](deployment/continuity/README.md).
 - **Real Codex trust.** `verify` checks the content Codex actually trusted, so a changed plugin shows MANUAL instead of a false PASS.
 - **Guard canary.** `aiews-guard-canary` proves the guard is running on a channel, independent of the model.
 - **Fairer report check.** A hex number in a report's prose no longer gives a false FAIL; remote-only branches are read by exact ref.
-- **Regression set.** 15 tests of failures already met, run against 0.9.400 and the candidate.
+- **Regression set.** 15 test cases from failures already met (11 regressions, 4 controls), run against 0.9.400 and the candidate.
 - **Closure checks.** `aiews_continuity.py check` fails when a tagged release still reads as a candidate.
 - **Event record v1.** The local black box in `~/.aiews/events/events-v1.jsonl`.
 - **Reviewer brief.** Every independent review starts from one template: read-only, exact SHA, report check first.
