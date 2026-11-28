@@ -15,7 +15,7 @@ from aiews_verify.execute import DEFAULT_TIMEOUT
 from aiews_verify.gitio import Repository
 from aiews_verify.hook import install_hook, pre_receive
 from aiews_verify.integrate import integrate
-from aiews_verify.live import install_precommit, live_check, live_stop
+from aiews_verify.live import install_precommit, live_check, live_stop, record_verdict
 from aiews_verify.verify import check, control_check
 
 
@@ -78,7 +78,7 @@ def emit_live_stop(runtime):
         payload = json.loads(sys.stdin.read(256 * 1024) or "{}")
         start = payload.get("cwd") or (payload.get("workspacePaths") or [os.getcwd()])[0]
         root = Repository(start).git("rev-parse", "--show-toplevel").stdout.decode("utf-8").strip()
-        text = live_stop(root, payload)
+        text = live_stop(root, payload, channel=runtime)
     except Exception:
         return 0
     if text:
@@ -100,6 +100,8 @@ def main(argv=None):
                 if code == 1:
                     print("\n".join(f"- {f.get('id')}: {f.get('detail')}" for f in result.get("findings", [])
                                     if f.get("level") == "FAIL")[:2000], file=sys.stderr)
+                sys.stderr.flush()
+                record_verdict(result.get("verdict"), "pre-commit")  # after the gate's answer is out
                 return code
             print(json.dumps(result, indent=2, allow_nan=False))
             return code
@@ -128,6 +130,8 @@ def main(argv=None):
         return code
     except Exception as exc:
         print(f"AIEWS Evidence Loop FAIL: {type(exc).__name__}: {str(exc)[:500]}", file=sys.stderr)
+        if args.command == "live-check" and args.brief:
+            record_verdict("ERROR", "pre-commit")
         return 2
 
 

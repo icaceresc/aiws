@@ -100,6 +100,8 @@ jobs:
           python -B deployment/setup/test_aiews_setup.py
           python -B deployment/continuity/test_aiews_guard.py
           python -B deployment/continuity/test_aiews_report.py
+          python -B deployment/continuity/test_aiews_events.py
+          python -B deployment/continuity/test_no_real_home_writes.py
           python -B evals/four-pillars/test_check_trace.py
           python -B deployment/continuity/test_aiews_continuity.py
           python -B deployment/continuity/test_aiews_memory.py

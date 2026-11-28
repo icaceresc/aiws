@@ -31,6 +31,7 @@ FILES = (
     "hooks/aiews_memory.py",
     "hooks/aiews_guard.py",
     "hooks/aiews_report.py",
+    "hooks/aiews_events.py",
 )
 EVIDENCE = ROOT / "deployment" / "evidence-loop" / "aiews_verify"
 VERIFIER = ("__init__.py", "__main__.py", "contract.py", "execute.py", "gitio.py", "hook.py", "integrate.py", "live.py",
