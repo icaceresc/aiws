@@ -395,7 +395,12 @@ def verify(root: Path, git: bool = True) -> list[str]:
     return findings
 
 
-RELEASE_STATUS = re.compile(r"^Status:[ \t]*(.*)$", re.IGNORECASE | re.MULTILINE)
+# A release note's status: one `Status:` line (the label may be bold); its first word, without emphasis, is the state.
+RELEASE_STATUS = re.compile(r"^[*_]*Status:[*_]*[ \t]*(.*)$", re.IGNORECASE | re.MULTILINE)
+RELEASED_WORDS = ("released", "published")
+# The adopted version in project/context.md: the value right after an `Adopted version:` label (bold allowed), with an
+# optional product name and `v`; the whole token must equal the version (no prerelease suffix, no longer number).
+ADOPTED = re.compile(r"adopted version:[*_]*[ \t]*[*_]*[ \t]*(?:AIEWS[ \t]+)?v?([0-9][0-9A-Za-z.+-]*)", re.IGNORECASE)
 VERSION_FORM = re.compile(r"^[0-9]+(?:\.[0-9]+){1,3}$")
 
 
@@ -422,7 +427,9 @@ def release_closure(root: Path) -> list[str]:
     try:
         data = json.loads(decode(read_bounded(manifest, "distribution/plugin.json")))
     except ValueError:
-        return ["distribution/plugin.json is not valid JSON; the release-closure check could not read the version."]
+        notes = any(e.name.startswith("RELEASE-") and e.name.endswith(".md") for e in os.scandir(folder))
+        return ["distribution/plugin.json is not valid JSON; the release-closure check could not read the version."
+                ] if notes else []
     version = data.get("version") if isinstance(data, dict) else None
     if not isinstance(version, str) or not VERSION_FORM.match(version):
         return []
@@ -431,18 +438,17 @@ def release_closure(root: Path) -> list[str]:
         return []  # no release note, not tagged yet, or Git unreadable: nothing to close
     findings = []
     statuses = RELEASE_STATUS.findall(outside_code(decode(read_bounded(root / note_rel, note_rel))))
-    if not statuses:
-        findings.append(f"{note_rel} has no `Status:` line, but tag v{version} exists; state that it was released.")
-    elif re.search(r"\bcandidate\b", statuses[0], re.IGNORECASE) and \
-            not re.search(r"\b(released|published)\b", statuses[0], re.IGNORECASE):
-        findings.append(f"{note_rel} says candidate (not released or published) in its `Status:` line, but tag "
-                        f"v{version} exists; state that it was released.")
+    words = [(re.findall(r"[A-Za-z]+", s) or [""])[0].lower() for s in statuses]
+    if len(statuses) != 1:
+        findings.append(f"{note_rel} has {len(statuses)} `Status:` lines, but tag v{version} exists; keep exactly one, "
+                        "starting with released or published.")
+    elif words[0] not in RELEASED_WORDS:
+        findings.append(f"{note_rel} has `Status: {words[0] or '(empty)'}`, but tag v{version} exists; the status must "
+                        "start with released or published.")
     context = root / "project" / "context.md"
     if plain(root / "project", "project/", "dir") and plain(context, "project/context.md", "file"):
         text = outside_code(decode(read_bounded(context, "project/context.md")))
-        adopted = re.compile(r"adopted version\b[^\n]{0,80}?(?<![0-9.])" + re.escape(version) + r"(?![0-9]|\.[0-9])",
-                             re.IGNORECASE)
-        if not adopted.search(text):
+        if version not in [value.rstrip(".,;:)") for value in ADOPTED.findall(text)]:
             findings.append(f"project/context.md does not name {version} as the adopted version (an `Adopted version: "
                             f"AIEWS {version}` line), but tag v{version} exists.")
     return findings

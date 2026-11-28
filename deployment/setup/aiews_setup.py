@@ -2446,7 +2446,8 @@ def removed_channel_leftovers(env: Env) -> list[dict]:
     `plan` lists it as an optional cleanup for the member to approve and do by hand; nothing here is written, moved or
     deleted, and neither `plan` nor `install` acts on it. Two kinds: paths under `~/.config/opencode` that `state.json`
     still records (inert: setup never reads them for a path it manages), each with whether it still exists; and
-    `opencode/` folders left inside `aiews-continuity` channel or release folders (the next install replaces those)."""
+    `opencode/` folders left inside an `aiews-continuity` folder: under `channels/` (the active channel, which the next
+    install replaces) or under `releases/` (a kept earlier release, which install leaves as it is)."""
     found: list[dict] = []
     base = env.home / ".config" / "opencode"
     for key in sorted(load_state(env).get("files", {})):
@@ -2459,7 +2460,8 @@ def removed_channel_leftovers(env: Env) -> list[dict]:
             for plugin in sorted(folder.rglob(CONTINUITY)):
                 old = plugin / "opencode"
                 if old.is_dir() and not old.is_symlink():
-                    found.append({"channel": "opencode", "kind": "channel-folder", "path": str(old), "exists": True})
+                    kind = "channel-folder" if where == "channels" else "release-folder"
+                    found.append({"channel": "opencode", "kind": kind, "path": str(old), "exists": True})
     return found
 
 
@@ -2471,7 +2473,8 @@ def leftovers_markdown(items: list[dict]) -> str:
              "`install` change none of them; remove them by hand only if you want to (see the 0.9.400 release note).",
              "", "| Kind | Path | Exists |", "|---|---|---|"]
     lines += [f"| {i['kind']} | `{i['path']}` | {'yes' if i['exists'] else 'no'} |" for i in items]
-    lines += ["", "`state-entry`: recorded in `state.json`, inert. `channel-folder`: replaced by the next install."]
+    lines += ["", "`state-entry`: recorded in `state.json`, inert. `channel-folder`: in the active channel, replaced "
+                  "by the next install. `release-folder`: in a kept earlier release, left as it is by install."]
     return "\n".join(lines) + "\n"
 
 

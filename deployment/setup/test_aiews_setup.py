@@ -1992,6 +1992,8 @@ class LegacyMigrationTest(TempEnvCase):
         write_files(old, {"plugins/aiews-continuity.js": "// AIEWS 0.9.400\n"})  # one leftover still on disk
         channel = next((self.env.aiews / "channels").rglob(setup.CONTINUITY))
         write_files(channel, {"opencode/aiews-continuity.js": "// AIEWS 0.9.400\n"})
+        kept = self.env.aiews / "releases" / "0.9.303" / "claude" / setup.CONTINUITY  # an earlier release install keeps
+        write_files(kept, {"opencode/aiews-continuity.js": "// AIEWS 0.9.303\n"})
         state_path = self.env.aiews / "state.json"
         state = json.loads(state_path.read_text(encoding="utf-8"))
         state["files"].update({str(old / "AGENTS.md"): "x", str(old / "plugins" / "aiews-continuity.js"): "x"})
@@ -2007,10 +2009,11 @@ class LegacyMigrationTest(TempEnvCase):
         items = json.loads(out)["optional_cleanup"]
         self.assertEqual([(i["kind"], Path(i["path"]).name, i["exists"]) for i in items],
                          [("state-entry", "AGENTS.md", False), ("state-entry", "aiews-continuity.js", True),
-                          ("channel-folder", "opencode", True)])
+                          ("channel-folder", "opencode", True), ("release-folder", "opencode", True)])
         code, text, _ = self.cli(fake, "plan", "--root", self.temp.name)
         self.assertIn("## Optional cleanup: removed channel OpenCode", text)
         self.assertIn(f"| channel-folder | `{channel / 'opencode'}` | yes |", text)
+        self.assertIn(f"| release-folder | `{kept / 'opencode'}` | yes |", text)
         self.assertEqual(tree(), before)  # plan wrote, moved and deleted nothing
         self.assertFalse([c for c in fake.calls[calls:] if " add" in f" {c[2]}" or "remove" in c[2]])
 

@@ -903,12 +903,12 @@ class ReleaseClosure(unittest.TestCase):
         self.git("tag", "v1.2.3")
         code, out = self.check()
         self.assertEqual(code, 1, out)
-        self.assertIn("distribution/RELEASE-1.2.3.md says candidate", out)
+        self.assertIn("distribution/RELEASE-1.2.3.md has `Status: candidate`", out)
         self.assertIn("does not name 1.2.3 as the adopted version", out)
         self.write("distribution/RELEASE-1.2.3.md", self.RELEASED)  # "candidate" outside the Status line is fine
         code, out = self.check()
         self.assertEqual(code, 1, out)
-        self.assertNotIn("says candidate", out)
+        self.assertNotIn("Status:", out)
         self.write("project/context.md", "# Context\n\n**Adopted version: AIEWS 1.2.3** (released).\n\nactive_plan: none\n")
         self.assertEqual(self.check(), (0, f"PASS: project control in {self.root.resolve()} is consistent.\n"))
 
@@ -918,8 +918,43 @@ class ReleaseClosure(unittest.TestCase):
         self.write("project/context.md", "# Context\n\nAdopted version: AIEWS 1.2.30, then 11.2.3.\n\nactive_plan: none\n")
         code, out = self.check()
         self.assertEqual(code, 1)
-        self.assertIn("has no `Status:` line", out)
+        self.assertIn("has 0 `Status:` lines", out)
         self.assertIn("does not name 1.2.3 as the adopted version", out)
+
+    def test_negated_empty_or_contradictory_status_and_an_inexact_adopted_version_fail(self):
+        """Review round 1 of PR #48: each of these gave a false PASS."""
+        self.release(self.RELEASED)
+        self.git("tag", "v1.2.3")
+        self.write("project/context.md", "# Context\n\n**Adopted version: AIEWS 1.2.3** (released).\n\nactive_plan: none\n")
+        self.assertEqual(self.check()[0], 0)
+        for note, finding in (("Status: **candidate** (not released or published).\n", "has `Status: candidate`"),
+                              ("Status:\n", "has `Status: (empty)`"),
+                              ("Status: **released**\n\nStatus: **candidate**\n", "has 2 `Status:` lines"),
+                              ("Status: release candidate\n", "has `Status: release`")):
+            self.write("distribution/RELEASE-1.2.3.md", "# v1.2.3\n\n" + note)
+            code, out = self.check()
+            self.assertEqual(code, 1, note)
+            self.assertIn(finding, out, note)
+        self.write("distribution/RELEASE-1.2.3.md", "# v1.2.3\n\n**Status:** published.\n")  # a bold label is fine
+        self.assertEqual(self.check()[0], 0)
+        for context in ("Adopted version: AIEWS 1.2.2. Candidate: AIEWS 1.2.3.", "Adopted version: AIEWS 1.2.3-rc.1.",
+                        "Adopted version: 1.2.30", "The adopted version is unclear; 1.2.3 is a candidate."):
+            self.write("project/context.md", f"# Context\n\n{context}\n\nactive_plan: none\n")
+            code, out = self.check()
+            self.assertEqual(code, 1, context)
+            self.assertIn("does not name 1.2.3 as the adopted version", out, context)
+        for context in ("Adopted version: v1.2.3.", "**Adopted version:** AIEWS 1.2.3, released"):
+            self.write("project/context.md", f"# Context\n\n{context}\n\nactive_plan: none\n")
+            self.assertEqual(self.check()[0], 0, context)
+
+    def test_an_invalid_manifest_fails_only_beside_release_notes(self):
+        self.write("distribution/plugin.json", "{")
+        self.commit()
+        self.assertEqual(self.check()[0], 0)
+        self.write("distribution/RELEASE-1.2.3.md", self.RELEASED)
+        code, out = self.check()
+        self.assertEqual(code, 1)
+        self.assertIn("distribution/plugin.json is not valid JSON", out)
 
     def test_the_session_hooks_do_not_run_it(self):
         self.release(self.CANDIDATE)
