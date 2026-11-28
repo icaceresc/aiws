@@ -1247,6 +1247,15 @@ def write_files(root: Path, files: dict):
         (root / rel).write_text(content if isinstance(content, str) else json.dumps(content), encoding="utf-8")
 
 
+def directory_alias(target: Path, alias: Path):
+    if os.name == "nt":
+        import _winapi
+
+        _winapi.CreateJunction(str(target), str(alias))
+    else:
+        alias.symlink_to(target, target_is_directory=True)
+
+
 class LegacyMigrationTest(TempEnvCase):
     """0.9.300: retire an AIWS 0.9.203 install, migrate its Agent Memory once, and roll everything back."""
 
@@ -1536,6 +1545,31 @@ class LegacyMigrationTest(TempEnvCase):
         self.assertNotEqual(setup.codex_trust_hashes(source, "aiws-continuity@aiws-local", windows=False)
                             [prefix + "session_start:0:0"], hashes[prefix + "session_start:0:0"])
 
+    def test_codex_plugin_content_hash_known_answer(self):
+        source = Path(self.temp.name) / "bundle"
+        write_files(source, {"discard.pyc/ignored": "excluded", ".venv/ignored": "excluded",
+                             "a/__pycache__/ignored": "excluded", "pkg.egg-info/ignored": "excluded",
+                             "a/z": "A\0"})
+        (source / "a-").write_bytes(b"B")
+        # Explicit serialization of the root, a, a/z and a- gives one digest per separator.
+        expected = ("2ad193dc617a176967899ba00d8f24465526aa419436f572eefdf5cdf8c89110" if os.name == "nt"
+                    else "a7b7532e0edeb35d11124501c6b1859b9f7a3358300f447a62fff08197e216c6")
+        self.assertEqual(setup.codex_plugin_content_hash(source), f"sha256:{expected}")
+
+    def test_codex_plugin_content_hash_orders_bytes_and_excludes_generated_entries(self):
+        source = Path(self.temp.name) / "ordered-bundle"
+        files = {"B": b"x", "a/Z": b"", "a/y": b"yy", "a/\u00e9": b"e", "a-": b"B", "ab.PYC": b"p",
+                 "crlf.txt": b"l1\r\nl2\n", "\uff21": b"w", "\U0001f600": b"s", ".venv": b"skip",
+                 "__pycache__/q": b"skip", "k.egg-info": b"skip", "x.pyc/inner": b"skip"}
+        for rel, data in files.items():
+            path = source / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        # Independently serialized order: root, B, a, a/Z, a/y, a/é, a-, ab.PYC, crlf.txt, Ａ, 😀.
+        expected = ("27f145ec6892d5049122438c3b5f3e497a2655d65e14bb6a390c3ea5bb90901d" if os.name == "nt"
+                    else "1b9fd470dc6a26505af8c3f6bd4a2316347b420fdca98e424a21a0a00d468d0f")
+        self.assertEqual(setup.codex_plugin_content_hash(source), f"sha256:{expected}")
+
     def test_codex_trust_is_manual_until_the_recorded_hashes_match(self):
         keys = setup.codex_trust_keys()
         self.assertEqual(len(keys), 3)  # one hook per event: SessionStart, Stop (0.9.302) and PreToolUse (guard, 0.9.400)
@@ -1577,6 +1611,180 @@ class LegacyMigrationTest(TempEnvCase):
                   "components": [setup.component("trust:codex", setup.MANUAL, "run /hooks")], "_pkgs": mock.Mock()}
         with mock.patch.object(setup, "detect", return_value=report), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(setup.main(["verify", "--root", self.temp.name]), 0)  # MANUAL is not a failure
+
+    def test_codex_trust_checks_bundle_approval_and_legacy_baseline(self):
+        home = self.env.codex
+        config = home / "config.toml"
+        cache = home / "plugins" / "cache" / setup.MARKETPLACE / setup.CONTINUITY / setup.canonical_version()
+        write_files(cache, {"bundle-extra": "version 1"})
+        for rel in setup.CONTINUITY_FILES:
+            (cache / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(setup.CONTINUITY_SOURCE / rel, cache / rel)
+        old_hash = setup.codex_plugin_content_hash(cache)
+        (cache / "bundle-extra").write_bytes(b"version 2")
+        current_hash = setup.codex_plugin_content_hash(cache)
+        identity = b"".join(len(part).to_bytes(8, "little") + part
+                            for part in (os.fsencode(config), setup.CONTINUITY_ID.encode("utf-8")))
+        baseline = home / ".hook-trust" / hashlib.sha256(identity).hexdigest()
+        tools = {"codex": "codex"}
+        features = {"hooks": True, "plugins": True}
+
+        def verify(saved_hash, *, stale_declaration=False, disabled=False):
+            content_line = f'trusted_content_hash = "{saved_hash}"\n' if saved_hash else ""
+            body = f'[plugins."{setup.CONTINUITY_ID}"]\nenabled = true\n'
+            for index, (key, value) in enumerate(setup.codex_trust_hashes().items()):
+                if index == 0 and stale_declaration:
+                    value = "sha256:" + "0" * 64
+                body += f'[hooks.state."{key}"]\ntrusted_hash = "{value}"\n{content_line}'
+                if index == 0 and disabled:
+                    body += "enabled = false\n"
+            config.write_bytes(body.encode("utf-8"))
+            with mock.patch.object(setup, "codex_features", return_value=features):
+                result = setup.detect_trust_codex(self.env, tools)
+            self.assertEqual(config.read_bytes(), body.encode("utf-8"))
+            return result["state"], result["evidence"]
+
+        def assert_contents_changed(result):
+            state, evidence = result
+            self.assertEqual(state, setup.MANUAL)
+            self.assertIn(f"3 of 3 {setup.CONTINUITY} hooks not trusted", evidence)
+            self.assertIn("plugin contents changed since they were trusted", evidence)
+            self.assertIn("/hooks", evidence)
+
+        assert_contents_changed(verify(old_hash))
+        assert_contents_changed(verify(old_hash, stale_declaration=True))
+        self.assertEqual(verify(current_hash)[0], setup.PASS)
+        state, evidence = verify(current_hash, disabled=True)
+        self.assertEqual(state, setup.MANUAL)
+        self.assertIn(f"1 of 3 {setup.CONTINUITY} hooks not trusted", evidence)
+        self.assertEqual(verify(None)[0], setup.PASS)
+        self.assertFalse(baseline.parent.exists())
+        shared_trust = Path(self.temp.name) / "shared-hook-trust"
+        shared_trust.mkdir()
+        directory_alias(shared_trust, baseline.parent)
+        for saved_hash in (current_hash, None):
+            with self.subTest(linked_trust="modern" if saved_hash else "legacy"):
+                state, evidence = verify(saved_hash)
+                self.assertEqual(state, setup.PASS, evidence)
+        self.assertEqual(list(shared_trust.iterdir()), [])
+        if os.name == "nt":
+            baseline.parent.rmdir()
+        else:
+            baseline.parent.unlink()
+        baseline.parent.write_bytes(b"blocks baseline creation")
+        for saved_hash in (None, current_hash):
+            state, evidence = verify(saved_hash)
+            self.assertEqual(state, setup.MANUAL)
+            self.assertIn("trust baseline could not be read", evidence)
+            self.assertIn(str(baseline.parent), evidence)
+        self.assertEqual(baseline.parent.read_bytes(), b"blocks baseline creation")
+        baseline.parent.unlink()
+        write_files(baseline.parent, {baseline.name: old_hash})
+        assert_contents_changed(verify(None))
+        self.assertEqual(verify(current_hash)[0], setup.PASS)
+        self.assertEqual(baseline.read_bytes(), old_hash.encode("utf-8"))
+        baseline.write_bytes(current_hash.encode("utf-8"))
+        self.assertEqual(verify(None)[0], setup.PASS)
+        baseline.unlink()
+        baseline.mkdir()
+        for saved_hash in (None, current_hash):
+            with self.subTest(saved_hash=saved_hash):
+                state, evidence = verify(saved_hash)
+                self.assertEqual(state, setup.MANUAL)
+                self.assertIn("trust baseline could not be read", evidence)
+                self.assertIn(str(baseline), evidence)
+                self.assertTrue(baseline.is_dir())
+
+        original_open = Path.open
+
+        def open_except_bundle_extra(path, *args, **kwargs):
+            if path == cache / "bundle-extra":
+                raise PermissionError(f"access denied: {path}")
+            return original_open(path, *args, **kwargs)
+
+        with mock.patch.object(Path, "open", open_except_bundle_extra):
+            state, evidence = verify(current_hash)
+        self.assertEqual(state, setup.MANUAL)
+        self.assertIn("plugin contents could not be read", evidence)
+        self.assertIn(str(cache / "bundle-extra"), evidence)
+
+    def test_codex_legacy_trust_checks_canonical_and_lexical_home(self):
+        home = self.env.codex.resolve()
+        cache = home / "plugins" / "cache" / setup.MARKETPLACE / setup.CONTINUITY / setup.canonical_version()
+        for rel in setup.CONTINUITY_FILES:
+            (cache / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(setup.CONTINUITY_SOURCE / rel, cache / rel)
+        body = f'[plugins."{setup.CONTINUITY_ID}"]\nenabled = true\n'
+        body += "".join(f'[hooks.state."{key}"]\ntrusted_hash = "{digest}"\n'
+                        for key, digest in setup.codex_trust_hashes().items())
+        write_files(home, {"config.toml": body})
+
+        def baseline_path(spelling):
+            config = os.fsencode(spelling / "config.toml")
+            plugin = setup.CONTINUITY_ID.encode("utf-8")
+            identity = len(config).to_bytes(8, "little") + config + len(plugin).to_bytes(8, "little") + plugin
+            return home / ".hook-trust" / hashlib.sha256(identity).hexdigest()
+
+        alias = Path(self.temp.name) / "codex-home-alias"
+        directory_alias(home, alias)
+        spellings = [alias]
+        if os.name == "nt":
+            spellings.append(Path(home.drive.swapcase() + str(home)[len(home.drive):]))
+        canonical = baseline_path(home)
+        canonical.parent.mkdir()
+        current = setup.codex_plugin_content_hash(cache)
+        stale = "sha256:" + "0" * 64
+        with mock.patch.object(setup, "codex_features", return_value={"hooks": True, "plugins": True}):
+            for spelling in spellings:
+                lexical = baseline_path(spelling)
+                self.assertNotEqual(lexical, canonical)
+                canonical.write_text(stale, encoding="utf-8")
+                with self.subTest(spelling=spelling, stale="canonical"):
+                    ok, note = setup.codex_home_trust(spelling, self.env, "codex")
+                    self.assertFalse(ok, note)
+                    self.assertIn("3 of 3 aiews-continuity hooks not trusted", note)
+                    self.assertFalse(lexical.exists())
+                canonical.write_text(current, encoding="utf-8")
+                lexical.write_text(stale, encoding="utf-8")
+                with self.subTest(spelling=spelling, stale="lexical"):
+                    ok, note = setup.codex_home_trust(spelling, self.env, "codex")
+                    self.assertFalse(ok, note)
+                    self.assertIn("plugin contents changed since they were trusted", note)
+                lexical.write_text(current, encoding="utf-8")
+                with self.subTest(spelling=spelling, stale="neither"):
+                    ok, note = setup.codex_home_trust(spelling, self.env, "codex")
+                    self.assertTrue(ok, note)
+
+    def test_codex_trust_rejects_directory_alias_inside_bundle_and_as_root(self):
+        home = self.env.codex
+        cache = home / "plugins" / "cache" / setup.MARKETPLACE / setup.CONTINUITY / setup.canonical_version()
+        for rel in setup.CONTINUITY_FILES:
+            (cache / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(setup.CONTINUITY_SOURCE / rel, cache / rel)
+        body = f'[plugins."{setup.CONTINUITY_ID}"]\nenabled = true\n'
+        body += "".join(f'[hooks.state."{key}"]\ntrusted_hash = "{digest}"\n'
+                        for key, digest in setup.codex_trust_hashes().items())
+        write_files(home, {"config.toml": body})
+        target = Path(self.temp.name) / "real-bundle"
+        child = cache / "extra"
+        with mock.patch.object(setup, "codex_features", return_value={"hooks": True, "plugins": True}):
+            ok, note = setup.codex_home_trust(home, self.env, "codex")
+            self.assertTrue(ok, note)
+            target.mkdir()
+            directory_alias(target, child)
+            ok, note = setup.codex_home_trust(home, self.env, "codex")
+            self.assertFalse(ok, note)
+            self.assertIn(f"unsupported plugin entry type: {child}", note)
+            if os.name == "nt":
+                child.rmdir()
+            else:
+                child.unlink()
+            target.rmdir()
+            cache.rename(target)
+            directory_alias(target, cache)
+            ok, note = setup.codex_home_trust(home, self.env, "codex")
+            self.assertFalse(ok, note)
+            self.assertIn(f"unsupported plugin entry type: {cache}", note)
 
     def test_disabled_claude_plugin_is_not_an_active_legacy_hook(self):
         write_files(self.env.claude, {"settings.json": {"enabledPlugins": {"aiws-continuity@aiws-local": False}},
