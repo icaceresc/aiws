@@ -193,14 +193,14 @@ Core 保持可移植：没有 Orca，同样的智能体仍以同样的方式工�
 git clone --branch v0.9.500 https://github.com/icaceresc/aie-ws.git
 cd aie-ws
 python -B deployment/setup/aiews_setup.py plan
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <bot|none>
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
 ```
 
-`plan` 不会改动任何东西，只列出它将为每个智能体安装什么。`install` 会在每个 Codex home（系统的和 Orca 的）中，
-为检测到的每个智能体备份、应用并验证，每次应用都打印一个回滚 ID，最后列出只有你能做的事。
+`plan` 不会改动任何东西，只列出它将为每个智能体安装什么。`install` 会为检测到的每个智能体备份、应用并验证（Codex 在每个 Codex home 中都会这样做：系统的和 Orca 的），
+每次应用都打印一个回滚 ID，最后列出只有你能做的事。
 之后请启动新的智能体会话。在 Codex 中，输入 `/hooks` 并信任 `aiews-continuity` 钩子，
 你使用的每个 Codex home 都要这样做；每次 AIEWS 更新改变该插件的文件之后还要再做一次（这次更新就是）。你也可以直接让智能体来做：
-*"Install AIEWS following INSTALL.md"*。详情：[INSTALL.md](INSTALL.md)。
+*"Install AIEWS following INSTALL.md"*。详情：[INSTALL.md](INSTALL.md)。把命令中的 `none` 换成你的 Orca bot 名字，它就会成为你的 Head of Engineering。
 
 接入一个仓库：`python -B deployment/setup/aiews_setup.py init --repo <path>`。
 
@@ -213,7 +213,7 @@ git fetch --tags
 git checkout v0.9.500
 python -B deployment/setup/aiews_setup.py plan
 # the wrapper keeps open Codex sessions working (it only runs the command if none is open); see INSTALL.md
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <bot|none>
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
 ```
 
 从 0.9.203 起，`apply` 会把你的 Agent Memory 一次性复制到新的 home，并停用旧插件。

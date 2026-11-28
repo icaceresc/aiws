@@ -194,14 +194,14 @@ Git、Python 3.9 以降（Evidence Loop には 3.13）、そしてサインイ�
 git clone --branch v0.9.500 https://github.com/icaceresc/aie-ws.git
 cd aie-ws
 python -B deployment/setup/aiews_setup.py plan
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <bot|none>
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
 ```
 
-`plan` は何も変更せず、各エージェントに何をインストールするかを一覧表示します。`install` は、すべての Codex ホーム（システムのものと Orca のもの）で、
-検出した各エージェントをバックアップし、適用し、検証します。適用ごとにロールバック ID を表示し、あなたにしかできない作業の一覧で終わります。
+`plan` は何も変更せず、各エージェントに何をインストールするかを一覧表示します。`install` は、検出した各エージェントを（Codex はすべての Codex ホーム、つまりシステムのものと Orca のもので）
+バックアップし、適用し、検証します。適用ごとにロールバック ID を表示し、あなたにしかできない作業の一覧で終わります。
 その後、新しいエージェントセッションを開始してください。Codex では `/hooks` を入力し、`aiews-continuity` のフックを信頼します。
 使っているすべての Codex ホームで必要で、そのプラグインのファイルを変える AIEWS の更新のたびに再度必要です（今回の更新も該当します）。エージェントにこう頼むこともできます：
-*"Install AIEWS following INSTALL.md"*。詳細：[INSTALL.md](INSTALL.md)。
+*"Install AIEWS following INSTALL.md"*。詳細：[INSTALL.md](INSTALL.md)。コマンドの `none` を Orca のボット名に置き換えると、そのボットが Head of Engineering になります。
 
 リポジトリを導入するには：`python -B deployment/setup/aiews_setup.py init --repo <path>`。
 
@@ -214,7 +214,7 @@ git fetch --tags
 git checkout v0.9.500
 python -B deployment/setup/aiews_setup.py plan
 # the wrapper keeps open Codex sessions working (it only runs the command if none is open); see INSTALL.md
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <bot|none>
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
 ```
 
 0.9.203 からは、`apply` が Agent Memory を新しいホームに一度コピーし、古いプラグインを退役させます。

@@ -197,15 +197,15 @@ compatible, con la sesión ya iniciada. El repositorio es privado, así que nece
 git clone --branch v0.9.500 https://github.com/icaceresc/aie-ws.git
 cd aie-ws
 python -B deployment/setup/aiews_setup.py plan
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <bot|none>
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
 ```
 
-`plan` no cambia nada y lista lo que instalaría para cada agente. `install` respalda, aplica y verifica cada agente detectado
-en cada Codex home (el del sistema y el de Orca), imprime un id de rollback por cada aplicación y termina con lo que
+`plan` no cambia nada y lista lo que instalaría para cada agente. `install` respalda, aplica y verifica cada agente detectado,
+y Codex en cada Codex home (el del sistema y el de Orca), imprime un id de rollback por cada aplicación y termina con lo que
 solo vos podés hacer. Después iniciá sesiones nuevas de los agentes. En Codex, escribí `/hooks` y confiá en los hooks
 `aiews-continuity` en cada Codex home que uses, de nuevo tras cada actualización de AIEWS que cambie un archivo de
 ese plugin (esta lo hace). También
-podés pedírselo a tu agente: *"Install AIEWS following INSTALL.md"*. Detalles: [INSTALL.md](INSTALL.md).
+podés pedírselo a tu agente: *"Install AIEWS following INSTALL.md"*. Detalles: [INSTALL.md](INSTALL.md). En los comandos, cambiá `none` por el nombre de tu bot de Orca para que sea tu Head of Engineering.
 
 Para adoptar un repositorio: `python -B deployment/setup/aiews_setup.py init --repo <path>`.
 
@@ -218,7 +218,7 @@ git fetch --tags
 git checkout v0.9.500
 python -B deployment/setup/aiews_setup.py plan
 # the wrapper keeps open Codex sessions working (it only runs the command if none is open); see INSTALL.md
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <bot|none>
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
 ```
 
 Desde 0.9.203, `apply` copia tu Agent Memory al nuevo hogar una vez y retira los plugins viejos.

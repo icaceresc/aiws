@@ -196,15 +196,15 @@ Companion или Orchestrator в том канале, который у вас �
 git clone --branch v0.9.500 https://github.com/icaceresc/aie-ws.git
 cd aie-ws
 python -B deployment/setup/aiews_setup.py plan
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <bot|none>
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
 ```
 
 `plan` ничего не меняет и перечисляет, что он установил бы для каждого агента. `install` делает
-резервную копию, применяет и проверяет каждого найденного агента в каждом домашнем каталоге Codex (системном и
-каталоге Orca), печатает идентификатор отката для каждого применения и заканчивает списком того, что можете
+резервную копию, применяет и проверяет каждого найденного агента, а Codex — в каждом домашнем каталоге Codex
+(системном и каталоге Orca), печатает идентификатор отката для каждого применения и заканчивает списком того, что можете
 сделать только вы. После этого запустите новые сессии агентов. В Codex введите `/hooks` и доверьте хукам
 `aiews-continuity` в каждом используемом домашнем каталоге Codex, снова после каждого обновления AIEWS, которое
-меняет файл этого плагина (это обновление меняет). Можно и просто попросить агента: *"Install AIEWS following INSTALL.md"*. Подробности: [INSTALL.md](INSTALL.md).
+меняет файл этого плагина (это обновление меняет). Можно и просто попросить агента: *"Install AIEWS following INSTALL.md"*. Подробности: [INSTALL.md](INSTALL.md). В командах замените `none` именем своего бота Orca, чтобы он стал вашим Head of Engineering.
 
 Чтобы подключить репозиторий: `python -B deployment/setup/aiews_setup.py init --repo <path>`.
 
@@ -217,7 +217,7 @@ git fetch --tags
 git checkout v0.9.500
 python -B deployment/setup/aiews_setup.py plan
 # the wrapper keeps open Codex sessions working (it only runs the command if none is open); see INSTALL.md
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <bot|none>
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
 ```
 
 Начиная с 0.9.203, `apply` один раз копирует вашу Agent Memory в новый дом и выводит из работы старые

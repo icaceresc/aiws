@@ -195,14 +195,14 @@ already signed in. The repository is private, so you need access to it.
 git clone --branch v0.9.500 https://github.com/icaceresc/aie-ws.git
 cd aie-ws
 python -B deployment/setup/aiews_setup.py plan
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <bot|none>
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
 ```
 
-`plan` changes nothing and lists what it would install for each agent. `install` backs up, applies and verifies every detected agent
-in every Codex home (the system one and Orca's), prints a rollback id for each apply and ends with what only you
+`plan` changes nothing and lists what it would install for each agent. `install` backs up, applies and verifies every detected agent,
+and Codex in every Codex home (the system one and Orca's), prints a rollback id for each apply and ends with what only you
 can do. Start new agent sessions afterwards. In Codex, type `/hooks` and trust the `aiews-continuity` hooks in every
 Codex home you use, again after every AIEWS update that changes a file of that plugin (this one does). You can also just ask your agent:
-*"Install AIEWS following INSTALL.md"*. Details: [INSTALL.md](INSTALL.md).
+*"Install AIEWS following INSTALL.md"*. Details: [INSTALL.md](INSTALL.md). In the commands, replace `none` with your Orca bot's name to make it your Head of Engineering.
 
 To adopt a repository: `python -B deployment/setup/aiews_setup.py init --repo <path>`.
 
@@ -215,7 +215,7 @@ git fetch --tags
 git checkout v0.9.500
 python -B deployment/setup/aiews_setup.py plan
 # the wrapper keeps open Codex sessions working (it only runs the command if none is open); see INSTALL.md
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <bot|none>
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
 ```
 
 From 0.9.203, `apply` copies your Agent Memory to the new home once and retires the old plugins.
