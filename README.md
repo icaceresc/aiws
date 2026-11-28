@@ -74,10 +74,10 @@ Each control does not only exist. It shows you that it is on.
 | | Control | What it does | Pilot light: how you see it is on |
 |---|---|---|---|
 | 🛡️ | **Guard** | Before a shell command runs, it denies listing the environment, disabling a sandbox, skipping Git hooks or killing processes by name. | `aiews-guard-canary` gets an answer only when the guard is running. Seen live on all three agents. |
-| 🔁 | **Evidence Loop** | Runs the trusted tests in a separate process, plus the controls recorded for defects already fixed, so a fixed defect cannot come back unnoticed, even if the agent edits the tests. | A verdict per change: PASS, REVIEW or FAIL. In a repository with registered controls, a FAIL warns the agent at turn end; the opt-in pre-commit gate refuses a commit that FAILs (REVIEW passes: you decide at integration). |
+| 🔁 | **Evidence Loop** | Runs the trusted tests in a separate process, plus the controls recorded for defects already fixed. When it runs, a covered defect that comes back is caught, even if the agent edits the tests. | A verdict: PASS, REVIEW or FAIL. In a repository with registered controls, a FAIL warns the agent at turn end (a slow check reports at a later turn); the opt-in pre-commit gate refuses a commit that FAILs (REVIEW passes: you decide at integration). |
 | 🧾 | **Report check** | `aiews_report.py check` compares what a Worker declares (files, commits, push, PR) with Git and GitHub, and runs the test commands the Orchestrator supplies. | A verdict before anyone reads the report: PASS, REVIEW or FAIL. |
 | 🔢 | **Token meter** | `tools/token_meter.py` measures tokens per session and per Orca task from the agents' own transcripts. | One row per Orca task (or per session without a task id) among the sessions it can read. Antigravity is reported apart as UNKNOWN, never as zero. |
-| 🧠 | **Continuity and memory** | The plan stays on disk in `project/`, learnings in Agent Memory. Where the AIEWS hooks run (in Codex only after `/hooks`), a new session of any agent starts with the active plan and the project's memories; a plan too large for the start budget is replaced by a warning with its path. | At every turn end the hooks warn the agent when plan and context disagree; `aiews_continuity.py check` also fails when a tagged release still reads as a candidate. |
+| 🧠 | **Continuity and memory** | The plan stays on disk in `project/`, learnings in Agent Memory. Where the AIEWS hooks run (in Codex only after `/hooks`), a new session of any agent starts with the active plan and the project's memories; a plan too large for the start budget is replaced by a warning with its path. | At every turn end the hooks warn the agent when plan and context disagree; `aiews_continuity.py check` also fails when a release with a local tag still reads as a candidate (run `git fetch --tags` first). |
 | 📼 | **Event record v1** | The black box. One line per event: denials, canaries, verdicts and session starts. No content, commands, values or paths. | The lines in `~/.aiews/events/`. |
 | 🧪 | **Regression set** | 15 test cases from failures already met: 11 regressions and 4 controls of behavior that was already right (`evals/aiews-09500/regressions/run.py`). | 15 of 15 pass on 0.9.500; on 0.9.400 only the 4 controls pass. |
 
@@ -146,7 +146,7 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 ```
 
 **Roll back.** `install` ends by printing the commands that undo it (`To undo this install`), with the Codex home where one
-is needed: run those. `rollback` alone undoes the latest apply. To return to 0.9.400, run `rollback --backup <id>` for
+is needed: run those. To return to 0.9.400, run `rollback --backup <id>` for
 every apply of the upgrade, in reverse order, each with the `CODEX_HOME` that `install` printed for it, then `verify`
 from a checkout of `v0.9.400`.
 
@@ -154,8 +154,8 @@ from a checkout of `v0.9.400`.
 <summary>Agent Memory: pause, undo, move</summary>
 
 - Pause: `python -B deployment/continuity/aiews-continuity/hooks/aiews_memory.py disable` (`enable` undoes it). The commands below take the same prefix.
-- Undo a forget or a merge: `history`, then `restore <id>`. Importing an automatic snapshot from `~/.aiews/memory/backups/` replaces the whole store.
-- Move to another computer: `export --out <file>`, then `import --merge <file>` there. Without `--merge`, `import` replaces the store (after saving a copy).
+- Bring back a forgotten or merged-away memory: `history`, then `restore <id>` (what a merge changed in the kept memory stays). Importing an automatic snapshot from `~/.aiews/memory/backups/` replaces the whole store.
+- Move to another computer: `export --out <file>` (it also writes `<file>.json`), copy both files, then run `import --merge <file>` there. Without `--merge`, `import` replaces the store (after saving a copy).
 
 More in [deployment/continuity](deployment/continuity/README.md).
 </details>
@@ -168,7 +168,7 @@ More in [deployment/continuity](deployment/continuity/README.md).
 - **Guard canary.** `aiews-guard-canary` proves the guard is running on a channel, independent of the model.
 - **Fairer report check.** A hex number in a report's prose no longer gives a false FAIL; remote-only branches are read by exact ref.
 - **Regression set.** 15 test cases from failures already met (11 regressions, 4 controls), run against 0.9.400 and the candidate.
-- **Closure checks.** `aiews_continuity.py check` fails when a tagged release still reads as a candidate.
+- **Closure checks.** `aiews_continuity.py check` fails when a release with a local tag still reads as a candidate (run `git fetch --tags` first).
 - **Event record v1.** The local black box in `~/.aiews/events/events-v1.jsonl`.
 - **Reviewer brief.** Every independent review starts from one template: read-only, exact SHA, report check first.
 

@@ -74,10 +74,10 @@ Jede Kontrolle ist nicht nur da. Sie zeigt dir, dass sie eingeschaltet ist.
 | | Kontrolle | Was sie tut | Kontrollleuchte: woran du siehst, dass sie an ist |
 |---|---|---|---|
 | 🛡️ | **Guard** | Bevor ein Shell-Befehl läuft, verweigert er das Auflisten der Umgebung, das Abschalten einer Sandbox, das Umgehen der Git-Hooks und das Beenden von Prozessen nach Namen. | `aiews-guard-canary` bekommt nur dann eine Antwort, wenn der Guard läuft. Live gesehen auf allen drei Agenten. |
-| 🔁 | **Evidence Loop** | Führt die vertrauenswürdigen Tests in einem eigenen Prozess aus, dazu die Kontrollen für bereits behobene Fehler, damit ein behobener Fehler nicht unbemerkt zurückkommt, auch wenn der Agent die Tests ändert. | Ein Urteil pro Änderung: PASS, REVIEW oder FAIL. In einem Repository mit registrierten Kontrollen warnt ein FAIL den Agenten am Ende des Zuges; das optionale Pre-Commit-Gate verweigert einen Commit mit FAIL (REVIEW geht durch: du entscheidest bei der Integration). |
+| 🔁 | **Evidence Loop** | Führt die vertrauenswürdigen Tests in einem eigenen Prozess aus, dazu die Kontrollen für bereits behobene Fehler. Wenn er läuft, wird ein abgedeckter Fehler, der zurückkommt, erkannt, auch wenn der Agent die Tests ändert. | Ein Urteil: PASS, REVIEW oder FAIL. In einem Repository mit registrierten Kontrollen warnt ein FAIL den Agenten am Ende des Zuges (eine langsame Prüfung meldet sich in einem späteren Zug); das optionale Pre-Commit-Gate verweigert einen Commit mit FAIL (REVIEW geht durch: du entscheidest bei der Integration). |
 | 🧾 | **Berichtsprüfung** | `aiews_report.py check` vergleicht, was ein Worker angibt (Dateien, Commits, Push, PR), mit Git und GitHub und führt die Testbefehle aus, die der Orchestrator vorgibt. | Ein Urteil, bevor jemand den Bericht liest: PASS, REVIEW oder FAIL. |
 | 🔢 | **Token-Zähler** | `tools/token_meter.py` misst Tokens pro Sitzung und pro Orca-Aufgabe aus den eigenen Transkripten der Agenten. | Eine Zeile pro Orca-Aufgabe (oder pro Sitzung ohne Aufgaben-ID) unter den Sitzungen, die er lesen kann. Antigravity wird gesondert als UNKNOWN gemeldet, nie als null. |
-| 🧠 | **Kontinuität und Gedächtnis** | Der Plan bleibt auf der Platte in `project/`, das Gelernte in Agent Memory. Wo die AIEWS-Hooks laufen (in Codex erst nach `/hooks`), startet eine neue Sitzung jedes Agenten mit dem aktiven Plan und den Gedächtnissen des Projekts; ein Plan, der das Startbudget überschreitet, wird durch eine Warnung mit seinem Pfad ersetzt. | Am Ende jedes Zuges warnen die Hooks den Agenten, wenn Plan und Kontext nicht übereinstimmen; `aiews_continuity.py check` schlägt außerdem fehl, wenn ein getaggtes Release noch als Kandidat gilt. |
+| 🧠 | **Kontinuität und Gedächtnis** | Der Plan bleibt auf der Platte in `project/`, das Gelernte in Agent Memory. Wo die AIEWS-Hooks laufen (in Codex erst nach `/hooks`), startet eine neue Sitzung jedes Agenten mit dem aktiven Plan und den Gedächtnissen des Projekts; ein Plan, der das Startbudget überschreitet, wird durch eine Warnung mit seinem Pfad ersetzt. | Am Ende jedes Zuges warnen die Hooks den Agenten, wenn Plan und Kontext nicht übereinstimmen; `aiews_continuity.py check` schlägt außerdem fehl, wenn ein Release mit lokalem Tag noch als Kandidat gilt (vorher `git fetch --tags` ausführen). |
 | 📼 | **Ereignisprotokoll v1** | Die Blackbox. Eine Zeile pro Ereignis: Verweigerungen, Canaries, Urteile und Sitzungsstarts. Ohne Inhalte, Befehle, Werte oder Pfade. | Die Zeilen in `~/.aiews/events/`. |
 | 🧪 | **Regressionssatz** | 15 Testfälle aus bereits erlebten Fehlern: 11 Regressionen und 4 Kontrollen für Verhalten, das schon richtig war (`evals/aiews-09500/regressions/run.py`). | 15 von 15 bestehen auf 0.9.500; auf 0.9.400 bestehen nur die 4 Kontrollen. |
 
@@ -146,7 +146,7 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 ```
 
 **Zurückrollen.** `install` gibt am Ende die Befehle aus, die es rückgängig machen (`To undo this install`), mit dem
-Codex-Zuhause, wo eines nötig ist: führe diese aus. `rollback` allein macht das letzte Apply rückgängig. Zurück zu 0.9.400:
+Codex-Zuhause, wo eines nötig ist: führe diese aus. Zurück zu 0.9.400:
 `rollback --backup <id>` für jedes Apply des Upgrades, in umgekehrter Reihenfolge, jeweils mit dem `CODEX_HOME`, das
 `install` dafür ausgegeben hat, danach `verify` aus einem Checkout von `v0.9.400`.
 
@@ -154,8 +154,8 @@ Codex-Zuhause, wo eines nötig ist: führe diese aus. `rollback` allein macht da
 <summary>Agent Memory: pausieren, rückgängig machen, umziehen</summary>
 
 - Pausieren: `python -B deployment/continuity/aiews-continuity/hooks/aiews_memory.py disable` (`enable` hebt es auf). Die folgenden Befehle nehmen dasselbe Präfix.
-- Ein Forget oder Merge rückgängig machen: `history`, dann `restore <id>`. Der Import einer automatischen Sicherung aus `~/.aiews/memory/backups/` ersetzt den ganzen Speicher.
-- Auf einen anderen Computer umziehen: `export --out <file>`, dort dann `import --merge <file>`. Ohne `--merge` ersetzt `import` den Speicher (nachdem es eine Kopie gesichert hat).
+- Ein vergessenes oder durch ein Merge aufgenommenes Gedächtnis zurückholen: `history`, dann `restore <id>` (was ein Merge am behaltenen Gedächtnis geändert hat, bleibt). Der Import einer automatischen Sicherung aus `~/.aiews/memory/backups/` ersetzt den ganzen Speicher.
+- Auf einen anderen Computer umziehen: `export --out <file>` (schreibt auch `<file>.json`), beide Dateien kopieren, dort dann `import --merge <file>` ausführen. Ohne `--merge` ersetzt `import` den Speicher (nachdem es eine Kopie gesichert hat).
 
 Mehr in [deployment/continuity](deployment/continuity/README.md).
 </details>
@@ -168,7 +168,7 @@ Mehr in [deployment/continuity](deployment/continuity/README.md).
 - **Guard-Canary.** `aiews-guard-canary` beweist, dass der Guard auf einem Kanal läuft, unabhängig vom Modell.
 - **Fairere Berichtsprüfung.** Eine Hex-Zahl im Fließtext eines Berichts ergibt kein falsches FAIL mehr; Branches, die nur auf dem Remote existieren, werden über ihre exakte Ref gelesen.
 - **Regressionssatz.** 15 Testfälle aus bereits erlebten Fehlern (11 Regressionen, 4 Kontrollen), gegen 0.9.400 und den Kandidaten ausgeführt.
-- **Abschlussprüfungen.** `aiews_continuity.py check` schlägt fehl, wenn ein getaggtes Release noch als Kandidat gilt.
+- **Abschlussprüfungen.** `aiews_continuity.py check` schlägt fehl, wenn ein Release mit lokalem Tag noch als Kandidat gilt (vorher `git fetch --tags` ausführen).
 - **Ereignisprotokoll v1.** Die lokale Blackbox in `~/.aiews/events/events-v1.jsonl`.
 - **Reviewer-Briefing.** Jedes unabhängige Review startet aus einer Vorlage: nur lesend, exakter SHA, zuerst die Berichtsprüfung.
 

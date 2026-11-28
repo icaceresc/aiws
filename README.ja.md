@@ -69,10 +69,10 @@ AIE-WS は新しいアプリではありません。すでに使っているエ�
 | | コントロール | すること | 表示灯：オンだと分かる方法 |
 |---|---|---|---|
 | 🛡️ | **ガード** | シェルコマンドの実行前に、環境の一覧表示、サンドボックスの無効化、Git フックの回避、名前によるプロセスの終了を拒否します。 | `aiews-guard-canary` はガードが動いているときだけ応答を受けます。3 つのエージェントすべてでライブ確認済み。 |
-| 🔁 | **Evidence Loop** | 信頼済みのテストを別プロセスで実行し、すでに修正された不具合のために記録されたコントロールも実行します。エージェントがテストを編集しても、修正済みの不具合が気づかれずに戻ることはありません。 | 変更ごとの判定：PASS、REVIEW、FAIL。コントロールが登録されたリポジトリでは、FAIL がターンの終わりにエージェントへ警告します。任意の pre-commit ゲートは FAIL のコミットを拒否します（REVIEW は通過し、統合時にあなたが決めます）。 |
+| 🔁 | **Evidence Loop** | 信頼済みのテストを別プロセスで実行し、すでに修正された不具合のために記録されたコントロールも実行します。実行されると、エージェントがテストを編集していても、対象の不具合が戻ってきたことを検出します。 | 判定：PASS、REVIEW、FAIL。コントロールが登録されたリポジトリでは、FAIL がターンの終わりにエージェントへ警告します（時間のかかるチェックは後のターンで報告します）。任意の pre-commit ゲートは FAIL のコミットを拒否します（REVIEW は通過し、統合時にあなたが決めます）。 |
 | 🧾 | **報告チェック** | `aiews_report.py check` は Worker の申告（ファイル、コミット、push、PR）を Git と GitHub と比べ、Orchestrator が指定したテストコマンドを実行します。 | 誰かが報告を読む前の判定：PASS、REVIEW、FAIL。 |
 | 🔢 | **トークンメーター** | `tools/token_meter.py` はエージェント自身のトランスクリプトから、セッションごと・Orca タスクごとのトークンを測ります。 | 読めるセッションについて、Orca タスクごとに 1 行（タスク ID のないセッションはセッションごと）。Antigravity はゼロではなく UNKNOWN として別に報告されます。 |
-| 🧠 | **継続性とメモリ** | 計画は `project/` にディスク上で残り、学びは Agent Memory に残ります。AIEWS のフックが動く場所では（Codex では `/hooks` の後だけ）、どのエージェントの新しいセッションも有効な計画とプロジェクトのメモリを持って始まります。開始時の予算に収まらない計画は、そのパスを示す警告に置き換えられます。 | 毎ターンの終わりに、計画とコンテキストが食い違えばフックがエージェントに警告します。さらに `aiews_continuity.py check` は、タグ付きリリースがまだ候補版と書かれていると失敗します。 |
+| 🧠 | **継続性とメモリ** | 計画は `project/` にディスク上で残り、学びは Agent Memory に残ります。AIEWS のフックが動く場所では（Codex では `/hooks` の後だけ）、どのエージェントの新しいセッションも有効な計画とプロジェクトのメモリを持って始まります。開始時の予算に収まらない計画は、そのパスを示す警告に置き換えられます。 | 毎ターンの終わりに、計画とコンテキストが食い違えばフックがエージェントに警告します。さらに `aiews_continuity.py check` は、ローカルのタグがあるリリースがまだ候補版と書かれていると失敗します（先に `git fetch --tags` を実行）。 |
 | 📼 | **イベント記録 v1** | ブラックボックス。イベントごとに 1 行：拒否、カナリア、判定、セッション開始。内容、コマンド、値、パスは含みません。 | `~/.aiews/events/` の行。 |
 | 🧪 | **回帰セット** | すでに経験した失敗から作った 15 のテストケース：11 の回帰と、もともと正しかった動作の 4 つのコントロール（`evals/aiews-09500/regressions/run.py`）。 | 0.9.500 では 15 件中 15 件が合格。0.9.400 では 4 つのコントロールだけが合格します。 |
 
@@ -135,14 +135,14 @@ git checkout v0.9.500
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
 ```
 
-**ロールバック。** `install` は最後に、それを取り消すコマンド（`To undo this install`）を、必要な場合は Codex ホーム付きで表示します。それを実行してください。`rollback` だけなら最後の apply を取り消します。0.9.400 に戻すには、アップグレードの各 apply について `rollback --backup <id>` を逆順に、それぞれ `install` が表示した `CODEX_HOME` で実行し、その後 `v0.9.400` のチェックアウトから `verify` を実行します。
+**ロールバック。** `install` は最後に、それを取り消すコマンド（`To undo this install`）を、必要な場合は Codex ホーム付きで表示します。それを実行してください。0.9.400 に戻すには、アップグレードの各 apply について `rollback --backup <id>` を逆順に、それぞれ `install` が表示した `CODEX_HOME` で実行し、その後 `v0.9.400` のチェックアウトから `verify` を実行します。
 
 <details>
 <summary>Agent Memory：一時停止、取り消し、移動</summary>
 
 - 一時停止：`python -B deployment/continuity/aiews-continuity/hooks/aiews_memory.py disable`（`enable` で元に戻ります）。以下のコマンドも同じ接頭辞で実行します。
-- forget や merge を取り消す：`history` の後 `restore <id>`。`~/.aiews/memory/backups/` の自動スナップショットを import すると、ストア全体が置き換わります。
-- 別のコンピューターへ移す：`export --out <file>` の後、移動先で `import --merge <file>`。`--merge` なしの `import` は（コピーを保存した後）ストアを置き換えます。
+- 忘れられたメモリや merge で吸収されたメモリを戻す：`history` の後 `restore <id>`（merge が残したメモリに加えた変更はそのまま残ります）。`~/.aiews/memory/backups/` の自動スナップショットを import すると、ストア全体が置き換わります。
+- 別のコンピューターへ移す：`export --out <file>`（`<file>.json` も書き出します）の後、両方のファイルをコピーし、移動先で `import --merge <file>` を実行します。`--merge` なしの `import` は（コピーを保存した後）ストアを置き換えます。
 
 詳しくは [deployment/continuity](deployment/continuity/README.md)。
 </details>
@@ -155,7 +155,7 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 - **ガードのカナリア。** `aiews-guard-canary` は、モデルに関係なく、あるチャネルでガードが動いていることを証明します。
 - **より公正な報告チェック。** 報告の本文中の 16 進数が誤った FAIL を生まなくなりました。リモートにだけあるブランチは正確な ref で読みます。
 - **回帰セット。** すでに経験した失敗から作った 15 のテストケース（11 の回帰、4 つのコントロール）を、0.9.400 と候補版に対して実行します。
-- **クローズチェック。** タグ付きリリースがまだ候補版と書かれていると `aiews_continuity.py check` が失敗します。
+- **クローズチェック。** ローカルのタグがあるリリースがまだ候補版と書かれていると `aiews_continuity.py check` が失敗します（先に `git fetch --tags` を実行）。
 - **イベント記録 v1。** `~/.aiews/events/events-v1.jsonl` にあるローカルのブラックボックス。
 - **レビュアー向けブリーフ。** すべての独立レビューは 1 つのテンプレートから始まります：読み取り専用、正確な SHA、まず報告チェック。
 

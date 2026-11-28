@@ -69,10 +69,10 @@ AIE-WS 不是一个新应用。它安装在你已经在用的智能体里：Clau
 | | 控制 | 做什么 | 指示灯：你怎么看到它开着 |
 |---|---|---|---|
 | 🛡️ | **守卫** | 在 shell 命令运行之前，拒绝列出环境变量、关闭沙箱、跳过 Git 钩子或按名称结束进程。 | 只有守卫在运行时，`aiews-guard-canary` 才会得到回应。已在全部三个智能体上实时看到。 |
-| 🔁 | **Evidence Loop** | 在单独的进程中运行受信任的测试，以及为已修复缺陷登记的控制，因此即使智能体改了测试，已修复的缺陷也不会悄悄回来。 | 每次更改一个判定：PASS、REVIEW 或 FAIL。在登记了控制的仓库中，FAIL 会在回合结束时警告智能体；可选的 pre-commit 关卡会拒绝 FAIL 的提交（REVIEW 放行：由你在集成时决定）。 |
+| 🔁 | **Evidence Loop** | 在单独的进程中运行受信任的测试，以及为已修复缺陷登记的控制。只要它运行，即使智能体改了测试，回来的已覆盖缺陷也会被发现。 | 判定：PASS、REVIEW 或 FAIL。在登记了控制的仓库中，FAIL 会在回合结束时警告智能体（较慢的检查会在之后的回合报告）；可选的 pre-commit 关卡会拒绝 FAIL 的提交（REVIEW 放行：由你在集成时决定）。 |
 | 🧾 | **报告检查** | `aiews_report.py check` 把 Worker 声明的内容（文件、提交、推送、PR）与 Git 和 GitHub 对比，并运行 Orchestrator 提供的测试命令。 | 在任何人阅读报告之前给出判定：PASS、REVIEW 或 FAIL。 |
 | 🔢 | **令牌计量器** | `tools/token_meter.py` 根据智能体自己的会话记录，按会话和按 Orca 任务统计令牌。 | 在它能读取的会话中，每个 Orca 任务一行（没有任务 id 的会话按会话一行）。Antigravity 单独报告为 UNKNOWN，绝不显示为零。 |
-| 🧠 | **连续性与记忆** | 计划保存在磁盘上的 `project/` 中，经验保存在 Agent Memory 中。在 AIEWS 钩子运行的地方（在 Codex 中只有执行 `/hooks` 之后），任何智能体的新会话一开始就拿到当前计划和项目的记忆；超出启动预算的计划会被替换为一条带路径的警告。 | 每个回合结束时，如果计划和上下文不一致，钩子会警告智能体；此外，已打标签的发布仍写着候选版本时，`aiews_continuity.py check` 会失败。 |
+| 🧠 | **连续性与记忆** | 计划保存在磁盘上的 `project/` 中，经验保存在 Agent Memory 中。在 AIEWS 钩子运行的地方（在 Codex 中只有执行 `/hooks` 之后），任何智能体的新会话一开始就拿到当前计划和项目的记忆；超出启动预算的计划会被替换为一条带路径的警告。 | 每个回合结束时，如果计划和上下文不一致，钩子会警告智能体；此外，带本地标签的发布仍写着候选版本时，`aiews_continuity.py check` 会失败（先运行 `git fetch --tags`）。 |
 | 📼 | **事件记录 v1** | 黑匣子。每个事件一行：拒绝、金丝雀、判定和会话开始。不含内容、命令、值或路径。 | `~/.aiews/events/` 中的那些行。 |
 | 🧪 | **回归集** | 来自已遇到失败的 15 个测试用例：11 个回归和 4 个针对原本就正确的行为的对照（`evals/aiews-09500/regressions/run.py`）。 | 在 0.9.500 上 15 个全部通过；在 0.9.400 上只有 4 个对照通过。 |
 
@@ -136,14 +136,14 @@ git checkout v0.9.500
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
 ```
 
-**回滚。** `install` 最后会打印撤销它的命令（`To undo this install`），需要时附带 Codex 主目录：运行这些命令。单独的 `rollback` 撤销最近一次 apply。要回到 0.9.400，对升级中的每次 apply 按相反顺序运行 `rollback --backup <id>`，每次都使用 `install` 为它打印的 `CODEX_HOME`，然后在 `v0.9.400` 的检出中运行 `verify`。
+**回滚。** `install` 最后会打印撤销它的命令（`To undo this install`），需要时附带 Codex 主目录：运行这些命令。要回到 0.9.400，对升级中的每次 apply 按相反顺序运行 `rollback --backup <id>`，每次都使用 `install` 为它打印的 `CODEX_HOME`，然后在 `v0.9.400` 的检出中运行 `verify`。
 
 <details>
 <summary>Agent Memory：暂停、撤销、迁移</summary>
 
 - 暂停：`python -B deployment/continuity/aiews-continuity/hooks/aiews_memory.py disable`（`enable` 撤销它）。下面的命令使用相同的前缀。
-- 撤销一次 forget 或 merge：`history`，然后 `restore <id>`。导入 `~/.aiews/memory/backups/` 中的自动快照会替换整个存储。
-- 迁移到另一台电脑：`export --out <file>`，然后在那台电脑上 `import --merge <file>`。不带 `--merge` 时，`import` 会（先保存一份副本后）替换存储。
+- 找回被遗忘或被 merge 吸收的记忆：`history`，然后 `restore <id>`（merge 对保留记忆所做的更改仍然保留）。导入 `~/.aiews/memory/backups/` 中的自动快照会替换整个存储。
+- 迁移到另一台电脑：`export --out <file>`（它也会写出 `<file>.json`），复制这两个文件，然后在那台电脑上运行 `import --merge <file>`。不带 `--merge` 时，`import` 会（先保存一份副本后）替换存储。
 
 更多内容见 [deployment/continuity](deployment/continuity/README.md)。
 </details>
@@ -156,7 +156,7 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 - **守卫金丝雀。** `aiews-guard-canary` 证明守卫在某个通道上运行，与模型无关。
 - **更公平的报告检查。** 报告正文中的十六进制数字不再导致错误的 FAIL；只存在于远程的分支按确切的 ref 读取。
 - **回归集。** 来自已遇到失败的 15 个测试用例（11 个回归、4 个对照），在 0.9.400 和候选版本上运行。
-- **收尾检查。** 已打标签的发布仍写着候选版本时，`aiews_continuity.py check` 会失败。
+- **收尾检查。** 带本地标签的发布仍写着候选版本时，`aiews_continuity.py check` 会失败（先运行 `git fetch --tags`）。
 - **事件记录 v1。** 位于 `~/.aiews/events/events-v1.jsonl` 的本地黑匣子。
 - **审查者简报。** 每次独立审查都从同一个模板开始：只读、确切的 SHA、先做报告检查。
 

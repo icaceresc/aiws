@@ -74,10 +74,10 @@ Cada control no solo existe. Te muestra que está encendido.
 | | Control | Qué hace | Luz testigo: cómo ves que está encendido |
 |---|---|---|---|
 | 🛡️ | **Guard** | Antes de que corra un comando de shell, deniega listar el entorno, desactivar un sandbox, saltear los hooks de Git o matar procesos por nombre. | `aiews-guard-canary` recibe respuesta solo cuando el guard está corriendo. Visto en vivo en los tres agentes. |
-| 🔁 | **Evidence Loop** | Corre los tests de confianza en un proceso aparte, junto con los controles registrados para defectos ya corregidos, así un defecto corregido no puede volver sin que se note, aunque el agente edite los tests. | Un veredicto por cambio: PASS, REVIEW o FAIL. En un repositorio con controles registrados, un FAIL avisa al agente al final del turno; el gate de pre-commit, opcional, rechaza un commit con FAIL (REVIEW pasa: vos decidís al integrar). |
+| 🔁 | **Evidence Loop** | Corre los tests de confianza en un proceso aparte, junto con los controles registrados para defectos ya corregidos. Cuando corre, un defecto cubierto que vuelve queda detectado, aunque el agente edite los tests. | Un veredicto: PASS, REVIEW o FAIL. En un repositorio con controles registrados, un FAIL avisa al agente al final del turno (un chequeo lento avisa en un turno posterior); el gate de pre-commit, opcional, rechaza un commit con FAIL (REVIEW pasa: vos decidís al integrar). |
 | 🧾 | **Chequeo de informes** | `aiews_report.py check` compara lo que declara un Worker (archivos, commits, push, PR) con Git y GitHub, y corre los comandos de test que aporta el Orchestrator. | Un veredicto antes de que alguien lea el informe: PASS, REVIEW o FAIL. |
 | 🔢 | **Medidor de tokens** | `tools/token_meter.py` mide tokens por sesión y por tarea de Orca a partir de las transcripciones de los propios agentes. | Una fila por tarea de Orca (o por sesión sin id de tarea) entre las sesiones que puede leer. Antigravity se informa aparte como UNKNOWN, nunca como cero. |
-| 🧠 | **Continuidad y memoria** | El plan queda en disco en `project/`, los aprendizajes en Agent Memory. Donde corren los hooks de AIEWS (en Codex, solo después de `/hooks`), una sesión nueva de cualquier agente arranca con el plan activo y las memorias del proyecto; un plan demasiado grande para el presupuesto de inicio se reemplaza por un aviso con su ruta. | Al final de cada turno los hooks avisan al agente cuando el plan y el contexto no coinciden; `aiews_continuity.py check` además falla cuando una release con tag sigue diciendo candidata. |
+| 🧠 | **Continuidad y memoria** | El plan queda en disco en `project/`, los aprendizajes en Agent Memory. Donde corren los hooks de AIEWS (en Codex, solo después de `/hooks`), una sesión nueva de cualquier agente arranca con el plan activo y las memorias del proyecto; un plan demasiado grande para el presupuesto de inicio se reemplaza por un aviso con su ruta. | Al final de cada turno los hooks avisan al agente cuando el plan y el contexto no coinciden; `aiews_continuity.py check` además falla cuando una release con tag local sigue diciendo candidata (corré antes `git fetch --tags`). |
 | 📼 | **Registro de eventos v1** | La caja negra. Una línea por evento: denegaciones, canarios, veredictos e inicios de sesión. Sin contenido, comandos, valores ni rutas. | Las líneas en `~/.aiews/events/`. |
 | 🧪 | **Conjunto de regresión** | 15 casos de test de fallas ya vividas: 11 regresiones y 4 controles de comportamiento que ya era correcto (`evals/aiews-09500/regressions/run.py`). | 15 de 15 pasan en 0.9.500; en 0.9.400 solo pasan los 4 controles. |
 
@@ -146,7 +146,7 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 ```
 
 **Revertí.** `install` termina imprimiendo los comandos que lo deshacen (`To undo this install`), con la casa de Codex
-donde hace falta: corré esos. `rollback` solo deshace el último apply. Para volver a 0.9.400, corré `rollback --backup <id>`
+donde hace falta: corré esos. Para volver a 0.9.400, corré `rollback --backup <id>`
 por cada apply de la actualización, en orden inverso, cada uno con el `CODEX_HOME` que `install` imprimió para él, y
 después `verify` desde un checkout de `v0.9.400`.
 
@@ -154,8 +154,8 @@ después `verify` desde un checkout de `v0.9.400`.
 <summary>Agent Memory: pausar, deshacer, mover</summary>
 
 - Pausar: `python -B deployment/continuity/aiews-continuity/hooks/aiews_memory.py disable` (`enable` lo deshace). Los comandos siguientes llevan el mismo prefijo.
-- Deshacer un forget o un merge: `history`, después `restore <id>`. Importar una copia automática de `~/.aiews/memory/backups/` reemplaza el almacén completo.
-- Mover a otra computadora: `export --out <file>`, después `import --merge <file>` allá. Sin `--merge`, `import` reemplaza el almacén (después de guardar una copia).
+- Recuperar una memoria olvidada o absorbida por un merge: `history`, después `restore <id>` (lo que el merge cambió en la memoria conservada queda). Importar una copia automática de `~/.aiews/memory/backups/` reemplaza el almacén completo.
+- Mover a otra computadora: `export --out <file>` (también escribe `<file>.json`), copiá los dos archivos y después corré `import --merge <file>` allá. Sin `--merge`, `import` reemplaza el almacén (después de guardar una copia).
 
 Más en [deployment/continuity](deployment/continuity/README.md).
 </details>
@@ -168,7 +168,7 @@ Más en [deployment/continuity](deployment/continuity/README.md).
 - **Canario del guard.** `aiews-guard-canary` demuestra que el guard corre en un canal, sin depender del modelo.
 - **Chequeo de informes más justo.** Un número hexadecimal en la prosa de un informe ya no da un FAIL falso; las ramas que existen solo en el remoto se leen por su ref exacta.
 - **Conjunto de regresión.** 15 casos de test de fallas ya vividas (11 regresiones, 4 controles), corridos contra 0.9.400 y la candidata.
-- **Controles de cierre.** `aiews_continuity.py check` falla cuando una release con tag sigue diciendo candidata.
+- **Controles de cierre.** `aiews_continuity.py check` falla cuando una release con tag local sigue diciendo candidata (corré antes `git fetch --tags`).
 - **Registro de eventos v1.** La caja negra local en `~/.aiews/events/events-v1.jsonl`.
 - **Guía del revisor.** Cada revisión independiente parte de una plantilla: solo lectura, SHA exacto, primero el chequeo de informes.
 
