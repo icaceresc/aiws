@@ -40,7 +40,6 @@ def payloads(command: str) -> dict[str, dict]:
                   "tool_input": {"command": ["powershell.exe", "-Command", command]}},
         "antigravity": {"conversationId": "c1", "toolCall": {"name": "run_command",
                                                            "args": {"CommandLine": command, "Cwd": "C:\\w"}}},
-        "opencode": {"tool": "bash", "input": {"command": command}, "sessionID": "o1"},
     }
 
 
@@ -85,7 +84,7 @@ class CommandGuard(Isolated):
                     text = json.dumps(answer)
                     self.assertIn(rule, text)
         self.assertTrue(all(e["kind"] == "deny" for e in self.events()))
-        self.assertEqual(len(self.events()), 16)
+        self.assertEqual(len(self.events()), len(cases) * len(payloads("x")))
         self.assertNotIn("Select-Object", (self.home / "guard" / "events.log").read_text(encoding="utf-8"))
 
     def test_deny_shapes_follow_each_agent(self):
@@ -96,7 +95,6 @@ class CommandGuard(Isolated):
         self.assertEqual(claude["hookSpecificOutput"]["permissionDecision"], "deny")
         self.assertEqual(g.deny_output("codex", "sandbox-disable"), claude)
         self.assertEqual(g.deny_output("antigravity", "sandbox-disable")["decision"], "deny")
-        self.assertTrue(g.deny_output("opencode", "sandbox-disable")["deny"])
 
     def test_ordinary_work_runs(self):
         for command in ["git status --short", "python -B -m unittest", "& $env:ORCA_CLI_COMMAND orchestration check",

@@ -15,7 +15,7 @@ harness discard a prepared answer. The merged answer also has one size cap (LIMI
 10,000 characters): the continuity text is produced first, Agent Memory gets what is left, and Agent Memory is
 dropped (with a note in `hook-skips.log`) rather than exceed the cap. The parts keep their own switches:
 `AIEWS_CONTINUITY=off` pauses ensure and continuity, `AIEWS_MEMORY=off` (or `aiews_memory.py disable`) pauses memory.
-The individual scripts remain the CLI and the entry for Antigravity and OpenCode.
+The individual scripts remain the CLI and the entry for Antigravity.
 
 At turn end it also runs the AIEWS guard's exposure sensor (`aiews_guard.stop_scan`, 0.9.400) first: a session
 credential printed into the transcript is reported before anything else (`AIEWS_GUARD=off` pauses it). The guard's

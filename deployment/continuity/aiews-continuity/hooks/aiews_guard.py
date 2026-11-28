@@ -2,7 +2,7 @@
 """AIEWS guard (0.9.400): the Worker Core's absolute command boundaries, enforced before a command runs.
 
 Usage:
-  aiews_guard.py pre-tool --runtime claude|codex|antigravity|opencode   (hook payload on stdin)
+  aiews_guard.py pre-tool --runtime claude|codex|antigravity            (hook payload on stdin)
   aiews_guard.py stop --runtime antigravity                             (exposure sensor; Claude Code and Codex run it
                                                                          inside aiews_hook.py stop)
   aiews_guard.py check "<command>" ...                                  (prints the verdict; exit 1 when blocked)
@@ -467,8 +467,7 @@ def read_payload() -> dict:
 
 def tool_commands(payload: dict) -> list[str]:
     """The shell command(s) a pre-tool payload is about to run, in any agent's shape: Claude Code and Codex
-    `tool_input.command` (string or argv), Antigravity `toolCall.args.CommandLine`,
-    OpenCode `input.command`."""
+    `tool_input.command` (string or argv), Antigravity `toolCall.args.CommandLine`."""
     for key in ("tool_input", "toolInput", "toolCall", "input", "args", "arguments"):
         value = payload.get(key)
         if isinstance(value, str) and value.strip():
@@ -494,8 +493,6 @@ def deny_output(runtime: str, rule: str) -> dict:
     reason = deny_message(rule)
     if runtime == "antigravity":
         return {"decision": "deny", "reason": reason}
-    if runtime == "opencode":
-        return {"deny": True, "reason": reason}
     # Claude Code and Codex share this documented shape; only the documented fields (Codex rejects unknown ones).
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                    "permissionDecisionReason": reason}}

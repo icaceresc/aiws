@@ -16,7 +16,7 @@ Orchestrator and Workers.
 1. **Security guards** ([evidence](../evals/aiews-09400/s1-guards/README.md)). `aiews_guard.py` denies, before a
    shell command runs, the four boundaries the Worker Core makes absolute: listing the environment in bulk or printing
    a sensitive variable, disabling a sandbox or a permission check, bypassing Git hooks, selecting processes by name.
-   Claude Code, Codex and Antigravity (`PreToolUse`) and OpenCode (`execute.before`). A turn-end sensor reports a
+   Claude Code, Codex and Antigravity (`PreToolUse`). A turn-end sensor reports a
    session credential printed into the transcript by any route, once, without the value. This closes the open FAIL of
    the first fire test (Orca's spawn token printed with `Get-ChildItem Env:ORCA*`) and the `--no-sandbox` /
    kill-by-name incident. Keeping the token out of the worker's environment is Orca's: requests ORCA-1 and ORCA-2.
@@ -36,6 +36,19 @@ Orchestrator and Workers.
    guidance, completed plan steps cut to their first words), a shorter Companion block with a short-`MEMORY.md` rule,
    and Orca's pains written as requests ORCA-3 to ORCA-6 ([orca-requests.md](../deployment/orca/orca-requests.md)).
    About 758 fewer tokens at the start of a session with an active mission.
+
+## Removed: OpenCode
+
+AIEWS no longer supports OpenCode; the supported agents are Claude Code, Codex and Antigravity. Gone: the setup
+components `skills:opencode`, `continuity:opencode` and `legacy:opencode` (and `--agents opencode`), the OpenCode
+Project Persistence plugin `opencode/aiews-continuity.js`, the guard's OpenCode output, the project-local OpenCode
+Skill archive and Worker Core fragment (`tools/build_opencode_distribution.py`, `deployment/opencode/`), the
+OpenCode route in Smart Routing, and their tests and docs. The next install replaces the `aiews-continuity` channel
+folders under `~/.aiews/channels/`, so their `opencode/` subfolder disappears. Setup no longer reads or writes
+`~/.config/opencode`: on a machine where an earlier AIEWS installed into OpenCode, remove its `skills/` AIEWS
+folders, `aiews-continuity/`, `plugins/aiews-continuity.js` and the AIEWS `AGENTS.md` there by hand, or uninstall
+OpenCode with its configuration. Earlier release notes, evaluations and closed plans keep their OpenCode evidence
+unchanged.
 
 ## Install or update
 
@@ -65,11 +78,11 @@ order, each with the `CODEX_HOME` that `install` printed for it, then `verify` f
 
 Those of 0.9.303 still apply, plus:
 - The guard is heuristic but deterministic: it stops the observed commands and common variants, not a determined
-  script; the structural fix is ORCA-1. Codex's `PreToolUse` reportedly misses the `unified_exec` path on Windows;
-  OpenCode's V2 hook API is beta. Each shell command pays about 200 ms on Windows for the guard process.
+  script; the structural fix is ORCA-1. Codex's `PreToolUse` reportedly misses the `unified_exec` path on Windows.
+  Each shell command pays about 200 ms on Windows for the guard process.
 - The live loop needs a registry of controls in the project (`evidence/controls/`, the Evidence Loop's convention);
   a turn-end check longer than 6 s finishes in the background; editing `.git/hooks` with file tools is not denied.
-- Token figures are tokens, not money or quota; Antigravity and OpenCode usage is not read.
+- Token figures are tokens, not money or quota; Antigravity usage is not read.
 - The report check confirms facts, not quality; Worker text must reach it through files, never a command line.
 - Codex and Antigravity behavior of every new piece was not run on the work machine (only Claude runs there); it is
   the owner's validation on the personal PC.

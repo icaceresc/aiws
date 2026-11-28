@@ -17,7 +17,7 @@
 <p align="center">
   <img alt="Version 0.9.400" src="https://img.shields.io/badge/version-0.9.400-AC009B?style=flat-square">
   <img alt="Zuhause: Orca" src="https://img.shields.io/badge/home-Orca-CF02C0?style=flat-square">
-  <img alt="Agenten: Claude Code, Codex, Antigravity, OpenCode" src="https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20OpenCode-6B4A78?style=flat-square">
+  <img alt="Agenten: Claude Code, Codex, Antigravity" src="https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity-6B4A78?style=flat-square">
   <img alt="Zehn Skills" src="https://img.shields.io/badge/Skills-10-0338E0?style=flat-square">
   <img alt="Getestet unter Windows 11" src="https://img.shields.io/badge/tested-Windows%2011-0078D4?style=flat-square">
   <img alt="Lizenz MIT" src="https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square">
@@ -31,7 +31,7 @@ AIE-WS ist das erste Produkt von AIE (AIE = Analytics, Intelligence and Engineer
 Arbeitsweise mit KI-Agenten, die verlässliche, überprüfbare Ergebnisse liefert. Du legst das Ziel
 fest und behältst die Entscheidungen; Agenten erledigen abgegrenzte Aufgaben und belegen sie mit
 Evidenz. AIE-WS wird in die Agenten installiert, die du ohnehin nutzt (Claude Code, Codex,
-Antigravity, OpenCode), als Anweisungen, Skills und ein paar kleine Hooks. Es ist keine neue App
+Antigravity), als Anweisungen, Skills und ein paar kleine Hooks. Es ist keine neue App
 und kein neuer Dienst. In Befehlen und Dateinamen heißt es `aiews`; das Repository heißt `aie-ws`.
 
 **In einer Minute:**
@@ -54,7 +54,7 @@ und kein neuer Dienst. In Befehlen und Dateinamen heißt es `aiews`; das Reposit
 | **Human** | Der CEO. Legt das Ziel fest, entscheidet, gibt das GO und nimmt das Ergebnis ab. Trägt die Verantwortung. | — |
 | **Strategic Companion** | Ein Orca-Bot, den du konfigurierst. Reift deine Idee mit dir aus, schreibt das **Job Packet** (den Vertrag der Mission), fragt dich jede Entscheidung mit Buttons, startet nach deinem GO einen Orchestrator, prüft dessen Berichte anhand der Evidenz und sagt dir das Ergebnis. | Die Arbeit ausführen. |
 | **Project Orchestrator** | Einer pro Mission. Schreibt den Plan, wählt für jede Aufgabe den passenden Worker, beaufsichtigt ihn und prüft die Evidenz. Fragt bei jedem Gate den Companion. | Den Umfang erweitern. Direkt mit dir sprechen. |
-| **Workers** | Claude Code, Codex, Antigravity oder OpenCode. Erledigen eine abgegrenzte Aufgabe, prüfen sie lokal und berichten mit Evidenz. | Die eigene Arbeit abnehmen. |
+| **Workers** | Claude Code, Codex oder Antigravity. Erledigen eine abgegrenzte Aufgabe, prüfen sie lokal und berichten mit Evidenz. | Die eigene Arbeit abnehmen. |
 
 Name, Persönlichkeit und Einstellungen des Companion gehören dir; AIE-WS liefert die Rolle, keine Identität.
 
@@ -80,7 +80,7 @@ Name, Persönlichkeit und Einstellungen des Companion gehören dir; AIE-WS liefe
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/software-garden-dark.svg">
-    <img src="docs/software-garden-light.svg" alt="Orca ist das offizielle Zuhause und der Hauptkanal; die Agenten Claude Code, Codex, Antigravity und OpenCode funktionieren auch ohne Orca. Darunter der portable AIE-WS Core: Project Persistence, Agent Memory, Evidence Loop, Orchestration, Smart Routing und zehn Skills." width="680">
+    <img src="docs/software-garden-light.svg" alt="Orca ist das offizielle Zuhause und der Hauptkanal; die Agenten Claude Code, Codex und Antigravity funktionieren auch ohne Orca. Darunter der portable AIE-WS Core: Project Persistence, Agent Memory, Evidence Loop, Orchestration, Smart Routing und zehn Skills." width="680">
   </picture>
 </p>
 
@@ -134,7 +134,6 @@ Was in echten Sitzungen für 0.9.202 funktionierend beobachtet wurde (0.9.300 be
 | Claude Code | Ja | Automatisch | Automatisch |
 | Codex (auch von Orca verwaltete Konten) | Ja | Automatisch, nachdem du den Hooks einmal mit `/hooks` vertraut hast | Automatisch nach `/hooks` |
 | Antigravity | Ja | Automatisch | Automatisch (Speichern läuft wegen seiner Sandbox über eine kleine Warteschlange) |
-| OpenCode | Ja | Automatisch (Prüfungen am Ende eines Zugs kommen im nächsten Zug an) | Nur Kommandozeile |
 
 ## Ein Arbeitstag
 
@@ -156,7 +155,7 @@ von der Testsuite des Verifizierers selbst und einer Release-Prüfung abgedeckt.
 
 Von starken Leitfäden zu funktionierenden Sensoren; deine Arbeitsweise ändert sich nicht.
 
-- **Sicherheitswächter.** Ein Befehl, der die Umgebung auflistet, eine Sandbox abschaltet, Git-Hooks umgeht oder Prozesse nach Namen beendet, wird vor der Ausführung abgelehnt, in Claude Code, Codex, Antigravity und OpenCode. Ein auf anderem Weg ausgegebenes Zugangsdatum wird am Ende der Runde gemeldet.
+- **Sicherheitswächter.** Ein Befehl, der die Umgebung auflistet, eine Sandbox abschaltet, Git-Hooks umgeht oder Prozesse nach Namen beendet, wird vor der Ausführung abgelehnt, in Claude Code, Codex und Antigravity. Ein auf anderem Weg ausgegebenes Zugangsdatum wird am Ende der Runde gemeldet.
 - **Kosten pro Aufgabe.** `tools/token_meter.py` misst Tokens pro Sitzung und pro Orca-Aufgabe aus den eigenen Transkripten der Agenten, mit einer Basislinie.
 - **Live-Evidence-Loop.** Ein in eine Kontrolle verwandelter Fehler stoppt jetzt den Commit, der ihn zurückbringt (Pre-Commit-Gate), und warnt am Ende der Runde, nicht nur in der CI.
 - **Geprüfte Berichte.** `aiews_report.py check` vergleicht, was ein Worker angibt (Dateien, Commits, Push, PR, Checks), mit Git und GitHub, bevor jemand den Bericht liest.
@@ -172,7 +171,7 @@ Details und Messungen: [Release Notes](distribution/RELEASE-0.9.400.md).
    git clone https://github.com/icaceresc/aie-ws.git
    ```
 
-2. **Öffne deinen Agenten in diesem Ordner** (Claude Code, Codex, Antigravity oder OpenCode) und sag: *„Installiere AIEWS"*.
+2. **Öffne deinen Agenten in diesem Ordner** (Claude Code, Codex oder Antigravity) und sag: *„Installiere AIEWS"*.
 3. **Den Rest erledigt er.** Er fragt nur, was er muss (zum Beispiel, welcher Orca-Bot dein Strategic Companion wird), installiert, prüft und gibt dir eine kurze Liste dessen, was nur du tun kannst (etwa den Hooks in Codex zu vertrauen). Dem folgt der Agent: [INSTALL.md](INSTALL.md).
 
 ## Installation
@@ -247,9 +246,6 @@ Mehr in [den Release Notes](distribution/RELEASE-0.9.400.md) und in [deployment/
 - **Codex braucht das `/hooks`-Vertrauen** in jedem Codex-Home, das du nutzt, und erneut, wenn sich die Hooks ändern
   (0.9.300 hat sie umbenannt, vertraue ihnen also erneut).
 - **Nur Windows 11 wurde erprobt.** Agentensitzungen unter macOS und Linux nicht.
-- **Die Live-Prüfung von OpenCode ist unzuverlässig**: Die Selbstauskunft seines kostenlosen Modells über die
-  geladenen Skills ist keine verlässliche Antwort, die Prüfung kann also `UNKNOWN` melden, obwohl die
-  Dateien korrekt installiert sind.
 - Die Orca-Details wurden mit Orca 1.4.265 überprüft und können sich mit ihm ändern. Keine Zusage korrekter Ergebnisse,
   voller Autonomie oder gemessener Einsparungen: Agenten können weiterhin irren; AIE-WS macht ihre Arbeit abgegrenzt,
   sichtbar und überprüfbar.

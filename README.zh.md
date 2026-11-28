@@ -17,7 +17,7 @@
 <p align="center">
   <img alt="Version 0.9.400" src="https://img.shields.io/badge/version-0.9.400-AC009B?style=flat-square">
   <img alt="Home: Orca" src="https://img.shields.io/badge/home-Orca-CF02C0?style=flat-square">
-  <img alt="Agents: Claude Code, Codex, Antigravity, OpenCode" src="https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20OpenCode-6B4A78?style=flat-square">
+  <img alt="Agents: Claude Code, Codex, Antigravity" src="https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity-6B4A78?style=flat-square">
   <img alt="Ten Skills" src="https://img.shields.io/badge/Skills-10-0338E0?style=flat-square">
   <img alt="Tested on Windows 11" src="https://img.shields.io/badge/tested-Windows%2011-0078D4?style=flat-square">
   <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square">
@@ -29,8 +29,8 @@
 
 AIE-WS 是 AIE（AIE = Analytics, Intelligence and Engineering）的第一款产品：一种与 AI 智能体协作的工作方式，
 能产出可靠、可验证的结果。目标由你设定，决定权在你手中；智能体完成范围明确的工作，并用证据证明。
-它以指令、Skills 和几个小型钩子的形式，安装到你已在使用的智能体中（Claude Code、Codex、Antigravity、
-OpenCode）。它不是新的应用或服务。在命令和文件名中写作 `aiews`；仓库名为 `aie-ws`。
+它以指令、Skills 和几个小型钩子的形式，安装到你已在使用的智能体中（Claude Code、Codex、Antigravity）。
+它不是新的应用或服务。在命令和文件名中写作 `aiews`；仓库名为 `aie-ws`。
 
 **一分钟了解：**
 
@@ -52,7 +52,7 @@ OpenCode）。它不是新的应用或服务。在命令和文件名中写作 `a
 | **Human** | CEO。设定目标、做决定、给出 GO 并验收结果。承担责任。 | — |
 | **Strategic Companion** | 由你配置的 Orca 机器人。与你一起把想法打磨成熟，编写 **Job Packet**（任务的契约），每个决定都用按钮向你确认，在你 GO 之后启动一个 Orchestrator，对照证据审阅其报告并告诉你结果。 | 执行工作。 |
 | **Project Orchestrator** | 每个任务一个。编写计划，为每项任务挑选合适的 Worker，监督并验证证据。在每个关卡都询问 Companion。 | 扩大范围。直接与你对话。 |
-| **Workers** | Claude Code、Codex、Antigravity 或 OpenCode。完成一项范围明确的任务，在本地检查，并附证据汇报。 | 自己验收自己的工作。 |
+| **Workers** | Claude Code、Codex 或 Antigravity。完成一项范围明确的任务，在本地检查，并附证据汇报。 | 自己验收自己的工作。 |
 
 Companion 的名字、个性和设置由你决定；AIE-WS 提供的是角色，而不是身份。
 
@@ -78,7 +78,7 @@ Companion 的名字、个性和设置由你决定；AIE-WS 提供的是角色，
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/software-garden-dark.svg">
-    <img src="docs/software-garden-light.svg" alt="Orca 是官方的家和主要渠道；智能体 Claude Code、Codex、Antigravity 和 OpenCode 没有 Orca 也能工作。在它们之下是可移植的 AIE-WS Core：Project Persistence、Agent Memory、Evidence Loop、Orchestration、Smart Routing 和十个 Skills。" width="680">
+    <img src="docs/software-garden-light.svg" alt="Orca 是官方的家和主要渠道；智能体 Claude Code、Codex 和 Antigravity 没有 Orca 也能工作。在它们之下是可移植的 AIE-WS Core：Project Persistence、Agent Memory、Evidence Loop、Orchestration、Smart Routing 和十个 Skills。" width="680">
   </picture>
 </p>
 
@@ -131,7 +131,6 @@ Core 保持可移植：没有 Orca，同样的智能体仍以同样的方式工�
 | Claude Code | 是 | 自动 | 自动 |
 | Codex（也包括 Orca 管理的账号） | 是 | 用 `/hooks` 信任一次钩子后自动 | `/hooks` 之后自动 |
 | Antigravity | 是 | 自动 | 自动（由于沙箱，保存通过一个小队列进行） |
-| OpenCode | 是 | 自动（回合结束时的检查在下一回合到达） | 仅命令行 |
 
 ## 一个工作日
 
@@ -152,7 +151,7 @@ Core 保持可移植：没有 Orca，同样的智能体仍以同样的方式工�
 
 从强有力的指南，到真正起作用的传感器；你的工作方式不变。
 
-- **安全防护。** 列出环境变量、关闭沙箱、跳过 Git 钩子或按名称结束进程的命令，会在运行前被拒绝，适用于 Claude Code、Codex、Antigravity 和 OpenCode。通过其他途径打印出的凭据会在回合结束时报告。
+- **安全防护。** 列出环境变量、关闭沙箱、跳过 Git 钩子或按名称结束进程的命令，会在运行前被拒绝，适用于 Claude Code、Codex 和 Antigravity。通过其他途径打印出的凭据会在回合结束时报告。
 - **每个任务的成本。** `tools/token_meter.py` 从智能体自己的记录中按会话和按 Orca 任务统计 token，并给出基线。
 - **实时 Evidence Loop。** 已变成控制的错误，现在会阻止把它带回来的提交（pre-commit 关卡），并在回合结束时提醒，而不只在 CI 中。
 - **经过核验的报告。** `aiews_report.py check` 在任何人阅读报告之前，用 Git 和 GitHub 核对 Worker 声明的内容（文件、提交、push、PR、检查）。
@@ -168,7 +167,7 @@ Core 保持可移植：没有 Orca，同样的智能体仍以同样的方式工�
    git clone https://github.com/icaceresc/aie-ws.git
    ```
 
-2. **在该文件夹中打开你的智能体**（Claude Code、Codex、Antigravity 或 OpenCode），然后说：*“安装 AIEWS”*。
+2. **在该文件夹中打开你的智能体**（Claude Code、Codex 或 Antigravity），然后说：*“安装 AIEWS”*。
 3. **其余的它来完成。** 它只会询问必须确认的事（例如，哪个 Orca bot 成为你的 Strategic Companion），然后安装、验证，并给你一份只有你能做的事项的简短清单（例如在 Codex 中信任钩子）。智能体遵循的说明：[INSTALL.md](INSTALL.md)。
 
 ## 安装
@@ -241,8 +240,6 @@ python -B deployment/setup/aiews_setup.py verify
 - **Codex 需要在你使用的每个 Codex home 中用 `/hooks` 授予信任**，钩子变化之后需要再次信任
   （0.9.300 重命名了钩子，所以请重新信任）。
 - **只在 Windows 11 上实际运行过。** macOS 和 Linux 的智能体会话没有。
-- **OpenCode 的实时检查不可靠**：它的免费模型对已加载 Skills 的自我报告并不是可靠的答案，
-  所以即使文件安装正确，检查也可能给出 `UNKNOWN`。
 - Orca 的细节是在 Orca 1.4.265 上验证的，可能随它变化。不承诺结果正确、完全自主或经过测量的节省：
   智能体仍然可能出错；AIE-WS 让它们的工作范围明确、可见、可验证。
 

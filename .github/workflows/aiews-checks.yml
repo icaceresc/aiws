@@ -85,7 +85,6 @@ jobs:
         run: |
           python -B tools/build_claude_plugin.py
           python -B tools/build_codex_plugin.py
-          python -B tools/build_opencode_distribution.py
           python -B tools/build_antigravity_distribution.py
           python -B tools/build_continuity_plugin.py
           sha256sum dist/*/aiews.zip dist/continuity/aiews-continuity.zip
@@ -94,12 +93,10 @@ jobs:
         run: |
           python -B tools/test_plugin_skill_parity.py
           python -B tools/verify_plugin_packages.py
-          python -B tools/test_opencode_distribution.py
           python -B tools/test_antigravity_distribution.py
           python -B tools/test_measure_overhead.py
           python -B tools/test_token_meter.py
           python -B tools/test_retain_previous_plugins.py
-          python -B deployment/opencode/test_worker_config.py
           python -B deployment/setup/test_aiews_setup.py
           python -B deployment/continuity/test_aiews_guard.py
           python -B deployment/continuity/test_aiews_report.py
