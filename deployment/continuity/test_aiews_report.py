@@ -1,0 +1,155 @@
+"""Tests for the AIEWS report check (0.9.400) on a disposable repository with a bare remote."""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SCRIPT = HERE / "aiews-continuity" / "hooks" / "aiews_report.py"
+
+
+def git(repo: Path, *args: str) -> str:
+    done = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, timeout=60)
+    if done.returncode:
+        raise RuntimeError(done.stderr)
+    return done.stdout.strip()
+
+
+class Report(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.remote, self.repo, self.home = root / "remote.git", root / "work", root / "aiews"
+        self.home.mkdir()
+        git(root, "init", "-q", "--bare", str(self.remote))
+        self.repo.mkdir()
+        git(self.repo, "init", "-q", "-b", "main")
+        for key, value in (("user.name", "T"), ("user.email", "t@example.invalid"), ("core.autocrlf", "false")):
+            git(self.repo, "config", key, value)
+        git(self.repo, "remote", "add", "origin", str(self.remote))
+        self.write("a.txt", "a\n")
+        self.base = self.commit("base")
+        git(self.repo, "push", "-q", "origin", "main")
+        git(self.repo, "switch", "-q", "-c", "feat/x")
+        self.write("b.txt", "b\n")
+        self.c1 = self.commit("one")
+        self.write("c.txt", "c\n")
+        self.c2 = self.commit("two")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, name: str, text: str) -> None:
+        (self.repo / name).write_text(text, encoding="utf-8", newline="\n")
+
+    def commit(self, message: str) -> str:
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-qm", message)
+        return git(self.repo, "rev-parse", "HEAD")
+
+    def run_check(self, *args: str) -> tuple[int, dict]:
+        out = Path(self.tmp.name) / "out.json"
+        env = dict(os.environ, AIEWS_HOME=str(self.home))
+        done = subprocess.run([sys.executable, "-B", str(SCRIPT), "check", "--repo", str(self.repo), "--base", "main",
+                               *args, "--json", str(out)], capture_output=True, text=True, env=env, timeout=120)
+        self.assertIn(done.returncode, (0, 1, 3), done.stdout + done.stderr)
+        return done.returncode, json.loads(out.read_text(encoding="utf-8"))
+
+    def claims(self, result: dict) -> dict:
+        return {f["claim"]: f["level"] for f in result["findings"]}
+
+    def test_true_report_passes(self):
+        git(self.repo, "push", "-q", "origin", "feat/x")
+        code, result = self.run_check("--branch", "feat/x", "--files", "b.txt,c.txt", "--commits",
+                                      f"{self.c1[:7]},{self.c2}", "--pushed", "--clean",
+                                      "--test", f'"{sys.executable}" -c "pass"',
+                                      "--body", f"Done in {self.c2[:7]} (task_0123456789ab, ctx_abcdefabcdef).")
+        self.assertNotIn("guard", self.claims(result))
+        self.assertEqual((code, result["verdict"]), (0, "PASS"), result)
+        self.assertEqual((result["changed_files"], result["commits_in_range"]), (2, 2))
+
+    def test_false_claims_fail(self):
+        self.write("dirty.txt", "x\n")
+        code, result = self.run_check("--branch", "feat/x", "--files", "b.txt,never.txt", "--commits",
+                                      f"{self.base},deadbeefdeadbeef", "--pushed", "--clean",
+                                      "--test", f'"{sys.executable}" -c "raise SystemExit(3)"',
+                                      "--body", "Merged as 1234abc and 0f0f0f0.")
+        self.assertEqual(code, 1)
+        claims = self.claims(result)
+        self.assertEqual(claims["file never.txt"], "FAIL")
+        self.assertEqual(claims[f"commit {self.base}"], "FAIL")  # exists, outside the range
+        self.assertEqual(claims["commit deadbeefdeadbeef"], "FAIL")
+        self.assertEqual(claims["pushed"], "FAIL")  # not on the remote
+        self.assertEqual(claims["clean"], "FAIL")
+        self.assertTrue(any(k.startswith("test ") and v == "FAIL" for k, v in claims.items()))
+        self.assertEqual(claims["prose names 1234abc"], "FAIL")
+        self.assertEqual(claims["files"], "REVIEW")  # c.txt changed and was not declared
+
+    def test_file_list_from_a_file(self):
+        listing = Path(self.tmp.name) / "files.txt"
+        listing.write_text("b.txt\r\nc.txt\n", encoding="utf-8")
+        code, result = self.run_check("--branch", "feat/x", "--files-file", str(listing))
+        self.assertEqual((code, result["verdict"]), (0, "PASS"), result)
+
+    def test_stale_push_fails(self):
+        git(self.repo, "push", "-q", "origin", "feat/x")
+        self.write("d.txt", "d\n")
+        self.commit("three, not pushed")
+        code, result = self.run_check("--branch", "feat/x", "--pushed")
+        self.assertEqual((code, self.claims(result)["pushed"]), (1, "FAIL"))
+
+    def test_working_copy_counts_uncommitted_files(self):
+        self.write("e.txt", "e\n")
+        code, result = self.run_check("--files", "b.txt,c.txt,e.txt")
+        self.assertEqual((code, result["verdict"]), (0, "PASS"), result)
+
+    def guard_log(self, cwd: str, at: str = "2999-01-01T00:00:00Z", session: str = "s-1") -> None:
+        (self.home / "guard").mkdir(exist_ok=True)
+        (self.home / "guard" / "events.log").write_text(json.dumps(
+            {"at": at, "kind": "deny", "rule": "environment-exposure", "runtime": "codex", "session": session,
+             "cwd": cwd}) + "\n", encoding="utf-8")
+
+    def test_unmentioned_guard_events_in_the_repository_need_review(self):
+        self.guard_log(str(self.repo / "src"))
+        report = Path(self.tmp.name) / "report.txt"
+        report.write_text("All done.", encoding="utf-8")
+        code, result = self.run_check("--branch", "feat/x", "--report", str(report))
+        self.assertEqual((code, self.claims(result)["guard"]), (3, "REVIEW"))
+        report.write_text("The guard blocked one command (environment-exposure).", encoding="utf-8")
+        self.assertEqual(self.run_check("--branch", "feat/x", "--report", str(report))[0], 0)
+        report.write_text("All done.", encoding="utf-8")
+        self.assertEqual(self.run_check("--branch", "feat/x", "--report", str(report), "--session", "other")[0], 0)
+        self.guard_log(str(Path(self.tmp.name) / "elsewhere"))
+        self.assertEqual(self.run_check("--branch", "feat/x", "--report", str(report))[0], 0)
+        self.guard_log(str(self.repo), at="2000-01-01T00:00:00Z")  # before the work began
+        self.assertEqual(self.run_check("--branch", "feat/x", "--report", str(report))[0], 0)
+
+    def test_review_round_1_false_fails(self):
+        (self.repo / "Documentación.md").write_text("x\n", encoding="utf-8")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-qm", "accented name")
+        git(self.repo, "mv", "b.txt", "renamed.txt")
+        git(self.repo, "commit", "-qm", "rename")
+        self.write("a.txt", "changed in the working tree only\n")  # status line starts with a space: " M a.txt"
+        code, result = self.run_check("--files", "./b.txt,c.txt,Documentación.md,renamed.txt,a.txt",
+                                      "--body", "Fix 1e10000 and defaced values; see v0.9.400.")
+        self.assertEqual((code, result["verdict"]), (0, "PASS"), result)
+
+    def test_unreadable_remote_is_review_not_fail(self):
+        git(self.repo, "remote", "set-url", "origin", str(Path(self.tmp.name) / "missing.git"))
+        code, result = self.run_check("--branch", "feat/x", "--pushed")
+        self.assertEqual((code, self.claims(result)["pushed"]), (3, "REVIEW"))
+
+    def test_usage_error(self):
+        done = subprocess.run([sys.executable, "-B", str(SCRIPT), "check", "--repo", str(self.repo), "--base",
+                               "no-such-ref"], capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

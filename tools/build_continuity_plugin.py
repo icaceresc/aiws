@@ -30,6 +30,7 @@ FILES = (
     "hooks/aiews_project.py",
     "hooks/aiews_memory.py",
     "hooks/aiews_guard.py",
+    "hooks/aiews_report.py",
     "opencode/aiews-continuity.js",
 )
 EVIDENCE = ROOT / "deployment" / "evidence-loop" / "aiews_verify"
