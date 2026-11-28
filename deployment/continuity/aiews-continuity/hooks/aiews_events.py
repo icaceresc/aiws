@@ -117,10 +117,6 @@ def is_link(info: os.stat_result) -> bool:
     return stat.S_ISLNK(info.st_mode) or bool(getattr(info, "st_file_attributes", 0) & REPARSE_POINT)
 
 
-def linked(path: Path) -> bool:
-    return is_link(os.lstat(path))
-
-
 def unlinked_dir(path: Path, parents: bool = True) -> bool:
     """A directory reached without any link or junction on its path, from the anchor to the leaf (or, with
     `parents=False`, only the leaf, for a folder created inside a directory already checked)."""
@@ -148,6 +144,11 @@ def folder() -> Path | None:
 def open_plain(path: Path, flags: int) -> int | None:
     """An fd for `path` only when what was opened is a regular file with one hard link and is the same object the path
     names without following links (the check is bound to the opened file, not repeated on the name)."""
+    try:
+        if is_link(os.lstat(path)):  # Windows has no O_NOFOLLOW: never open (and create through) a link
+            return None
+    except FileNotFoundError:
+        pass
     fd = os.open(path, flags, 0o600)
     try:
         opened, named = os.fstat(fd), os.lstat(path)
@@ -208,14 +209,18 @@ def append(events: Path, line: bytes) -> bool:
             fd = open_plain(data, flags | os.O_APPEND)
             if fd is None:
                 return False
-            size = os.fstat(fd).st_size
+            try:
+                size = os.fstat(fd).st_size
+            except OSError:
+                os.close(fd)
+                return False
             if size and size + len(line) + 1 > LIMIT:
                 os.close(fd)
                 os.replace(data, old)
                 fd = open_plain(data, flags | os.O_APPEND)
                 if fd is None:
                     return False
-                size = os.fstat(fd).st_size
+                size = 0
             try:
                 if size:
                     os.lseek(fd, -1, os.SEEK_END)

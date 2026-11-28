@@ -199,6 +199,37 @@ class Emitters(unittest.TestCase):
         self.assertEqual(alone.stdout, plain.stdout)
         self.assertEqual(len(events(self.home)), 2)
 
+    def test_a_review_verdict_at_turn_end_is_recorded_as_review(self):
+        """Review round 2 of PR #49: the check's exit 3 (REVIEW) was recorded as ERROR."""
+        main = self.packaged()
+        (self.repo / "evidence" / "controls").mkdir(parents=True)
+        script = self.tmp / "review_child.py"
+        script.write_text(
+            "import json, subprocess, sys\n"
+            f"sys.path.insert(0, {str(main.parent.parent)!r})\n"
+            "from aiews_verify import live\n"
+            "class Child:\n"
+            "    returncode = 3\n"
+            "    def __init__(self, *a, **k): pass\n"
+            "    def communicate(self, timeout=None):\n"
+            "        return json.dumps({'verdict': 'REVIEW', 'findings': []}).encode(), b''\n"
+            "live.subprocess.Popen = Child\n"
+            f"print(repr(live.live_stop({str(self.repo)!r}, {{}}, wait=5, channel='codex')))\n", encoding="utf-8")
+        done = self.run_py([script])
+        self.assertEqual(done.stdout.strip(), "''", done.stderr)  # no notice for REVIEW
+        got = [{k: v for k, v in e.items() if k != "at"} for e in events(self.home)]
+        self.assertEqual(got, [{"v": 1, "kind": "loop.verdict", "channel": "codex", "aiews": VERSION,
+                                "verdict": "REVIEW", "where": "turn-end"}])
+
+    def test_session_start_outside_a_repository_is_recorded_on_every_channel(self):
+        outside = self.tmp / "no-repo"
+        outside.mkdir()
+        self.run_py([HOOKS / "aiews_hook.py", "session-start", "--runtime", "codex"], {"cwd": str(outside)})
+        self.run_py([HOOKS / "aiews_continuity.py", "session-start", "--runtime", "antigravity"],
+                    {"workspacePaths": [str(outside)]})
+        self.assertEqual([(e["kind"], e["channel"]) for e in events(self.home)],
+                         [("session.start", "codex"), ("session.start", "antigravity")])
+
     def test_a_paused_continuity_records_no_session_start(self):
         start = {"session_id": "s", "cwd": str(self.repo)}
         for entry, runtime, payload in ((HOOKS / "aiews_hook.py", "claude", start),

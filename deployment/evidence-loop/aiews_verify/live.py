@@ -229,7 +229,7 @@ def live_stop(root, payload, wait=6.0, channel="unknown"):
     except subprocess.TimeoutExpired:
         return ""  # still running; it caches its result and the next turn end reports it
     try:
-        result = json.loads(out.decode("utf-8")) if child.returncode in (0, 1) else {"verdict": "ERROR"}
+        result = json.loads(out.decode("utf-8")) if child.returncode in (0, 1, 3) else {"verdict": "ERROR"}
     except ValueError:
         result = {"verdict": "ERROR"}
     text = notice(result) if child.returncode == 1 and result.get("verdict") == "FAIL" else ""

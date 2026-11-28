@@ -124,7 +124,7 @@ evidence in `evals/aiews-09500/step5-events/`.
 | `at` | UTC time `YYYY-MM-DDTHH:MM:SSZ` |
 | `kind` | `guard.deny`, `guard.exposure`, `guard.canary`, `report.verdict`, `loop.verdict`, `session.start` |
 | `channel` | `claude`, `codex`, `antigravity`, `cli`, `unknown` |
-| `aiews` | the plugin version (`^\d+\.\d+\.\d+$`, from the manifest beside `hooks/`) or `unknown` |
+| `aiews` | the plugin version (ASCII `[0-9]{1,4}.[0-9]{1,4}.[0-9]{1,6}`, from the manifest beside `hooks/`) or `unknown` |
 
 | Kind | Extra fields (exactly these) | Written by |
 |---|---|---|

@@ -644,16 +644,19 @@ def note(kind: str, runtime: str, **fields) -> None:
 def events_writer():
     """`aiews_events.py` from this file's own folder, loaded by its exact path (never found by module name on
     `sys.path`, never a module already loaded under that name). Raises when it is missing or not a regular file."""
-    import importlib.util
+    # Compiled and run directly rather than through importlib, whose import costs a denial about 3 ms (step 5
+    # benchmark); the module object is new and never registered in sys.modules.
     import stat
     from pathlib import Path
     source = Path(__file__).resolve().with_name("aiews_events.py")
     info = os.lstat(source)
     if not stat.S_ISREG(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
         raise OSError("not a regular file")
-    spec = importlib.util.spec_from_file_location("_aiews_events_v1", source)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    with open(source, "rb") as handle:
+        code = compile(handle.read(), str(source), "exec")
+    module = type(sys)("_aiews_events_v1")
+    module.__file__ = str(source)
+    exec(code, module.__dict__)
     return module
 
 

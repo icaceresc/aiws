@@ -561,9 +561,8 @@ def main(argv: list[str]) -> int:
         return 0
     payload = load_payload()
     root = repo_root(payload_start(payload).resolve())
-    if root is None:
-        return 0
-    emit(event, runtime, session_start(root) if event == "session-start" else stop(root, payload))
+    if root is not None:
+        emit(event, runtime, session_start(root) if event == "session-start" else stop(root, payload))
     if event == "session-start":  # the local event record (schema v1), after the answer; never changes it
         try:
             events_writer().record("session.start", runtime)

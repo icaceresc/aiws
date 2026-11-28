@@ -1017,7 +1017,7 @@ class SessionStartSize(unittest.TestCase):
 
     def measure(self, entry: Path, done: int) -> int:
         (self.root / "project" / "plans" / "big.md").write_text(self.plan(done), encoding="utf-8")
-        env = {k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")}
+        env = test_env()  # keeps the absent test AIEWS_HOME: never the real home
         env["AIEWS_MEMORY_DB"] = str(Path(self.tmp.name) / "mem" / "memory.db")
         out = subprocess.run([sys.executable, "-B", str(entry), "session-start"], input=json.dumps(
             {"cwd": str(self.root), "session_id": "size"}), capture_output=True, text=True, env=env, timeout=60)
