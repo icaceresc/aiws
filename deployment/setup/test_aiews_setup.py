@@ -1980,6 +1980,40 @@ class LegacyMigrationTest(TempEnvCase):
         self.assertEqual((bots / "atlas" / "SOUL.md").read_bytes(), atlas)
         self.assertFalse(setup.open_backups(self.env))
 
+    def test_plan_lists_opencode_leftovers_as_optional_cleanup_and_changes_nothing(self):
+        """0.9.500 step 4 (I3): `plan` reports what an OpenCode install left as an optional cleanup, writes nothing."""
+        fake = FakeAgents(self.env)
+        result, _ = self.install(fake, self.env)
+        self.assertEqual(result["exit"], 0)
+        code, out, _ = self.cli(fake, "plan", "--root", self.temp.name, "--json")
+        self.assertEqual(json.loads(out)["optional_cleanup"], [])  # a clean install has none
+        self.assertNotIn("Optional cleanup", self.cli(fake, "plan", "--root", self.temp.name)[1])
+        old = self.env.home / ".config" / "opencode"
+        write_files(old, {"plugins/aiews-continuity.js": "// AIEWS 0.9.400\n"})  # one leftover still on disk
+        channel = next((self.env.aiews / "channels").rglob(setup.CONTINUITY))
+        write_files(channel, {"opencode/aiews-continuity.js": "// AIEWS 0.9.400\n"})
+        state_path = self.env.aiews / "state.json"
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        state["files"].update({str(old / "AGENTS.md"): "x", str(old / "plugins" / "aiews-continuity.js"): "x"})
+        state_path.write_text(json.dumps(state), encoding="utf-8")
+
+        def tree():
+            root = Path(self.temp.name)
+            return {p.relative_to(root).as_posix(): (p.is_dir(), p.stat().st_mtime_ns,
+                                                     None if p.is_dir() else hashlib.sha256(p.read_bytes()).hexdigest())
+                    for p in sorted(root.rglob("*"))}
+        before, calls = tree(), len(fake.calls)
+        code, out, _ = self.cli(fake, "plan", "--root", self.temp.name, "--json")
+        items = json.loads(out)["optional_cleanup"]
+        self.assertEqual([(i["kind"], Path(i["path"]).name, i["exists"]) for i in items],
+                         [("state-entry", "AGENTS.md", False), ("state-entry", "aiews-continuity.js", True),
+                          ("channel-folder", "opencode", True)])
+        code, text, _ = self.cli(fake, "plan", "--root", self.temp.name)
+        self.assertIn("## Optional cleanup: removed channel OpenCode", text)
+        self.assertIn(f"| channel-folder | `{channel / 'opencode'}` | yes |", text)
+        self.assertEqual(tree(), before)  # plan wrote, moved and deleted nothing
+        self.assertFalse([c for c in fake.calls[calls:] if " add" in f" {c[2]}" or "remove" in c[2]])
+
     def test_install_over_a_0_9_400_opencode_install_drops_its_leftovers_without_recreating_them(self):
         """0.9.400 also installed into OpenCode: its state.json keeps owned ~/.config/opencode paths (deleted by hand
         since) and every channel's aiews-continuity/ has an opencode/ folder. A newer install must neither fail on nor
