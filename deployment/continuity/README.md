@@ -62,9 +62,7 @@ stopped by name); evidence in `evals/aiews-09400/s1-guards/`.
 
 - **Command guard, before a shell command runs.** Denied: listing the environment in bulk or printing a sensitive
   variable (`environment-exposure`), disabling a sandbox or a permission check (`sandbox-disable`), bypassing or
-  redirecting Git hooks, bypassing Codex hook trust, disabling Claude Code or Codex hooks through inline launch
-  options, or pausing the guard or live Evidence Loop through inline shell assignments (all `hook-bypass`), and
-  selecting processes by name (`process-by-name`). Shell wrappers
+  redirecting Git hooks (`hook-bypass`), selecting processes by name (`process-by-name`). Shell wrappers
   (`powershell -Command`, `bash -c`, `cmd /c`, a Codex argv) and `$(...)` are unwrapped; search and print commands,
   quoted prose (a commit message, a PR body, a `worker_done` report) and heredoc bodies are data.
   Conditional boundaries (force-push, `git reset --hard`, `git stash`, global configuration, recursive deletes of
@@ -75,27 +73,26 @@ stopped by name); evidence in `evals/aiews-09400/s1-guards/`.
   separators) are searched for in the tail (8 MB) of the session transcript, whatever printed them. A hit makes the
   agent report the incident (variable name, never the value) once per session (`AIEWS-GUARD <id>` marker). Claude
   Code and Codex run it inside `aiews_hook.py stop` (no extra process); Antigravity runs `aiews_guard.py stop`.
-- **Canary.** Run the reserved command word `aiews-guard-canary` as a shell tool call. The hook returns the agent's
-  deny shape with the expected liveness response. A command argument or prose containing the word stays data.
-  The canary event is separate from incident counts and verified reports.
+- **Canary.** The reserved shell command word `aiews-guard-canary` returns the runtime's deny shape with an
+  expected liveness response. Arguments and quoted prose containing the word stay data. A policy denial takes
+  precedence when both match. A `canary` event is separate from incident counts and verified reports.
   [Live probe and results](../../evals/aiews-09500/guard-canary/README.md).
 - **Log.** Each denial, exposure or canary is one JSON line in `~/.aiews/guard/events.log` (time, rule, agent, session,
   working folder; never a command, an output or a value), written only when `~/.aiews` already exists.
 - **Failure and off switch.** The guard fails open on its own errors (a bug never blocks every command) and
-  `AIEWS_GUARD=off` in the agent's launch environment pauses it, including the canary. The launch pause is a Human
-  switch.
+  `AIEWS_GUARD=off` in the agent's launch environment pauses it, including the canary. A command the agent runs
+  cannot change its hooks' environment, so the switch is the Human's.
 - **CLI.** `python -B hooks/aiews_guard.py check "<command>"` prints `ALLOW`, `BLOCK: <rule>: <why>` for a policy
   boundary, or `CANARY: ...` for the liveness command. Both stopped commands exit 1.
 
 | Agent | Mechanism | Limits |
 |---|---|---|
 | Claude Code | `PreToolUse` (`Bash\|PowerShell`), `permissionDecision: deny`; sensor in `Stop` | Verified live on this channel (evidence above). |
-| Codex | `PreToolUse` (`Bash\|shell\|local_shell\|exec_command\|unified_exec`), documented deny shape; sensor in `Stop` | The Human trusts the hook with `/hooks` in each Codex home. Live validation of this canary is pending. |
-| Antigravity | root `hooks.json` `PreToolUse` (`run_command`, `toolCall.args.CommandLine`), `decision: deny`; `Stop` sensor (`transcriptPath`) | Live validation of this canary is pending. |
+| Codex | `PreToolUse` (`Bash\|shell\|local_shell\|exec_command\|unified_exec`), documented deny shape; sensor in `Stop` | Runs only after the Human trusts the new hook with `/hooks` in each Codex home. Shell dispatch through `unified_exec` on Windows is reported to miss the hook, with verification pending. |
+| Antigravity | root `hooks.json` `PreToolUse` (`run_command`, `toolCall.args.CommandLine`), `decision: deny`; `Stop` sensor (`transcriptPath`) | The live canary passed with a workspace-level hook in a disposable repository. Installed-plugin canary verification is pending. |
 
-The heuristics see command text. Indirect environment reads and hook-off settings inside script files or external
-configuration files are opaque. Keeping the credential out of the worker's environment, and one policy for the whole
-fleet, are Orca's: [requests ORCA-1 and ORCA-2](../orca/orca-requests.md).
+What no hook can do: stop a determined script that reads the environment indirectly. Keeping the credential out of
+the worker's environment, and one policy for the whole fleet, are Orca's: [requests ORCA-1 and ORCA-2](../orca/orca-requests.md).
 
 ## Live Evidence Loop (0.9.400)
 
