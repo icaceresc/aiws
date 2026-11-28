@@ -636,10 +636,25 @@ def note(kind: str, runtime: str, **fields) -> None:
     """One event in the local event record (`aiews_events.py`, beside this file; schema v1): closed metadata only.
     Auxiliary: called after the decision, it never changes the answer and never raises."""
     try:
-        import aiews_events
-        aiews_events.record(kind, runtime, **fields)
+        events_writer().record(kind, runtime, **fields)
     except Exception:
         pass
+
+
+def events_writer():
+    """`aiews_events.py` from this file's own folder, loaded by its exact path (never found by module name on
+    `sys.path`, never a module already loaded under that name). Raises when it is missing or not a regular file."""
+    import importlib.util
+    import stat
+    from pathlib import Path
+    source = Path(__file__).resolve().with_name("aiews_events.py")
+    info = os.lstat(source)
+    if not stat.S_ISREG(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+        raise OSError("not a regular file")
+    spec = importlib.util.spec_from_file_location("_aiews_events_v1", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def pre_tool(payload: dict, runtime: str) -> dict | None:

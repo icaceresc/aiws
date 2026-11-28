@@ -15,32 +15,8 @@ from aiews_verify.execute import DEFAULT_TIMEOUT
 from aiews_verify.gitio import Repository
 from aiews_verify.hook import install_hook, pre_receive
 from aiews_verify.integrate import integrate
-from aiews_verify.live import install_precommit, live_check, live_stop
+from aiews_verify.live import install_precommit, live_check, live_stop, record_verdict
 from aiews_verify.verify import check, control_check
-
-
-LOOP_VERDICTS = ("PASS", "REVIEW", "FAIL", "SKIP", "ERROR")
-
-
-def record_verdict(verdict, where):
-    """The live loop's verdict in AIEWS's local event record (schema v1), only when this package ships inside the
-    aiews-continuity plugin, whose `hooks/aiews_events.py` sits beside it; it is loaded from that exact path, never
-    searched for. The standalone Evidence Loop has no such file: it records nothing and gains no dependency. Never
-    changes the result or raises."""
-    try:
-        import importlib.util
-        import stat
-        source = Path(__file__).resolve().parents[1] / "aiews_events.py"
-        info = os.lstat(source)
-        if not stat.S_ISREG(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
-            return
-        spec = importlib.util.spec_from_file_location("aiews_events", source)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        module.record("loop.verdict", "cli" if where == "pre-commit" else "unknown",
-                      verdict=verdict if verdict in LOOP_VERDICTS else "ERROR", where=where)
-    except Exception:
-        pass
 
 
 def timeout_value(text):
@@ -102,7 +78,7 @@ def emit_live_stop(runtime):
         payload = json.loads(sys.stdin.read(256 * 1024) or "{}")
         start = payload.get("cwd") or (payload.get("workspacePaths") or [os.getcwd()])[0]
         root = Repository(start).git("rev-parse", "--show-toplevel").stdout.decode("utf-8").strip()
-        text = live_stop(root, payload)
+        text = live_stop(root, payload, channel=runtime)
     except Exception:
         return 0
     if text:
@@ -120,11 +96,12 @@ def main(argv=None):
             return 0
         if args.command == "live-check":
             code, result = live_check(args.repo, args.mode or "worktree", args.timeout)
-            record_verdict(result.get("verdict"), "pre-commit" if args.mode == "staged" else "turn-end")
             if args.brief:  # the pre-commit gate: silent unless a control fails
                 if code == 1:
                     print("\n".join(f"- {f.get('id')}: {f.get('detail')}" for f in result.get("findings", [])
                                     if f.get("level") == "FAIL")[:2000], file=sys.stderr)
+                sys.stderr.flush()
+                record_verdict(result.get("verdict"), "pre-commit")  # after the gate's answer is out
                 return code
             print(json.dumps(result, indent=2, allow_nan=False))
             return code
@@ -153,8 +130,8 @@ def main(argv=None):
         return code
     except Exception as exc:
         print(f"AIEWS Evidence Loop FAIL: {type(exc).__name__}: {str(exc)[:500]}", file=sys.stderr)
-        if args.command == "live-check":
-            record_verdict("ERROR", "pre-commit" if args.mode == "staged" else "turn-end")
+        if args.command == "live-check" and args.brief:
+            record_verdict("ERROR", "pre-commit")
         return 2
 
 

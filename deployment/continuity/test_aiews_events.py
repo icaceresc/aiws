@@ -134,8 +134,16 @@ class Emitters(unittest.TestCase):
                               "HEAD", "--files", "a.txt"])
         self.assertTrue(report.stdout.startswith("PASS"), report.stdout)
         main = self.packaged()
-        for mode in ("--worktree", "--staged"):  # no registered controls: SKIP, from the isolated packaged CLI
-            self.assertEqual(self.run_py([main, "live-check", "--repo", self.repo, mode], isolated=True).returncode, 0)
+        # Turn end (Antigravity's entry): the parent records the verdict after its child check returned. An empty
+        # controls folder lets the turn end run the check, which finds no registry at HEAD: SKIP.
+        (self.repo / "evidence" / "controls").mkdir(parents=True)
+        self.assertEqual(self.run_py([main, "live-stop", "--runtime", "antigravity"], {"cwd": str(self.repo)},
+                                     isolated=True).returncode, 0)
+        (self.repo / "evidence" / "controls").rmdir()
+        (self.repo / "evidence").rmdir()
+        # The pre-commit gate's call (`--staged --brief`), and the plain check, which records nothing.
+        for args in (["--staged", "--brief"], ["--worktree"]):
+            self.assertEqual(self.run_py([main, "live-check", "--repo", self.repo, *args], isolated=True).returncode, 0)
         start = {"session_id": self.forbidden["sid"], "cwd": str(self.repo)}
         self.assertEqual(self.run_py([HOOKS / "aiews_hook.py", "session-start", "--runtime", "codex"], start).returncode, 0)
         self.assertEqual(self.run_py([HOOKS / "aiews_continuity.py", "session-start", "--runtime", "antigravity"],
@@ -148,7 +156,7 @@ class Emitters(unittest.TestCase):
             {**common, "kind": "guard.canary", "channel": "claude"},
             {**common, "kind": "guard.exposure", "channel": "antigravity", "vars": 1, "notified": True},
             {**common, "kind": "report.verdict", "channel": "cli", "verdict": "PASS", "fail": 0, "review": 0},
-            {**common, "kind": "loop.verdict", "channel": "unknown", "verdict": "SKIP", "where": "turn-end"},
+            {**common, "kind": "loop.verdict", "channel": "antigravity", "verdict": "SKIP", "where": "turn-end"},
             {**common, "kind": "loop.verdict", "channel": "cli", "verdict": "SKIP", "where": "pre-commit"},
             {**common, "kind": "session.start", "channel": "codex"},
             {**common, "kind": "session.start", "channel": "antigravity"},
@@ -165,9 +173,38 @@ class Emitters(unittest.TestCase):
         self.assertIn(self.forbidden["sid"], (self.home / "guard" / "events.log").read_text(encoding="utf-8"))
 
     def test_the_standalone_evidence_loop_records_nothing(self):
-        done = self.run_py([LOOP / "__main__.py", "live-check", "--repo", self.repo, "--worktree"], isolated=True)
+        done = self.run_py([LOOP / "__main__.py", "live-check", "--repo", self.repo, "--staged", "--brief"],
+                           isolated=True)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertFalse((self.home / "events").exists())
+
+    def test_the_writer_is_loaded_by_its_path_never_by_module_name(self):
+        """Review round 1 of PR #49: a module named aiews_events elsewhere on sys.path must never run."""
+        shadow = self.tmp / "shadow"
+        shadow.mkdir()
+        (shadow / "aiews_events.py").write_text("print('SHADOW')\ndef record(*a, **k):\n    print('SHADOW')\n",
+                                                encoding="utf-8")
+        payload = self.payload("git commit --no-verify -m x")
+        guard = HOOKS / "aiews_guard.py"
+        plain = self.run_py([guard, "pre-tool", "--runtime", "codex"], payload)
+        shadowed = self.run_py([guard, "pre-tool", "--runtime", "codex"], payload, env=self.env(PYTHONPATH=str(shadow)))
+        self.assertEqual(shadowed.stdout, plain.stdout)
+        self.assertNotIn("SHADOW", shadowed.stdout + shadowed.stderr)
+        self.assertEqual(len(events(self.home)), 2)  # both from the real writer beside the guard
+        copy = self.tmp / "hooks-without-writer"  # a hooks folder without the writer: same answer, no event
+        copy.mkdir()
+        shutil.copy2(guard, copy / "aiews_guard.py")
+        alone = self.run_py([copy / "aiews_guard.py", "pre-tool", "--runtime", "codex"], payload,
+                            env=self.env(PYTHONPATH=str(shadow)))
+        self.assertEqual(alone.stdout, plain.stdout)
+        self.assertEqual(len(events(self.home)), 2)
+
+    def test_a_paused_continuity_records_no_session_start(self):
+        start = {"session_id": "s", "cwd": str(self.repo)}
+        for entry, runtime, payload in ((HOOKS / "aiews_hook.py", "claude", start),
+                                        (HOOKS / "aiews_continuity.py", "antigravity", {"workspacePaths": [str(self.repo)]})):
+            self.run_py([entry, "session-start", "--runtime", runtime], payload, env=self.env(AIEWS_CONTINUITY="off"))
+        self.assertEqual(events(self.home), [])
 
     def test_a_failing_writer_never_changes_a_control_result(self):
         guard = HOOKS / "aiews_guard.py"
@@ -246,14 +283,51 @@ class Writer(unittest.TestCase):
             os.close(fd)
         self.assertTrue(E.record("guard.canary", "codex"))
 
+    def test_a_linked_ancestor_or_a_hard_linked_file_is_never_written_through(self):
+        real = self.tmp / "real-parent"
+        (real / ".aiews").mkdir(parents=True)
+        link = self.tmp / "linked-parent"
+        try:
+            if os.name == "nt":
+                subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(real)], check=True, capture_output=True)
+            else:
+                os.symlink(real, link, target_is_directory=True)
+        except (OSError, subprocess.CalledProcessError):
+            self.skipTest("no directory link available")
+        os.environ["AIEWS_HOME"] = str(link / ".aiews")  # the home itself is a plain folder; its parent is a link
+        self.assertFalse(E.record("guard.canary", "codex"))
+        self.assertFalse((real / ".aiews" / "events").exists())
+        os.environ["AIEWS_HOME"] = str(self.home)
+        self.assertTrue(E.record("guard.canary", "codex"))
+        outside = self.tmp / "outside.jsonl"
+        os.link(self.home / "events" / E.NAME, outside)  # the record's file now has a second hard link
+        before = outside.read_bytes()
+        self.assertFalse(E.record("guard.canary", "codex"))
+        self.assertEqual(outside.read_bytes(), before)
+
+    def test_an_events_folder_created_by_another_writer_is_used(self):
+        (self.home / "events").mkdir()  # as if another writer won the race to create it
+        self.assertTrue(E.record("guard.canary", "codex"))
+        self.assertIsNone(E.build("session.start", "codex", {}, version="0.9.500\n"))  # formats must match whole
+        self.assertFalse(E.valid({"v": 1, "at": "2026-11-28T12:00:00Z\n", "kind": "guard.canary", "channel": "codex",
+                                  "aiews": "0.9.500"}))
+
     def test_concurrent_writers_keep_whole_lines_and_rotation_keeps_the_limit(self):
         limit, procs, each = 4096, 8, 150
         script = (f"import sys; sys.path.insert(0, {str(HOOKS)!r}); import aiews_events as E; E.LIMIT = {limit}\n"
                   f"print(sum(E.record('guard.deny', 'codex', rule='hook-bypass') for _ in range({each})))")
+        # First, without contention, enough events to rotate at least once, so both files exist whatever the race.
+        sys.path.insert(0, str(HOOKS))
+        saved, E.LIMIT = E.LIMIT, limit
+        try:
+            self.assertTrue(all(E.record("guard.deny", "codex", rule="hook-bypass") for _ in range(60)))
+        finally:
+            E.LIMIT = saved
+        self.assertTrue((self.home / "events" / (E.NAME + ".1")).is_file())
         running = [subprocess.Popen([sys.executable, "-B", "-c", script], stdout=subprocess.PIPE, text=True,
                                     env={**os.environ, "AIEWS_HOME": str(self.home)}) for _ in range(procs)]
         written = [int(p.communicate(timeout=180)[0].strip()) for p in running]
-        self.assertGreater(sum(written), 0)
+        written.append(60)
         folder = self.home / "events"
         for name in (E.NAME, E.NAME + ".1"):
             data = (folder / name).read_bytes()

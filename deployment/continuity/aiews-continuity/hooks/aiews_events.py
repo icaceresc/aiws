@@ -61,7 +61,7 @@ def plugin_version() -> str:
                 value = json.loads((plugin / rel).read_text(encoding="utf-8")).get("version")
             except (OSError, ValueError, AttributeError):
                 continue
-            if isinstance(value, str) and VERSION.match(value):
+            if isinstance(value, str) and VERSION.fullmatch(value):
                 _version = value
                 break
     return _version
@@ -97,8 +97,8 @@ def valid(event) -> bool:
     spec = KINDS.get(event.get("kind")) if isinstance(event.get("kind"), str) else None
     if spec is None or list(event) != [*COMMON, *spec]:
         return False
-    if not (isinstance(event["at"], str) and AT.match(event["at"]) and event["channel"] in CHANNELS
-            and isinstance(event["aiews"], str) and (event["aiews"] == "unknown" or VERSION.match(event["aiews"]))):
+    if not (isinstance(event["at"], str) and AT.fullmatch(event["at"]) and event["channel"] in CHANNELS
+            and isinstance(event["aiews"], str) and (event["aiews"] == "unknown" or VERSION.fullmatch(event["aiews"]))):
         return False
     for name, allowed in spec.items():
         value = event[name]
@@ -118,18 +118,41 @@ def linked(path: Path) -> bool:
     return stat.S_ISLNK(info.st_mode) or bool(getattr(info, "st_file_attributes", 0) & REPARSE_POINT)
 
 
+def unlinked_dir(path: Path) -> bool:
+    """A directory reached without any link or junction on its path, from the anchor to the leaf."""
+    for part in (*reversed(list(path.parents)[:-1]), path):
+        if linked(part):
+            return False
+    return stat.S_ISDIR(os.lstat(path).st_mode)
+
+
 def folder() -> Path | None:
-    """`<AIEWS_HOME>/events`, created only inside an existing, unlinked AIEWS home; None otherwise."""
-    home = Path(os.environ.get("AIEWS_HOME") or Path.home() / ".aiews")
+    """`<AIEWS_HOME>/events`, created only inside an existing AIEWS home; None when the home is missing or any part of
+    the path is a link or junction. Another writer creating the folder at the same time is not an error."""
+    home = Path(os.environ.get("AIEWS_HOME") or Path.home() / ".aiews").absolute()
     try:
-        if not home.is_dir() or linked(home):
+        if not unlinked_dir(home):
             return None
         events = home / "events"
-        if not events.exists():
-            events.mkdir()
-        return events if events.is_dir() and not linked(events) else None
+        events.mkdir(exist_ok=True)
+        return events if unlinked_dir(events) else None
     except OSError:
         return None
+
+
+def open_plain(path: Path, flags: int) -> int | None:
+    """An fd for `path` only when what was opened is a regular file with one hard link and is the same object the path
+    names without following links (the check is bound to the opened file, not repeated on the name)."""
+    fd = os.open(path, flags, 0o600)
+    try:
+        opened, named = os.fstat(fd), os.lstat(path)
+        same = (opened.st_dev, opened.st_ino) == (named.st_dev, named.st_ino)
+        if same and stat.S_ISREG(opened.st_mode) and opened.st_nlink == 1 and not linked(path):
+            return fd
+    except OSError:
+        pass
+    os.close(fd)
+    return None
 
 
 def lock(fd: int) -> bool:
@@ -160,36 +183,34 @@ def unlock(fd: int) -> None:
         pass
 
 
-def plain_or_absent(path: Path) -> bool:
-    """True for a missing path or a regular, unlinked file with one hard link."""
-    try:
-        info = os.lstat(path)
-    except FileNotFoundError:
-        return True
-    return stat.S_ISREG(info.st_mode) and not linked(path) and info.st_nlink == 1
-
-
 def append(events: Path, line: bytes) -> bool:
-    """Rotate if needed and append one line, both under the lock. Never raises."""
+    """Rotate if needed and append one line, both under the lock. Never raises.
+
+    Rotation renames directory entries (`os.replace`), which never follows a link, so a link put in place of a file
+    is moved, never written through; every file is written only through an fd checked by `open_plain`."""
     flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
     lock_path, data, old = events / "events-v1.lock", events / NAME, events / (NAME + ".1")
     try:
-        if not plain_or_absent(lock_path):
-            return False
-        lfd = os.open(lock_path, flags, 0o600)
+        lfd = open_plain(lock_path, flags)
     except OSError:
+        return False
+    if lfd is None:
         return False
     try:
         if not lock(lfd):
             return False  # another writer is in the critical section: drop only this event
         try:
-            if not plain_or_absent(data) or not plain_or_absent(old):
+            fd = open_plain(data, flags | os.O_APPEND)
+            if fd is None:
                 return False
-            size = os.lstat(data).st_size if data.exists() else 0
+            size = os.fstat(fd).st_size
             if size and size + len(line) + 1 > LIMIT:
+                os.close(fd)
                 os.replace(data, old)
-                size = 0
-            fd = os.open(data, flags | os.O_APPEND, 0o600)
+                fd = open_plain(data, flags | os.O_APPEND)
+                if fd is None:
+                    return False
+                size = os.fstat(fd).st_size
             try:
                 if size:
                     os.lseek(fd, -1, os.SEEK_END)

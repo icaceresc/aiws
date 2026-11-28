@@ -439,6 +439,21 @@ def emit(event: str, runtime: str, text: str) -> None:
     print(json.dumps(data, ensure_ascii=True))
 
 
+def events_writer():
+    """`aiews_events.py` from this file's own folder, loaded by its exact path (never found by module name on
+    `sys.path`, never a module already loaded under that name). Raises when it is missing or not a regular file."""
+    import importlib.util
+    import stat
+    source = Path(__file__).resolve().with_name("aiews_events.py")
+    info = os.lstat(source)
+    if not stat.S_ISREG(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+        raise OSError("not a regular file")
+    spec = importlib.util.spec_from_file_location("_aiews_events_v1", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def main(argv: list[str]) -> int:
     if os.environ.get("AIEWS_CONTINUITY", "").strip().lower() in ("0", "off", "false", "disabled"):
         return 0
@@ -466,8 +481,7 @@ def main(argv: list[str]) -> int:
     emit(event, runtime, session_start(root) if event == "session-start" else stop(root, payload))
     if event == "session-start":  # the local event record (schema v1), after the answer; never changes it
         try:
-            import aiews_events
-            aiews_events.record("session.start", runtime)
+            events_writer().record("session.start", runtime)
         except Exception:
             pass
     return 0

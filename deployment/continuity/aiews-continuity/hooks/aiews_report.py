@@ -362,6 +362,21 @@ def check(args) -> tuple[int, dict]:
     return EXIT[verdict], result
 
 
+def events_writer():
+    """`aiews_events.py` from this file's own folder, loaded by its exact path (never found by module name on
+    `sys.path`, never a module already loaded under that name). Raises when it is missing or not a regular file."""
+    import importlib.util
+    import stat
+    source = Path(__file__).resolve().with_name("aiews_events.py")
+    info = os.lstat(source)
+    if not stat.S_ISREG(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+        raise OSError("not a regular file")
+    spec = importlib.util.spec_from_file_location("_aiews_events_v1", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -402,9 +417,8 @@ def main(argv: list[str]) -> int:
     if args.json:
         Path(args.json).write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8", newline="\n")
     try:  # the local event record (schema v1): the verdict and its counts only; never changes the result
-        import aiews_events
         levels = [f["level"] for f in result["findings"]]
-        aiews_events.record("report.verdict", "cli", verdict=result["verdict"], fail=levels.count("FAIL"),
+        events_writer().record("report.verdict", "cli", verdict=result["verdict"], fail=levels.count("FAIL"),
                             review=levels.count("REVIEW"))
     except Exception:
         pass
