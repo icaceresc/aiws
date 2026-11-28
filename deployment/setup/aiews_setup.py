@@ -1122,6 +1122,56 @@ def codex_trust_keys() -> list[str]:
     return list(codex_trust_hashes())
 
 
+def codex_path_bytes(path: str) -> bytes:
+    """Match Rust OsStr::as_encoded_bytes (WTF-8 on Windows, native bytes on Unix)."""
+    return path.encode("utf-8", errors="surrogatepass") if os.name == "nt" else os.fsencode(path)
+
+
+def codex_plugin_content_hash(root: Path) -> str:
+    """Fingerprint an installed bundle as Codex does for plugin hook trust."""
+    digest = hashlib.sha256(b"codex-plugin-bundle-v1")
+    pending = [root]
+    while pending:
+        path = pending.pop()
+        relative = b"" if path == root else codex_path_bytes(str(path.relative_to(root)))
+        # Codex applies the exclusions only to file names that are valid UTF-8.
+        try:
+            name = codex_path_bytes(path.name).decode("utf-8")
+        except UnicodeDecodeError:
+            name = ""
+        if relative and (name in ("__pycache__", ".venv") or name.endswith((".pyc", ".egg-info"))):
+            continue
+        metadata = path.lstat()
+        digest.update(len(relative).to_bytes(8, "little"))
+        digest.update(relative)
+        if stat.S_ISDIR(metadata.st_mode):
+            digest.update(b"directory")
+            pending.extend(sorted(path.iterdir(), key=lambda entry: codex_path_bytes(entry.name), reverse=True))
+        elif path != root and stat.S_ISREG(metadata.st_mode):
+            digest.update(b"file")
+            digest.update(metadata.st_size.to_bytes(8, "little"))
+            remaining = metadata.st_size + 1
+            with path.open("rb") as stream:
+                while remaining and (chunk := stream.read(min(remaining, 64 * 1024))):
+                    digest.update(chunk)
+                    remaining -= len(chunk)
+            if remaining != 1:
+                raise OSError(f"plugin file changed while fingerprinting: {path}")
+        else:
+            raise OSError(f"unsupported plugin entry type: {path}")
+    return "sha256:" + digest.hexdigest()
+
+
+def codex_legacy_trust_path(config: Path, plugin: str) -> Path:
+    """The baseline file Codex pins for a plugin in this user config."""
+    config = config.absolute()
+    identity = hashlib.sha256()
+    for part in (codex_path_bytes(str(config)), plugin.encode("utf-8")):
+        identity.update(len(part).to_bytes(8, "little"))
+        identity.update(part)
+    return config.parent / ".hook-trust" / identity.hexdigest()
+
+
 def codex_features(home: Path, env: Env, tool: str | None) -> dict | None:
     """Codex's effective feature switches in `home` (`codex features list`: config, profiles and defaults applied),
     or None when they cannot be read."""
@@ -1149,12 +1199,16 @@ def codex_home_trust(home: Path, env: Env, tool: str | None) -> tuple[bool, str]
     """Whether Codex in `home` will really run the AIEWS hooks: plugin registered, its files in the cache this home
     reads, the hook features on, and every hook trusted for its current content (a /hooks approval of other content,
     or of the 0.9.2 hooks, does not count). AIEWS never writes trust itself."""
-    sections = toml_sections(read_text(home / "config.toml"))
+    config = home / "config.toml"
+    sections = toml_sections(read_text(config))
     if not codex_registered(home, CONTINUITY_ID):
         return False, f"{home}: {CONTINUITY_ID} not registered in this home; run `{setup_command(env)}`"
     cache = home / "plugins" / "cache" / MARKETPLACE / CONTINUITY / canonical_version()
-    missing = [rel for rel in CONTINUITY_FILES if not (cache / rel).is_file()
-               or sha((cache / rel).read_bytes()) != sha((CONTINUITY_SOURCE / rel).read_bytes())]
+    try:
+        missing = [rel for rel in CONTINUITY_FILES if not (cache / rel).is_file()
+                   or sha((cache / rel).read_bytes()) != sha((CONTINUITY_SOURCE / rel).read_bytes())]
+    except OSError as error:
+        return False, f"{home}: the {CONTINUITY} files could not be read: {error}"
     if missing:
         return False, (f"{home}: the {CONTINUITY} files are missing or differ in the cache this home reads ({cache}): "
                        f"{missing}; run `{setup_command(env)}`")
@@ -1167,12 +1221,31 @@ def codex_home_trust(home: Path, env: Env, tool: str | None) -> tuple[bool, str]
                        "turning it on is the user's decision")
     expected = codex_trust_hashes()
     recorded = {name[len("hooks.state."):]: body for name, body in sections if name.startswith("hooks.state.")}
-    stale = [key for key, want in expected.items() if toml_string(recorded.get(key), "trusted_hash") != want
-             or toml_flag(recorded.get(key) or [], "enabled") is False]
+    try:
+        content_hash = codex_plugin_content_hash(cache)
+    except OSError as error:
+        return False, f"{home}: the {CONTINUITY} plugin contents could not be read: {error}"
+    approvals = {key: toml_string(recorded[key], "trusted_content_hash") for key, want in expected.items()
+                 if toml_string(recorded.get(key), "trusted_hash") == want
+                 and toml_flag(recorded[key], "enabled") is not False}
+    baseline = None
+    if None in approvals.values() or content_hash in approvals.values():
+        # Codex also reads or pins the baseline for matching modern approvals.
+        path = codex_legacy_trust_path(config, CONTINUITY_ID)
+        try:
+            baseline = path.read_bytes().decode("utf-8")
+        except FileNotFoundError:
+            pass  # Codex will pin the current hash on first execution.
+        except (OSError, UnicodeError) as error:
+            return False, f"{home}: the {CONTINUITY} trust baseline could not be read ({path}): {error}"
+    changed = sum((saved if saved is not None else baseline) not in (None, content_hash)
+                  for saved in approvals.values())
+    stale = len(expected) - len(approvals) + changed
     if stale:
-        return False, (f"{home}: {len(stale)} of {len(expected)} {CONTINUITY} hooks not trusted for their current "
-                       f"content; start Codex there (`{with_codex_home(home, 'codex')}`) and trust them with /hooks "
-                       "(MANUAL, once per home)")
+        reason = " (plugin contents changed since they were trusted)" if changed else ""
+        return False, (f"{home}: {stale} of {len(expected)} {CONTINUITY} hooks not trusted for their current "
+                       f"content{reason}; start Codex there (`{with_codex_home(home, 'codex')}`) and trust them "
+                       "with /hooks (MANUAL, in this home)")
     return True, f"{home}: the {len(expected)} {CONTINUITY} hooks are trusted (recorded hashes match their content)"
 
 
