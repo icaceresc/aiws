@@ -2440,6 +2440,45 @@ def plan_homes(env: Env, agents: list[str], orca_bot: str | None, say=lambda tex
     return plans
 
 
+def removed_channel_leftovers(env: Env) -> list[dict]:
+    """What an earlier AIEWS left for a channel it no longer supports (OpenCode, removed in 0.9.400), read-only.
+
+    `plan` lists it as an optional cleanup for the member to approve and do by hand; nothing here is written, moved or
+    deleted, and neither `plan` nor `install` acts on it. Two kinds: paths under `~/.config/opencode` that `state.json`
+    still records (inert: setup never reads them for a path it manages), each with whether it still exists; and
+    `opencode/` folders left inside an `aiews-continuity` folder: under `channels/` (the active channel, which the next
+    install replaces) or under `releases/` (a kept earlier release, which install leaves as it is)."""
+    found: list[dict] = []
+    base = env.home / ".config" / "opencode"
+    for key in sorted(load_state(env).get("files", {})):
+        path = Path(key)
+        if same_path(path, base) or any(same_path(parent, base) for parent in path.parents):
+            found.append({"channel": "opencode", "kind": "state-entry", "path": key, "exists": path.exists()})
+    for where in ("channels", "releases"):
+        folder = env.aiews / where
+        if folder.is_dir():
+            for plugin in sorted(folder.rglob(CONTINUITY)):
+                old = plugin / "opencode"
+                if old.is_dir() and not old.is_symlink():
+                    kind = "channel-folder" if where == "channels" else "release-folder"
+                    found.append({"channel": "opencode", "kind": kind, "path": str(old), "exists": True})
+    return found
+
+
+def leftovers_markdown(items: list[dict]) -> str:
+    if not items:
+        return ""
+    lines = ["## Optional cleanup: removed channel OpenCode", "",
+             "AIEWS no longer supports OpenCode (0.9.400). These are leftovers of an earlier install. `plan` and "
+             "`install` change none of them; remove them by hand only if you want to (see the 0.9.400 release note).",
+             "", "| Kind | Path | Exists |", "|---|---|---|"]
+    lines += [f"| {i['kind']} | `{i['path']}` | {'yes' if i['exists'] else 'no'} |" for i in items]
+    lines += ["", "`state-entry`: recorded in `state.json`, inert. `channel-folder`: in the active channel, replaced "
+                  "by the next install. `release-folder`: under `releases/`; install re-prepares only the current "
+                  "version's folder, so an earlier release's stays."]
+    return "\n".join(lines) + "\n"
+
+
 def human_steps(env: Env, verify: list[dict], applies: list[dict]) -> list[str]:
     """What only the member can do after an install, in plain words; only the lines that apply."""
     steps: list[str] = []
@@ -2631,7 +2670,10 @@ def main(argv=None) -> int:
             chunks = []
             plans = plan_homes(env, agents, args.orca_bot, chunks.append)
             top = {k: v for k, v in plans[0].items() if k not in ("codex_home", "agents")}
-            print(json.dumps({**top, "plans": plans}, indent=2) if args.json else "\n".join(chunks))
+            leftovers = removed_channel_leftovers(env)  # optional cleanup: listed, never acted on
+            chunks += [leftovers_markdown(leftovers)] if leftovers else []
+            print(json.dumps({**top, "plans": plans, "optional_cleanup": leftovers}, indent=2) if args.json
+                  else "\n".join(chunks))
             states = {c["state"] for p in plans for c in p["components"]}
             return 0 if states <= {PASS, UNAVAILABLE, MANUAL} else 2
         report = detect(env, agents, args.orca_bot)
