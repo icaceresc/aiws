@@ -15,7 +15,7 @@ Machine: Windows 11, Python 3.13, Git for Windows; 2026-11-28. Base `release/0.9
 line at any indentation (bold label allowed) whose first word, followed by a space, punctuation or the end, is
 `released` or `published` (`released-candidate` and `~~released~~ candidate` are not), and the first line of
 `project/context.md` that starts with an `Adopted version:` label must give exactly that version (no prerelease
-suffix, no longer number; "Previous adopted version: ..." does not count). Without those files, or before the tag
+suffix, no longer number; an empty or non-version first value fails; "Previous adopted version: ..." does not count). Without those files, or before the tag
 exists, it is skipped; an invalid `plugin.json` is a finding only beside a release-note file. Only `check` runs it;
 the session-start and turn-end hooks do not (no added process at session time).
 
@@ -44,7 +44,7 @@ context, then both fixed → PASS; exact version matching (`1.2.30` and `11.2.3`
 without a `Status:` line is reported; the false PASS cases of review round 1 (a negated candidate status, an empty
 status, two contradictory status lines, `release candidate`; `Adopted version: AIEWS 1.2.2. Candidate: AIEWS 1.2.3.`,
 `1.2.3-rc.1`) and of round 2 (`~~released~~ candidate`, `released-candidate`, an indented second `Status:` line;
-`Previous adopted version: AIEWS 1.2.3.`, `Not the adopted version: ...`, another version adopted first) now FAIL while `**Status:** published.` and `Adopted version: v1.2.3.` pass; an invalid manifest fails
+`Previous adopted version: AIEWS 1.2.3.`, `Not the adopted version: ...`, another version adopted first) and of round 3 (an empty or `pending` first `Adopted version:` line) now FAIL while `Status: **released**!` and `**Status:** published.` and `Adopted version: v1.2.3.` pass; an invalid manifest fails
 only beside release notes; the session hooks do not emit it. The offline test now allows exactly two
 read-only Git calls (`status`, `rev-parse` of a tag).
 

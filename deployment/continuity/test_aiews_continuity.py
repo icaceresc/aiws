@@ -942,11 +942,17 @@ class ReleaseClosure(unittest.TestCase):
             self.assertIn(finding, out, note)
         self.write("distribution/RELEASE-1.2.3.md", "# v1.2.3\n\n**Status:** published.\n")  # a bold label is fine
         self.assertEqual(self.check()[0], 0)
+        for note in ("Status: **released**!\n", "Status: published)\n"):  # review round 3: any punctuation after it
+            self.write("distribution/RELEASE-1.2.3.md", "# v1.2.3\n\n" + note)
+            self.assertEqual(self.check()[0], 0, note)
         for context in ("Adopted version: AIEWS 1.2.2. Candidate: AIEWS 1.2.3.", "Adopted version: AIEWS 1.2.3-rc.1.",
                         "Adopted version: 1.2.30", "The adopted version is unclear; 1.2.3 is a candidate.",
                         # Review round 2: a historical or negative mention, or another version adopted first.
                         "Previous adopted version: AIEWS 1.2.3.", "Not the adopted version: AIEWS 1.2.3.",
-                        "**Adopted version: AIEWS 1.2.4**\n\nPrevious adopted version: AIEWS 1.2.3."):
+                        "**Adopted version: AIEWS 1.2.4**\n\nPrevious adopted version: AIEWS 1.2.3.",
+                        # Review round 3: the first label decides even when its value is empty or not a version.
+                        "Adopted version:\n\nAdopted version: AIEWS 1.2.3.",
+                        "Adopted version: pending\n\nAdopted version: AIEWS 1.2.3."):
             self.write("project/context.md", f"# Context\n\n{context}\n\nactive_plan: none\n")
             code, out = self.check()
             self.assertEqual(code, 1, context)
