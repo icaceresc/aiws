@@ -95,17 +95,19 @@ def main(argv: list[str]) -> int:
 def outcome(code: int, stderr: str) -> str:
     """PASS only for a test that ran and passed; SKIP when unittest skipped it (a platform limit, never a pass);
     ERROR when it stopped on an exception, e.g. an API the target lacks (the behavior was not reached); FAIL when an
-    assertion about the behavior failed (with errors too, the first failing assertion decides)."""
+    assertion about the behavior failed (with errors too, the first failing assertion decides). A run that never
+    reached unittest's summary, or ran no test (a missing module, a renamed test), is ERROR: nothing was judged."""
     lines = stderr.strip().splitlines() or ["?"]
     last = lines[-1]
+    ran = next((int(m.group(1)) for line in lines if (m := re.match(r"Ran (\d+) tests? in ", line))), 0)
+    cause = next((line for line in reversed(lines) if re.match(r"[\w.]+(Error|Exception)\b", line)), last)
+    if not ran or not re.match(r"(OK|FAILED)\b", last):
+        return f"ERROR (no test ran: {cause[:60]})"
     if code == 0:
         return "SKIP" if "skipped=" in last else "PASS"
     if "failures=" in last:
         return "FAIL"
-    if "errors=" in last:
-        cause = next((line for line in reversed(lines) if re.match(r"\w+(Error|Exception)\b", line)), last)
-        return f"ERROR ({cause[:70]})"
-    return f"FAIL ({last[:60]})"
+    return f"ERROR ({cause[:70]})"
 
 
 if __name__ == "__main__":

@@ -20,7 +20,7 @@ homes only; no network (the report tests use a local bare remote).
 Candidate: `feat/09500-regressions` with `release/0.9.500` at `04464db` merged in (PR #44 included). Baseline:
 `v0.9.400` (`2a34a14`). Run time: 28 s candidate, 20 s baseline.
 
-Results: PASS (the test ran and passed), FAIL (an assertion about the behavior failed), ERROR (the test stopped on an
+Results: PASS (the test ran and passed), FAIL (an assertion about the behavior failed), ERROR (no test ran, or it stopped on an
 exception before reaching the behavior, e.g. an API the target lacks), SKIP (unittest skipped it on this platform:
 never counted as passed). Exit 0 only when every case is PASS.
 
@@ -59,7 +59,7 @@ Notes on what a baseline result does and does not show:
 ## What stays manual or live
 
 - **Codex runs the guard in a real session** (the canary's event with `runtime=codex` after `/hooks` trust): needs a
-  Codex session in an isolated, authenticated home; see `../codex-live/README.md`. The offline cases 8 and 9 prove
+  Codex session in an isolated, authenticated home; see `../codex-live/README.md`. The offline cases 9 and 10 prove
   the hook's answer to Codex's payload shape, not that Codex calls the hook.
 - **Codex accepts the approval** recorded after `/hooks`: cases 1 and 2 compare the hashes with a reimplementation of
   Codex's fingerprint (known-answer tests in the setup suite); only a live session shows Codex agrees.
