@@ -88,16 +88,16 @@ absent.
 
 | Step | Result |
 |---|---|
-| Final PR #51 `release/0.9.500` -> `main` | head `2489670`, Codex `gpt-6.2-sol` high APPROVE on that SHA, CI 6/6 green (run 46146802360); merge commit `570cda7` (parents `2a34a14` = `v0.9.400`, `2489670`) |
+| Final PR #51 `release/0.9.500` -> `main` | head `2489670`, Codex `gpt-6.2-sol` high APPROVE on that SHA, CI 6/6 green (pull-request run 46146802360 and the candidate branch's push run 46146777583, same SHA); merge commit `570cda7` (parents `2a34a14` = `v0.9.400`, `2489670`) |
 | Tag | annotated `v0.9.500` (object `853a2a0`) on `570cda7`; `git ls-remote` shows `refs/tags/v0.9.500^{}` = `570cda7` |
 | Release | Latest, https://github.com/icaceresc/aie-ws/releases/tag/v0.9.500: the four zips, `aiews-0.9.500-worker.md`, `SHA256SUMS` and `SOURCE.json`, built from an archive of `570cda7` (`verify_plugin_packages.py` OK); after download `sha256sum -c SHA256SUMS` all OK, `SOURCE.json` names `570cda7` and `v0.9.500` |
 | CI of the published commit | `main` `570cda7`: aiews-checks, windows-bootstrap, evidence-loop-windows success (run 46147424298) |
 | Local clone | `C:/Dev/AIE/aie-ws` fast-forwarded to `570cda7` = `v0.9.500`, clean |
-| Remote branches | the 13 branches of the 0.9.500 batches, each an ancestor of `main`, deleted; only `main` remains |
+| Remote branches | the 13 branches of the 0.9.500 batches, each an ancestor of `origin/main` before the deletion, deleted; right after (about 13:05 UTC) `git ls-remote --heads origin` listed only `main` (this closure's branch came later and is deleted after its merge) |
 | Install | `install --orca-bot punky` through `tools/retain_previous_plugins.py`, exit 0: one apply in the system Codex home (backup `20261128T130611018656Z`); every component PASS at 0.9.500, `orca-companion:punky` PASS; `trust:codex` MANUAL in both homes until `/hooks` |
 | Live check | `verify --live`: Claude Code, Codex, Antigravity PASS (Worker Core quoted, 10 of 10 Skills), before and after `/hooks` |
 | `/hooks` | in each Codex home (system, Orca's managed account) through an Orca terminal: only the 3 hooks whose source is `aiews-continuity@aiews-local` approved (PreToolUse guard, SessionStart, Stop), each checked before approval; Codex's folder-trust prompt declined; Orca's own hooks unchanged |
 | Final verify | both homes exit 0, `trust:codex` PASS ("the 3 aiews-continuity hooks are trusted (recorded hashes match their content)") |
 | Event record | `~/.aiews/events/events-v1.jsonl`: 10 events, all valid schema v1 (session starts of the live checks on the three channels, denials imported from the guard log) |
 
-Rollback to 0.9.400, if ever needed: `CODEX_HOME='C:\Users\<user>\.codex' python -B deployment/setup/aiews_setup.py rollback --backup 20261128T130611018656Z`, then `verify` from a `v0.9.400` checkout.
+Rollback to 0.9.400, if ever needed (PowerShell, from `C:/Dev/AIE/aie-ws`): `$env:CODEX_HOME='C:\Users\<user>\.codex'; python -B deployment/setup/aiews_setup.py rollback --backup 20261128T130611018656Z`, then `verify` from a `v0.9.400` checkout.

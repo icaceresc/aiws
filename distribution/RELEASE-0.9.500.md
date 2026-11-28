@@ -49,7 +49,7 @@ regression set, and starts one local record of what the controls did. The way th
 ## Install or update
 
 From an existing clone: `git fetch --tags`, `git checkout v0.9.500`, then
-`python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none` (or your Orca bot's name, to make it your Head of Engineering),
+`python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none` (or your Orca bot's name, to make it your Head of Engineering; it sets up every detected agent, and Codex in every Codex home, the system one and Orca's),
 or ask your agent: *"Install AIEWS"* ([INSTALL.md](../INSTALL.md)).
 
 **Human steps after installing:**
