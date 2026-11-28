@@ -213,42 +213,61 @@ def locked(events: Path, work):
         os.close(lfd)
 
 
-def write_block(events: Path, block: bytes, resume: int = 0) -> bool:
-    """Append whole lines under the lock, rotating first if they would pass LIMIT. With `resume` > 0 the record already
-    ends with block[:resume] (a write cut short): only the rest is written, so the lines come out whole and once.
+def write_all(fd: int, data: bytes) -> None:
+    view = memoryview(data)
+    while view:
+        written = os.write(fd, view)
+        if written <= 0:
+            raise OSError("short write")
+        view = view[written:]
+
+
+def open_record(events: Path, length: int):
+    """Under the lock: an fd of the record file ready to take `length` more bytes, its (device, inode) and the offset
+    where they will start, or None. It rotates first when they would pass LIMIT, and keeps a torn last line (an earlier
+    disk error) apart by writing a newline first.
 
     Rotation renames directory entries (`os.replace`), which never follows a link, so a link put in place of a file
     is moved, never written through; every file is written only through an fd checked by `open_plain`."""
-    flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
-    data, old = events / NAME, events / (NAME + ".1")
-    fd = open_plain(data, flags | os.O_APPEND)
+    flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | os.O_APPEND
+    data = events / NAME
+    fd = open_plain(data, flags)
     if fd is None:
-        return False
+        return None
     try:
-        size = os.fstat(fd).st_size
-        if not resume and size and size + len(block) + 1 > LIMIT:
+        info = os.fstat(fd)
+        if info.st_size and info.st_size + length + 1 > LIMIT:
             os.close(fd)
             fd = -1
-            os.replace(data, old)
-            fd = open_plain(data, flags | os.O_APPEND)
+            os.replace(data, events / (NAME + ".1"))
+            fd = open_plain(data, flags)
             if fd is None:
-                return False
-            size = 0
-        rest = block[resume:]
-        if size and not resume:
+                return None
+            info = os.fstat(fd)
+        size = info.st_size
+        if size:
             os.lseek(fd, -1, os.SEEK_END)
             if os.read(fd, 1) != b"\n":
-                rest = b"\n" + rest  # a torn last line (an earlier disk error) stays apart from these
-        view = memoryview(rest)
-        while view:
-            written = os.write(fd, view)
-            if written <= 0:
-                return False
-            view = view[written:]
-        return True
-    finally:
+                write_all(fd, b"\n")
+                size += 1
+        return fd, [info.st_dev, info.st_ino], size
+    except OSError:
         if fd is not None and fd >= 0:
             os.close(fd)
+        return None
+
+
+def write_block(events: Path, block: bytes) -> bool:
+    """Append whole lines under the lock (rotating first if needed). False when it could not."""
+    target = open_record(events, len(block))
+    if target is None:
+        return False
+    fd = target[0]
+    try:
+        write_all(fd, block)
+        return True
+    finally:
+        os.close(fd)
 
 
 def append(events: Path, line: bytes) -> bool:
@@ -281,18 +300,20 @@ def encode(kind: str, channel: str, fields: dict, at: str | None = None) -> byte
 # already one line in `<AIEWS_HOME>/guard/events.log` (the guard's own log). At turn end (Stop) and at session start the
 # hooks call `import_guard_log()`, which turns the log's new `deny` and `canary` lines into schema-v1 events, keeping
 # each line's time. A cursor (`guard-cursor-v1.json`, beside the record) holds which log file (by file id) and how far
-# it was read. Everything runs inside the record's lock, so two importers never import the same line; a batch is first
-# written into the cursor as pending, then appended, then the cursor is committed, so a hook cut at any point is
-# completed by the next import exactly once (a pending batch already appended, in full or in part, is not repeated).
+# it was read. Everything runs inside the record's lock, so two importers never import the same line. A batch is
+# written into the cursor as pending together with the exact place it will occupy in the record (file id and offset),
+# then appended, then the cursor is committed; a hook cut at any point is finished by the next import from that place,
+# exactly once, whatever other events were appended after it in between.
 
 CURSOR = "guard-cursor-v1.json"
 BATCH = 50          # guard log lines converted per batch (bounded pending text and recovery work)
 BATCHES = 4         # batches per call: a backlog is finished over the next turn ends
+LINE_CAP = MAX_LINE * 8  # longer guard log lines are skipped whole (they are not guard events)
 GUARD_KINDS = {"deny": "guard.deny", "canary": "guard.canary"}
 
 
 def file_id(path: Path):
-    """(device, inode) of a regular, unlinked file, or None when absent or not such a file."""
+    """[device, inode] of a regular, unlinked file, or None when absent or not such a file."""
     try:
         info = os.lstat(path)
     except FileNotFoundError:
@@ -300,6 +321,10 @@ def file_id(path: Path):
     if is_link(info) or not stat.S_ISREG(info.st_mode):
         return None
     return [info.st_dev, info.st_ino]
+
+
+def ints(value, n: int) -> bool:
+    return isinstance(value, list) and len(value) == n and all(type(x) is int and x >= 0 for x in value)
 
 
 def read_cursor(events: Path) -> dict:
@@ -313,47 +338,64 @@ def read_cursor(events: Path) -> dict:
             data = json.loads(handle.read(64 * 1024).decode("ascii"))
     except (OSError, ValueError, UnicodeDecodeError):
         return fresh
+    pending = data.get("pending") if isinstance(data, dict) else None
     ok = (isinstance(data, dict) and data.get("v") == 1 and type(data.get("offset")) is int and data["offset"] >= 0
-          and (data.get("file") is None or (isinstance(data["file"], list) and len(data["file"]) == 2
-                                             and all(type(x) is int for x in data["file"])))
-          and (data.get("pending") is None or (isinstance(data["pending"], str) and data["pending"].isascii())))
+          and (data.get("file") is None or ints(data["file"], 2))
+          and (pending is None or (isinstance(pending, dict) and isinstance(pending.get("block"), str)
+                                   and pending["block"].isascii() and ints(pending.get("at"), 3))))
     return {k: data.get(k) for k in fresh} if ok else fresh
 
 
 def write_cursor(events: Path, cursor: dict) -> None:
-    """Replace the cursor atomically (a temporary file renamed over it)."""
-    tmp = events / (CURSOR + ".tmp")
-    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
-    fd = open_plain(tmp, flags)
-    if fd is None:
-        raise OSError("cursor file refused")
+    """Replace the cursor atomically: a new, uniquely named temporary file (never an existing one, so nothing another
+    name links to is ever truncated), renamed over it."""
+    tmp = events / f"{CURSOR}.{os.getpid()}.{time.monotonic_ns()}.tmp"
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(tmp, flags, 0o600)
     try:
-        data = json.dumps(cursor, ensure_ascii=True, separators=(",", ":")).encode("ascii")
-        view = memoryview(data)
-        while view:
-            view = view[os.write(fd, view):]
+        try:
+            write_all(fd, json.dumps(cursor, ensure_ascii=True, separators=(",", ":")).encode("ascii"))
+        finally:
+            os.close(fd)
         # No fsync: a killed hook loses nothing the OS already took; only a power cut between the append and this
         # commit could leave an older cursor (then a batch may be imported twice). An fsync cost about 10 ms per commit.
-    finally:
-        os.close(fd)
-    os.replace(tmp, events / CURSOR)
+        os.replace(tmp, events / CURSOR)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
 
 
-def tail_overlap(events: Path, block: bytes) -> int:
-    """How much of `block` the record already ends with: len(block) when it was appended in full, a shorter prefix
-    when a write was cut short, 0 when none of it is there."""
-    path = events / NAME
-    if file_id(path) is None:
-        return 0
-    with open(path, "rb") as handle:
-        handle.seek(0, os.SEEK_END)
-        size = handle.tell()
-        handle.seek(max(0, size - len(block)))
-        tail = handle.read()
-    for n in range(min(len(block), len(tail)), 0, -1):
-        if tail.endswith(block[:n]):
-            return n
-    return 0
+def finish_pending(events: Path, pending: dict) -> bool:
+    """Make the record hold the pending batch exactly once, from the place it was given. True when it does."""
+    block = pending["block"].encode("ascii")
+    dev, ino, offset = pending["at"]
+    for name in (NAME, NAME + ".1"):  # the record may have rotated since
+        path = events / name
+        if file_id(path) != [dev, ino]:
+            continue
+        with open(path, "rb") as handle:
+            handle.seek(0, os.SEEK_END)
+            size = handle.tell()
+            handle.seek(min(offset, size))
+            there = handle.read(len(block))
+        if there == block:
+            return True  # appended in full, whatever came after it
+        if size == offset or (name == NAME and size == offset + len(there) and block.startswith(there)):
+            # Nothing written yet, or a write cut short with nothing after it: complete it in place.
+            fd = open_plain(path, os.O_RDWR | os.O_APPEND | getattr(os, "O_BINARY", 0)
+                            | getattr(os, "O_NOFOLLOW", 0))
+            if fd is None:
+                return False
+            try:
+                write_all(fd, block[len(there):])
+            finally:
+                os.close(fd)
+            return True
+        break  # a cut prefix followed by other lines: readers skip it as a torn line; append the batch whole
+    return write_block(events, block)
 
 
 def guard_lines(guard: Path, cursor: dict, limit: int):
@@ -361,7 +403,8 @@ def guard_lines(guard: Path, cursor: dict, limit: int):
 
     Files are told apart by (device, inode), which a rename keeps: when `events.log` became `events.log.1`, reading
     goes on in `.1` from the same offset and then `events.log` from its start. A cursor that names neither file
-    (first import, or two rotations in between) reads `.1` and `events.log` from their start."""
+    (first import, or two rotations in between) reads `.1` and `events.log` from their start; one past the end of its
+    file (a log truncated in place) restarts that file. A line longer than LINE_CAP is skipped whole (as b"")."""
     log, old = guard / "events.log", guard / "events.log.1"
     log_id, old_id = file_id(log), file_id(old)
     if cursor["file"] is not None and cursor["file"] == log_id:
@@ -373,13 +416,20 @@ def guard_lines(guard: Path, cursor: dict, limit: int):
     lines, position = [], (cursor["file"], cursor["offset"])
     for path, fid, offset in plan:
         with open(path, "rb") as handle:
+            if offset > os.fstat(handle.fileno()).st_size:
+                offset = 0
             handle.seek(offset)
             while len(lines) < limit:
-                raw = handle.readline(MAX_LINE * 8)
+                raw = handle.readline(LINE_CAP)
+                length, long_line = len(raw), False
+                while raw and not raw.endswith(b"\n") and len(raw) == LINE_CAP:  # an oversized line: find its end
+                    long_line = True
+                    raw = handle.readline(LINE_CAP)
+                    length += len(raw)
                 if not raw.endswith(b"\n"):
                     break  # a line still being written (or none): read it next time
-                offset += len(raw)
-                lines.append(raw)
+                offset += length
+                lines.append(b"" if long_line else raw)
                 position = (fid, offset)
         if len(lines) >= limit:
             break
@@ -406,25 +456,32 @@ def guard_events(lines: list[bytes]) -> bytes:
     return b"".join(out)
 
 
-def import_batch(events: Path) -> int:
+def import_batch(events: Path, guard: Path | None) -> int:
     """One batch under the lock: finish a pending batch if any, else convert up to BATCH new log lines. Returns the
     number of log lines consumed (0 when there is nothing new), or -1 when it could not finish (try next time)."""
     cursor = read_cursor(events)
     if cursor["pending"]:
-        block = cursor["pending"].encode("ascii")
-        done = tail_overlap(events, block)
-        if done < len(block) and not write_block(events, block, resume=done):
+        if not finish_pending(events, cursor["pending"]):
             return -1
         cursor["pending"] = None
         write_cursor(events, cursor)
-    lines, (fid, offset) = guard_lines(events.parent / "guard", cursor, BATCH)
+    if guard is None:
+        return 0
+    lines, (fid, offset) = guard_lines(guard, cursor, BATCH)
     if not lines:
         return 0
     block = guard_events(lines)
     if block:
-        write_cursor(events, {"v": 1, "file": fid, "offset": offset, "pending": block.decode("ascii")})
-        if not write_block(events, block):
-            return -1  # the pending batch is finished by the next import
+        target = open_record(events, len(block))
+        if target is None:
+            return -1
+        fd, record_id, start = target
+        try:
+            write_cursor(events, {"v": 1, "file": fid, "offset": offset,
+                                  "pending": {"block": block.decode("ascii"), "at": record_id + [start]}})
+            write_all(fd, block)  # a cut here is finished from (record_id, start) by the next import
+        finally:
+            os.close(fd)
     write_cursor(events, {"v": 1, "file": fid, "offset": offset, "pending": None})
     return len(lines)
 
@@ -433,12 +490,16 @@ def import_guard_log() -> int:
     """Import the guard log's new deny and canary lines; the number of log lines consumed. Never raises."""
     try:
         events = folder()
-        if events is None or file_id(events.parent / "guard" / "events.log") is None and \
-                file_id(events.parent / "guard" / "events.log.1") is None:
+        if events is None:
             return 0
+        guard = events.parent / "guard"
+        try:
+            guard = guard if unlinked_dir(guard, parents=False) else None  # never through a link or junction
+        except OSError:
+            guard = None
         total = 0
         for _ in range(BATCHES):
-            done = locked(events, lambda: import_batch(events))
+            done = locked(events, lambda: import_batch(events, guard))
             if not done or done < 0:
                 break
             total += done

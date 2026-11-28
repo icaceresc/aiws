@@ -34,7 +34,7 @@ that writes events besides allow. The final schema is the README section "Local 
 
 ## Evidence
 
-`python -B deployment/continuity/test_aiews_events.py` (20 tests, OK; Windows 11, Python 3.13.11):
+`python -B deployment/continuity/test_aiews_events.py` (27 tests, OK; Windows 11, Python 3.13.11):
 
 - **Every kind from its real emitter** (`test_every_kind_from_its_emitter_and_nothing_it_must_not_hold`): guard deny
   (`git commit --no-verify`, Codex shape), canary (Claude shape), exposure (Antigravity stop with a fake credential in
@@ -65,12 +65,18 @@ that writes events besides allow. The final schema is the README section "Local 
   folder replaced by a file, and with an absent AIEWS home, both hooks' exit codes, stdout and stderr are the same as
   the healthy run (the exposure marker, which carries the session, aside); the report check's output too; an absent
   home is never created.
-- **Guard import, exactly once** (`GuardImport`, 6 tests): new deny and canary lines are imported once with their own
+- **Guard import, exactly once** (`GuardImport`, 13 tests): new deny and canary lines are imported once with their own
   time, exposure and error lines never (no cwd or session of the guard log reaches the record); a line still being
   written waits for its newline; a hook killed after the pending batch was written and before the append, or after the
-  append and before the commit, is finished by the next import with every event once; a batch cut after 30 bytes of
-  its write is completed, not repeated; a guard log rotated between imports is read on from where it stopped; four
-  importer processes at once over 180 guard lines import each line exactly once.
+  append and before the commit, is finished by the next import with every event once, also when another event (a
+  session start) was appended in between; two identical denials in the same second are both kept when the second
+  batch is cut; a batch cut after 30 bytes of its write is completed in place, and when other lines follow the cut
+  prefix the prefix stays a torn line and the batch is written whole; a guard log rotated between imports is read on
+  from where it stopped, and one truncated in place is read again from its start; a guard log line over 4 KiB is
+  skipped without blocking the next ones; a guard folder that is a junction is never read, and a pending batch is
+  finished even when the logs are gone; a hard link at the cursor's temporary name is never truncated (each commit uses
+  a new, uniquely named temporary file); four importer processes at once over 180 guard lines import each line exactly
+  once. Against the round-4 writer (`d5f2132`) the duplicate, hard-link, long-line and truncated-log tests fail.
 - **Standalone Evidence Loop** (`deployment/evidence-loop/aiews_verify/__main__.py live-check --staged --brief`,
   isolated): exit 0 and no record folder.
 - **Writer.** A junction as the record folder, or as a parent of the AIEWS home, is never written through; a record
@@ -132,11 +138,11 @@ event), `AIEWS_MEMORY=off`, base hooks at `a4ac9e3`:
 
 | Hook | Base median | Candidate median | Added |
 |---|---:|---:|---:|
-| Claude Code and Codex: `aiews_hook.py stop` | 178.7 ms | 202.2 ms | +23.5 ms |
-| Antigravity: `aiews_guard.py stop` | 59.7 ms | 91.4 ms | +31.8 ms |
+| Claude Code and Codex: `aiews_hook.py stop` | 178.3 ms | 202.9 ms | +24.6 ms |
+| Antigravity: `aiews_guard.py stop` | 59.5 ms | 93.2 ms | +33.7 ms |
 
-Both under the about 50 ms the Companion set as the point to warn. With an `fsync` on each cursor commit they were
-+34.7 and +44.6 ms; it was dropped (it only protects against a power cut between the append and the commit, which
+Both under the about 50 ms the Companion set as the point to warn (measured after review round 4; before it, +23.5
+and +31.8 ms). With an `fsync` on each cursor commit they were +34.7 and +44.6 ms; it was dropped (it only protects against a power cut between the append and the commit, which
 could then import one batch twice).
 
 Decisions (A2, the Strategic Companion through the Home Chat): first A was accepted on a median of five rounds, with B

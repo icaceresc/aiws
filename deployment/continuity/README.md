@@ -157,9 +157,12 @@ Example: `{"v":1,"at":"2026-11-28T12:00:00Z","kind":"guard.deny","channel":"code
   time (so the record is not strictly in time order). A cursor `events/guard-cursor-v1.json` (log file id and offset)
   says how far the log was read, and survives the guard's rotation of `events.log` to `events.log.1`. Inside the
   record's lock, a batch (at most 50 log lines; 4 batches per call, a backlog finishes over the next turn ends) is
-  first written into the cursor as pending, then appended, then committed: a hook killed at any point is finished by
-  the next import exactly once, and a batch cut in the middle of its write is completed, not repeated. Two importers
-  never take the same line. A line still being written waits for its newline. The first import of a home takes what the
+  first written into the cursor as pending together with the exact place it will take in the record (file id and
+  offset), then appended, then committed: a hook killed at any point is finished by the next import from that place,
+  exactly once, whatever other events were appended in between, and a batch cut in the middle of its write is
+  completed, not repeated. Two importers never take the same line. A line still being written waits for its newline;
+  a guard log line over 4 KiB is skipped; a guard folder that is a link or junction is never read; each commit writes
+  a new, uniquely named temporary file and renames it over the cursor. The first import of a home takes what the
   guard log already holds. Only a power cut between the append and the commit could import a batch twice (the cursor
   is not fsynced, which saved about 10 ms per commit).
 - **Failure never changes a control.** Each emitter writes after its control decided, inside `try`/`except`; the
@@ -170,7 +173,7 @@ Example: `{"v":1,"at":"2026-11-28T12:00:00Z","kind":"guard.deny","channel":"code
   command path: the guard loads it at turn end (exposure and the import), never on a shell command. The Evidence Loop gains no dependency:
   it loads `hooks/aiews_events.py` by exact path only when packaged beside it; the standalone verifier records nothing.
 - **Cost.** Nothing on a shell command, allowed or denied (guard benchmark +0.3%). At turn end the import adds about
-  24 ms to Claude Code's and Codex's Stop hook and about 32 ms to Antigravity's guard Stop (p50, Windows, one new guard
+  25 ms to Claude Code's and Codex's Stop hook and about 34 ms to Antigravity's guard Stop (p50, Windows, one new guard
   line per turn). Evidence: `evals/aiews-09500/step5-events/`.
 - **Switches.** No switch of its own: a paused control (`AIEWS_GUARD=off`, `AIEWS_LIVE_LOOP=off`, `AIEWS_CONTINUITY=off`
   for `session.start`) writes no event.

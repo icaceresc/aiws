@@ -241,9 +241,9 @@ def main(argv: list[str]) -> int:
     try:  # the local event record (schema v1), after the answer, loaded by path through the continuity core
         import aiews_continuity as continuity
         writer = continuity.events_writer()
+        writer.import_guard_log()  # the guard's deny and canary lines since the last import, before this start
         if event == "session-start" and not paused:  # as in Antigravity: a paused continuity records no start
             writer.record("session.start", runtime)
-        writer.import_guard_log()  # the guard's deny and canary lines since the last import
     except Exception:
         pass
     return 0

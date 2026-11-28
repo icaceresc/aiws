@@ -440,24 +440,36 @@ class GuardImport(unittest.TestCase):
         self.assertEqual(len(self.kinds()), 2)
         self.assertIn(json.loads(line)["at"], [at for _, at in self.kinds()])
 
+    def cut_batch_write(self, after: int):
+        """Patch the writer so a batch's append (not a cursor) writes `after` bytes and the hook then dies."""
+        real = E.write_all
+
+        def cut(fd, data):
+            if b'"pending"' in data or b'"file"' in data:  # a cursor: written normally
+                return real(fd, data)
+            if b'"kind":"guard.' in data:
+                if after:
+                    real(fd, data[:after])
+                raise OSError("killed")
+            return real(fd, data)
+        E.write_all = cut
+        self.addCleanup(setattr, E, "write_all", real)
+        return lambda: setattr(E, "write_all", real)
+
     def test_a_cut_before_the_append_or_before_the_commit_is_finished_once(self):
         for _ in range(3):
             self.guard_line()
-        real = E.write_block
-        E.write_block = lambda *a, **k: False  # the hook dies after writing the pending batch, before the append
-        try:
-            self.assertEqual(E.import_guard_log(), 0)
-        finally:
-            E.write_block = real
+        restore = self.cut_batch_write(after=0)  # the hook dies after writing the pending batch, before the append
+        self.assertEqual(E.import_guard_log(), 0)
+        restore()
         self.assertEqual(self.kinds(), [])
         self.assertTrue(E.read_cursor(self.home / "events")["pending"])
         self.assertEqual(E.import_guard_log(), 0)  # the pending batch is written; no new line was left
         self.assertEqual(len(self.kinds()), 3)
         self.guard_line()
-        real_cursor, calls = E.write_cursor, []
+        real_cursor = E.write_cursor
 
         def die_on_commit(events, cursor):  # the hook dies after the append, before the cursor is committed
-            calls.append(cursor["pending"])
             if cursor["pending"] is None:
                 raise OSError("killed")
             real_cursor(events, cursor)
@@ -468,25 +480,121 @@ class GuardImport(unittest.TestCase):
             E.write_cursor = real_cursor
         self.assertEqual(len(self.kinds()), 4)  # appended once
         E.import_guard_log()
-        self.assertEqual(len(self.kinds()), 4)  # and not again: the pending batch was found at the record's end
+        self.assertEqual(len(self.kinds()), 4)  # and not again
         self.assertIsNone(E.read_cursor(self.home / "events")["pending"])
+
+    def test_other_events_after_a_cut_never_cause_a_duplicate(self):
+        """Review round 4 of PR #49: a session start written between the cut and the next import duplicated the batch."""
+        for _ in range(2):
+            self.guard_line()
+        real_cursor = E.write_cursor
+
+        def die_on_commit(events, cursor):
+            if cursor["pending"] is None:
+                raise OSError("killed")
+            real_cursor(events, cursor)
+        E.write_cursor = die_on_commit
+        try:
+            E.import_guard_log()
+        finally:
+            E.write_cursor = real_cursor
+        self.assertTrue(E.record("session.start", "codex"))  # another writer, after the batch and before its commit
+        E.import_guard_log()
+        self.assertEqual([k for k, _ in self.kinds()], ["guard.deny", "guard.deny", "session.start"])
+
+    def test_identical_lines_in_the_same_second_are_never_lost(self):
+        """Review round 4: a pending batch equal to the record's last line was taken as already written."""
+        first = self.guard_line()
+        self.assertEqual(E.import_guard_log(), 1)
+        with open(self.log, "a", encoding="utf-8", newline="") as handle:
+            handle.write(first + "\n")  # the same denial again, in the same second
+        restore = self.cut_batch_write(after=0)
+        E.import_guard_log()
+        restore()
+        E.import_guard_log()
+        self.assertEqual(len(self.kinds()), 2)
 
     def test_a_batch_cut_in_the_middle_of_its_write_is_completed_not_repeated(self):
         for _ in range(2):
             self.guard_line()
-        real = E.write_block
-
-        def half(events, block, resume=0):  # a disk error after the first 30 bytes of the batch
-            return real(events, block[:30]) and False
-        E.write_block = half
-        try:
-            E.import_guard_log()
-        finally:
-            E.write_block = real
+        restore = self.cut_batch_write(after=30)  # a disk error after the first 30 bytes of the batch
+        E.import_guard_log()
+        restore()
         E.import_guard_log()
         got = lines(self.home)
         self.assertEqual(len(got), 2)
         self.assertTrue(all(E.valid(json.loads(line)) for line in got))
+
+    def test_a_cut_prefix_followed_by_other_lines_is_left_torn_and_the_batch_written_whole(self):
+        for _ in range(2):
+            self.guard_line()
+        restore = self.cut_batch_write(after=30)
+        E.import_guard_log()
+        restore()
+        self.assertTrue(E.record("session.start", "codex"))  # written after the torn prefix (a newline keeps it apart)
+        E.import_guard_log()
+        valid = []
+        for line in lines(self.home):
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue  # the torn prefix: skipped by readers
+            valid.append(event["kind"])
+        self.assertEqual(sorted(valid), ["guard.deny", "guard.deny", "session.start"])
+
+    def test_the_cursor_never_truncates_a_file_linked_to_its_temporary_name(self):
+        """Review round 4: a hard link at the old fixed temporary name was truncated through O_TRUNC."""
+        (self.home / "events").mkdir()
+        outside = self.tmp / "outside.txt"
+        outside.write_bytes(b"IMPORTANT\n")
+        os.link(outside, self.home / "events" / "guard-cursor-v1.json.tmp")
+        self.guard_line()
+        self.assertEqual(E.import_guard_log(), 1)
+        self.assertEqual(outside.read_bytes(), b"IMPORTANT\n")
+        self.assertEqual([p.name for p in (self.home / "events").iterdir() if ".tmp" in p.name and p.name.count(".") > 3],
+                         [])  # no temporary file of the cursor is left behind
+
+    def test_an_oversized_line_is_skipped_and_never_blocks_the_import(self):
+        with open(self.log, "a", encoding="utf-8", newline="") as handle:
+            handle.write("x" * 5000 + "\n")
+        self.guard_line()
+        self.assertEqual(E.import_guard_log(), 2)
+        self.assertEqual(len(self.kinds()), 1)
+
+    def test_a_linked_guard_folder_is_never_read_and_a_pending_batch_still_finishes(self):
+        for _ in range(2):
+            self.guard_line()
+        restore = self.cut_batch_write(after=0)
+        E.import_guard_log()
+        restore()
+        shutil.rmtree(self.home / "guard")  # the logs are gone; the pending batch must still be finished
+        E.import_guard_log()
+        self.assertEqual(len(self.kinds()), 2)
+        elsewhere = self.tmp / "elsewhere"
+        elsewhere.mkdir()
+        (elsewhere / "events.log").write_text(json.dumps({"at": "2026-11-28T13:00:00Z", "kind": "deny",
+                                                          "rule": "hook-bypass", "runtime": "codex"}) + "\n",
+                                              encoding="utf-8")
+        try:
+            if os.name == "nt":
+                subprocess.run(["cmd", "/c", "mklink", "/J", str(self.home / "guard"), str(elsewhere)], check=True,
+                               capture_output=True)
+            else:
+                os.symlink(elsewhere, self.home / "guard", target_is_directory=True)
+        except (OSError, subprocess.CalledProcessError):
+            self.skipTest("no directory link available")
+        self.assertEqual(E.import_guard_log(), 0)
+        self.assertEqual(len(self.kinds()), 2)
+
+    def test_a_log_truncated_in_place_is_read_again_from_its_start(self):
+        for _ in range(3):
+            self.guard_line()
+        self.assertEqual(E.import_guard_log(), 3)
+        with open(self.log, "r+", encoding="utf-8") as handle:
+            handle.truncate(0)
+        self.guard_line()
+        self.assertEqual(E.import_guard_log(), 1)
+        self.assertEqual(len(self.kinds()), 4)
 
     def test_a_rotated_guard_log_is_read_on_from_where_it_stopped(self):
         self.guard_line()
