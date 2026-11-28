@@ -23,8 +23,10 @@ Two deterministic controls, one implementation for every agent:
 
 The reserved command word `aiews-guard-canary` returns a liveness response when the pre-tool hook is active.
 Denials, exposures and canary responses are logged in `<AIEWS_HOME>/guard/events.log` (rule, runtime, session;
-never a command's output or a value) when the AIEWS home exists. The guard fails open on its own errors: a bug never
-blocks every command; it leaves a note in that log. `AIEWS_GUARD=off` in the agent's launch environment pauses it
+never a command's output or a value) when the AIEWS home exists. The local event record (`aiews_events.py`, schema
+v1, 0.9.500) takes deny and canary lines from that log at turn end and session start, so a shell command pays for no
+second write; an exposure, found at turn end, is recorded there directly as a count. The guard fails open on its own
+errors: a bug never blocks every command; it leaves a note in that log. `AIEWS_GUARD=off` in the agent's launch environment pauses it
 (a Human switch: a command the agent runs cannot change the environment its hooks inherit).
 
 The matching rules are heuristic but deterministic and tested (`deployment/continuity/test_aiews_guard.py`, plus the
@@ -631,6 +633,34 @@ def log_event(kind: str, rule: str, runtime: str, payload: dict, **extra) -> Non
         pass
 
 
+def note(kind: str, runtime: str, **fields) -> None:
+    """One event in the local event record (`aiews_events.py`, beside this file; schema v1): closed metadata only.
+    Auxiliary: called after the decision, it never changes the answer and never raises."""
+    try:
+        events_writer().record(kind, runtime, **fields)
+    except Exception:
+        pass
+
+
+def events_writer():
+    """`aiews_events.py` from this file's own folder, loaded by its exact path (never found by module name on
+    `sys.path`, never a module already loaded under that name). Raises when it is missing or not a regular file."""
+    # Compiled and run directly rather than through importlib, whose import costs a denial about 3 ms (step 5
+    # benchmark); the module object is new and never registered in sys.modules.
+    import stat
+    from pathlib import Path
+    source = Path(__file__).resolve().with_name("aiews_events.py")
+    info = os.lstat(source)
+    if not stat.S_ISREG(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+        raise OSError("not a regular file")
+    with open(source, "rb") as handle:
+        code = compile(handle.read(), str(source), "exec")
+    module = type(sys)("_aiews_events_v1")
+    module.__file__ = str(source)
+    exec(code, module.__dict__)
+    return module
+
+
 def pre_tool(payload: dict, runtime: str) -> dict | None:
     """The deny answer for this pre-tool payload, or None to let the command run."""
     if off():
@@ -641,6 +671,8 @@ def pre_tool(payload: dict, runtime: str) -> dict | None:
         if not tool_canary_requested(payload, commands):
             return None
         rule = CANARY
+    # The guard's own log line is the only write on this path (it runs for every shell command): the event record
+    # imports deny and canary lines from this log at turn end and session start (`aiews_events.import_guard_log`).
     log_event("canary" if rule == CANARY else "deny", rule, runtime, payload)
     return deny_output(runtime, rule)
 
@@ -730,8 +762,10 @@ def stop_scan(payload: dict, runtime: str, environ=None) -> str:
         return ""  # already reported in this session (the transcript or the guard log says so)
     if payload.get("stop_hook_active") or payload.get("continuation_active") or payload.get("continuationActive"):
         log_event("exposure", rule, runtime, payload, notified=False)  # never force a second continuation in a row
+        note("guard.exposure", runtime, vars=len(names), notified=False)
         return ""
     log_event("exposure", rule, runtime, payload, notified=True)
+    note("guard.exposure", runtime, vars=len(names), notified=True)
     return (f"AIEWS guard [{marker}]: the value of {', '.join(names)} (a session credential in your environment) "
             "appears in this session's transcript, so a command or tool printed it. Do not print, copy or use it "
             "again. Report it to your Orchestrator or the Human as a security incident, naming the variable and the "
@@ -763,6 +797,11 @@ def main(argv: list[str]) -> int:
         return 0
     if event == "stop":
         emit_stop(runtime, stop_scan(payload, runtime))
+        sys.stdout.flush()
+        try:  # after the answer: this turn's guard lines into the event record (Antigravity's turn-end entry)
+            events_writer().import_guard_log()
+        except Exception:
+            pass
         return 0
     return 0
 

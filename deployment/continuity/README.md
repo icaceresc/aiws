@@ -107,6 +107,77 @@ and is reported at the next turn end. In any other repository it costs one direc
 the turn-end part. Details: [Evidence Loop README](../evidence-loop/README.md#live-loop-09400-controls-act-while-agents-work);
 evidence: `evals/aiews-09400/s3-live-loop/`.
 
+## Local event record (0.9.500, schema v1)
+
+What the controls did, as closed metadata, for a later reader (AIEWS Monitor). AIEWS only writes it: nothing in AIEWS
+reads it, and no control depends on it. Schema approved by the Strategic Companion (A2 gate, 0.9.500 step 5);
+evidence in `evals/aiews-09500/step5-events/`.
+
+- **Where.** `<AIEWS_HOME>/events/events-v1.jsonl` (`AIEWS_HOME`, else `~/.aiews`), only when the AIEWS home already
+  exists; never when a link or junction is anywhere on its path, never through a file with more than one hard link
+  (checked on the opened file itself). Writer: `hooks/aiews_events.py`.
+- **Format.** JSON Lines, ASCII, one event per line of at most 512 bytes, fields in this order:
+
+| Field | Type and allowed values |
+|---|---|
+| `v` | integer `1` (the schema version; a new version gets a new file name) |
+| `at` | UTC time `YYYY-MM-DDTHH:MM:SSZ` |
+| `kind` | `guard.deny`, `guard.exposure`, `guard.canary`, `report.verdict`, `loop.verdict`, `session.start` |
+| `channel` | `claude`, `codex`, `antigravity`, `cli`, `unknown` |
+| `aiews` | the plugin version (ASCII `[0-9]{1,4}.[0-9]{1,4}.[0-9]{1,6}`, from the manifest beside `hooks/`) or `unknown` |
+
+| Kind | Extra fields (exactly these) | Written by |
+|---|---|---|
+| `guard.deny` | `rule`: `environment-exposure`, `sandbox-disable`, `hook-bypass`, `process-by-name` | imported at turn end or session start from the guard's own log (`aiews_guard.py pre-tool` writes nothing else); `at` is the denial's time |
+| `guard.exposure` | `vars`: integer 1..4096, number of credential variables found (no names, no values); `notified`: boolean | the turn-end exposure sensor |
+| `guard.canary` | none | imported, like a denial, from the guard log's line for `aiews-guard-canary` |
+| `report.verdict` | `verdict`: `PASS`, `REVIEW`, `FAIL`; `fail`, `review`: integers 0..9999, findings per level | `aiews_report.py check` (`channel: cli`) |
+| `loop.verdict` | `verdict`: `PASS`, `REVIEW`, `FAIL`, `SKIP`, `ERROR`; `where`: `pre-commit` (`channel: cli`) or `turn-end` (the agent's channel) | at turn end, the live loop after its check returned and the notice is decided; at pre-commit, `live-check --staged --brief` after the gate's answer; only when packaged in this plugin |
+| `session.start` | none | `aiews_hook.py` (Claude Code, Codex) and `aiews_continuity.py` (Antigravity) at session start, unless `AIEWS_CONTINUITY=off` |
+
+Example: `{"v":1,"at":"2026-11-28T12:00:00Z","kind":"guard.deny","channel":"codex","aiews":"0.9.500","rule":"hook-bypass"}`.
+
+- **Validation.** The writer builds each event from already-reduced metadata (never a hook payload) against this closed
+  list: unknown kinds, missing or extra fields, values outside an enum, a bool for an integer or the reverse make the
+  event invalid and it is not written. Integer counts above their maximum saturate at it (`4096` means 4096 or more), so
+  a real exposure is never dropped for its size. No field can hold content, a command or argument, an output, a
+  credential name or value, a path, a repository, a session or task id, an account or a transcript. A reader applies
+  the same rule (`aiews_events.valid`) and skips a line that fails it or does not parse.
+- **Concurrency and size.** Rotation and append run in one local, non-blocking critical section: an exclusive lock on
+  `events-v1.lock` (`msvcrt.locking` on Windows, `fcntl.flock` elsewhere). A writer that finds the lock taken drops
+  only its own event. Before an append that would pass 1 MiB the file becomes `events-v1.jsonl.1` (replacing the
+  previous one): at most about 2 MiB in all. Short writes are completed; a line left torn by a disk error is kept apart
+  from the next (a newline is added first) and skipped by readers.
+- **Loss, by design.** An event is not written when the AIEWS home does not exist, a link is in the way, the lock is
+  held by another writer, or the disk fails. Measured in `evals/aiews-09500/step5-events/`: with no contention none is
+  lost; processes that write at the very same instant keep one event per burst.
+- **Guard events at turn end (option C, A2).** The pre-tool guard runs on every shell command, so its only write stays
+  its own log line. At turn end (`aiews_hook.py stop` for Claude Code and Codex, `aiews_guard.py stop` for Antigravity)
+  and at session start, `import_guard_log()` turns the log's new `deny` and `canary` lines into events, keeping their
+  time (so the record is not strictly in time order). A cursor `events/guard-cursor-v1.json` (log file id and offset)
+  says how far the log was read, and survives the guard's rotation of `events.log` to `events.log.1`. Inside the
+  record's lock, a batch (at most 50 log lines; 4 batches per call, a backlog finishes over the next turn ends) is
+  first written into the cursor as pending together with the exact place it will take in the record (file id and
+  offset), then appended, then committed: a hook killed at any point is finished by the next import from that place,
+  exactly once, whatever other events were appended in between, and a batch cut in the middle of its write is
+  completed, not repeated. Two importers never take the same line. A line still being written waits for its newline;
+  a guard log line over 4 KiB is skipped; a guard folder that is a link or junction is never read; each commit writes
+  a new, uniquely named temporary file and renames it over the cursor. The first import of a home takes what the
+  guard log already holds. Only a power cut between the append and the commit could import a batch twice (the cursor
+  is not fsynced, which saved about 10 ms per commit).
+- **Failure never changes a control.** Each emitter writes after its control decided, inside `try`/`except`; the
+  answer, exit code and output are the same with a broken or absent record (tested). The guard's own
+  `guard/events.log` (used by the report check and the exposure dedupe) is unchanged.
+- **Independence.** Standard library only, no network, no process. Every emitter loads `aiews_events.py` from its own
+  folder by exact path (never by module name, so another `aiews_events` on `sys.path` never runs), and only off the
+  command path: the guard loads it at turn end (exposure and the import), never on a shell command. The Evidence Loop gains no dependency:
+  it loads `hooks/aiews_events.py` by exact path only when packaged beside it; the standalone verifier records nothing.
+- **Cost.** Nothing on a shell command, allowed or denied (guard benchmark +0.3%). At turn end the import adds about
+  25 ms to Claude Code's and Codex's Stop hook and about 34 ms to Antigravity's guard Stop (p50, Windows, one new guard
+  line per turn). Evidence: `evals/aiews-09500/step5-events/`.
+- **Switches.** No switch of its own: a paused control (`AIEWS_GUARD=off`, `AIEWS_LIVE_LOOP=off`, `AIEWS_CONTINUITY=off`
+  for `session.start`) writes no event.
+
 ## Disable, remove, roll back
 
 - Pause Agent Memory only: `aiews_memory.py disable` or `AIEWS_MEMORY=off`.
@@ -118,6 +189,8 @@ evidence: `evals/aiews-09400/s3-live-loop/`.
 
 - `python -B deployment/continuity/test_aiews_guard.py`: the guard in every agent's payload and answer shape, the recorded incidents replayed with fake credentials, allowed work, the off switch, fail-open, and the exposure sensor (once per session, never the value).
 - `python -B deployment/continuity/test_aiews_continuity.py`: READ, VERIFY, `check`, runtime formats, loop guards, no-write snapshots, link confinement and parse parity with `evals/four-pillars/check_fixtures.py`.
+- `python -B deployment/continuity/test_aiews_events.py`: the local event record: every kind from its real emitter, no data it must not hold, the schema's closed validation, whole lines and the size limit under concurrent writers, links and a held lock, a torn line, and controls whose result does not change when the writer fails.
+- `python -B deployment/continuity/test_no_real_home_writes.py`: runs the events, continuity, guard and report suites with a fake user home that holds an AIEWS home, and fails if any of them writes there (a test that loses its isolated `AIEWS_HOME`).
 - `python -B deployment/continuity/test_aiews_memory.py`: the four memory operations, scope isolation, autonomous forget/merge with snapshots, history and restore, the Human-only purge gate, backup integrity and tamper refusal, the off switch, hook formats, the once-per-session reminder and project completion.
 - `python -B deployment/setup/test_aiews_setup.py`: packaging, `continuity:*` install/disable/rollback and `init`.
 - Formats were checked against official documentation and real sessions with Claude Code 2.1.322, Codex 0.166.0 and Antigravity (`agy`) 1.5.11 (evidence in `evals/aiews-09201/`).

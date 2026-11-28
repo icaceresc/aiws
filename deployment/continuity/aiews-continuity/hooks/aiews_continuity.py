@@ -5,14 +5,16 @@ Usage: aiews_continuity.py session-start|stop [--runtime claude|codex|antigravit
        aiews_continuity.py check [REPOSITORY]                                        (CLI; exit 1 on findings)
 
 One core for every runtime; the native adapters only call it. Read-only by design: it opens `project/context.md` and
-files directly inside `project/plans/`, never follows links, writes nothing and uses no network. Its only processes are
-read-only Git calls without optional locks: `git status` at turn end and in `check`, to see whether a closed plan is
-uncommitted, and `git rev-parse` of a local tag in `check` only (release closure, below).
+files directly inside `project/plans/`, never follows links, writes nothing in the repository and uses no network
+(after a session-start answer it adds one closed `session.start` event to the local event record, `aiews_events.py`).
+Its only processes are read-only Git calls without optional locks: `git status` at turn end and in `check`, to see
+whether a closed plan is uncommitted, and `git rev-parse` of a local tag in `check` only (release closure, below).
 Without project control or an active plan it prints nothing. Errors print nothing and exit 0 (fail open).
 `check` also runs the release-closure check (0.9.500): in a repository whose `distribution/plugin.json` names a version
-that has `distribution/RELEASE-<version>.md` and a local tag `v<version>`, the release note's `Status:` line must not
-say candidate and `project/context.md` must name that version as adopted. It reads local files and runs one local,
-read-only `git rev-parse` (no network, no `gh`); the session hooks do not run it. Without those files it is skipped.
+that has `distribution/RELEASE-<version>.md` and a local tag `v<version>`, the release note's single `Status:` line must
+start with released or published and the first `Adopted version:` line of `project/context.md` must give that
+version. It reads local files and runs one local, read-only `git rev-parse` (no network, no `gh`); the session hooks
+do not run it. Without those files it is skipped.
 It never edits, closes, approves or marks a plan; the writer named by the mission does that (Worker Core section 7).
 AIEWS_CONTINUITY=off disables it; AIEWS_CONTINUITY_DEBUG=1 prints errors to stderr.
 
@@ -518,6 +520,21 @@ def emit(event: str, runtime: str, text: str) -> None:
     print(json.dumps(data, ensure_ascii=True))
 
 
+def events_writer():
+    """`aiews_events.py` from this file's own folder, loaded by its exact path (never found by module name on
+    `sys.path`, never a module already loaded under that name). Raises when it is missing or not a regular file."""
+    import importlib.util
+    import stat
+    source = Path(__file__).resolve().with_name("aiews_events.py")
+    info = os.lstat(source)
+    if not stat.S_ISREG(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+        raise OSError("not a regular file")
+    spec = importlib.util.spec_from_file_location("_aiews_events_v1", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def main(argv: list[str]) -> int:
     if os.environ.get("AIEWS_CONTINUITY", "").strip().lower() in ("0", "off", "false", "disabled"):
         return 0
@@ -544,9 +561,15 @@ def main(argv: list[str]) -> int:
         return 0
     payload = load_payload()
     root = repo_root(payload_start(payload).resolve())
-    if root is None:
-        return 0
-    emit(event, runtime, session_start(root) if event == "session-start" else stop(root, payload))
+    if root is not None:
+        emit(event, runtime, session_start(root) if event == "session-start" else stop(root, payload))
+    if event == "session-start":  # the local event record (schema v1), after the answer; never changes it
+        try:
+            writer = events_writer()
+            writer.import_guard_log()  # Antigravity: guard lines left by a session cut before its turn end
+            writer.record("session.start", runtime)
+        except Exception:
+            pass
     return 0
 
 

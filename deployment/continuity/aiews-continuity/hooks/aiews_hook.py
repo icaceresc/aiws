@@ -26,6 +26,9 @@ Then, only in a repository with registered controls (`evidence/controls/`), the 
 (`aiews_verify/live.py`, 0.9.400) checks the uncommitted work against them; it waits at most LIVE_WAIT seconds and
 otherwise finishes in the background for the next turn end (`AIEWS_LIVE_LOOP=off` pauses it). Elsewhere it costs one
 directory test.
+
+After the session-start answer is printed, one `session.start` event goes to the local event record (`aiews_events.py`,
+schema v1, 0.9.500): channel and version only; it never delays or changes the answer.
 """
 from __future__ import annotations
 
@@ -166,7 +169,7 @@ def main(argv: list[str]) -> int:
                 sys.path.append(str(source))
             from aiews_verify.live import live_stop  # packaged beside this file since 0.9.400
             left = BUDGET - (time.monotonic() - started) - 3.0  # keep room for continuity and memory
-            return live_stop(root, payload, wait=max(0.5, min(LIVE_WAIT, left)))
+            return live_stop(root, payload, wait=max(0.5, min(LIVE_WAIT, left)), channel=runtime)
 
         live = guarded("live loop", live_part)
         answer.guard = "\n\n".join(x for x in (answer.guard, live) if x)
@@ -234,6 +237,15 @@ def main(argv: list[str]) -> int:
     done.set()
     if answer.dropped:
         note(event, "merged answer would exceed the output cap; the memory part was dropped")
+    paused = os.environ.get("AIEWS_CONTINUITY", "").strip().lower() in ("0", "off", "false", "disabled")
+    try:  # the local event record (schema v1), after the answer, loaded by path through the continuity core
+        import aiews_continuity as continuity
+        writer = continuity.events_writer()
+        writer.import_guard_log()  # the guard's deny and canary lines since the last import, before this start
+        if event == "session-start" and not paused:  # as in Antigravity: a paused continuity records no start
+            writer.record("session.start", runtime)
+    except Exception:
+        pass
     return 0
 
 
