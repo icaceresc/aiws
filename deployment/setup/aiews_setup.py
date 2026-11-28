@@ -1186,11 +1186,12 @@ def read_codex_legacy_baseline(path: Path) -> str | None:
         return path.read_bytes().decode("utf-8")
     except FileNotFoundError:
         try:
-            parent = path.parent.lstat()
+            path.parent.lstat()
         except FileNotFoundError:
             return None
-        if not stat.S_ISDIR(parent.st_mode) or codex_name_surrogate(parent):
-            raise NotADirectoryError(f"baseline parent is not a real directory: {path.parent}") from None
+        # Codex's create_dir_all accepts a directory reached through a link.
+        if not path.parent.is_dir():
+            raise NotADirectoryError(f"baseline parent is not a directory: {path.parent}") from None
         return None
 
 

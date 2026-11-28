@@ -1659,6 +1659,18 @@ class LegacyMigrationTest(TempEnvCase):
         self.assertIn(f"1 of 3 {setup.CONTINUITY} hooks not trusted", evidence)
         self.assertEqual(verify(None)[0], setup.PASS)
         self.assertFalse(baseline.parent.exists())
+        shared_trust = Path(self.temp.name) / "shared-hook-trust"
+        shared_trust.mkdir()
+        directory_alias(shared_trust, baseline.parent)
+        for saved_hash in (current_hash, None):
+            with self.subTest(linked_trust="modern" if saved_hash else "legacy"):
+                state, evidence = verify(saved_hash)
+                self.assertEqual(state, setup.PASS, evidence)
+        self.assertEqual(list(shared_trust.iterdir()), [])
+        if os.name == "nt":
+            baseline.parent.rmdir()
+        else:
+            baseline.parent.unlink()
         baseline.parent.write_bytes(b"blocks baseline creation")
         for saved_hash in (None, current_hash):
             state, evidence = verify(saved_hash)
