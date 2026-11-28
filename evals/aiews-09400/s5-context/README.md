@@ -9,9 +9,9 @@ session and moves detail to where it is read on demand.
 
 | Piece | Before | After | Rule kept by |
 |---|---|---|---|
-| Agent Memory at session start | 5 memories + a 5-line command guide (save, maintenance list, `purge`) | the same 5 memories + 4 lines: CLI, recall, save (with "never conversations, logs, secrets or personal data"), a one-line maintenance duty | the full command list in `<CLI> --help` and in the turn-end reminder, which repeats save and maintenance when a save is due; "Maintenance is yours" and "`purge` is the Human's" stay verbatim |
+| Agent Memory at session start | 5 memories + a 4-line command guide whose maintenance line lists every command | the same 5 memories + 4 lines: CLI, recall, save (with "never conversations, logs, secrets or personal data"), a one-line maintenance duty | the full command list in `<CLI> --help`; the turn-end reminder repeats save, `merge` and `forget` when a save is due; "Maintenance is yours" and "`purge` is the Human's" stay verbatim |
 | Active plan injected at session start | the whole plan, completed steps with all their evidence | completed steps cut to their first 100 characters, with a note that their evidence is in the plan file | the open steps, status, commits and authorizations are injected whole; the file is unchanged and is read before closing |
-| Companion SOUL block (`deployment/orca/companion/SOUL-block.md`) | 1,971 bytes | 1,759 bytes, with two rules added: the mechanical report check first (step 4) and a short `MEMORY.md` | every bullet of the old block is still there, in fewer words |
+| Companion SOUL block (`deployment/orca/companion/SOUL-block.md`) | 1,971 bytes | 1,794 bytes, with two rules added: the mechanical report check first (step 4) and a short `MEMORY.md` | every bullet of the old block is still there, in fewer words; the review restored four qualifiers the first cut had dropped ("high-risk", "to decide", "Needs-you buttons", "private") |
 | Bot `MEMORY.md` | no guidance | one line in the SOUL block and a section in `deployment/orca/companion/README.md`: an index of one line per topic, details in linked topic files | setup still never edits `MEMORY.md`; the bot or the Human applies it |
 | Orca-owned pains | not written down | requests ORCA-3 (token use per task), ORCA-4 (queryable per-agent quota), ORCA-5 (no wake-up for a bot's own changes), ORCA-6 (watchers sharing a chat, free precheck) in `deployment/orca/orca-requests.md` | AIEWS does not patch Orca from outside |
 
@@ -38,9 +38,13 @@ pre-step-5 tree and from this checkout, a copy of the memory store; first-call c
 
 About **-758 tokens per session start** in a repository with an active mission (-1.3% of the first call), matching the
 hook-level measurement (-662 continuity, -57 memory, plus framing). Each of those tokens is also re-read at the cache
-rate on every later call of the session. The SOUL block saves about 53 tokens in every session of the Companion bot;
+rate on every later call of the session. The SOUL block saves about 44 tokens in every session of the Companion bot;
 a short `MEMORY.md` saves what the bot's own memory file weighs today (not measured here: the bots are outside this
 mission's reach).
+
+`overhead-after.json` also records one Codex `Stop` run past the 10 s deadline (p95 11.7 s); the turn-end hook is
+not touched by this step (it adds no text), so this is the Windows start-up variance step 3 also observed, kept as
+measured.
 
 ## What was not cut, and why
 

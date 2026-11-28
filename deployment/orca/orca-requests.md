@@ -65,8 +65,9 @@ exits 1 and prints `BLOCK: <rule>` for a denied command (stdlib Python, no netwo
 **Problem.** Orca's task and run observations report `usage.status = unavailable`; no token, cache or cost figure is
 attached to a task, so no change in how work is delegated can be judged on cost.
 
-**Evidence.** `evals/intelligent-routing/adaptive-routing/README.md` (managed observations without token fields);
-the evaluation of 2026-11-27 (`usage.status = unavailable`). AIEWS 0.9.400 measures it from outside: 101 Orca tasks on
+**Evidence.** `evals/intelligent-routing/adaptive-routing/README.md` ("Token/reasoning/cache and cost fields were not
+available in the managed observations examined"); the AIEWS Upgrader's evaluation of 2026-11-27 reports
+`usage.status = unavailable` (outside this repository, not reproduced here). AIEWS 0.9.400 measures it from outside: 101 Orca tasks on
 the work machine, input-equivalent p50 918k and p90 4.87M per task (`evals/aiews-09400/s2-cost/`).
 
 **AIEWS meanwhile.** `tools/token_meter.py tasks` groups a CLI's own transcripts by the task id in the dispatch prompt.
@@ -99,8 +100,8 @@ home, what the provider exposes (remaining share or reset time), or `unknown`.
 **Problem.** A bot that changes an item, a file it watches or a task it owns receives the resulting notification mail
 and spends a turn (a full session start) reading its own echo.
 
-**Evidence.** The 2026-11-27 evaluation's list of Orca-owned pains ("que el bot no reciba mails de sus propios
-cambios"), reported by the bot that operates AIEWS daily.
+**Evidence.** Reported by the bot that operates AIEWS daily, in the AIEWS Upgrader's evaluation of 2026-11-27
+("que el bot no reciba mails de sus propios cambios"); not reproduced in this repository.
 
 **Requested change.** Do not deliver to a bot the notifications caused by its own actions (same session or same bot
 identity), or deliver them batched with the next real event.
