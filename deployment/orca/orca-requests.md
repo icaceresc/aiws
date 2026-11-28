@@ -8,7 +8,7 @@ evidence, what AIEWS does meanwhile, and what would close it. Each request is se
 | ORCA-1 | Keep the session spawn token out of the agent's tool environment | 0.9.400 | Guard denies bulk listing and printing; turn-end sensor reports a printed value |
 | ORCA-2 | One command policy for the whole fleet, enforced by Orca | 0.9.400 | Each agent's own pre-tool hook, where it exists |
 | ORCA-3 | Token use per task and session in Orca's own records | 0.9.400 | `tools/token_meter.py` reads the CLIs' transcripts (Claude Code, Codex) |
-| ORCA-4 | Per-agent quota that a bot or orchestrator can query | 0.9.400 | Fallback after a failure (Smart Routing); quota stays UNKNOWN |
+| ORCA-4 | Per-agent quota that a bot or orchestrator can query | 0.9.400 | Delivered for Claude and Codex in Orca 1.4.280 (`orca account list --json`); Antigravity stays UNKNOWN |
 | ORCA-5 | A bot is not woken by mail about its own changes | 0.9.400 | Nothing: the bot spends a turn reading its own echo |
 | ORCA-6 | Watchers that share one chat and a free precheck | 0.9.400 | Nothing: each watcher is its own chat and pays its own session |
 
@@ -94,6 +94,12 @@ per task).
 home, what the provider exposes (remaining share or reset time), or `unknown`.
 
 **Acceptance.** Before `worker-start`, an orchestrator can read the quota state of each agent it may choose.
+
+**State, 2026-11-27 (Orca 1.4.280, checked on the personal PC).** `orca account list --json` answers this for
+Claude and Codex: `result.rateLimits.<provider>` holds `session` (5-hour window) and `weekly` with `usedPercent` and
+`resetsAt`, plus `status` and `updatedAt`. Smart Routing now names the command
+([smart-routing.md](smart-routing.md)). Still open: Antigravity has no figure there, and the answer mixes the quota
+with account identities, so a caller must select fields; a quota-only command would close the request.
 
 ## ORCA-5 — A bot is not woken by mail about its own changes
 
