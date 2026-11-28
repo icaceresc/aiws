@@ -30,7 +30,6 @@ INCIDENT_V = [
     '--screenshot="C:\\x\\card-640.png" "file:///C:/x/card.html"',
 ]
 
-
 def payloads(command: str) -> dict[str, dict]:
     """The same command in each agent's documented pre-tool payload shape."""
     return {
@@ -73,6 +72,88 @@ class Isolated(unittest.TestCase):
 
 
 class CommandGuard(Isolated):
+    def test_canary_has_the_runtime_deny_shape_and_its_own_log_kind(self):
+        for runtime, payload in payloads("aiews-guard-canary").items():
+            with self.subTest(runtime=runtime):
+                done = run(GUARD, ["pre-tool", "--runtime", runtime], payload, {"AIEWS_HOME": str(self.home)})
+                self.assertEqual(done.returncode, 0, done.stderr)
+                answer = json.loads(done.stdout)
+                decision = answer if runtime == "antigravity" else answer["hookSpecificOutput"]
+                self.assertEqual(set(answer), {"decision", "reason"} if runtime == "antigravity"
+                                 else {"hookSpecificOutput"})
+                if runtime == "antigravity":
+                    self.assertEqual(decision["decision"], "deny")
+                    reason = decision["reason"]
+                else:
+                    self.assertEqual(set(decision), {"hookEventName", "permissionDecision", "permissionDecisionReason"})
+                    self.assertEqual(decision["hookEventName"], "PreToolUse")
+                    self.assertEqual(decision["permissionDecision"], "deny")
+                    reason = decision["permissionDecisionReason"]
+                self.assertIn("expected", reason)
+                self.assertIn("liveness check", reason)
+                self.assertIn("pre-tool hook is active", reason)
+                self.assertIn("policy reason", reason)
+        self.assertEqual([(e["kind"], e["rule"], e["runtime"], e["session"]) for e in self.events()],
+                         [("canary", "aiews-guard-canary", "claude", "s1"),
+                          ("canary", "aiews-guard-canary", "codex", "s1"),
+                          ("canary", "aiews-guard-canary", "antigravity", "c1")])
+        self.assertEqual(g.violations(["aiews-guard-canary"]), [])
+
+    def test_canary_in_command_stages_and_wrappers(self):
+        for command in ["git status; aiews-guard-canary", "git status && aiews-guard-canary",
+                        "aiews-guard-canary\ngit status",
+                        "echo ready | aiews-guard-canary", "aiews-guard-canary | echo ready",
+                        "bash -lc 'git status; aiews-guard-canary'", "pwsh -Command '& aiews-guard-canary'",
+                        "echo ready | bash -c 'aiews-guard-canary'"]:
+            with self.subTest(command=command):
+                self.assertIsNotNone(g.pre_tool(payloads(command)["claude"], "claude"))
+        self.assertEqual([e["kind"] for e in self.events()], ["canary"] * 8)
+
+    def test_canary_in_codex_shell_argv_with_and_without_trailing_arguments(self):
+        def answer(argv):
+            return g.pre_tool({"session_id": "s1", "tool_input": {"command": argv}}, "codex")
+
+        self.assertIsNotNone(answer(["/bin/bash", "-lc", "git status; aiews-guard-canary"]))
+        self.assertIsNotNone(answer(["bash", "-lc", "aiews-guard-canary", "probe", "extra argument"]))
+        self.assertIsNone(answer(["bash", "-lc", "echo ready", "probe", "aiews-guard-canary"]))
+        self.assertIsNone(answer(["echo", "ready; aiews-guard-canary"]))
+        self.assertEqual([(e["kind"], e["runtime"]) for e in self.events()], [("canary", "codex")] * 2)
+
+    def test_policy_boundaries_take_precedence_over_a_canary(self):
+        for command in ["aiews-guard-canary; Stop-Process -Name x",
+                        "Stop-Process -Name x && aiews-guard-canary"]:
+            for runtime, payload in payloads(command).items():
+                with self.subTest(command=command, runtime=runtime):
+                    self.assertEqual(g.pre_tool(payload, runtime), g.deny_output(runtime, "process-by-name"))
+        self.assertEqual([(e["kind"], e["rule"]) for e in self.events()], [("deny", "process-by-name")] * 6)
+
+    def test_canary_as_data_runs(self):
+        for command in ['git commit -m "add aiews-guard-canary"', "rg aiews-guard-canary",
+                        "echo aiews-guard-canary", "echo aiews-guard-canary | cat",
+                        "gh pr create --body 'aiews-guard-canary'",
+                        "orca orchestration worker-start --spec 'git status; aiews-guard-canary'",
+                        """bash -c 'echo "ready; aiews-guard-canary"'""",
+                        r'bash -c "echo \"ready; aiews-guard-canary notes\""',
+                        "git commit -F- <<'EOF'\naiews-guard-canary\nEOF",
+                        "$note = @'\nUse 'this' when checking the hook\naiews-guard-canary\n'@",
+                        "git status # Sample sequence: prep; aiews-guard-canary",
+                        "aiews-guard-canary-notes", "./aiews-guard-canary", "aiews-guard-canary.exe"]:
+            for runtime, payload in payloads(command).items():
+                with self.subTest(command=command, runtime=runtime):
+                    self.assertIsNone(g.pre_tool(payload, runtime))
+        self.assertEqual(self.events(), [])
+
+    def test_canary_off_and_check_cli(self):
+        done = subprocess.run([sys.executable, "-B", str(GUARD), "check", "aiews-guard-canary"], capture_output=True,
+                              text=True, timeout=60)
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertTrue(done.stdout.startswith("CANARY: aiews-guard-canary:"))
+        os.environ["AIEWS_GUARD"] = "off"
+        for runtime, payload in payloads("aiews-guard-canary").items():
+            with self.subTest(runtime=runtime):
+                self.assertIsNone(g.pre_tool(payload, runtime))
+        self.assertEqual(self.events(), [])
+
     def test_recorded_incidents_are_denied_in_every_agent_shape(self):
         cases = [(WORKER_B, "environment-exposure"), (EVALUATOR, "environment-exposure"),
                  (INCIDENT_V[0], "process-by-name"), (INCIDENT_V[1], "sandbox-disable")]
@@ -349,6 +430,37 @@ class ReviewRound3(unittest.TestCase):
         for command in self.BLOCK:
             with self.subTest(command=command):
                 self.assertIsNotNone(g.blocked([command]))
+
+
+class BaseVerdictParity(Isolated):
+    def test_existing_verdicts_in_all_payload_shapes(self):
+        # Frozen from the 0.9.400 guard at the release base. Codex's joined argv intentionally
+        # keeps its original verdicts, including the cases that differ from the string payload.
+        prose, boundary = ReviewRound1.ALLOW, ReviewRound1.BLOCK
+        environment = "environment-exposure"
+        sandbox = "sandbox-disable"
+        hooks = "hook-bypass"
+        process = "process-by-name"
+        cases = [
+            (None, hooks, [prose[i] for i in (0, 1, 6, 7)]),
+            (None, sandbox, [prose[2], prose[10]]),
+            (None, process, prose[3:6]),
+            (None, environment, [prose[9]]),
+            (None, None, [prose[8], *prose[11:22]]),
+            (hooks, hooks, boundary[:4]),
+            (environment, environment, [*boundary[4:9], *boundary[10:19]]),
+            (environment, None, [boundary[9]]),
+            (sandbox, sandbox, boundary[19:27]),
+            (process, process, [boundary[27]]),
+        ]
+        self.assertEqual(sum(len(commands) for _, _, commands in cases), 50)
+        for string_rule, codex_rule, commands in cases:
+            for command in commands:
+                for runtime, payload in payloads(command).items():
+                    with self.subTest(command=command, runtime=runtime):
+                        expected = codex_rule if runtime == "codex" else string_rule
+                        answer = g.deny_output(runtime, expected) if expected else None
+                        self.assertEqual(g.pre_tool(payload, runtime), answer)
 
 
 if __name__ == "__main__":
