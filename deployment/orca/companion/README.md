@@ -35,7 +35,7 @@ Then paste the SOUL block into the new bot. It starts by reading and reporting o
 1. You discuss an idea with the bot. It writes the Job Packet from [job-packet-template.md](job-packet-template.md) and puts it on an item.
 2. Each decision is an item with Needs-you buttons (options and a recommendation). Your answer returns to the bot as item mail.
 3. After your GO the bot starts one Project Orchestrator, linked to the item, routed by the [Smart Routing table](../smart-routing.md).
-4. The Orchestrator plans, spawns Workers and verifies ([loop](../../../skills/aiews-orchestration/references/orca-loop.md)). Its gate questions go to the bot, which answers within the Job Packet or escalates to you.
+4. The Orchestrator plans, spawns Workers and verifies ([loop](../../../skills/aiews-orchestration/references/orca-loop.md)). Each independent review is dispatched from [reviewer-brief-template.md](reviewer-brief-template.md) (read-only, own scratch folder, exact SHA, report check first, verdict and severities). Its gate questions go to the bot, which answers within the Job Packet or escalates to you.
 5. The Orchestrator finishes with one `worker_done`. The bot checks the evidence, reports to you, and closes or cancels the item.
 
 You decide and are responsible; the bot never executes the work and never accepts a report as proof.
