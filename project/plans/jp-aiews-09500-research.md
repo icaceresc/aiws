@@ -1,0 +1,52 @@
+# JP-AIEWS-09500-R — AIEWS 0.9.500: research, dogfooding of 0.9.400 and first changes
+
+status: active
+commits: authorized
+
+Objective (Orca item #51, dispatched by the Strategic Companion Punky for the Human, 2026-11-27): find what must
+change in the AIE harness after 0.9.400, propose a Job Packet 0.9.500 with prioritized steps and measurable
+acceptance, and deliver the first changes whose benefit and risk can be shown. 0.9.400, installed on this
+workstation, is the runtime under test during the mission.
+
+Writer of this plan and of `project/context.md`: the mission's Project Orchestrator (Orca task
+`task_39ee25e94661`, Claude Code, `claude-fable-5-2`). No other session writes them.
+
+Hierarchy: Human → Strategic Companion (Punky: review and decision point) → this Project Orchestrator → Workers
+and reviewers started through Orca.
+
+Authorizations that survive any session:
+- Research, design and coordination on Fable (`claude-fable-5-2`). Implementation and review follow Smart Routing
+  (cheapest sufficient setup, observed headroom on Claude, Codex and Antigravity); every Worker starts through Orca;
+  requested and observed agent, model and effort are recorded; every material review goes to a fresh session of
+  another agent family.
+- Change branches, commits, push of change branches, PRs into the candidate branch `release/0.9.500` (created from
+  `main` `2a34a14`) and merge into it after green checks and a resolved independent review. Step branches are
+  `feat/09500-*`. Tests, applicable computer use, live agent sessions and re-validating the legitimate trust of AIEWS
+  hooks in Codex (`/hooks`) are authorized. Candidates are tried in an isolated environment; 0.9.400 stays the
+  installed runtime.
+- A2 inside the authorization: a first change needs a reproducible problem, a bounded proposal, acceptance evidence
+  and an independent review. A material decision the contract leaves open goes to the Companion with evidence
+  (`orchestration ask`), while independent work continues.
+- A3 is the Human's: integrating into `main`, tag, release, spending, deep architecture, renaming roles, widening
+  scope. Out of scope: other repositories (AIEWS Monitor included), foreign configuration, sensitive data, any
+  identity or permission change to get past a control. No personal data, credentials or private transcripts in
+  specs, items or reports.
+
+Deliverables live in `evals/aiews-09500/`: `research.md` (primary sources, matrix), `dogfooding.md` (0.9.400 in
+real use), `JP-AIEWS-09500-proposal.md` (the proposed Job Packet: a proposal, not an authorized plan; its future
+steps are not steps of this mission).
+
+## Steps
+
+- [x] P0 Base verified and recorded: `main` = `origin/main` = `2a34a14` = tag `v0.9.400` (GitHub release Latest), tree clean, no open PR; candidate branch `release/0.9.500` pushed at `2a34a14`; this plan and `active_plan:` on `feat/09500-research`.
+- [ ] P1 Dogfooding of 0.9.400: installed version and active controls per channel; Guard, token meter, Evidence Loop and `aiews_report.py check` exercised (live observation apart from synthetic fixture); the four leads tested as hypotheses; result in `evals/aiews-09500/dogfooding.md`.
+- [ ] P2 Research of current primary sources (Anthropic, OpenAI, Google, Orca) with links and access date; matrix practice → 0.9.400 state → gap → option → impact/cost/risk and recommended order, in `evals/aiews-09500/research.md`.
+- [ ] P3 Proposed Job Packet 0.9.500 in `evals/aiews-09500/JP-AIEWS-09500-proposal.md`: prioritized steps, dependencies, owner, stop condition, baseline reference and measurable evidence per step; what can be done now apart from what needs the Human.
+- [ ] P4 First changes, each on its own `feat/09500-*` branch with a before/after signal or a regression control, the repository's checks, an independent review of another family (reviewed SHA recorded), CI and PR state:
+  - [ ] C1 `trust:codex` verifies the plugin content hash Codex binds hook approval to.
+  - [ ] C2 `aiews_report.py check --branch` resolves a branch that exists only on the remote.
+  - [ ] C3 Further first changes only if the diagnosis supports them with the same evidence bar.
+- [ ] P5 Research PR (`feat/09500-research` → `release/0.9.500`) reviewed and merged; own report checked with `aiews_report.py check`; plan closed and `active_plan: none`; `worker_done` with links and pending decisions.
+
+Pending outside this mission's DONE (stated here, never as a step): the Human's decision on the proposed Job
+Packet 0.9.500, and integrating `release/0.9.500` into `main` with a tag.
