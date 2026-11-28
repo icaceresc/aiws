@@ -397,9 +397,10 @@ def verify(root: Path, git: bool = True) -> list[str]:
 
 # A release note's status: exactly one `Status:` line, at any indentation (the label may be bold); its first word,
 # without emphasis and followed by a space, punctuation or the end, is the state (`released-candidate` and
-# `~~released~~ candidate` are not `released`).
+# `~~released~~ candidate` and `**released**-candidate` are not `released`). The lookahead also excludes `*` and `_`,
+# so the closing emphasis is consumed whole before the boundary is judged.
 RELEASE_STATUS = re.compile(r"^[ \t]*[*_]*Status:[*_]*[ \t]*(.*)$", re.IGNORECASE | re.MULTILINE)
-STATUS_WORD = re.compile(r"[*_]*([A-Za-z][A-Za-z-]*)[*_]*(?![A-Za-z0-9~-])")
+STATUS_WORD = re.compile(r"[*_]*([A-Za-z][A-Za-z-]*)[*_]*(?![*_A-Za-z0-9~-])")
 RELEASED_WORDS = ("released", "published")
 # The adopted version in project/context.md: the first line that starts with an `Adopted version:` label (bold, a list
 # mark or a quote allowed before it); the value right after it, with an optional product name and `v`, must equal the

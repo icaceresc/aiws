@@ -935,6 +935,8 @@ class ReleaseClosure(unittest.TestCase):
                               # Review round 2 of PR #48: strikethrough, a compound word, an indented second line.
                               ("Status: ~~released~~ candidate.\n", must),
                               ("Status: **released-candidate**.\n", must),
+                              # Review round 4: the boundary after the closing emphasis.
+                              ("Status: **released**-candidate\n", must), ("Status: __published__~draft\n", must),
                               ("Status: **released**\n  Status: **candidate**\n", "has 2 `Status:` lines")):
             self.write("distribution/RELEASE-1.2.3.md", "# v1.2.3\n\n" + note)
             code, out = self.check()

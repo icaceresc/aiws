@@ -13,7 +13,7 @@ Machine: Windows 11, Python 3.13, Git for Windows; 2026-11-28. Base `release/0.9
 `distribution/plugin.json` names a version with `distribution/RELEASE-<version>.md` and a **local** tag
 `v<version>` (`git rev-parse -q --verify refs/tags/v<version>`, no network), the note must have exactly one `Status:`
 line at any indentation (bold label allowed) whose first word, followed by a space, punctuation or the end, is
-`released` or `published` (`released-candidate` and `~~released~~ candidate` are not), and the first line of
+`released` or `published` (`released-candidate`, `**released**-candidate` and `~~released~~ candidate` are not), and the first line of
 `project/context.md` that starts with an `Adopted version:` label must give exactly that version (no prerelease
 suffix, no longer number; an empty or non-version first value fails; "Previous adopted version: ..." does not count). Without those files, or before the tag
 exists, it is skipped; an invalid `plugin.json` is a finding only beside a release-note file. Only `check` runs it;
