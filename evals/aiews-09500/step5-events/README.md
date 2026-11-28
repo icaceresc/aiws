@@ -32,7 +32,7 @@ that writes events besides allow. The final schema is the README section "Local 
 
 ## Evidence
 
-`python -B deployment/continuity/test_aiews_events.py` (12 tests, OK; Windows 11, Python 3.13.11):
+`python -B deployment/continuity/test_aiews_events.py` (14 tests, OK; Windows 11, Python 3.13.11):
 
 - **Every kind from its real emitter** (`test_every_kind_from_its_emitter_and_nothing_it_must_not_hold`): guard deny
   (`git commit --no-verify`, Codex shape), canary (Claude shape), exposure (Antigravity stop with a fake credential in
@@ -67,6 +67,8 @@ that writes events besides allow. The final schema is the README section "Local 
   file with a second hard link is refused and the other link is unchanged; a folder created by another writer is used;
   a held lock makes another process return False at once (not blocked); a torn last line stays apart and a reader keeps
   only the valid event. A paused continuity (`AIEWS_CONTINUITY=off`) records no session start on any entry.
+  A REVIEW from the turn-end check (exit 3) is recorded as REVIEW with the agent's channel, and no notice; a
+  session start outside a repository is recorded on every channel (review round 2).
 - **Concurrency** (`test_concurrent_writers_keep_whole_lines_and_rotation_keeps_the_limit`, limit lowered to 4,096
   bytes): 60 events without contention force a rotation; then 8 processes x 150 events; both files stay at or under
   the limit, end with a newline, and every kept line is a whole, valid event.
@@ -95,23 +97,34 @@ but not waits, so the loss pattern is the same.)
 
 ### Guard benchmark (same machine, same benchmark, before and after)
 
-`python -B evals/aiews-09400/s1-guards/bench_guard.py 60`, run from two scratch copies (base `release/0.9.500`
-`642d061`'s hooks; the candidate's hooks after review round 1), five rounds interleaved base/candidate, p50 in ms. The
-denied path writes an event in the candidate (its bench home exists), so it is the path that writes events.
+`python -B evals/aiews-09400/s1-guards/bench_guard.py 60`, run from two scratch copies (base: `release/0.9.500` at
+`a4ac9e3`, before step 5; candidate: the hooks after review round 2), five rounds interleaved base/candidate, p50 in
+ms. The denied path writes an event in the candidate (its bench home exists), so it is the path that writes events.
 
-| Path | Base r1-r5 | Candidate r1-r5 | Median base → candidate | Change |
+| Path | Base r1-r5 | Candidate r1-r5 | Median base -> candidate | Change |
 |---|---|---|---|---:|
-| bare `python -c pass` | 33.7 / 33.4 / 33.5 / 31.4 / 32.2 | 33.2 / 33.5 / 33.3 / 32.4 / 31.9 | 33.4 → 33.2 | -0.6% |
-| allowed command | 66.1 / 65.9 / 65.7 / 62.7 / 63.2 | 66.5 / 65.9 / 66.1 / 63.5 / 62.4 | 65.7 → 65.9 | +0.3% |
-| denied command (writes an event) | 76.8 / 75.1 / 75.2 / 72.2 / 71.7 | 88.5 / 88.8 / 86.0 / 85.1 / 84.5 | 75.1 → 86.0 | +14.5% |
-| allowed 200-line heredoc | 66.2 / 66.1 / 66.6 / 63.2 / 62.8 | 66.6 / 66.1 / 63.2 / 63.2 / 63.1 | 66.1 → 63.2 | -4.4% |
+| bare `python -c pass` | 30.1 / 30.6 / 30.5 / 30.0 / 30.0 | 29.9 / 30.7 / 30.0 / 30.0 / 30.1 | 30.1 -> 30.0 | -0.3% |
+| allowed command | 59.6 / 62.6 / 60.2 / 60.0 / 59.9 | 59.5 / 60.1 / 60.4 / 60.2 / 60.4 | 60.0 -> 60.2 | +0.3% |
+| denied command (writes an event) | 67.5 / 72.0 / 68.9 / 68.7 / 68.2 | 77.9 / 78.5 / 78.9 / 79.3 / 79.1 | 68.7 -> 78.9 | **+14.8%** |
+| allowed 200-line heredoc | 59.9 / 61.2 / 60.3 / 60.8 / 60.2 | 60.3 / 60.6 / 60.5 / 60.1 / 60.3 | 60.3 -> 60.3 | 0% |
 
-Within the 15% of the proposal, **with little margin on the path that writes**: about 11 ms more per denial (writer
-load about 3 ms, one locked append about 8 to 10 ms on Windows, measured in process). The allowed path, the one every
-shell command takes, does not load the writer and stays within the run-to-run spread. Before review round 1 the same
-benchmark (40 runs, 3 rounds) gave +11.7%; the reviewer's own run on its checkout gave +17.9% on the denied path,
-above the bound. Limits: one machine, warm disk cache, a few rounds; denials are rare events (a policy hit), not the
-per-command cost.
+**Verdict: at the bound, not comfortably within it.** The allowed path, the one every shell command takes, does not
+load the writer and does not move. The denied path costs about 10 ms more (rounds from +9% to +16%). History of the same
+measurement: +11.7% before review (3x40), +14.5% after round 1 (5x60, author), +17.9% (round-1 reviewer) and +19.2%
+(round-2 reviewer, before the guard stopped importing `importlib`, about 3 ms) on other checkouts.
+
+Where the time goes (in a guard process, after the guard's own log write): loading the writer about 2 ms (read,
+compile and run `aiews_events.py`; `-B` keeps no bytecode); one event about 1.6 ms into a nearly empty file and about
+6 ms once it has grown. Writing and closing a file costs under 1 ms while it is under 8 KiB and about 4.2 ms from
+16 KiB up, flat to 256 KiB and 1 MiB (121-byte appends, 30 runs per size): the Windows real-time scanner's threshold
+on this PC, not the lock (open, lock, unlock and close of the lock file: 0.08 ms) nor the checks (0.2 ms).
+
+Decision taken (the Companion's answer did not come; the Orchestrator decided and reports it): **keep the contract
+approved at the A2 gate** (1 MiB file plus one rotated file, non-blocking lock) and document the cost. Lowering it
+would change that contract or the bound, which needs the gate again: (B) 8 KiB segments `events-v1.<n>.jsonl`, keeping
+the last 256 (same retention), estimated deny +5%, but a different layout for Monitor and tied to this PC's scanner
+threshold; (C) moving guard events out of the per-command path (converted from `guard/events.log` at turn end);
+(D) the Human relaxing the bound for denials, which are rare policy hits. Listed under decisions for later.
 
 ## Not done (out of scope)
 
@@ -119,12 +132,14 @@ No reader and no change in AIEWS Monitor's repository. No live agent session wro
 not installed; the fixtures use isolated homes. Two runs from this branch's checkout wrote into the real
 `~/.aiews/events` and were removed (only what they created): a test that passed an empty `AIEWS_HOME` (fixed; the
 module now asserts the real folder is unchanged) and one report check of this PR run from the candidate's code (one
-`report.verdict` line); report checks now run from a copy of the script without the writer beside it until install.
+`report.verdict` line); report checks now run from a copy of the script without the writer beside it until install. After
+  merging step 4 into this branch, one run of `test_aiews_continuity.py` wrote six `session.start` lines there (its
+  size test dropped the test `AIEWS_HOME`; found by the round-2 reviewer); fixed with `test_env()` and removed.
 
 ## Decisions for later
 
 - A bounded wait for the lock (for example up to 50 ms) to keep simultaneous `session.start` events; it would change
   the approved non-blocking contract (A2).
-- The cost of one event on Windows (about 11 ms per denial): a cheaper writer (one file instead of lock plus data)
-  would change the approved critical section (A2).
+- The cost of one event on a denial (about 10 ms on this PC, mostly the scanner on close of a file over 8 KiB):
+  options B, C or D above (A2 or Human).
 - A stable task id for Monitor needs a verified source in the hook's environment (none today).
