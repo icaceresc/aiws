@@ -16,6 +16,16 @@ from unittest import mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+# The hooks write the local event record (0.9.500) under AIEWS_HOME when it exists: point every test process at a home
+# that does not exist, never at the real ~/.aiews.
+_NO_HOME = tempfile.TemporaryDirectory()
+os.environ["AIEWS_HOME"] = str(Path(_NO_HOME.name) / "absent-aiews-home")
+
+
+def test_env() -> dict:
+    """The environment without AIEWS switches, keeping the test AIEWS_HOME."""
+    return {k: v for k, v in os.environ.items() if not k.startswith("AIEWS_") or k == "AIEWS_HOME"}
+
 PLUGIN = HERE / "aiews-continuity"
 SCRIPT = PLUGIN / "hooks" / "aiews_continuity.py"
 REPO = HERE.parents[1]
@@ -602,7 +612,7 @@ class OneProcessPerEvent(unittest.TestCase):
         self.db = Path(self.tmp.name) / "store" / "memory.db"
 
     def run_entry(self, *args, env=None, payload=None):
-        full = {k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")}
+        full = test_env()
         full.update({"AIEWS_MEMORY_DB": str(self.db), **(env or {})})
         done = subprocess.run([sys.executable, "-B", str(self.ENTRY), *args], input=json.dumps(
             payload or {"cwd": str(self.root), "session_id": "one"}), capture_output=True, text=True, env=full, timeout=60)
@@ -651,7 +661,7 @@ class OneProcessPerEvent(unittest.TestCase):
             (folder / name).write_text((PLUGIN / "hooks" / name).read_text(encoding="utf-8"), encoding="utf-8")
         done = subprocess.run([sys.executable, "-B", str(folder / "aiews_hook.py"), "session-start"],
                               input=json.dumps({"cwd": str(self.root), "session_id": "p"}), capture_output=True,
-                              text=True, timeout=60, env={k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")})
+                              text=True, timeout=60, env=test_env())
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("Active plan: project/plans/x.md", json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"])
 
@@ -683,7 +693,7 @@ class OneProcessPerEvent(unittest.TestCase):
         started = time.monotonic()
         done = subprocess.run([sys.executable, "-B", str(runner)], input=json.dumps({"cwd": str(self.root), "session_id": "s"}),
                               capture_output=True, text=True, timeout=30,
-                              env={**{k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")},
+                              env={**test_env(),
                                    "AIEWS_MEMORY_DB": str(self.db)})
         self.assertLess(time.monotonic() - started, 10)  # the budget, not the 60 s of the slow part
         self.assertEqual(done.returncode, 0, done.stderr)
@@ -693,7 +703,7 @@ class OneProcessPerEvent(unittest.TestCase):
     def test_the_merged_answer_stays_under_the_claude_cap_and_keeps_the_memory_instructions(self):
         (self.root / "project" / "plans" / "x.md").write_text(PLAN + "\n" + ("A long note for whoever continues. " * 300),
                                                               encoding="utf-8")
-        env = {**{k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")}, "AIEWS_MEMORY_DB": str(self.db)}
+        env = {**test_env(), "AIEWS_MEMORY_DB": str(self.db)}
         memory = PLUGIN / "hooks" / "aiews_memory.py"
         for n in range(6):
             subprocess.run([sys.executable, "-B", str(memory), "save", "--origin", "claude-code", "--title", f"Memory {n}",
@@ -744,7 +754,7 @@ class OneProcessPerEvent(unittest.TestCase):
         started = time.monotonic()
         proc = subprocess.Popen([sys.executable, "-B", str(runner)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, text=True,
-                                env={**{k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")},
+                                env={**test_env(),
                                      "AIEWS_MEMORY_DB": str(self.db)})
         try:
             proc.wait(timeout=15)  # stdin is open and silent: only the watchdog can end the process
@@ -764,7 +774,7 @@ class OneProcessPerEvent(unittest.TestCase):
         (bare / "project" / "context.md").write_text("# C\n\nactive_plan: none\n", encoding="utf-8")
         subprocess.run([sys.executable, "-B", str(folder / "aiews_hook.py"), "session-start"],
                        input=json.dumps({"cwd": str(bare), "session_id": "e"}), capture_output=True, text=True, timeout=60,
-                       env={**{k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")},
+                       env={**test_env(),
                             "AIEWS_MEMORY_DB": str(self.db)})
         self.assertTrue((bare / "project" / "plans" / ".gitkeep").is_file())
 
@@ -779,7 +789,7 @@ class OneProcessPerEvent(unittest.TestCase):
     def test_a_cli_pause_of_memory_keeps_the_plan_whole_and_memory_on_narrows_it_only_if_needed(self):
         (self.root / "project" / "plans" / "x.md").write_text(PLAN + "\n" + ("A note for whoever continues. " * 240),
                                                               encoding="utf-8")  # about 7,500 characters
-        env = {**{k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")}, "AIEWS_MEMORY_DB": str(self.db)}
+        env = {**test_env(), "AIEWS_MEMORY_DB": str(self.db)}
         both = self.run_entry("session-start")["hookSpecificOutput"]["additionalContext"]
         self.assertIn("AIEWS Agent Memory", both)  # memory speaks: the plan is re-framed beside it
         self.assertLessEqual(len(both.encode("utf-16-le")) // 2, 10000)
@@ -824,7 +834,7 @@ class OneProcessPerEvent(unittest.TestCase):
         started = time.monotonic()
         done = subprocess.run([sys.executable, "-B", str(runner)], input=json.dumps({"cwd": str(self.root), "session_id": "e"}),
                               capture_output=True, text=True, timeout=30,
-                              env={**{k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")},
+                              env={**test_env(),
                                    "AIEWS_MEMORY_DB": str(self.db)})
         self.assertLess(time.monotonic() - started, 5)  # not the 60 s of ensure, not the whole budget
         text = json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"]

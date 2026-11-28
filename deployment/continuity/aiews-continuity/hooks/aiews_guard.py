@@ -23,8 +23,9 @@ Two deterministic controls, one implementation for every agent:
 
 The reserved command word `aiews-guard-canary` returns a liveness response when the pre-tool hook is active.
 Denials, exposures and canary responses are logged in `<AIEWS_HOME>/guard/events.log` (rule, runtime, session;
-never a command's output or a value) when the AIEWS home exists. The guard fails open on its own errors: a bug never
-blocks every command; it leaves a note in that log. `AIEWS_GUARD=off` in the agent's launch environment pauses it
+never a command's output or a value) when the AIEWS home exists, and, as closed metadata, in the local event record
+(`aiews_events.py`, schema v1: kind, channel, version, rule or count; 0.9.500). The guard fails open on its own
+errors: a bug never blocks every command; it leaves a note in that log. `AIEWS_GUARD=off` in the agent's launch environment pauses it
 (a Human switch: a command the agent runs cannot change the environment its hooks inherit).
 
 The matching rules are heuristic but deterministic and tested (`deployment/continuity/test_aiews_guard.py`, plus the
@@ -631,6 +632,16 @@ def log_event(kind: str, rule: str, runtime: str, payload: dict, **extra) -> Non
         pass
 
 
+def note(kind: str, runtime: str, **fields) -> None:
+    """One event in the local event record (`aiews_events.py`, beside this file; schema v1): closed metadata only.
+    Auxiliary: called after the decision, it never changes the answer and never raises."""
+    try:
+        import aiews_events
+        aiews_events.record(kind, runtime, **fields)
+    except Exception:
+        pass
+
+
 def pre_tool(payload: dict, runtime: str) -> dict | None:
     """The deny answer for this pre-tool payload, or None to let the command run."""
     if off():
@@ -642,7 +653,12 @@ def pre_tool(payload: dict, runtime: str) -> dict | None:
             return None
         rule = CANARY
     log_event("canary" if rule == CANARY else "deny", rule, runtime, payload)
-    return deny_output(runtime, rule)
+    answer = deny_output(runtime, rule)
+    if rule == CANARY:
+        note("guard.canary", runtime)
+    else:
+        note("guard.deny", runtime, rule=rule)
+    return answer
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -730,8 +746,10 @@ def stop_scan(payload: dict, runtime: str, environ=None) -> str:
         return ""  # already reported in this session (the transcript or the guard log says so)
     if payload.get("stop_hook_active") or payload.get("continuation_active") or payload.get("continuationActive"):
         log_event("exposure", rule, runtime, payload, notified=False)  # never force a second continuation in a row
+        note("guard.exposure", runtime, vars=len(names), notified=False)
         return ""
     log_event("exposure", rule, runtime, payload, notified=True)
+    note("guard.exposure", runtime, vars=len(names), notified=True)
     return (f"AIEWS guard [{marker}]: the value of {', '.join(names)} (a session credential in your environment) "
             "appears in this session's transcript, so a command or tool printed it. Do not print, copy or use it "
             "again. Report it to your Orchestrator or the Human as a security incident, naming the variable and the "

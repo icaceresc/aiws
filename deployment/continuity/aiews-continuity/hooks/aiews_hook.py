@@ -234,6 +234,12 @@ def main(argv: list[str]) -> int:
     done.set()
     if answer.dropped:
         note(event, "merged answer would exceed the output cap; the memory part was dropped")
+    if event == "session-start":
+        try:  # the local event record (schema v1), after the answer; never changes it
+            import aiews_events
+            aiews_events.record("session.start", runtime)
+        except Exception:
+            pass
     return 0
 
 

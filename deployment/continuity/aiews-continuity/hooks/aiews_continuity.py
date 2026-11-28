@@ -462,6 +462,12 @@ def main(argv: list[str]) -> int:
     if root is None:
         return 0
     emit(event, runtime, session_start(root) if event == "session-start" else stop(root, payload))
+    if event == "session-start":  # the local event record (schema v1), after the answer; never changes it
+        try:
+            import aiews_events
+            aiews_events.record("session.start", runtime)
+        except Exception:
+            pass
     return 0
 
 

@@ -401,6 +401,13 @@ def main(argv: list[str]) -> int:
         print(f"  {f['level']:6} {f['claim']}: {f['detail']}")
     if args.json:
         Path(args.json).write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8", newline="\n")
+    try:  # the local event record (schema v1): the verdict and its counts only; never changes the result
+        import aiews_events
+        levels = [f["level"] for f in result["findings"]]
+        aiews_events.record("report.verdict", "cli", verdict=result["verdict"], fail=levels.count("FAIL"),
+                            review=levels.count("REVIEW"))
+    except Exception:
+        pass
     return code
 
 
