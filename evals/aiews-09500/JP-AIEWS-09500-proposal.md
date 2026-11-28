@@ -38,7 +38,7 @@ deciding them yet (research, sections 2.4 and 2.5).
 |---|---|---|
 | C1 `trust:codex` verifies Codex's plugin content hash | False PASS while Codex runs no AIEWS hook | see the plan `project/plans/jp-aiews-09500-research.md` for PR, reviewed SHA and CI |
 | C2 `aiews_report.py check --branch`: remote-only branch, exact refs, exact `ls-remote` match | Exit 2 on a reviewer's clone; a false PASS on a stale branch found in review | same |
-| C3 guard: liveness canary; hook-off launch flags denied | No model-independent proof the guard runs; flags that start an agent without hooks were allowed | same |
+| C3 guard: liveness canary | No model-independent proof that the guard runs on a channel | same. The second half first attempted in C3, denying launch flags that switch hooks off, was withdrawn after review and is decision 8 below |
 | Docs: release status of 0.9.400, headroom command in Smart Routing, state of ORCA-4 | Closure drift; quota treated as UNKNOWN though Orca reports it | research PR |
 
 ## Scope
@@ -105,6 +105,14 @@ merged. Step 5 needs the Companion's approval of the schema. C-4 in step 7 and a
    comparison; here, 51,280 to 55,050 tokens read at the first call of each of four Claude Code sessions, a figure
    not available for Codex or Antigravity) and support an independent verifier role more directly than a relay role. A decision would need,
    per role, the failure it prevents and how that is measured. Not recommended as decided either way.
+8. Which launch switches that start an agent without its hooks the guard should deny (G5). The pilot's first
+   attempt showed the list is longer than it looks (Codex: the hook-trust bypass flag, `features.hooks` and
+   `features.plugins` overrides, a disable-feature option, ignoring the user config; Claude Code: the
+   `disableAllHooks` setting, bare mode, safe mode and their variables; AIEWS's own `AIEWS_GUARD` and
+   `AIEWS_LIVE_LOOP` switches; any of them inside `orca terminal create --command` or behind a package launcher)
+   and that some of these are ordinary options for scripted runs. Options: deny the whole list for agents; deny
+   only what removes AIEWS's own controls; leave it to prose and to the trace check. Whatever is chosen is
+   implemented as a separate rule with a base-parity test, never by changing how existing rules read a command.
 
 ## Authority (as proposed)
 

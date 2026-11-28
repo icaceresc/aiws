@@ -71,7 +71,7 @@ measurement. "Now" in the last column means the change was started in this missi
 |---|---|---|---|---|
 | Codex binds a plugin hook approval to the bundle's content: "If a plugin update changes a bundled script, Codex requires a new review even if the hook definition stays the same" [E-O1, E-O7] | `trust:codex` compares the declaration hash only | **False PASS**: after any update that changes a plugin file Codex runs none of the three hooks, guard included, and setup says "1 of 3" or PASS. Algorithm reproduced exactly from the public source [L] | **Now: C1** | High (a control silently off) · low · low |
 | Hooks are not an enforcement boundary; a hook error can let the tool run [E-A1, E-O1] | The guard is a hook everywhere and fails open by design; denials are logged, allows are not | No positive evidence that the guard runs on a channel. The live probe cannot show it on Codex because the model refuses the probe's commands first [L] | **Now: C3 (canary)**. Then G1: `verify --live` uses the canary on every channel after an install | High · low · low |
-| Flags that switch controls off exist on every CLI (`--dangerously-bypass-hook-trust`, `disableAllHooks`, `features.hooks = false`) [E-A1, E-O1] | The guard denies the skip-permission and full-access flags | It allows the hook-off launch flags and `AIEWS_GUARD=off` for a child agent [L, classifier] | **Now: C3** | Medium · low · medium (false positives on prose: tested) |
+| Flags that switch controls off exist on every CLI (`--dangerously-bypass-hook-trust`, `disableAllHooks`, `features.hooks = false`) [E-A1, E-O1] | The guard denies the skip-permission and full-access flags | It allows the hook-off launch flags and `AIEWS_GUARD=off` for a child agent [L, classifier] | Tried in the pilot and **withdrawn** [D for now]: the independent review found that the first implementation lost existing denials for Codex payloads, covered only part of the real switches (each CLI also has its own disable-feature, bare and safe-mode options; a launch through `orca terminal create --command` or a package launcher passed) and added a slow path. G5: decide first which launch switches are absolute (a policy question), then implement it as its own rule with a base-parity test | Medium · medium · medium |
 | "On native Windows, Claude Code runs commands unsandboxed"; hard denies belong to the permission system [E-A8, E-A1] | On this PC the guard hook is the only command-level control for Claude Code; Codex and Antigravity have native sandboxes | [I] The four absolute boundaries could also be native deny rules where the CLI has them (Claude Code `permissions.deny`, Antigravity `Deny` rules, Codex managed hooks "trusted by policy"). That means writing the user's own settings, which AIEWS has always left alone | G2: document the native rules as an optional hardening the Human applies; setup only verifies. **Decision for the Human** (it touches user settings and, for managed config, admin rights) | High · medium · medium |
 | Protected `.git` in Codex `workspace-write`; Antigravity recommends a `write_file(.git/)` deny rule [E-O2, E-G5] | The Worker Core tells Workers to commit their work | An agent in a native sandbox may be unable to commit; under Orca the Codex workers of this mission committed and pushed normally, a headless `codex exec` could not in the 0.9.400 validation [L]. Antigravity headless soft-denies: "the run continues, exits `0`" [E-G2], so exit 0 is not success | G3: one paragraph in the Worker Core and the Orca loop: when the runtime denies `.git`, leave the tree, report the exact error, and the Orchestrator commits by path after its checks; a headless Antigravity run is judged by its artifacts, never by exit code | Medium · low · low |
 | The guard's rules | Heuristic, tested, documented limits | False positives met in real work: a path containing `pkill`, a quoted test string, a script writing documentation that quotes a flag (2 real denials, both resolved with the file tools) [L] | G4: keep; add the three shapes to the documented limits and, if they recur, a rule for path arguments. No change now [D: loosening rules on one evening's evidence] | Low · low · — |
@@ -129,8 +129,8 @@ it.
 
 Ordered by evidence first, then impact per unit of cost; the proposal turns this into steps.
 
-1. **Close what is silently wrong** (all [L], reproduced): C1 trust false PASS, C2 report check, C3 canary and
-   hook-off flags, V2 false FAIL of the report check, S1 closure drift, B2 headroom in Smart Routing.
+1. **Close what is silently wrong** (all [L], reproduced): C1 trust false PASS, C2 report check, C3 canary,
+   V2 false FAIL of the report check, S1 closure drift, B2 headroom in Smart Routing.
 2. **Make the controls observable**: G1 canary in `verify --live`, I1 install message, S4 local event record, C-2
    models per task, S2 closure check.
 3. **Turn real failures into a regression set** (V3) and add the reviewer brief (V5): the cheapest way to keep
@@ -142,8 +142,8 @@ Ordered by evidence first, then impact per unit of cost; the proposal turns this
    (recall by match) because one mission where recency happened to work is no evidence that it fails; G4 (guard
    false positives) is kept as a list of expected verdicts in the regression set (V3) rather than as a rule
    change.
-5. **Decisions that are the Human's** before any work: G2 native deny rules, I2 managed Codex hooks, V4 a general
-   check command for the live loop, B1 the bot hierarchy. Section 2 gives the evidence for each; none is
+5. **Decisions that are the Human's** before any work: G5 which hook-off launch switches the guard denies, G2
+   native deny rules, I2 managed Codex hooks, V4 a general check command for the live loop, B1 the bot hierarchy. Section 2 gives the evidence for each; none is
    recommended as decided.
 
 ## 4. Sources
