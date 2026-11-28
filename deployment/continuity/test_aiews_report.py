@@ -181,14 +181,53 @@ class Report(unittest.TestCase):
         code, result = self.run_check("--branch", "feat/x", "--pushed")
         self.assertEqual((code, self.claims(result)["pushed"], result["head"], result["note"]), (1, "FAIL", local, ""))
 
+    def usage_error(self, repo: Path, name: str) -> str:
+        done = subprocess.run([sys.executable, "-B", str(SCRIPT), "check", "--repo", str(repo), "--base",
+                               "origin/main", f"--branch={name}"], capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+        return done.stdout
+
     def test_unknown_branch_is_a_usage_error_that_says_fetch(self):
         clone = self.reviewer_clone()
-        for name in ("no/such-branch", "--no-such-option"):
-            done = subprocess.run([sys.executable, "-B", str(SCRIPT), "check", "--repo", str(clone), "--base",
-                                   "origin/main", f"--branch={name}"], capture_output=True, text=True, timeout=60)
-            self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
-            self.assertIn(f"branch {name} exists neither locally nor as refs/remotes/origin/{name}", done.stdout)
-            self.assertIn("fetch", done.stdout)
+        out = self.usage_error(clone, "no/such-branch")
+        self.assertIn("branch no/such-branch exists neither locally nor as refs/remotes/origin/no/such-branch", out)
+        self.assertIn("fetch", out)
+
+    def test_branch_is_a_branch_name_not_a_revision(self):
+        git(self.repo, "push", "-q", "origin", "feat/x", "feat/x:refs/heads/topic")
+        clone = self.reviewer_clone()
+        for name in ("HEAD", "main@{0}", "origin/topic^", "--no-such-option", "a..b", ""):
+            self.assertIn("is not a branch name", self.usage_error(clone, name), name)
+        for name in ("refs/heads/main", "origin/topic", "refs/remotes/origin/topic"):  # no such branch: never that ref
+            self.assertIn("exists neither locally nor as", self.usage_error(clone, name), name)
+
+    def test_a_tag_named_like_the_branch_changes_nothing(self):
+        git(self.repo, "push", "-q", "origin", "feat/x")
+        git(self.repo, "tag", "feat/x", self.base)
+        code, result = self.run_check("--branch", "feat/x", "--pushed")
+        self.assertEqual((code, result["head"], result["note"]), (0, self.c2, ""), result)
+        clone = self.reviewer_clone()
+        git(clone, "tag", "feat/x", "origin/main")
+        code, result = self.run_check("--branch", "feat/x", "--pushed", repo=clone, base="origin/main")
+        self.assertEqual((code, result["head"]), (0, self.c2), result)
+        self.assertIn("refs/remotes/origin/feat/x", result["note"])
+
+    def test_pushed_compares_only_the_exact_remote_ref(self):
+        # ls-remote also lists refs whose tail matches: a decoy at the old commit must not hide a moved branch
+        git(self.repo, "push", "-q", "origin", "feat/x:refs/heads/moved", "feat/x:refs/heads/aaa/refs/heads/moved")
+        clone = self.reviewer_clone()
+        git(self.repo, "switch", "-q", "-c", "moved")
+        self.write("d.txt", "d\n")
+        self.commit("moved on the remote after the reviewer fetched")
+        git(self.repo, "push", "-q", "origin", "moved")
+        code, result = self.run_check("--branch=moved", "--pushed", repo=clone, base="origin/main")
+        self.assertEqual((code, self.claims(result)["pushed"]), (1, "FAIL"), result)
+        # only a decoy on the remote: the branch itself is not pushed
+        git(self.repo, "push", "-q", "origin", "feat/x:refs/heads/nested/refs/heads/absent")
+        git(self.repo, "branch", "absent", "feat/x")
+        code, result = self.run_check("--branch=absent", "--pushed")
+        self.assertEqual((code, self.claims(result)["pushed"]), (1, "FAIL"), result)
+        self.assertIn("does not exist on the remote", result["findings"][0]["detail"])
 
     def test_usage_error(self):
         done = subprocess.run([sys.executable, "-B", str(SCRIPT), "check", "--repo", str(self.repo), "--base",

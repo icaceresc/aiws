@@ -3,8 +3,9 @@
 
 Usage:
   aiews_report.py check --repo R --base REF [--head REF | --branch NAME] [claims...] [--json FILE]
-  --branch NAME is the local branch when it exists; otherwise the remote-tracking ref REMOTE/NAME (--remote, default
-  origin) is checked and a NOTE line says so, so a reviewer needs no local branch, only a fetch. Neither: exit 2.
+  --branch NAME is a branch name, never a revision (use --head for those): refs/heads/NAME when it exists; otherwise
+  the remote-tracking ref refs/remotes/REMOTE/NAME (--remote, default origin) is checked and a NOTE line says so, so a
+  reviewer needs no local branch, only a fetch. Neither, or not a valid branch name: exit 2.
 Claims (each optional; give what the report declares):
   --files a,b,...     files the report says it changed (worker_done --files-modified)
   --files-file FILE   the same list from a file (commas or one per line): the safe way to pass a Worker's list
@@ -144,13 +145,17 @@ def guard_events(repo: Path, since: str, session: str | None) -> list[dict]:
 
 
 def resolve_branch(repo: Path, name: str, remote: str) -> tuple[str, str]:
-    """The commit of --branch NAME and a note: the local branch as before, else refs/remotes/REMOTE/NAME.
+    """The commit of the branch NAME and a note: exactly refs/heads/NAME, else refs/remotes/REMOTE/NAME.
 
-    A name is data: it reaches Git as one argv element, and one starting with '-' is only ever passed inside a
-    full ref name (refs/...), so Git cannot read it as an option. Read-only: no fetch, no branch is created.
+    --branch is a branch name and nothing else: never a revision expression (HEAD, a tag, NAME^, NAME@{0}, a full
+    ref), which stays with --head. A name is data: it reaches Git as one argv element and only inside a full ref name
+    (refs/...), so Git cannot read it as an option. Read-only: no fetch, no branch is created.
     """
-    local = name if not name.startswith("-") else f"refs/heads/{name}"
-    sha = git(repo, "rev-parse", "--verify", "--quiet", f"{local}^{{commit}}", check=False)
+    valid = (name and name != "HEAD" and not name.startswith("-") and subprocess.run(
+        ["git", "check-ref-format", f"refs/heads/{name}"], capture_output=True, timeout=60).returncode == 0)
+    if not valid:
+        raise RuntimeError(f"--branch {name!r} is not a branch name; give a revision with --head instead")
+    sha = git(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{name}^{{commit}}", check=False)
     if sha:
         return sha, ""
     tracking = f"refs/remotes/{remote}/{name}"
@@ -205,7 +210,10 @@ def check(args) -> tuple[int, dict]:
         else:
             listing = subprocess.run(["git", "-C", str(repo), "ls-remote", args.remote, f"refs/heads/{args.branch}"],
                                      capture_output=True, text=True, timeout=120)
-            remote_sha = listing.stdout.split()[0] if listing.stdout.strip() else ""
+            # ls-remote matches a pattern by its tail (refs/heads/x/refs/heads/NAME too): only the exact ref counts
+            exact = f"refs/heads/{args.branch}"
+            remote_sha = next((fields[0] for fields in (line.split("\t") for line in listing.stdout.splitlines())
+                               if len(fields) == 2 and fields[1] == exact), "")
             if listing.returncode:
                 findings.append(finding("REVIEW", "pushed", f"the remote {args.remote} could not be read"))
             elif not remote_sha:
