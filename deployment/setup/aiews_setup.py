@@ -9,7 +9,8 @@ Agent Memory once (verified), installs the AIEWS plugins, and only then retires 
 plugins (`legacy:*`), so no agent is ever left without hooks; `rollback` reinstalls them from
 the untouched 0.9.2 channels. Codex keeps one home per account: run `apply --agents codex`
 once per home with CODEX_HOME set (system ~/.codex and Orca's managed account home
-%APPDATA%/orca/codex-accounts/<id>/home), and trust the renamed hooks with /hooks in each.
+%APPDATA%/orca/codex-accounts/<id>/home). Approve the hooks with /hooks in each Codex home
+after install and again after every release that changes the plugin bundle.
 Homes that share one plugin cache (Orca junctions plugins/ to ~/.codex) retire 0.9.2 only
 once all of them have AIEWS: apply the system home, then Orca's, then the system home again.
 Roll back in reverse order, each with the CODEX_HOME of its apply.
@@ -1122,6 +1123,78 @@ def codex_trust_keys() -> list[str]:
     return list(codex_trust_hashes())
 
 
+def codex_path_bytes(path: str) -> bytes:
+    """Match Rust OsStr::as_encoded_bytes (WTF-8 on Windows, native bytes on Unix)."""
+    return path.encode("utf-8", errors="surrogatepass") if os.name == "nt" else os.fsencode(path)
+
+
+def codex_name_surrogate(metadata: os.stat_result) -> bool:
+    """Rust treats Windows name-surrogate reparse points, including junctions, as symlinks."""
+    return bool(getattr(metadata, "st_reparse_tag", 0) & 0x20000000)
+
+
+def codex_plugin_content_hash(root: Path) -> str:
+    """Fingerprint an installed bundle as Codex does for plugin hook trust."""
+    digest = hashlib.sha256(b"codex-plugin-bundle-v1")
+    pending = [root]
+    while pending:
+        path = pending.pop()
+        relative = b"" if path == root else codex_path_bytes(str(path.relative_to(root)))
+        # Codex applies the exclusions only to file names that are valid UTF-8.
+        try:
+            name = codex_path_bytes(path.name).decode("utf-8")
+        except UnicodeDecodeError:
+            name = ""
+        if relative and (name in ("__pycache__", ".venv") or name.endswith((".pyc", ".egg-info"))):
+            continue
+        metadata = path.lstat()
+        if codex_name_surrogate(metadata):
+            raise OSError(f"unsupported plugin entry type: {path}")
+        digest.update(len(relative).to_bytes(8, "little"))
+        digest.update(relative)
+        if stat.S_ISDIR(metadata.st_mode):
+            digest.update(b"directory")
+            pending.extend(sorted(path.iterdir(), key=lambda entry: codex_path_bytes(entry.name), reverse=True))
+        elif path != root and stat.S_ISREG(metadata.st_mode):
+            digest.update(b"file")
+            digest.update(metadata.st_size.to_bytes(8, "little"))
+            remaining = metadata.st_size + 1
+            with path.open("rb") as stream:
+                while remaining and (chunk := stream.read(min(remaining, 64 * 1024))):
+                    digest.update(chunk)
+                    remaining -= len(chunk)
+            if remaining != 1:
+                raise OSError(f"plugin file changed while fingerprinting: {path}")
+        else:
+            raise OSError(f"unsupported plugin entry type: {path}")
+    return "sha256:" + digest.hexdigest()
+
+
+def codex_legacy_trust_path(config: Path, plugin: str) -> Path:
+    """The baseline file Codex pins for a plugin in this user config."""
+    config = config.absolute()
+    identity = hashlib.sha256()
+    for part in (codex_path_bytes(str(config)), plugin.encode("utf-8")):
+        identity.update(len(part).to_bytes(8, "little"))
+        identity.update(part)
+    return config.parent / ".hook-trust" / identity.hexdigest()
+
+
+def read_codex_legacy_baseline(path: Path) -> str | None:
+    """Read the baseline or return None when Codex can attempt to pin it on first execution."""
+    try:
+        return path.read_bytes().decode("utf-8")
+    except FileNotFoundError:
+        try:
+            path.parent.lstat()
+        except FileNotFoundError:
+            return None
+        # Codex's create_dir_all accepts a directory reached through a link.
+        if not path.parent.is_dir():
+            raise NotADirectoryError(f"baseline parent is not a directory: {path.parent}") from None
+        return None
+
+
 def codex_features(home: Path, env: Env, tool: str | None) -> dict | None:
     """Codex's effective feature switches in `home` (`codex features list`: config, profiles and defaults applied),
     or None when they cannot be read."""
@@ -1142,19 +1215,23 @@ def codex_features(home: Path, env: Env, tool: str | None) -> dict | None:
 CODEX_HOOK_FEATURES = ("hooks", "plugins")
 CONTINUITY_FILES = ("hooks/codex-hooks.json", "hooks/aiews_hook.py", "hooks/aiews_continuity.py", "hooks/aiews_project.py",
                     "hooks/aiews_memory.py", "hooks/aiews_guard.py",
-                    "hooks/aiews_report.py")
+                    "hooks/aiews_report.py", "hooks/aiews_events.py")
 
 
 def codex_home_trust(home: Path, env: Env, tool: str | None) -> tuple[bool, str]:
     """Whether Codex in `home` will really run the AIEWS hooks: plugin registered, its files in the cache this home
     reads, the hook features on, and every hook trusted for its current content (a /hooks approval of other content,
     or of the 0.9.2 hooks, does not count). AIEWS never writes trust itself."""
-    sections = toml_sections(read_text(home / "config.toml"))
+    config = home / "config.toml"
+    sections = toml_sections(read_text(config))
     if not codex_registered(home, CONTINUITY_ID):
         return False, f"{home}: {CONTINUITY_ID} not registered in this home; run `{setup_command(env)}`"
     cache = home / "plugins" / "cache" / MARKETPLACE / CONTINUITY / canonical_version()
-    missing = [rel for rel in CONTINUITY_FILES if not (cache / rel).is_file()
-               or sha((cache / rel).read_bytes()) != sha((CONTINUITY_SOURCE / rel).read_bytes())]
+    try:
+        missing = [rel for rel in CONTINUITY_FILES if not (cache / rel).is_file()
+                   or sha((cache / rel).read_bytes()) != sha((CONTINUITY_SOURCE / rel).read_bytes())]
+    except OSError as error:
+        return False, f"{home}: the {CONTINUITY} files could not be read: {error}"
     if missing:
         return False, (f"{home}: the {CONTINUITY} files are missing or differ in the cache this home reads ({cache}): "
                        f"{missing}; run `{setup_command(env)}`")
@@ -1167,12 +1244,36 @@ def codex_home_trust(home: Path, env: Env, tool: str | None) -> tuple[bool, str]
                        "turning it on is the user's decision")
     expected = codex_trust_hashes()
     recorded = {name[len("hooks.state."):]: body for name, body in sections if name.startswith("hooks.state.")}
-    stale = [key for key, want in expected.items() if toml_string(recorded.get(key), "trusted_hash") != want
-             or toml_flag(recorded.get(key) or [], "enabled") is False]
+    try:
+        content_hash = codex_plugin_content_hash(cache)
+    except OSError as error:
+        return False, f"{home}: the {CONTINUITY} plugin contents could not be read: {error}"
+    approvals = {key: toml_string(recorded[key], "trusted_content_hash") for key, want in expected.items()
+                 if toml_string(recorded.get(key), "trusted_hash") == want
+                 and toml_flag(recorded[key], "enabled") is not False}
+    baselines = []
+    if None in approvals.values() or content_hash in approvals.values():
+        # Codex also reads or pins the baseline for matching modern approvals.
+        try:
+            canonical_config = home.resolve(strict=True) / config.name
+        except OSError as error:
+            return False, f"{home}: the Codex home path could not be resolved: {error}"
+        # CODEX_HOME is canonicalized. Without it Codex uses the lexical default path.
+        paths = dict.fromkeys(codex_legacy_trust_path(candidate, CONTINUITY_ID)
+                              for candidate in (canonical_config, config))
+        for path in paths:
+            try:
+                baselines.append(read_codex_legacy_baseline(path))
+            except (OSError, UnicodeError) as error:
+                return False, f"{home}: the {CONTINUITY} trust baseline could not be read ({path}): {error}"
+    baseline_changed = any(saved not in (None, content_hash) for saved in baselines)
+    changed = sum(baseline_changed if saved is None else saved != content_hash for saved in approvals.values())
+    stale = len(expected) - len(approvals) + changed
     if stale:
-        return False, (f"{home}: {len(stale)} of {len(expected)} {CONTINUITY} hooks not trusted for their current "
-                       f"content; start Codex there (`{with_codex_home(home, 'codex')}`) and trust them with /hooks "
-                       "(MANUAL, once per home)")
+        reason = " (plugin contents changed since they were trusted)" if changed else ""
+        return False, (f"{home}: {stale} of {len(expected)} {CONTINUITY} hooks not trusted for their current "
+                       f"content{reason}; start Codex there (`{with_codex_home(home, 'codex')}`) and trust them "
+                       "with /hooks (MANUAL, in this home)")
     return True, f"{home}: the {len(expected)} {CONTINUITY} hooks are trusted (recorded hashes match their content)"
 
 
@@ -2339,6 +2440,45 @@ def plan_homes(env: Env, agents: list[str], orca_bot: str | None, say=lambda tex
     return plans
 
 
+def removed_channel_leftovers(env: Env) -> list[dict]:
+    """What an earlier AIEWS left for a channel it no longer supports (OpenCode, removed in 0.9.400), read-only.
+
+    `plan` lists it as an optional cleanup for the member to approve and do by hand; nothing here is written, moved or
+    deleted, and neither `plan` nor `install` acts on it. Two kinds: paths under `~/.config/opencode` that `state.json`
+    still records (inert: setup never reads them for a path it manages), each with whether it still exists; and
+    `opencode/` folders left inside an `aiews-continuity` folder: under `channels/` (the active channel, which the next
+    install replaces) or under `releases/` (a kept earlier release, which install leaves as it is)."""
+    found: list[dict] = []
+    base = env.home / ".config" / "opencode"
+    for key in sorted(load_state(env).get("files", {})):
+        path = Path(key)
+        if same_path(path, base) or any(same_path(parent, base) for parent in path.parents):
+            found.append({"channel": "opencode", "kind": "state-entry", "path": key, "exists": path.exists()})
+    for where in ("channels", "releases"):
+        folder = env.aiews / where
+        if folder.is_dir():
+            for plugin in sorted(folder.rglob(CONTINUITY)):
+                old = plugin / "opencode"
+                if old.is_dir() and not old.is_symlink():
+                    kind = "channel-folder" if where == "channels" else "release-folder"
+                    found.append({"channel": "opencode", "kind": kind, "path": str(old), "exists": True})
+    return found
+
+
+def leftovers_markdown(items: list[dict]) -> str:
+    if not items:
+        return ""
+    lines = ["## Optional cleanup: removed channel OpenCode", "",
+             "AIEWS no longer supports OpenCode (0.9.400). These are leftovers of an earlier install. `plan` and "
+             "`install` change none of them; remove them by hand only if you want to (see the 0.9.400 release note).",
+             "", "| Kind | Path | Exists |", "|---|---|---|"]
+    lines += [f"| {i['kind']} | `{i['path']}` | {'yes' if i['exists'] else 'no'} |" for i in items]
+    lines += ["", "`state-entry`: recorded in `state.json`, inert. `channel-folder`: in the active channel, replaced "
+                  "by the next install. `release-folder`: under `releases/`; install re-prepares only the current "
+                  "version's folder, so an earlier release's stays."]
+    return "\n".join(lines) + "\n"
+
+
 def human_steps(env: Env, verify: list[dict], applies: list[dict]) -> list[str]:
     """What only the member can do after an install, in plain words; only the lines that apply."""
     steps: list[str] = []
@@ -2530,7 +2670,10 @@ def main(argv=None) -> int:
             chunks = []
             plans = plan_homes(env, agents, args.orca_bot, chunks.append)
             top = {k: v for k, v in plans[0].items() if k not in ("codex_home", "agents")}
-            print(json.dumps({**top, "plans": plans}, indent=2) if args.json else "\n".join(chunks))
+            leftovers = removed_channel_leftovers(env)  # optional cleanup: listed, never acted on
+            chunks += [leftovers_markdown(leftovers)] if leftovers else []
+            print(json.dumps({**top, "plans": plans, "optional_cleanup": leftovers}, indent=2) if args.json
+                  else "\n".join(chunks))
             states = {c["state"] for p in plans for c in p["components"]}
             return 0 if states <= {PASS, UNAVAILABLE, MANUAL} else 2
         report = detect(env, agents, args.orca_bot)

@@ -10,12 +10,12 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.400, el AIE Work System: Human Driven, AI Powered, Evidence Verified" width="100%">
+    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.500, el AIE Work System: Human Driven, AI Powered, Evidence Verified" width="100%">
   </picture>
 </p>
 
 <p align="center">
-  <img alt="Versión 0.9.400" src="https://img.shields.io/badge/version-0.9.400-AC009B?style=flat-square">
+  <img alt="Versión 0.9.500" src="https://img.shields.io/badge/version-0.9.500-AC009B?style=flat-square">
   <img alt="Hogar: Orca" src="https://img.shields.io/badge/home-Orca-CF02C0?style=flat-square">
   <img alt="Agentes: Claude Code, Codex, Antigravity" src="https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity-6B4A78?style=flat-square">
   <img alt="Diez Skills" src="https://img.shields.io/badge/Skills-10-0338E0?style=flat-square">
@@ -56,7 +56,7 @@ comandos y nombres de archivo se escribe `aiews`; el repositorio es `aie-ws`.
 | **Project Orchestrator** | Uno por misión. Escribe el plan, elige el Worker adecuado para cada tarea, lo supervisa y verifica la evidencia. Consulta al Companion en cada gate. | Ampliar el alcance. Hablar con vos directamente. |
 | **Workers** | Claude Code, Codex o Antigravity. Hacen una tarea acotada, la verifican localmente e informan con evidencia. | Aceptar su propio trabajo. |
 
-El nombre, la personalidad y la configuración del Companion son tuyos; AIE-WS trae el rol, no una identidad.
+**Head of Engineering, con tu propio nombre en Orca.** El bot principal ocupa el rol Head of Engineering y usa el perfil Strategic Companion de AIEWS. En Orca se muestra con el nombre que vos elegís, por ejemplo Punky: es el bot que indicás con `install --orca-bot <nombre>`, no un campo nuevo. El nombre, la personalidad y la configuración son tuyos; AIE-WS trae el rol, no una identidad. Una jerarquía más amplia (líderes especialistas) sigue siendo una decisión pendiente del Human, no parte de esta versión.
 
 ## Cómo corre una misión
 
@@ -132,7 +132,7 @@ Lo que se vio funcionando en sesiones reales para 0.9.202 (0.9.300 mantiene las 
 | Agente | Worker Core y Skills | Project Persistence | Agent Memory |
 |---|---|---|---|
 | Claude Code | Sí | Automática | Automática |
-| Codex (también cuentas gestionadas por Orca) | Sí | Automática después de confiar una vez en los hooks con `/hooks` | Automática después de `/hooks` |
+| Codex (también cuentas gestionadas por Orca) | Sí | Automática después de confiar en los hooks con `/hooks` (de nuevo tras cada actualización que cambie un archivo del plugin) | Automática después de `/hooks` |
 | Antigravity | Sí | Automática | Automática (los guardados pasan por una cola pequeña por su sandbox) |
 
 ## Un día de trabajo
@@ -150,6 +150,20 @@ Lo que se vio funcionando en sesiones reales para 0.9.202 (0.9.300 mantiene las 
 
 Los pasos 1–5 salen de sesiones reales de la validación de 0.9.202 ([informe](evals/aiews-09202-13/REPORT.md)); el paso 6 lo
 comprueban la suite del propio verificador y una verificación de release.
+
+## Novedades de 0.9.500: controles que se ven funcionar
+
+0.9.400 hizo que los controles actúen; 0.9.500 muestra que corren y hace que juzguen bien.
+
+- **Confianza real en Codex.** `verify` revisa el contenido que Codex aprobó: después de una actualización que cambia un archivo del plugin dice que hace falta `/hooks` en cada Codex home, en vez de un PASS falso.
+- **El guard da señales de vida.** El comando `aiews-guard-canary` prueba que el guard corre en un canal; se vio en vivo en Claude Code, Codex y Antigravity.
+- **Un control de informes más justo.** Un número hexadecimal en el texto de un informe ya no da un FAIL falso: un hash de contenido pasa, un id desconocido que el texto llama commit da REVIEW, y los commits declarados (`--commits`), push, PR y tests siguen dando FAIL si son falsos; las ramas solo remotas se leen por ref exacta.
+- **Conjunto de regresiones.** Las fallas ya vistas corren como tests contra 0.9.400 y la candidata.
+- **Controles de cierre.** `aiews_continuity.py check` falla cuando una release con tag sigue diciendo candidata; `plan` lista restos viejos de OpenCode como limpieza opcional.
+- **Registro local de eventos.** Lo que hicieron los controles (bloqueos, canarios, veredictos, inicios de sesión) va a `~/.aiews/events/` como metadatos cerrados, sin contenido, comandos ni valores.
+- **Brief de revisión.** Las revisiones independientes parten de una plantilla: solo lectura, SHA exacto, control de informes primero.
+
+Detalle y mediciones: [notas de release](distribution/RELEASE-0.9.500.md).
 
 ## Novedades de 0.9.400: controles que actúan solos
 
@@ -180,16 +194,17 @@ Necesitás Git, Python 3.9 o posterior (3.13 para el Evidence Loop) y al menos u
 compatible, con la sesión ya iniciada. El repositorio es privado, así que necesitás acceso.
 
 ```text
-git clone --branch v0.9.400 https://github.com/icaceresc/aie-ws.git
+git clone --branch v0.9.500 https://github.com/icaceresc/aie-ws.git
 cd aie-ws
 python -B deployment/setup/aiews_setup.py plan
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
-python -B deployment/setup/aiews_setup.py verify
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <bot|none>
 ```
 
-`plan` no cambia nada y lista lo que instalaría para cada agente. `apply` hace un respaldo primero
-e imprime un id de rollback. Después iniciá sesiones nuevas de los agentes. En Codex, escribí
-`/hooks` una vez y confiá en los hooks `aiews-continuity`, en cada Codex home que uses. También
+`plan` no cambia nada y lista lo que instalaría para cada agente. `install` respalda, aplica y verifica cada agente detectado
+en cada Codex home (el del sistema y el de Orca), imprime un id de rollback por cada aplicación y termina con lo que
+solo vos podés hacer. Después iniciá sesiones nuevas de los agentes. En Codex, escribí `/hooks` y confiá en los hooks
+`aiews-continuity` en cada Codex home que uses, de nuevo tras cada actualización de AIEWS que cambie un archivo de
+ese plugin (esta lo hace). También
 podés pedírselo a tu agente: *"Install AIEWS following INSTALL.md"*. Detalles: [INSTALL.md](INSTALL.md).
 
 Para adoptar un repositorio: `python -B deployment/setup/aiews_setup.py init --repo <path>`.
@@ -200,29 +215,28 @@ Desde tu clon existente (uno más viejo puede llamarse `ai-work-system`; GitHub 
 
 ```text
 git fetch --tags
-git checkout v0.9.400
+git checkout v0.9.500
 python -B deployment/setup/aiews_setup.py plan
 # the wrapper keeps open Codex sessions working (it only runs the command if none is open); see INSTALL.md
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
-python -B deployment/setup/aiews_setup.py verify
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <bot|none>
 ```
 
 Desde 0.9.203, `apply` copia tu Agent Memory al nuevo hogar una vez y retira los plugins viejos.
 Con Codex: confiá en los hooks renombrados con `/hooks` y volvé a correr `apply --agents codex --yes`
 para retirar el plugin de Codex de 0.9.203. Con Orca hay dos Codex homes (el del sistema y el de Orca);
 [INSTALL.md](INSTALL.md#what-install-does-manual-fallback) tiene el orden exacto. Después reiniciá las sesiones viejas y corré
-`python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py migrate --merge`.
+`python -B deployment/continuity/aiews-continuity/hooks/aiews_memory.py migrate --merge`.
 
 ## Recuperar y revertir
 
-- **Pausar Agent Memory**: `python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py disable` (`enable` lo deshace).
+- **Pausar Agent Memory**: `python -B deployment/continuity/aiews-continuity/hooks/aiews_memory.py disable` (`enable` lo deshace).
 - **Deshacer un cambio de memoria**: `aiews_memory.py history`, luego `restore <id>`, o `import` de uno de los
   snapshots automáticos en `~/.aiews/memory/backups/`.
 - **Pasar a otra computadora**: `aiews_memory.py export --out <file>`, luego `import <file>` allá.
 - **Deshacer una instalación**: `python -B deployment/setup/aiews_setup.py rollback` (una vez por apply).
 - **Volver a 0.9.203**: `python -B deployment/setup/aiews_setup.py rollback --backup <id>` por cada apply, en orden inverso, todos (el rollback del apply del Orca home con el mismo `CODEX_HOME`), luego `verify`. Setup rechaza un rollback fuera de orden e imprime `NEXT` con el siguiente respaldo y su `CODEX_HOME`. Reinstalar desde un checkout de v0.9.203 **no** revierte 0.9.300: ese instalador solo administra `aiws-local`, así que ambos conjuntos de plugins quedarían activos. El almacén de 0.9.203 en `~/.aiws` no se toca; para llevar de vuelta las memorias escritas bajo 0.9.300, corré `aiews_memory.py export --out <file>` y luego `import --merge <file>` (nunca un `import` a secas, que reemplaza el almacén). Eliminar `~/.aiws` es decisión tuya.
 
-Más en [las notas de release](distribution/RELEASE-0.9.400.md) y en [deployment/continuity](deployment/continuity/README.md).
+Más en [las notas de release](distribution/RELEASE-0.9.500.md) y en [deployment/continuity](deployment/continuity/README.md).
 
 ## Cómo trabajamos
 
@@ -233,15 +247,15 @@ Más en [las notas de release](distribution/RELEASE-0.9.400.md) y en [deployment
 ## Limitaciones
 
 - **La guarda es una heurística, no un sandbox.** Frena los comandos conocidos y sus variantes comunes, no un script decidido; sacar las credenciales del entorno de los agentes le corresponde a Orca (pedido ORCA-1). Cada comando de shell paga unos 200 ms en Windows.
-- **Las piezas nuevas de 0.9.400 se verificaron en vivo solo con Claude Code;** Codex y Antigravity tienen procedimientos de prueba exactos en la evidencia de cada paso.
+- **Las pruebas en vivo son parciales.** El canario del guard se vio en vivo en Claude Code, Antigravity y Codex (en un home aislado); los controles de cierre y el registro de eventos de 0.9.500 están probados con tests, todavía no en una sesión en vivo de cada agente.
 - **Agent Memory es experimental.** Que un agente guarde, qué tan fino divida los aprendizajes y
   si use una memoria dependen del modelo. Un olvido equivocado queda registrado y es reversible,
   pero oculta la memoria hasta que alguien la restaure. Las memorias nunca se sincronizan entre
   computadoras: exportalas e importalas. Los scopes por proyecto son una convención para un solo
   usuario, no un límite de seguridad.
 - **Smart Routing es una heurística.** Sin optimalidad ni ahorros medidos.
-- **Codex necesita la confianza de `/hooks`** en cada Codex home que uses, y de nuevo cuando cambian los hooks
-  (0.9.300 los renombró, así que volvé a confiar en ellos).
+- **Codex necesita la confianza de `/hooks`** en cada Codex home que uses, y de nuevo tras cada actualización de AIEWS
+  que cambie un archivo del plugin `aiews-continuity` (0.9.500 lo hace; 0.9.300 renombró los hooks).
 - **Solo se ejercitó Windows 11.** Las sesiones de agentes en macOS y Linux no.
 - Los detalles de Orca se verificaron en Orca 1.4.265 y pueden cambiar con él. No se prometen resultados correctos,
   autonomía total ni ahorros medidos: los agentes todavía pueden equivocarse; AIE-WS hace que su trabajo sea acotado,
@@ -251,7 +265,7 @@ Más en [las notas de release](distribution/RELEASE-0.9.400.md) y en [deployment
 
 [Orchestration](skills/aiews-orchestration/SKILL.md) · [Worker Core](worker/aiews-worker.md) · [Skills](skills/) · [Orca](deployment/orca/README.md) ·
 [Project Persistence y Agent Memory](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) ·
-[Distribuciones](distribution/README.md) · [Runbook de instalación](INSTALL.md) · [Notas de release](distribution/RELEASE-0.9.400.md)
+[Distribuciones](distribution/README.md) · [Runbook de instalación](INSTALL.md) · [Notas de release](distribution/RELEASE-0.9.500.md)
 
 ## Créditos y licencia
 

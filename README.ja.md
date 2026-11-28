@@ -10,12 +10,12 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.400、AIE Work System：Human Driven、AI Powered、Evidence Verified" width="100%">
+    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.500、AIE Work System：Human Driven、AI Powered、Evidence Verified" width="100%">
   </picture>
 </p>
 
 <p align="center">
-  <img alt="Version 0.9.400" src="https://img.shields.io/badge/version-0.9.400-AC009B?style=flat-square">
+  <img alt="Version 0.9.500" src="https://img.shields.io/badge/version-0.9.500-AC009B?style=flat-square">
   <img alt="Home: Orca" src="https://img.shields.io/badge/home-Orca-CF02C0?style=flat-square">
   <img alt="Agents: Claude Code, Codex, Antigravity" src="https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity-6B4A78?style=flat-square">
   <img alt="Ten Skills" src="https://img.shields.io/badge/Skills-10-0338E0?style=flat-square">
@@ -55,7 +55,7 @@ AIE-WS は AIE（AIE = Analytics, Intelligence and Engineering）の最初のプ
 | **Project Orchestrator** | ミッションごとに 1 つ。計画を書き、各タスクに適した Worker を選び、監督し、証拠を検証する。ゲートごとに Companion に確認する。 | 範囲を広げること。あなたと直接話すこと。 |
 | **Workers** | Claude Code、Codex、Antigravity。範囲の明確なタスクを 1 つ行い、ローカルで確認し、証拠付きで報告する。 | 自分の作業を自分で受け入れること。 |
 
-Companion の名前・性格・設定はあなたのものです。AIE-WS が提供するのは役割であり、アイデンティティではありません。
+**Head of Engineering と、Orca でのあなた自身の名前。** メインのボットは Head of Engineering の役割を担い、AIEWS の Strategic Companion プロファイルを使います。Orca ではあなたが選んだ名前（例：Punky）で表示されます。これは `install --orca-bot <name>` で指定したボットのことで、新しい設定項目ではありません。名前・性格・設定はあなたのものです。AIE-WS が提供するのは役割であり、アイデンティティではありません。より広い階層（専門リード）はHuman の未決定事項であり、このバージョンには含まれません。
 
 ## ミッションの流れ
 
@@ -130,7 +130,7 @@ Core は持ち運べます。Orca がなくても同じエージェントが同�
 | エージェント | Worker Core と Skills | Project Persistence | Agent Memory |
 |---|---|---|---|
 | Claude Code | あり | 自動 | 自動 |
-| Codex（Orca 管理のアカウントも） | あり | `/hooks` で一度フックを信頼すると自動 | `/hooks` の後は自動 |
+| Codex（Orca 管理のアカウントも） | あり | `/hooks` でフックを信頼すると自動（プラグインのファイルを変える更新のたびに再度必要） | `/hooks` の後は自動 |
 | Antigravity | あり | 自動 | 自動（サンドボックスのため、保存は小さなキューを経由） |
 
 ## ある 1 日の作業
@@ -147,6 +147,20 @@ Core は持ち運べます。Orca がなくても同じエージェントが同�
 
 手順 1〜5 は 0.9.202 の検証での実際のセッションに基づきます（[レポート](evals/aiews-09202-13/REPORT.md)）。手順 6 は
 検証器自身のスイートとリリースチェックで確認されています。
+
+## 0.9.500 の新機能：動いていることが見えるコントロール
+
+0.9.400 でコントロールが自ら動くようになりました。0.9.500 では動いていることを示し、正しく判定させます。
+
+- **Codex の本当の信頼。** `verify` は Codex が信頼した内容を確認します。プラグインのファイルを変える更新の後は、誤った PASS ではなく、各 Codex ホームで `/hooks` が必要だと伝えます。
+- **ガードの生存確認。** `aiews-guard-canary` コマンドで、そのチャネルでガードが動いていることを証明します。Claude Code、Codex、Antigravity でライブ確認済みです。
+- **より公正なレポートチェック。** レポート本文の 16 進数で誤った FAIL になることはなくなりました。内容のハッシュは通り、本文がコミットと呼ぶ未知の ID は REVIEW になり、宣言されたコミット（`--commits`）、push、PR、テストが偽なら引き続き FAIL です。リモートだけのブランチは正確な ref で読みます。
+- **回帰テストセット。** これまでに起きた失敗を、0.9.400 と候補版に対してテストとして実行します。
+- **クローズチェック。** タグ付きリリースがまだ候補版と書かれていると `aiews_continuity.py check` が失敗します。`plan` は古い OpenCode の残りを任意の掃除として一覧表示します。
+- **ローカルのイベント記録。** コントロールが行ったこと（拒否、カナリア、判定、セッション開始）を、内容・コマンド・値を含まない閉じたメタデータとして `~/.aiews/events/` に記録します。
+- **レビュー用ブリーフ。** 独立レビューは 1 つのテンプレートから始めます：読み取り専用、正確な SHA、まずレポートチェック。
+
+詳細と測定：[リリースノート](distribution/RELEASE-0.9.500.md)。
 
 ## 0.9.400 の新機能：自ら働くコントロール
 
@@ -177,16 +191,16 @@ Git、Python 3.9 以降（Evidence Loop には 3.13）、そしてサインイ�
 リポジトリは非公開なので、アクセス権が必要です。
 
 ```text
-git clone --branch v0.9.400 https://github.com/icaceresc/aie-ws.git
+git clone --branch v0.9.500 https://github.com/icaceresc/aie-ws.git
 cd aie-ws
 python -B deployment/setup/aiews_setup.py plan
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
-python -B deployment/setup/aiews_setup.py verify
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <bot|none>
 ```
 
-`plan` は何も変更せず、各エージェントに何をインストールするかを一覧表示します。`apply` は先にバックアップを取り、
-ロールバック ID を表示します。その後、新しいエージェントセッションを開始してください。Codex では `/hooks` を一度入力し、
-`aiews-continuity` のフックを信頼します。使っているすべての Codex ホームで必要です。エージェントにこう頼むこともできます：
+`plan` は何も変更せず、各エージェントに何をインストールするかを一覧表示します。`install` は、すべての Codex ホーム（システムのものと Orca のもの）で、
+検出した各エージェントをバックアップし、適用し、検証します。適用ごとにロールバック ID を表示し、あなたにしかできない作業の一覧で終わります。
+その後、新しいエージェントセッションを開始してください。Codex では `/hooks` を入力し、`aiews-continuity` のフックを信頼します。
+使っているすべての Codex ホームで必要で、そのプラグインのファイルを変える AIEWS の更新のたびに再度必要です（今回の更新も該当します）。エージェントにこう頼むこともできます：
 *"Install AIEWS following INSTALL.md"*。詳細：[INSTALL.md](INSTALL.md)。
 
 リポジトリを導入するには：`python -B deployment/setup/aiews_setup.py init --repo <path>`。
@@ -197,29 +211,28 @@ python -B deployment/setup/aiews_setup.py verify
 
 ```text
 git fetch --tags
-git checkout v0.9.400
+git checkout v0.9.500
 python -B deployment/setup/aiews_setup.py plan
 # the wrapper keeps open Codex sessions working (it only runs the command if none is open); see INSTALL.md
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
-python -B deployment/setup/aiews_setup.py verify
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <bot|none>
 ```
 
 0.9.203 からは、`apply` が Agent Memory を新しいホームに一度コピーし、古いプラグインを退役させます。
 Codex では、名前が変わったフックを `/hooks` で信頼し、その後 `apply --agents codex --yes` をもう一度実行して
 0.9.203 の Codex プラグインを退役させます。Orca では Codex ホームが 2 つあります（システムのものと Orca のもの）。
 正確な順序は [INSTALL.md](INSTALL.md#what-install-does-manual-fallback) にあります。その後、古いセッションを再起動し、
-`python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py migrate --merge` を実行してください。
+`python -B deployment/continuity/aiews-continuity/hooks/aiews_memory.py migrate --merge` を実行してください。
 
 ## 復旧とロールバック
 
-- **Agent Memory を一時停止**：`python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py disable`（`enable` で元に戻る）。
+- **Agent Memory を一時停止**：`python -B deployment/continuity/aiews-continuity/hooks/aiews_memory.py disable`（`enable` で元に戻る）。
 - **記憶の変更を取り消す**：`aiews_memory.py history` の後に `restore <id>`、または `~/.aiews/memory/backups/` にある
   自動スナップショットのいずれかを `import` します。
 - **別のコンピューターへ移す**：`aiews_memory.py export --out <file>`、移行先で `import <file>`。
 - **インストールを取り消す**：`python -B deployment/setup/aiews_setup.py rollback`（apply ごとに 1 回）。
 - **0.9.203 に戻す**：すべての apply について、逆順に、すべて、`python -B deployment/setup/aiews_setup.py rollback --backup <id>` を実行し（Orca ホームの apply のロールバックは同じ `CODEX_HOME` で）、その後 `verify`。Setup は順序違いのロールバックを拒否し、次のバックアップとその `CODEX_HOME` を示す `NEXT` を表示します。v0.9.203 のチェックアウトから再インストールしても 0.9.300 は元に**戻りません**：そのインストーラーが管理するのは `aiws-local` だけなので、2 つのプラグインセットが両方有効なままになります。`~/.aiws` にある 0.9.203 のストアには手が加わっていません。0.9.300 で書かれた記憶を持ち帰るには、`aiews_memory.py export --out <file>` を実行してから `import --merge <file>` を実行します（ストアを置き換えてしまう単なる `import` は決して使わないでください）。`~/.aiws` を削除するかどうかはあなたの判断です。
 
-詳細は[リリースノート](distribution/RELEASE-0.9.400.md)と [deployment/continuity](deployment/continuity/README.md) にあります。
+詳細は[リリースノート](distribution/RELEASE-0.9.500.md)と [deployment/continuity](deployment/continuity/README.md) にあります。
 
 ## 私たちの働き方
 
@@ -232,14 +245,14 @@ Codex では、名前が変わったフックを `/hooks` で信頼し、その�
 ## 制限事項
 
 - **ガードはヒューリスティックで、サンドボックスではありません。** 既知のコマンドとその一般的な変形を止めますが、意図的なスクリプトは止めません。認証情報をエージェントの環境から外すのは Orca の役割です（要望 ORCA-1）。Windows ではシェルコマンドごとに約 200 ms かかります。
-- **0.9.400 の新しい部分は Claude Code でのみライブ検証しました。** Codex と Antigravity には各ステップの証拠に正確な検証手順があります。
+- **ライブ検証は部分的です。** ガードのカナリアは Claude Code、Antigravity、Codex（隔離されたホーム）でライブで確認しました。0.9.500 のクローズチェックとイベント記録はテストで証明されていますが、まだ各エージェントのライブセッションでは確認していません。
 - **Agent Memory は実験的です。** エージェントが保存するかどうか、学びをどれだけ細かく分けるか、記憶を使うかどうかは
   モデル次第です。誤った forget は記録され元に戻せますが、誰かが restore するまでその記憶は見えなくなります。
   記憶はコンピューター間で同期されません：export と import を使ってください。プロジェクトごとのスコープは
   1 人のユーザーのための慣習であり、セキュリティ境界ではありません。
 - **Smart Routing はヒューリスティックです。** 測定された最適性やコスト削減はありません。
-- **Codex では、使う各 Codex ホームで `/hooks` の信頼が必要**で、フックが変わったときにもう一度必要です
-  （0.9.300 でフック名が変わったため、再度信頼してください）。
+- **Codex では、使う各 Codex ホームで `/hooks` の信頼が必要**で、`aiews-continuity` プラグインのファイルを変える
+  AIEWS の更新のたびにもう一度必要です（0.9.500 も該当します。0.9.300 ではフック名が変わりました）。
 - **動作を確認したのは Windows 11 のみです。** macOS と Linux のエージェントセッションは未確認です。
 - Orca に関する内容は Orca 1.4.265 で確認したもので、Orca の更新で変わる可能性があります。正しい結果、
   完全な自律、測定されたコスト削減のいずれも約束しません：エージェントは間違うことがあり、AIE-WS は
@@ -249,7 +262,7 @@ Codex では、名前が変わったフックを `/hooks` で信頼し、その�
 
 [Orchestration](skills/aiews-orchestration/SKILL.md) · [Worker Core](worker/aiews-worker.md) · [Skills](skills/) · [Orca](deployment/orca/README.md) ·
 [Project Persistence と Agent Memory](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) ·
-[配布物](distribution/README.md) · [インストール手順書](INSTALL.md) · [リリースノート](distribution/RELEASE-0.9.400.md)
+[配布物](distribution/README.md) · [インストール手順書](INSTALL.md) · [リリースノート](distribution/RELEASE-0.9.500.md)
 
 ## クレジットとライセンス
 

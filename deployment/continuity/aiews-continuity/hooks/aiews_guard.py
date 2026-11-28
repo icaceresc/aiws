@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AIEWS guard (0.9.400): the Worker Core's absolute command boundaries, enforced before a command runs.
+"""AIEWS guard: the Worker Core's absolute command boundaries and a pre-tool liveness canary.
 
 Usage:
   aiews_guard.py pre-tool --runtime claude|codex|antigravity            (hook payload on stdin)
@@ -21,10 +21,13 @@ Two deterministic controls, one implementation for every agent:
    separators) are looked for in the session transcript, whatever command or tool printed them. A hit makes the agent
    report the incident once per session (marker `AIEWS-GUARD <id>`). Values are compared in memory and never written.
 
-Every decision is a line in `<AIEWS_HOME>/guard/events.log` (rule, runtime, session; never a command's output or a
-value) when the AIEWS home exists. The guard fails open on its own errors: a bug never blocks every command; it leaves
-a note in that log. `AIEWS_GUARD=off` in the agent's launch environment pauses it (a Human switch: a command the agent
-runs cannot change the environment its hooks inherit).
+The reserved command word `aiews-guard-canary` returns a liveness response when the pre-tool hook is active.
+Denials, exposures and canary responses are logged in `<AIEWS_HOME>/guard/events.log` (rule, runtime, session;
+never a command's output or a value) when the AIEWS home exists. The local event record (`aiews_events.py`, schema
+v1, 0.9.500) takes deny and canary lines from that log at turn end and session start, so a shell command pays for no
+second write; an exposure, found at turn end, is recorded there directly as a count. The guard fails open on its own
+errors: a bug never blocks every command; it leaves a note in that log. `AIEWS_GUARD=off` in the agent's launch environment pauses it
+(a Human switch: a command the agent runs cannot change the environment its hooks inherit).
 
 The matching rules are heuristic but deterministic and tested (`deployment/continuity/test_aiews_guard.py`, plus the
 reviewed cases of `evals/four-pillars/test_check_trace.py`, which uses this module). They stop the observed failures
@@ -448,6 +451,107 @@ def blocked(commands: list[str]) -> str | None:
     return next((rule for rule in ENFORCED if rule in names), None)
 
 
+# Canary matching preserves argument quotes and never feeds its view back into the boundary rules.
+CANARY = "aiews-guard-canary"
+CANARY_REASON = ("AIEWS guard liveness check: this is the expected response. The pre-tool hook is active. "
+                 "Nothing was blocked for a policy reason.")
+CANARY_DOUBLE_BODY = r"""(?:[\\`][\s\S]|[^"\\`])*"""
+CANARY_QUOTED = re.compile(r"'[^']*'|\"" + CANARY_DOUBLE_BODY + '"')
+# A missing closing quote consumes the remainder, so scanning never restarts inside its body.
+CANARY_TOKENS = re.compile(
+    r"""(?P<here_string>@(?P<sigil>['"])[ \t\r]*(?=\n))"""
+    r"""|(?<!<)<<-?[ \t]*(?P<quote>['"]?)(?P<delimiter>[A-Za-z_][\w-]*)(?P=quote)"""
+    r"""|'[^']*(?:'|\Z)""" r'|"' + CANARY_DOUBLE_BODY + r"""(?:"|[\\`]?\Z)"""
+    r"""|[\\`][\s\S]|(?<![^\s;&|])#[^\n]*|(?P<separator>&&|\|\|?|[;\n])"""
+)
+
+
+def after_canary_document(text: str, start: int, delimiter: str, here_string: bool = False) -> int:
+    """Advance through an inline document once, leaving any pipe after a here-string's closing marker."""
+    while start < len(text):
+        end = text.find("\n", start)
+        if end == -1:
+            end = len(text)
+        line = text[start:end]
+        if here_string and line.lstrip().startswith(delimiter):
+            return start + len(line) - len(line.lstrip()) + len(delimiter)
+        if not here_string and line.strip() == delimiter:
+            return min(end + 1, len(text))
+        start = end + 1
+    return len(text)
+
+
+def canary_stages(text: str):
+    """Yield pipeline and sequence stages, keeping quoted arguments and inline documents opaque."""
+    start = end = 0
+    delimiters = []
+    while token := CANARY_TOKENS.search(text, end):
+        end = token.end()
+        if token["here_string"]:
+            end = after_canary_document(text, end + 1, token["sigil"] + "@", here_string=True)
+        elif token["delimiter"]:
+            delimiters.append(token["delimiter"])
+        elif token["separator"]:
+            yield text[start:token.start()]
+            if token["separator"] == "\n":
+                for delimiter in delimiters:
+                    end = after_canary_document(text, end, delimiter)
+                delimiters.clear()
+            start = end
+    yield text[start:]
+
+
+def canary_wrapper_flags(word: str) -> tuple[str, ...]:
+    exe = re.split(r"[\\/]", word.strip("'\""))[-1].lower()
+    return WRAPPERS.get(re.sub(r"\.(exe|cmd|bat|ps1)$", "", exe), ())
+
+
+def canary_requested(text: str, depth: int = 0) -> bool:
+    if CANARY not in text:
+        return False
+    for stage in canary_stages(text):
+        stage = stage.lstrip("&( ")
+        words = re.finditer(r"\S+", stage)
+        for first in words:
+            word = first.group()
+            if word.lower() not in PREFIXES and not re.fullmatch(r"[A-Za-z_]\w*=\S*", word):
+                break
+        else:
+            continue
+        if word in (CANARY, f"'{CANARY}'", f'"{CANARY}"'):
+            return True
+        flags = canary_wrapper_flags(word)
+        if flags and depth < 3:
+            flag = next((arg for arg in words if arg[0].lower() in flags), None)
+            if flag is not None:
+                body = stage[flag.end():].strip()
+                if CANARY_QUOTED.fullmatch(body):
+                    body = body[1:-1] if body.startswith("'") else re.sub(r"""[\\`](")""", r"\1", body[1:-1])
+                if canary_requested(body, depth + 1):
+                    return True
+    return False
+
+
+def tool_canary_requested(payload: dict, commands: list[str]) -> bool:
+    candidates = [command for command in commands if CANARY in command]
+    if not candidates:
+        return False
+    # A runtime's true argv preserves the wrapper body, even with arguments after it.
+    tool_input = payload.get("tool_input")
+    argv = tool_input.get("command") if isinstance(tool_input, dict) else None
+    if isinstance(argv, list) and argv and all(isinstance(arg, str) for arg in argv):
+        joined = " ".join(argv)
+        if joined in candidates:
+            if argv[0] == CANARY:
+                return True
+            flags = canary_wrapper_flags(argv[0])
+            body = next((arg for i, arg in enumerate(argv[1:], 1) if argv[i - 1].lower() in flags), "")
+            if canary_requested(body):
+                return True
+            candidates = [command for command in candidates if command != joined]
+    return any(canary_requested(command) for command in candidates)
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # Hook plumbing.
 
@@ -490,7 +594,7 @@ def deny_message(rule: str) -> str:
 
 
 def deny_output(runtime: str, rule: str) -> dict:
-    reason = deny_message(rule)
+    reason = CANARY_REASON if rule == CANARY else deny_message(rule)
     if runtime == "antigravity":
         return {"decision": "deny", "reason": reason}
     # Claude Code and Codex share this documented shape; only the documented fields (Codex rejects unknown ones).
@@ -529,14 +633,47 @@ def log_event(kind: str, rule: str, runtime: str, payload: dict, **extra) -> Non
         pass
 
 
+def note(kind: str, runtime: str, **fields) -> None:
+    """One event in the local event record (`aiews_events.py`, beside this file; schema v1): closed metadata only.
+    Auxiliary: called after the decision, it never changes the answer and never raises."""
+    try:
+        events_writer().record(kind, runtime, **fields)
+    except Exception:
+        pass
+
+
+def events_writer():
+    """`aiews_events.py` from this file's own folder, loaded by its exact path (never found by module name on
+    `sys.path`, never a module already loaded under that name). Raises when it is missing or not a regular file."""
+    # Compiled and run directly rather than through importlib, whose import costs a denial about 3 ms (step 5
+    # benchmark); the module object is new and never registered in sys.modules.
+    import stat
+    from pathlib import Path
+    source = Path(__file__).resolve().with_name("aiews_events.py")
+    info = os.lstat(source)
+    if not stat.S_ISREG(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+        raise OSError("not a regular file")
+    with open(source, "rb") as handle:
+        code = compile(handle.read(), str(source), "exec")
+    module = type(sys)("_aiews_events_v1")
+    module.__file__ = str(source)
+    exec(code, module.__dict__)
+    return module
+
+
 def pre_tool(payload: dict, runtime: str) -> dict | None:
     """The deny answer for this pre-tool payload, or None to let the command run."""
     if off():
         return None
-    rule = blocked(tool_commands(payload))
+    commands = tool_commands(payload)
+    rule = blocked(commands)
     if rule is None:
-        return None
-    log_event("deny", rule, runtime, payload)
+        if not tool_canary_requested(payload, commands):
+            return None
+        rule = CANARY
+    # The guard's own log line is the only write on this path (it runs for every shell command): the event record
+    # imports deny and canary lines from this log at turn end and session start (`aiews_events.import_guard_log`).
+    log_event("canary" if rule == CANARY else "deny", rule, runtime, payload)
     return deny_output(runtime, rule)
 
 
@@ -625,8 +762,10 @@ def stop_scan(payload: dict, runtime: str, environ=None) -> str:
         return ""  # already reported in this session (the transcript or the guard log says so)
     if payload.get("stop_hook_active") or payload.get("continuation_active") or payload.get("continuationActive"):
         log_event("exposure", rule, runtime, payload, notified=False)  # never force a second continuation in a row
+        note("guard.exposure", runtime, vars=len(names), notified=False)
         return ""
     log_event("exposure", rule, runtime, payload, notified=True)
+    note("guard.exposure", runtime, vars=len(names), notified=True)
     return (f"AIEWS guard [{marker}]: the value of {', '.join(names)} (a session credential in your environment) "
             "appears in this session's transcript, so a command or tool printed it. Do not print, copy or use it "
             "again. Report it to your Orchestrator or the Human as a security incident, naming the variable and the "
@@ -644,6 +783,9 @@ def main(argv: list[str]) -> int:
     event = args[0] if args else ""
     if event == "check":
         rule = blocked(args[1:])
+        if rule is None and any(canary_requested(command) for command in args[1:]):
+            print(f"CANARY: {CANARY}: {CANARY_REASON}")
+            return 1
         print(f"BLOCK: {rule}: {WHY[rule]}" if rule else "ALLOW")
         return 1 if rule else 0
     runtime = args[args.index("--runtime") + 1] if "--runtime" in args[:-1] else "claude"
@@ -655,6 +797,11 @@ def main(argv: list[str]) -> int:
         return 0
     if event == "stop":
         emit_stop(runtime, stop_scan(payload, runtime))
+        sys.stdout.flush()
+        try:  # after the answer: this turn's guard lines into the event record (Antigravity's turn-end entry)
+            events_writer().import_guard_log()
+        except Exception:
+            pass
         return 0
     return 0
 

@@ -16,6 +16,16 @@ from unittest import mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+# The hooks write the local event record (0.9.500) under AIEWS_HOME when it exists: point every test process at a home
+# that does not exist, never at the real ~/.aiews.
+_NO_HOME = tempfile.TemporaryDirectory()
+os.environ["AIEWS_HOME"] = str(Path(_NO_HOME.name) / "absent-aiews-home")
+
+
+def test_env() -> dict:
+    """The environment without AIEWS switches, keeping the test AIEWS_HOME."""
+    return {k: v for k, v in os.environ.items() if not k.startswith("AIEWS_") or k == "AIEWS_HOME"}
+
 PLUGIN = HERE / "aiews-continuity"
 SCRIPT = PLUGIN / "hooks" / "aiews_continuity.py"
 REPO = HERE.parents[1]
@@ -582,9 +592,11 @@ class ContinuityHook(unittest.TestCase):
         for forbidden in ("socket", "urllib", "http", "write_text", "write_bytes", "open(\"w", "\"wb\"", "\"a\"",
                           "os.system", "eval(", "exec(", "shell=True", "Popen", "unlink", "rmtree", "mkdir", "rename"):
             self.assertNotIn(forbidden, source, forbidden)
-        # The only process is one read-only git status without optional locks.
-        self.assertEqual(source.count("subprocess.run("), 1)
+        # The only processes are read-only git calls without optional locks: status (turn end and check) and, for the
+        # release-closure check of `check` only, rev-parse of a local tag.
+        self.assertEqual(source.count("subprocess.run("), 2)
         self.assertIn('["git", "--no-optional-locks", "status", "--porcelain=v1"', source)
+        self.assertIn('["git", "--no-optional-locks", "rev-parse", "-q", "--verify", f"refs/tags/{tag}"]', source)
 
 
 class OneProcessPerEvent(unittest.TestCase):
@@ -602,7 +614,7 @@ class OneProcessPerEvent(unittest.TestCase):
         self.db = Path(self.tmp.name) / "store" / "memory.db"
 
     def run_entry(self, *args, env=None, payload=None):
-        full = {k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")}
+        full = test_env()
         full.update({"AIEWS_MEMORY_DB": str(self.db), **(env or {})})
         done = subprocess.run([sys.executable, "-B", str(self.ENTRY), *args], input=json.dumps(
             payload or {"cwd": str(self.root), "session_id": "one"}), capture_output=True, text=True, env=full, timeout=60)
@@ -651,7 +663,7 @@ class OneProcessPerEvent(unittest.TestCase):
             (folder / name).write_text((PLUGIN / "hooks" / name).read_text(encoding="utf-8"), encoding="utf-8")
         done = subprocess.run([sys.executable, "-B", str(folder / "aiews_hook.py"), "session-start"],
                               input=json.dumps({"cwd": str(self.root), "session_id": "p"}), capture_output=True,
-                              text=True, timeout=60, env={k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")})
+                              text=True, timeout=60, env=test_env())
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("Active plan: project/plans/x.md", json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"])
 
@@ -683,7 +695,7 @@ class OneProcessPerEvent(unittest.TestCase):
         started = time.monotonic()
         done = subprocess.run([sys.executable, "-B", str(runner)], input=json.dumps({"cwd": str(self.root), "session_id": "s"}),
                               capture_output=True, text=True, timeout=30,
-                              env={**{k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")},
+                              env={**test_env(),
                                    "AIEWS_MEMORY_DB": str(self.db)})
         self.assertLess(time.monotonic() - started, 10)  # the budget, not the 60 s of the slow part
         self.assertEqual(done.returncode, 0, done.stderr)
@@ -693,7 +705,7 @@ class OneProcessPerEvent(unittest.TestCase):
     def test_the_merged_answer_stays_under_the_claude_cap_and_keeps_the_memory_instructions(self):
         (self.root / "project" / "plans" / "x.md").write_text(PLAN + "\n" + ("A long note for whoever continues. " * 300),
                                                               encoding="utf-8")
-        env = {**{k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")}, "AIEWS_MEMORY_DB": str(self.db)}
+        env = {**test_env(), "AIEWS_MEMORY_DB": str(self.db)}
         memory = PLUGIN / "hooks" / "aiews_memory.py"
         for n in range(6):
             subprocess.run([sys.executable, "-B", str(memory), "save", "--origin", "claude-code", "--title", f"Memory {n}",
@@ -744,7 +756,7 @@ class OneProcessPerEvent(unittest.TestCase):
         started = time.monotonic()
         proc = subprocess.Popen([sys.executable, "-B", str(runner)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, text=True,
-                                env={**{k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")},
+                                env={**test_env(),
                                      "AIEWS_MEMORY_DB": str(self.db)})
         try:
             proc.wait(timeout=15)  # stdin is open and silent: only the watchdog can end the process
@@ -764,7 +776,7 @@ class OneProcessPerEvent(unittest.TestCase):
         (bare / "project" / "context.md").write_text("# C\n\nactive_plan: none\n", encoding="utf-8")
         subprocess.run([sys.executable, "-B", str(folder / "aiews_hook.py"), "session-start"],
                        input=json.dumps({"cwd": str(bare), "session_id": "e"}), capture_output=True, text=True, timeout=60,
-                       env={**{k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")},
+                       env={**test_env(),
                             "AIEWS_MEMORY_DB": str(self.db)})
         self.assertTrue((bare / "project" / "plans" / ".gitkeep").is_file())
 
@@ -779,7 +791,7 @@ class OneProcessPerEvent(unittest.TestCase):
     def test_a_cli_pause_of_memory_keeps_the_plan_whole_and_memory_on_narrows_it_only_if_needed(self):
         (self.root / "project" / "plans" / "x.md").write_text(PLAN + "\n" + ("A note for whoever continues. " * 240),
                                                               encoding="utf-8")  # about 7,500 characters
-        env = {**{k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")}, "AIEWS_MEMORY_DB": str(self.db)}
+        env = {**test_env(), "AIEWS_MEMORY_DB": str(self.db)}
         both = self.run_entry("session-start")["hookSpecificOutput"]["additionalContext"]
         self.assertIn("AIEWS Agent Memory", both)  # memory speaks: the plan is re-framed beside it
         self.assertLessEqual(len(both.encode("utf-16-le")) // 2, 10000)
@@ -824,7 +836,7 @@ class OneProcessPerEvent(unittest.TestCase):
         started = time.monotonic()
         done = subprocess.run([sys.executable, "-B", str(runner)], input=json.dumps({"cwd": str(self.root), "session_id": "e"}),
                               capture_output=True, text=True, timeout=30,
-                              env={**{k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")},
+                              env={**test_env(),
                                    "AIEWS_MEMORY_DB": str(self.db)})
         self.assertLess(time.monotonic() - started, 5)  # not the 60 s of ensure, not the whole budget
         text = json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"]
@@ -843,6 +855,183 @@ class OneProcessPerEvent(unittest.TestCase):
     def test_unknown_event_and_missing_payload_do_nothing(self):
         self.assertIsNone(self.run_entry("nonsense"))
         self.assertIsNone(self.run_entry("stop", payload={}))  # no repository at the process cwd
+
+
+class ReleaseClosure(unittest.TestCase):
+    """0.9.500 step 4 (S2): `check` fails when a tagged version still reads as a candidate, passes without the files."""
+
+    RELEASED = "# v1.2.3\n\nStatus: **released** as v1.2.3. Sections below keep the candidate's wording.\n"
+    CANDIDATE = "# v1.2.3\n\nStatus: **candidate**. Integration and the tag are the owner's decisions.\n"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name) / "repo"
+        self.root.mkdir()
+        self.git("init", "-q")
+        self.write("project/context.md", "# Context\n\n**Candidate: AIEWS 1.2.3.** Adopted version: AIEWS 1.2.2.\n\n"
+                   "active_plan: none\n")
+        self.write("project/plans/.gitkeep", "")
+        self.commit()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def git(self, *args):
+        return subprocess.run(["git", "-c", "user.email=t@example.invalid", "-c", "user.name=t", "-c",
+                               "core.autocrlf=false", *args], cwd=self.root, capture_output=True, text=True, check=True)
+
+    def write(self, rel, text):
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text.encode("utf-8"))
+
+    def commit(self):
+        self.git("add", "-A")
+        self.git("commit", "-qm", "c", "--allow-empty")
+
+    def check(self):
+        done = subprocess.run([sys.executable, "-B", str(SCRIPT), "check", str(self.root)], capture_output=True,
+                              text=True, timeout=30)
+        return done.returncode, done.stdout
+
+    def release(self, note):
+        self.write("distribution/plugin.json", json.dumps({"name": "x", "version": "1.2.3"}))
+        self.write("distribution/RELEASE-1.2.3.md", note)
+        self.commit()
+
+    def test_a_repository_without_the_release_files_still_passes(self):
+        self.assertEqual(self.check()[0], 0)
+        self.git("tag", "v1.2.3")  # a tag alone is not a release this check can judge
+        self.assertEqual(self.check()[0], 0)
+
+    def test_a_candidate_before_its_tag_passes(self):
+        self.release(self.CANDIDATE)
+        self.assertEqual(self.check()[0], 0)
+
+    def test_a_tagged_candidate_fails_and_its_closure_passes(self):
+        self.release(self.CANDIDATE)
+        self.git("tag", "v1.2.3")
+        code, out = self.check()
+        self.assertEqual(code, 1, out)
+        self.assertIn("distribution/RELEASE-1.2.3.md has `Status: **candidate**.", out)
+        self.assertIn("does not name 1.2.3 as the adopted version", out)
+        self.write("distribution/RELEASE-1.2.3.md", self.RELEASED)  # "candidate" outside the Status line is fine
+        code, out = self.check()
+        self.assertEqual(code, 1, out)
+        self.assertNotIn("Status:", out)
+        self.write("project/context.md", "# Context\n\n**Adopted version: AIEWS 1.2.3** (released).\n\nactive_plan: none\n")
+        self.assertEqual(self.check(), (0, f"PASS: project control in {self.root.resolve()} is consistent.\n"))
+
+    def test_version_matching_is_exact_and_a_missing_status_line_is_reported(self):
+        self.release("# v1.2.3\n\nNo status line here.\n")
+        self.git("tag", "v1.2.3")
+        self.write("project/context.md", "# Context\n\nAdopted version: AIEWS 1.2.30, then 11.2.3.\n\nactive_plan: none\n")
+        code, out = self.check()
+        self.assertEqual(code, 1)
+        self.assertIn("has 0 `Status:` lines", out)
+        self.assertIn("does not name 1.2.3 as the adopted version", out)
+
+    def test_negated_empty_or_contradictory_status_and_an_inexact_adopted_version_fail(self):
+        """Review round 1 of PR #48: each of these gave a false PASS."""
+        self.release(self.RELEASED)
+        self.git("tag", "v1.2.3")
+        self.write("project/context.md", "# Context\n\n**Adopted version: AIEWS 1.2.3** (released).\n\nactive_plan: none\n")
+        self.assertEqual(self.check()[0], 0)
+        must = "the status must start with released or published"
+        for note, finding in (("Status: **candidate** (not released or published).\n", must),
+                              ("Status:\n", "has `Status: (empty)`"),
+                              ("Status: **released**\n\nStatus: **candidate**\n", "has 2 `Status:` lines"),
+                              ("Status: release candidate\n", must),
+                              # Review round 2 of PR #48: strikethrough, a compound word, an indented second line.
+                              ("Status: ~~released~~ candidate.\n", must),
+                              ("Status: **released-candidate**.\n", must),
+                              # Review round 4: the boundary after the closing emphasis.
+                              ("Status: **released**-candidate\n", must), ("Status: __published__~draft\n", must),
+                              ("Status: **released**\n  Status: **candidate**\n", "has 2 `Status:` lines")):
+            self.write("distribution/RELEASE-1.2.3.md", "# v1.2.3\n\n" + note)
+            code, out = self.check()
+            self.assertEqual(code, 1, note)
+            self.assertIn(finding, out, note)
+        self.write("distribution/RELEASE-1.2.3.md", "# v1.2.3\n\n**Status:** published.\n")  # a bold label is fine
+        self.assertEqual(self.check()[0], 0)
+        for note in ("Status: **released**!\n", "Status: published)\n"):  # review round 3: any punctuation after it
+            self.write("distribution/RELEASE-1.2.3.md", "# v1.2.3\n\n" + note)
+            self.assertEqual(self.check()[0], 0, note)
+        for context in ("Adopted version: AIEWS 1.2.2. Candidate: AIEWS 1.2.3.", "Adopted version: AIEWS 1.2.3-rc.1.",
+                        "Adopted version: 1.2.30", "The adopted version is unclear; 1.2.3 is a candidate.",
+                        # Review round 2: a historical or negative mention, or another version adopted first.
+                        "Previous adopted version: AIEWS 1.2.3.", "Not the adopted version: AIEWS 1.2.3.",
+                        "**Adopted version: AIEWS 1.2.4**\n\nPrevious adopted version: AIEWS 1.2.3.",
+                        # Review round 3: the first label decides even when its value is empty or not a version.
+                        "Adopted version:\n\nAdopted version: AIEWS 1.2.3.",
+                        "Adopted version: pending\n\nAdopted version: AIEWS 1.2.3."):
+            self.write("project/context.md", f"# Context\n\n{context}\n\nactive_plan: none\n")
+            code, out = self.check()
+            self.assertEqual(code, 1, context)
+            self.assertIn("does not name 1.2.3 as the adopted version", out, context)
+        for context in ("Adopted version: v1.2.3.", "**Adopted version:** AIEWS 1.2.3, released"):
+            self.write("project/context.md", f"# Context\n\n{context}\n\nactive_plan: none\n")
+            self.assertEqual(self.check()[0], 0, context)
+
+    def test_an_invalid_manifest_fails_only_beside_release_notes(self):
+        self.write("distribution/plugin.json", "{")
+        self.commit()
+        self.assertEqual(self.check()[0], 0)
+        (self.root / "distribution" / "RELEASE-1.2.3.md").mkdir()  # a folder with a note's name is not a note
+        self.assertEqual(self.check()[0], 0)
+        (self.root / "distribution" / "RELEASE-1.2.3.md").rmdir()
+        self.write("distribution/RELEASE-1.2.3.md", self.RELEASED)
+        code, out = self.check()
+        self.assertEqual(code, 1)
+        self.assertIn("distribution/plugin.json is not valid JSON", out)
+
+    def test_the_session_hooks_do_not_run_it(self):
+        self.release(self.CANDIDATE)
+        self.git("tag", "v1.2.3")
+        for event in ("session-start", "stop"):
+            done = subprocess.run([sys.executable, "-B", str(SCRIPT), event], input=json.dumps({"cwd": str(self.root)}),
+                                  capture_output=True, text=True, timeout=30)
+            self.assertNotIn("candidate", done.stdout)
+
+
+class SessionStartSize(unittest.TestCase):
+    """0.9.500 step 4 (S3): a 60-step plan of 300-character steps stays under Claude Code's 10,000-character cap."""
+
+    STEP = 300
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name) / "repo"
+        (self.root / ".git").mkdir(parents=True)
+        (self.root / "project" / "plans").mkdir(parents=True)
+        (self.root / "project" / "context.md").write_text("# Context\n\nactive_plan: project/plans/big.md\n",
+                                                          encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def plan(self, done: int) -> str:
+        steps = [f"- [{'x' if n < done else ' '}] " + f"S{n:02d} ".ljust(self.STEP, "w") for n in range(60)]
+        assert all(len(s) - 6 == self.STEP for s in steps)
+        return "# Big\n\nstatus: active\ncommits: authorized\n\n" + "\n".join(steps) + "\n"
+
+    def measure(self, entry: Path, done: int) -> int:
+        (self.root / "project" / "plans" / "big.md").write_text(self.plan(done), encoding="utf-8")
+        env = test_env()  # keeps the absent test AIEWS_HOME: never the real home
+        env["AIEWS_MEMORY_DB"] = str(Path(self.tmp.name) / "mem" / "memory.db")
+        out = subprocess.run([sys.executable, "-B", str(entry), "session-start"], input=json.dumps(
+            {"cwd": str(self.root), "session_id": "size"}), capture_output=True, text=True, env=env, timeout=60)
+        text = json.loads(out.stdout)["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("Active plan: project/plans/big.md", text)
+        return len(text)
+
+    def test_sixty_steps_of_300_characters_stay_under_the_cap(self):
+        sizes = {(entry.name, done): self.measure(entry, done)
+                 for entry in (SCRIPT, PLUGIN / "hooks" / "aiews_hook.py") for done in (0, 30, 59)}
+        if os.environ.get("AIEWS_SIZE_REPORT") == "1":
+            print(json.dumps({f"{k[0]} done={k[1]}": v for k, v in sizes.items()}), file=sys.stderr)
+        for key, size in sizes.items():
+            self.assertLess(size, 10000, key)
 
 
 if __name__ == "__main__":

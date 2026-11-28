@@ -87,7 +87,10 @@ normal, not an error, so read the table instead of the exit code. Under `--root`
 [Test profiles with `--root`](#test-profiles-with---root)) it creates the redirected home folders inside the
 root, and nothing outside it. With more than one Codex home (Orca's managed account homes), `plan` prints one
 plan per home: the system home first, then `## Plan for the Codex home …` for each other home (`--json`:
-`plans`, one entry per home).
+`plans`, one entry per home). When an earlier AIEWS installed into OpenCode (removed in 0.9.400), `plan` ends with
+`## Optional cleanup: removed channel OpenCode` (`--json`: `optional_cleanup`): the `~/.config/opencode` paths
+`state.json` still records and any `opencode/` folder left in a channel. Neither `plan` nor `install` changes them;
+mention them to the member as an optional cleanup by hand.
 
 Summarize the plan in plain language, then ask in **one** message only the questions that apply:
 
@@ -286,8 +289,8 @@ renamed hooks with `/hooks` in each Codex home, so the order is:
    each with `show`, then close it with `migrate --accept <id>... --reason <why>`.
 6. `python -B deployment/setup/aiews_setup.py verify`.
 
-Until step 4, `verify` reports `trust:codex` as `MANUAL` (it checks the hash Codex recorded for the
-renamed hooks, so trusting other content in `/hooks` does not count) and `split-brain` as `FAIL` for Codex
+Until step 4, `verify` reports `trust:codex` as `MANUAL` (it checks the hook declaration and plugin
+bundle hashes against Codex's approval in each home) and `split-brain` as `FAIL` for Codex
 only: expected. Without Orca (one Codex home) the same order applies with only the system home.
 
 ## Verify for real
@@ -404,7 +407,8 @@ Setup also installs `aiews-continuity`, a separate hook plugin from the same `ai
 (`continuity:*` components). At session start it gives the agent the repository's active
 `project/plans/` mission; at turn end it warns once about inconsistent project control. Its hooks
 only read; they never write, close or approve a plan. Codex runs the hooks only after the user
-reviews and trusts them with `/hooks`; ask the user to do that once after install.
+reviews and trusts them with `/hooks` in each Codex home after install and again after every release
+that changes the plugin bundle.
 
 - Initialize a repository (idempotent, never overwrites): `python -B deployment/setup/aiews_setup.py init --repo <path>`.
   Check one: `python -B deployment/setup/aiews_setup.py check --repo <path>`.
@@ -427,7 +431,8 @@ It also completes `project/context.md` or `project/plans/` in a repository that 
 
 - Status, review and the CLI: `python -B ~/.aiews/channels/claude/aiews-continuity/hooks/aiews_memory.py status|review|search ...`
   (or ask the agent: "review the memory").
-- Codex: trust the hooks once with `/hooks` in every Codex home in use. Orca-launched Codex uses Orca's
+- Codex: trust the hooks with `/hooks` in every Codex home in use after install and after every release
+  that changes the plugin bundle. Orca-launched Codex uses Orca's
   managed account home, so open a Codex terminal in Orca and run `/hooks` there too.
 - Upgrade from 0.9.203: the first run copies `~/.aiws/memory` to `~/.aiews/memory` once; the legacy store
   is never modified, and a store already published is never replaced. Sessions of 0.9.203 that were still open

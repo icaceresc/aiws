@@ -3,6 +3,9 @@
 
 Usage:
   aiews_report.py check --repo R --base REF [--head REF | --branch NAME] [claims...] [--json FILE]
+  --branch NAME is a branch name, never a revision (use --head for those): refs/heads/NAME when it exists; otherwise
+  the remote-tracking ref refs/remotes/REMOTE/NAME (--remote, default origin) is checked and a NOTE line says so, so a
+  reviewer needs no local branch, only a fetch. Neither, or not a valid branch name: exit 2.
 Claims (each optional; give what the report declares):
   --files a,b,...     files the report says it changed (worker_done --files-modified)
   --files-file FILE   the same list from a file (commas or one per line): the safe way to pass a Worker's list
@@ -13,8 +16,9 @@ Claims (each optional; give what the report declares):
                       merged PR); needs `gh`
   --test "CMD"        a check the report says passes; the ORCHESTRATOR supplies the command, never the report
                       (repeatable; run in R with a timeout, exit 0 expected)
-  --report FILE       the report's prose, saved to a file by the orchestrator: every commit id in it must exist,
-                      and the AIEWS guard's events in this repository's folder since the work began must be mentioned.
+  --report FILE       the report's prose, saved to a file by the orchestrator: a hex id it calls a commit ("commit
+                      X", "merged as X", "**Commit:** X", a list under "Commits:") must exist (else REVIEW), and the AIEWS guard's events in this repository's
+                      folder since the work began must be mentioned.
                       Never paste a Worker's text into a command line (`$(...)` would run in your shell); --body is
                       only for text you wrote yourself.
   --since ISO         start of the guard-event window (default: the commit time of the merge base)
@@ -25,9 +29,13 @@ Exit: 0 PASS, 1 FAIL (a claim is false), 3 REVIEW (claims hold but something is 
 Findings
   FAIL   a declared file has no change in BASE..HEAD (or the working tree); a named commit does not exist; a declared
          commit is outside BASE..HEAD; the branch is not at HEAD on the remote; the tree is not clean; a test command
-         fails; the PR head is not HEAD nor inside it; the prose names a commit id that does not exist.
-  REVIEW a changed file is not declared (attribution); the guard denied a command or saw an exposure in the
+         fails; the PR head is not HEAD nor inside it. Free text never gives FAIL by itself.
+  REVIEW a changed file is not declared (attribution); the prose calls a hex id a commit and no such commit exists
+         (inspect it, or pass it with --commits); the guard denied a command or saw an exposure in the
          repository folder and the prose does not mention it; a claim could not be checked (no remote, no gh).
+Other hex tokens in the prose (content hashes, memory ids, commits of another repository) are not claims: they are
+ignored and appear in no finding. A fabricated id in prose without a commit word is therefore not caught: pass the
+report's declared commits with --commits.
 Limit: in a checkout shared by several Workers, a file another Worker changed passes as declared.
 """
 from __future__ import annotations
@@ -40,9 +48,54 @@ import subprocess
 import sys
 from pathlib import Path
 
-SHA = re.compile(r"(?<![0-9A-Za-z_.])(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}(?![0-9A-Za-z_])")
 EXIT = {"PASS": 0, "FAIL": 1, "REVIEW": 3}
+# Prose references (0.9.500): a hex token counts only when a commit word introduces it, in the same paragraph.
+ID = re.compile(r"(?<![0-9A-Za-z_.#])[0-9a-fA-F]{7,40}(?![0-9A-Za-z_])")
+SEP = r"[\s`'\"(),:;#=*_«»“”‘’\[\]>]"  # spaces, quotes, Markdown emphasis and code marks, label punctuation
+WORD = (r"(?<![\w-])(?:commits?|sha|head|"
+        r"merged|merge|squashed|rebased|reverted|cherry-picked|fusionad[oa]s?|confirmaci[oó]n(?:es)?)(?![\w-])")
+COMMIT_WORDS = re.compile(rf"(?i){WORD}{SEP}*(?:(?:as|at|in|into|is|was|en|como|es){SEP}+)?"  # "merged as X"
+                          rf"(?:[0-9a-f]{{7,40}}(?:{SEP}|\band\b|\bor\b|\by\b|\bo\b)+)*$")  # earlier ids of a list
+QUALIFIED = re.compile(rf"(?i)(?<![\w-])(?:content|plugin|bundle|file|tree|blob|hash){SEP}*sha$")
+LABEL = re.compile(rf"(?i){WORD}{SEP}*$")  # a line that introduces a list: "Commits:", "**Commits**", "## Commits"
+BULLET = re.compile(r"\s*(?:[-*+]|\d+[.)])\s")
+ITEM_START = re.compile(rf"\s*(?:[-*+]|\d+[.)])\s{SEP}*")
+PARAGRAPH = re.compile(r"\n[ \t]*\n")
 GUARD_WORDS = re.compile(r"guard|blocked|denied|bloque|deneg|exposure|exposici|credencial|credential", re.IGNORECASE)
+
+
+def introduces(pattern: re.Pattern, text: str) -> bool:
+    """PATTERN ends TEXT with a commit word, and that word is not a qualified hash ("content SHA", "plugin `SHA`",
+    "**Content SHA:**"): a hash of something else, not a commit."""
+    found = pattern.search(text)
+    if not found:
+        return False
+    word_end = found.start() + len(re.match(r"[\w-]+", text[found.start():]).group(0))
+    return not QUALIFIED.search(text[:word_end])
+
+
+def prose_references(body: str) -> list[str]:
+    """Hex tokens the prose presents as commits, in lower case: a commit word shortly before the token in the same
+    paragraph ("commit X", "merged as X", "**Commit:** `X`", "commits X, Y and Z"), or the token opening a list item
+    under a line that ends with a commit word ("Commits:" followed by bullets, one blank line allowed). Any other hex
+    token in free text (a content hash, a memory id, a commit of another repository) is not a claim this check can
+    interpret, and is left out of the result."""
+    out = set()
+    for match in ID.finditer(body):
+        before = body[max(0, match.start() - 600):match.start()]
+        paragraph = PARAGRAPH.split(before)[-1]
+        introduced = introduces(COMMIT_WORDS, paragraph)
+        lines = before.split("\n")
+        if not introduced and len(lines) > 1 and ITEM_START.fullmatch(lines[-1]):
+            rest = lines[:-1]  # walk back over the list, and one blank line, to the line that introduces it
+            while rest and (BULLET.match(rest[-1]) or (rest[-1][:1] in (" ", "\t") and rest[-1].strip())):
+                rest.pop()
+            if rest and not rest[-1].strip():
+                rest.pop()
+            introduced = bool(rest) and introduces(LABEL, rest[-1])
+        if introduced:
+            out.add(match.group(0).lower())
+    return sorted(out)
 
 
 def git(repo: Path, *args: str, check: bool = True, strip: bool = True) -> str:
@@ -141,11 +194,50 @@ def guard_events(repo: Path, since: str, session: str | None) -> list[dict]:
     return out
 
 
+def records(output: str) -> list[list[str]]:
+    """Git's lines split on LF only and fields on TAB only: a ref name may hold U+2028 and other characters that
+    str.splitlines() treats as line breaks, but never a control character."""
+    return [line.split("\t") for line in output.split("\n") if line]
+
+
+def exact_ref(repo: Path, refname: str) -> str:
+    """The commit of the ref named exactly REFNAME (case-sensitive), by enumeration, never by Git's lookup rules: a
+    lookup of refs/heads/X also finds refs/tags/refs/heads/X, and a case-insensitive file system finds a case variant."""
+    listing = git(repo, "for-each-ref", "--format=%(objectname)%09%(refname)", refname, check=False, strip=False)
+    oid = next((f[0] for f in records(listing) if len(f) == 2 and f[1] == refname), "")
+    return commit_exists(repo, oid) if oid else ""
+
+
+def resolve_branch(repo: Path, name: str, remote: str) -> tuple[str, str]:
+    """The commit of the branch NAME and a note: exactly refs/heads/NAME, else refs/remotes/REMOTE/NAME.
+
+    --branch is a branch name and nothing else: never a revision expression (HEAD, a tag, NAME^, NAME@{0}, a full
+    ref), which stays with --head. A name is data: it reaches Git as one argv element and only inside a full ref name
+    (refs/...), so Git cannot read it as an option. Read-only: no fetch, no branch is created.
+    """
+    valid = (name and name != "HEAD" and not name.startswith("-") and subprocess.run(
+        ["git", "check-ref-format", f"refs/heads/{name}"], capture_output=True, timeout=60).returncode == 0)
+    if not valid:
+        raise RuntimeError(f"--branch {name!r} is not a branch name; give a revision with --head instead")
+    sha = exact_ref(repo, f"refs/heads/{name}")
+    if sha:
+        return sha, ""
+    tracking = f"refs/remotes/{remote}/{name}"
+    sha = exact_ref(repo, tracking)
+    if sha:
+        return sha, f"branch {name} is not local: checked the remote-tracking ref {tracking} ({sha[:7]})"
+    raise RuntimeError(f"branch {name} exists neither locally nor as {tracking}; fetch it first "
+                       f"(git fetch {remote}) and run the check again")
+
+
 def check(args) -> tuple[int, dict]:
     repo = Path(args.repo).resolve()
     findings: list[dict] = []
-    head_ref = args.head or args.branch or "HEAD"
-    head = git(repo, "rev-parse", "--verify", f"{head_ref}^{{commit}}")
+    note = ""
+    if args.branch is not None:
+        head, note = resolve_branch(repo, args.branch, args.remote)
+    else:
+        head = git(repo, "rev-parse", "--verify", f"{args.head or 'HEAD'}^{{commit}}")
     base = git(repo, "rev-parse", "--verify", f"{args.base}^{{commit}}")
     merge_base = git(repo, "merge-base", base, head)
     changed = changed_paths(repo, f"{merge_base}..{head}")
@@ -181,8 +273,10 @@ def check(args) -> tuple[int, dict]:
             findings.append(finding("REVIEW", "pushed", "no --branch given, push not checkable"))
         else:
             listing = subprocess.run(["git", "-C", str(repo), "ls-remote", args.remote, f"refs/heads/{args.branch}"],
-                                     capture_output=True, text=True, timeout=120)
-            remote_sha = listing.stdout.split()[0] if listing.stdout.strip() else ""
+                                     capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+            # ls-remote matches a pattern by its tail (refs/heads/x/refs/heads/NAME too): only the exact ref counts
+            exact = f"refs/heads/{args.branch}"
+            remote_sha = next((f[0] for f in records(listing.stdout) if len(f) == 2 and f[1] == exact), "")
             if listing.returncode:
                 findings.append(finding("REVIEW", "pushed", f"the remote {args.remote} could not be read"))
             elif not remote_sha:
@@ -242,11 +336,11 @@ def check(args) -> tuple[int, dict]:
     body = args.body or ""
     if args.report:
         body += "\n" + Path(args.report).read_text(encoding="utf-8", errors="replace")
-    for sha in sorted(set(SHA.findall(body))):
-        if re.fullmatch(r"\d+e\d+", sha):
-            continue  # a number in scientific notation, not an id
+    for sha in prose_references(body):
         if not commit_exists(repo, sha):
-            findings.append(finding("FAIL", f"prose names {sha}", "no such commit in this repository"))
+            findings.append(finding("REVIEW", f"prose names {sha}", "the prose calls it a commit, but there is no such "
+                                    "commit in this repository: inspect it, or pass it with --commits to check it as "
+                                    "a claim"))
 
     if args.report or args.body is not None:
         if args.since:
@@ -262,9 +356,25 @@ def check(args) -> tuple[int, dict]:
 
     levels = {f["level"] for f in findings}
     verdict = "FAIL" if "FAIL" in levels else "REVIEW" if "REVIEW" in levels else "PASS"
-    result = {"verdict": verdict, "repo": str(repo), "base": base, "head": head, "changed_files": len(changed),
+    result = {"verdict": verdict, "repo": str(repo), "base": base, "head": head, "note": note,
+              "changed_files": len(changed),
               "uncommitted_files": len(worktree), "commits_in_range": len(in_range), "findings": findings}
     return EXIT[verdict], result
+
+
+def events_writer():
+    """`aiews_events.py` from this file's own folder, loaded by its exact path (never found by module name on
+    `sys.path`, never a module already loaded under that name). Raises when it is missing or not a regular file."""
+    import importlib.util
+    import stat
+    source = Path(__file__).resolve().with_name("aiews_events.py")
+    info = os.lstat(source)
+    if not stat.S_ISREG(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+        raise OSError("not a regular file")
+    spec = importlib.util.spec_from_file_location("_aiews_events_v1", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def main(argv: list[str]) -> int:
@@ -291,17 +401,27 @@ def main(argv: list[str]) -> int:
     c.add_argument("--since")
     c.add_argument("--json")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):  # a branch name the console code page cannot show must not crash the check
+        sys.stdout.reconfigure(errors="backslashreplace")
     try:
         code, result = check(args)
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as error:
         print(f"ERROR: {error}")
         return 2
+    if result["note"]:
+        print(f"NOTE: {result['note']}")
     print(f"{result['verdict']}: {result['head'][:7]} against {result['base'][:7]} "
           f"({result['changed_files']} files, {result['commits_in_range']} commits)")
     for f in result["findings"]:
         print(f"  {f['level']:6} {f['claim']}: {f['detail']}")
     if args.json:
         Path(args.json).write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8", newline="\n")
+    try:  # the local event record (schema v1): the verdict and its counts only; never changes the result
+        levels = [f["level"] for f in result["findings"]]
+        events_writer().record("report.verdict", "cli", verdict=result["verdict"], fail=levels.count("FAIL"),
+                            review=levels.count("REVIEW"))
+    except Exception:
+        pass
     return code
 
 

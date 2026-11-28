@@ -1,4 +1,4 @@
-# AIEWS Project Persistence and Agent Memory (`aiews-continuity`, 0.9.400)
+# AIEWS Project Persistence and Agent Memory (`aiews-continuity`, 0.9.500)
 
 AIEWS keeps mission continuity in each managed repository, and nowhere else:
 
@@ -19,6 +19,7 @@ This plugin automates the reading and the checking of project control, never its
 |---|---|
 | Session start, resume, clear, compaction | The core finds the repository (`.git` above the session's directory), reads `project/context.md`, validates `active_plan` and reads only that plan. It gives the agent the plan's path, SHA-256, `status`, `commits`, step counts, the next open step, the open steps and the plan and context framed as data; in the plan each completed step is cut to its first 100 characters with a note (0.9.400: what resuming needs is what is open; the evidence stays in the file). A file that does not fit the budget (9,000 UTF-16 units) is replaced by an explicit warning with its path, size and SHA-256, never cut silently. Without an active plan it prints nothing, unless a plan still says `status: active` (orphaned mission). |
 | Turn end | The core checks project control: missing `project/`, `context.md`, `plans/` or `active_plan` line; a repeated or malformed pointer; a pointer to a missing, linked, invalid or completed plan; an active plan without open steps; a completed plan with open steps; a plan that says `active` while `active_plan` names another or none; repeated status lines; a closed plan left uncommitted under `commits: authorized` (with the DONE requirements: real checks, tests, `git status`, commit). Consistent state, including an active plan with open steps, is silent. A finding reaches the agent once: the runtime's loop guard (`stop_hook_active` / `continuation_active`) and the warning's `AIEWS-VERIFY <id>` marker in the session transcript prevent a second forced continuation. |
+| `check` (0.9.500) | `aiews_continuity.py check [REPO]` also runs the release-closure check: when `distribution/plugin.json` names a version that has `distribution/RELEASE-<version>.md` and a local tag `v<version>`, the release note must have exactly one `Status:` line (any indentation, the label may be bold) whose first word is exactly `released` or `published`, and the first line of `project/context.md` that starts with an `Adopted version:` label must give exactly that version (`Adopted version: AIEWS <version>`; no prerelease suffix; a "Previous adopted version" does not count). An invalid `plugin.json` is reported only beside a release-note file. It reads local files and one local `git rev-parse`; no network or `gh`. Without those files, or before the tag exists, it is skipped. The session hooks do not run it. |
 | Always | The continuity core (`aiews_continuity.py`) never writes, creates, marks, closes or approves anything. They follow no link or junction, read files only directly under `project/` (plus, at turn end, the tail of the session's own transcript when the runtime names it, to avoid repeating a warning; a linked or non-regular path is not read), refuse files over 256 KiB, use no network and no model, and fail open (no output, exit 0). The only process they start is one `git --no-optional-locks status -- project` at turn end. |
 
 Orchestrators and Workers receive the same continuity; the core does not guess roles. A Worker that does not own project control reports a warning to the mission's writer, and its Job Packet still governs.
@@ -73,18 +74,23 @@ stopped by name); evidence in `evals/aiews-09400/s1-guards/`.
   separators) are searched for in the tail (8 MB) of the session transcript, whatever printed them. A hit makes the
   agent report the incident (variable name, never the value) once per session (`AIEWS-GUARD <id>` marker). Claude
   Code and Codex run it inside `aiews_hook.py stop` (no extra process); Antigravity runs `aiews_guard.py stop`.
-- **Log.** Each denial or exposure is one JSON line in `~/.aiews/guard/events.log` (time, rule, agent, session,
+- **Canary.** The reserved shell command word `aiews-guard-canary` returns the runtime's deny shape with an
+  expected liveness response. Arguments and quoted prose containing the word stay data. A policy denial takes
+  precedence when both match. A `canary` event is separate from incident counts and verified reports.
+  [Live probe and results](../../evals/aiews-09500/guard-canary/README.md).
+- **Log.** Each denial, exposure or canary is one JSON line in `~/.aiews/guard/events.log` (time, rule, agent, session,
   working folder; never a command, an output or a value), written only when `~/.aiews` already exists.
 - **Failure and off switch.** The guard fails open on its own errors (a bug never blocks every command) and
-  `AIEWS_GUARD=off` in the agent's launch environment pauses it. A command the agent runs cannot change its hooks'
-  environment, so the switch is the Human's.
-- **CLI.** `python -B hooks/aiews_guard.py check "<command>"` prints `ALLOW` or `BLOCK: <rule>: <why>` (exit 1).
+  `AIEWS_GUARD=off` in the agent's launch environment pauses it, including the canary. A command the agent runs
+  cannot change its hooks' environment, so the switch is the Human's.
+- **CLI.** `python -B hooks/aiews_guard.py check "<command>"` prints `ALLOW`, `BLOCK: <rule>: <why>` for a policy
+  boundary, or `CANARY: ...` for the liveness command. Both stopped commands exit 1.
 
 | Agent | Mechanism | Limits |
 |---|---|---|
 | Claude Code | `PreToolUse` (`Bash\|PowerShell`), `permissionDecision: deny`; sensor in `Stop` | Verified live on this channel (evidence above). |
-| Codex | `PreToolUse` (`Bash\|shell\|local_shell\|exec_command\|unified_exec`), documented deny shape; sensor in `Stop` | Runs only after the Human trusts the new hook with `/hooks` in each Codex home. Shell dispatch through `unified_exec` on Windows is reported not to reach the hook: not verified here (Codex is not run on the work machine). |
-| Antigravity | root `hooks.json` `PreToolUse` (`run_command`, `toolCall.args.CommandLine`), `decision: deny`; `Stop` sensor (`transcriptPath`) | From the documented schema; not run on the work machine. |
+| Codex | `PreToolUse` (`Bash\|shell\|local_shell\|exec_command\|unified_exec`), documented deny shape; sensor in `Stop` | Runs only after the Human trusts the new hook with `/hooks` in each Codex home. Shell dispatch through `unified_exec` on Windows is reported to miss the hook, with verification pending. |
+| Antigravity | root `hooks.json` `PreToolUse` (`run_command`, `toolCall.args.CommandLine`), `decision: deny`; `Stop` sensor (`transcriptPath`) | The live canary passed with a workspace-level hook in a disposable repository. Installed-plugin canary verification is pending. |
 
 What no hook can do: stop a determined script that reads the environment indirectly. Keeping the credential out of
 the worker's environment, and one policy for the whole fleet, are Orca's: [requests ORCA-1 and ORCA-2](../orca/orca-requests.md).
@@ -101,6 +107,77 @@ and is reported at the next turn end. In any other repository it costs one direc
 the turn-end part. Details: [Evidence Loop README](../evidence-loop/README.md#live-loop-09400-controls-act-while-agents-work);
 evidence: `evals/aiews-09400/s3-live-loop/`.
 
+## Local event record (0.9.500, schema v1)
+
+What the controls did, as closed metadata, for a later reader (AIEWS Monitor). AIEWS only writes it: nothing in AIEWS
+reads it, and no control depends on it. Schema approved by the Strategic Companion (A2 gate, 0.9.500 step 5);
+evidence in `evals/aiews-09500/step5-events/`.
+
+- **Where.** `<AIEWS_HOME>/events/events-v1.jsonl` (`AIEWS_HOME`, else `~/.aiews`), only when the AIEWS home already
+  exists; never when a link or junction is anywhere on its path, never through a file with more than one hard link
+  (checked on the opened file itself). Writer: `hooks/aiews_events.py`.
+- **Format.** JSON Lines, ASCII, one event per line of at most 512 bytes, fields in this order:
+
+| Field | Type and allowed values |
+|---|---|
+| `v` | integer `1` (the schema version; a new version gets a new file name) |
+| `at` | UTC time `YYYY-MM-DDTHH:MM:SSZ` |
+| `kind` | `guard.deny`, `guard.exposure`, `guard.canary`, `report.verdict`, `loop.verdict`, `session.start` |
+| `channel` | `claude`, `codex`, `antigravity`, `cli`, `unknown` |
+| `aiews` | the plugin version (ASCII `[0-9]{1,4}.[0-9]{1,4}.[0-9]{1,6}`, from the manifest beside `hooks/`) or `unknown` |
+
+| Kind | Extra fields (exactly these) | Written by |
+|---|---|---|
+| `guard.deny` | `rule`: `environment-exposure`, `sandbox-disable`, `hook-bypass`, `process-by-name` | imported at turn end or session start from the guard's own log (`aiews_guard.py pre-tool` writes nothing else); `at` is the denial's time |
+| `guard.exposure` | `vars`: integer 1..4096, number of credential variables found (no names, no values); `notified`: boolean | the turn-end exposure sensor |
+| `guard.canary` | none | imported, like a denial, from the guard log's line for `aiews-guard-canary` |
+| `report.verdict` | `verdict`: `PASS`, `REVIEW`, `FAIL`; `fail`, `review`: integers 0..9999, findings per level | `aiews_report.py check` (`channel: cli`) |
+| `loop.verdict` | `verdict`: `PASS`, `REVIEW`, `FAIL`, `SKIP`, `ERROR`; `where`: `pre-commit` (`channel: cli`) or `turn-end` (the agent's channel) | at turn end, the live loop after its check returned and the notice is decided; at pre-commit, `live-check --staged --brief` after the gate's answer; only when packaged in this plugin |
+| `session.start` | none | `aiews_hook.py` (Claude Code, Codex) and `aiews_continuity.py` (Antigravity) at session start, unless `AIEWS_CONTINUITY=off` |
+
+Example: `{"v":1,"at":"2026-11-28T12:00:00Z","kind":"guard.deny","channel":"codex","aiews":"0.9.500","rule":"hook-bypass"}`.
+
+- **Validation.** The writer builds each event from already-reduced metadata (never a hook payload) against this closed
+  list: unknown kinds, missing or extra fields, values outside an enum, a bool for an integer or the reverse make the
+  event invalid and it is not written. Integer counts above their maximum saturate at it (`4096` means 4096 or more), so
+  a real exposure is never dropped for its size. No field can hold content, a command or argument, an output, a
+  credential name or value, a path, a repository, a session or task id, an account or a transcript. A reader applies
+  the same rule (`aiews_events.valid`) and skips a line that fails it or does not parse.
+- **Concurrency and size.** Rotation and append run in one local, non-blocking critical section: an exclusive lock on
+  `events-v1.lock` (`msvcrt.locking` on Windows, `fcntl.flock` elsewhere). A writer that finds the lock taken drops
+  only its own event. Before an append that would pass 1 MiB the file becomes `events-v1.jsonl.1` (replacing the
+  previous one): at most about 2 MiB in all. Short writes are completed; a line left torn by a disk error is kept apart
+  from the next (a newline is added first) and skipped by readers.
+- **Loss, by design.** An event is not written when the AIEWS home does not exist, a link is in the way, the lock is
+  held by another writer, or the disk fails. Measured in `evals/aiews-09500/step5-events/`: with no contention none is
+  lost; processes that write at the very same instant keep one event per burst.
+- **Guard events at turn end (option C, A2).** The pre-tool guard runs on every shell command, so its only write stays
+  its own log line. At turn end (`aiews_hook.py stop` for Claude Code and Codex, `aiews_guard.py stop` for Antigravity)
+  and at session start, `import_guard_log()` turns the log's new `deny` and `canary` lines into events, keeping their
+  time (so the record is not strictly in time order). A cursor `events/guard-cursor-v1.json` (log file id and offset)
+  says how far the log was read, and survives the guard's rotation of `events.log` to `events.log.1`. Inside the
+  record's lock, a batch (at most 50 log lines; 4 batches per call, a backlog finishes over the next turn ends) is
+  first written into the cursor as pending together with the exact place it will take in the record (file id and
+  offset), then appended, then committed: a hook killed at any point is finished by the next import from that place,
+  exactly once, whatever other events were appended in between, and a batch cut in the middle of its write is
+  completed, not repeated. Two importers never take the same line. A line still being written waits for its newline;
+  a guard log line over 4 KiB is skipped; a guard folder that is a link or junction is never read; each commit writes
+  a new, uniquely named temporary file and renames it over the cursor. The first import of a home takes what the
+  guard log already holds. Only a power cut between the append and the commit could import a batch twice (the cursor
+  is not fsynced, which saved about 10 ms per commit).
+- **Failure never changes a control.** Each emitter writes after its control decided, inside `try`/`except`; the
+  answer, exit code and output are the same with a broken or absent record (tested). The guard's own
+  `guard/events.log` (used by the report check and the exposure dedupe) is unchanged.
+- **Independence.** Standard library only, no network, no process. Every emitter loads `aiews_events.py` from its own
+  folder by exact path (never by module name, so another `aiews_events` on `sys.path` never runs), and only off the
+  command path: the guard loads it at turn end (exposure and the import), never on a shell command. The Evidence Loop gains no dependency:
+  it loads `hooks/aiews_events.py` by exact path only when packaged beside it; the standalone verifier records nothing.
+- **Cost.** Nothing on a shell command, allowed or denied (guard benchmark +0.3%). At turn end the import adds about
+  25 ms to Claude Code's and Codex's Stop hook and about 34 ms to Antigravity's guard Stop (p50, Windows, one new guard
+  line per turn). Evidence: `evals/aiews-09500/step5-events/`.
+- **Switches.** No switch of its own: a paused control (`AIEWS_GUARD=off`, `AIEWS_LIVE_LOOP=off`, `AIEWS_CONTINUITY=off`
+  for `session.start`) writes no event.
+
 ## Disable, remove, roll back
 
 - Pause Agent Memory only: `aiews_memory.py disable` or `AIEWS_MEMORY=off`.
@@ -112,6 +189,8 @@ evidence: `evals/aiews-09400/s3-live-loop/`.
 
 - `python -B deployment/continuity/test_aiews_guard.py`: the guard in every agent's payload and answer shape, the recorded incidents replayed with fake credentials, allowed work, the off switch, fail-open, and the exposure sensor (once per session, never the value).
 - `python -B deployment/continuity/test_aiews_continuity.py`: READ, VERIFY, `check`, runtime formats, loop guards, no-write snapshots, link confinement and parse parity with `evals/four-pillars/check_fixtures.py`.
+- `python -B deployment/continuity/test_aiews_events.py`: the local event record: every kind from its real emitter, no data it must not hold, the schema's closed validation, whole lines and the size limit under concurrent writers, links and a held lock, a torn line, and controls whose result does not change when the writer fails.
+- `python -B deployment/continuity/test_no_real_home_writes.py`: runs the events, continuity, guard and report suites with a fake user home that holds an AIEWS home, and fails if any of them writes there (a test that loses its isolated `AIEWS_HOME`).
 - `python -B deployment/continuity/test_aiews_memory.py`: the four memory operations, scope isolation, autonomous forget/merge with snapshots, history and restore, the Human-only purge gate, backup integrity and tamper refusal, the off switch, hook formats, the once-per-session reminder and project completion.
 - `python -B deployment/setup/test_aiews_setup.py`: packaging, `continuity:*` install/disable/rollback and `init`.
 - Formats were checked against official documentation and real sessions with Claude Code 2.1.322, Codex 0.166.0 and Antigravity (`agy`) 1.5.11 (evidence in `evals/aiews-09201/`).

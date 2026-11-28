@@ -187,7 +187,30 @@ def transcript_has(payload, marker):
         return False
 
 
-def live_stop(root, payload, wait=6.0):
+LOOP_VERDICTS = ("PASS", "REVIEW", "FAIL", "SKIP", "ERROR")
+
+
+def record_verdict(verdict, where, channel="cli"):
+    """The live loop's verdict in AIEWS's local event record (schema v1), only when this package ships inside the
+    aiews-continuity plugin, whose `hooks/aiews_events.py` sits beside it; it is loaded from that exact path, never
+    searched for. The standalone Evidence Loop has no such file: it records nothing and gains no dependency. Never
+    changes the result or raises."""
+    try:
+        import importlib.util
+        import stat
+        source = Path(__file__).resolve().parents[1] / "aiews_events.py"
+        info = os.lstat(source)
+        if not stat.S_ISREG(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+            return
+        spec = importlib.util.spec_from_file_location("_aiews_events_v1", source)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.record("loop.verdict", channel, verdict=verdict if verdict in LOOP_VERDICTS else "ERROR", where=where)
+    except Exception:
+        pass
+
+
+def live_stop(root, payload, wait=6.0, channel="unknown"):
     """Turn-end text for `root` (empty when nothing to say). The check runs in its own process: if it is not done
     within `wait` seconds it keeps going in the background and fills the cache for the next turn end."""
     if off() or not (Path(root) / REGISTRY).is_dir():
@@ -205,14 +228,17 @@ def live_stop(root, payload, wait=6.0):
         out, _ = child.communicate(timeout=wait)
     except subprocess.TimeoutExpired:
         return ""  # still running; it caches its result and the next turn end reports it
-    if child.returncode != 1:
-        return ""
     try:
-        result = json.loads(out.decode("utf-8"))
+        result = json.loads(out.decode("utf-8")) if child.returncode in (0, 1, 3) else {"verdict": "ERROR"}
     except ValueError:
-        return ""
-    text = notice(result)
-    return "" if transcript_has(payload, text.split("]")[0].split("[")[1]) else text
+        result = {"verdict": "ERROR"}
+    text = notice(result) if child.returncode == 1 and result.get("verdict") == "FAIL" else ""
+    if text and transcript_has(payload, text.split("]")[0].split("[")[1]):
+        text = ""
+    # The verdict goes to the event record only now, after the check finished within its wait and the notice is
+    # decided, so a slow record can never cost the check its time or the agent its notice.
+    record_verdict(result.get("verdict"), "turn-end", channel)
+    return text
 
 
 PRECOMMIT = """#!/bin/sh
