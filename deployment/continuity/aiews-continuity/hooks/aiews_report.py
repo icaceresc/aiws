@@ -16,8 +16,9 @@ Claims (each optional; give what the report declares):
                       merged PR); needs `gh`
   --test "CMD"        a check the report says passes; the ORCHESTRATOR supplies the command, never the report
                       (repeatable; run in R with a timeout, exit 0 expected)
-  --report FILE       the report's prose, saved to a file by the orchestrator: every commit id in it must exist,
-                      and the AIEWS guard's events in this repository's folder since the work began must be mentioned.
+  --report FILE       the report's prose, saved to a file by the orchestrator: a hex id it calls a commit ("commit
+                      X", "merged as X", "head X") must exist, and the AIEWS guard's events in this repository's
+                      folder since the work began must be mentioned.
                       Never paste a Worker's text into a command line (`$(...)` would run in your shell); --body is
                       only for text you wrote yourself.
   --since ISO         start of the guard-event window (default: the commit time of the merge base)
@@ -28,9 +29,13 @@ Exit: 0 PASS, 1 FAIL (a claim is false), 3 REVIEW (claims hold but something is 
 Findings
   FAIL   a declared file has no change in BASE..HEAD (or the working tree); a named commit does not exist; a declared
          commit is outside BASE..HEAD; the branch is not at HEAD on the remote; the tree is not clean; a test command
-         fails; the PR head is not HEAD nor inside it; the prose names a commit id that does not exist.
-  REVIEW a changed file is not declared (attribution); the guard denied a command or saw an exposure in the
+         fails; the PR head is not HEAD nor inside it. Free text never gives FAIL by itself.
+  REVIEW a changed file is not declared (attribution); the prose calls a hex id a commit and no such commit exists
+         (inspect it, or pass it with --commits); the guard denied a command or saw an exposure in the
          repository folder and the prose does not mention it; a claim could not be checked (no remote, no gh).
+Other hex tokens in the prose (content hashes, memory ids, commits of another repository) are not claims: they are
+ignored and appear in no finding. A fabricated id in prose without a commit word is therefore not caught: pass the
+report's declared commits with --commits.
 Limit: in a checkout shared by several Workers, a file another Worker changed passes as declared.
 """
 from __future__ import annotations
@@ -45,7 +50,26 @@ from pathlib import Path
 
 SHA = re.compile(r"(?<![0-9A-Za-z_.])(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}(?![0-9A-Za-z_])")
 EXIT = {"PASS": 0, "FAIL": 1, "REVIEW": 3}
+# a commit word, then at most a few short words, quotes or punctuation, right before the token
+COMMIT_WORDS = re.compile(r"(?i)(?<![\w-])(?:commits?|sha|head|merged|merge|squashed|rebased|reverted|cherry-picked|"
+                          r"fusionad[oa]s?|confirmaci[oó]n)(?![\w-])[\s`'\"(:#=,]*"
+                          r"(?:(?:as|at|in|into|is|was|en|como|es)[\s`'\"(:#=,]+)?"  # "merged as X", "head is X"
+                          r"(?:[0-9a-f]{7,40}(?:[\s`'\"(),]|\band\b|\bor\b|\by\b|\bo\b)+)*$")  # earlier ids of a list
 GUARD_WORDS = re.compile(r"guard|blocked|denied|bloque|deneg|exposure|exposici|credencial|credential", re.IGNORECASE)
+
+
+def prose_references(body: str) -> list[str]:
+    """Hex tokens the prose presents as commits: a commit word shortly before the token ("commit X", "merged as X",
+    "at head X", "SHA `X`"). Any other hex token in free text (a content hash, a memory id, a commit of another
+    repository) is not a claim this check can interpret, and is left out of the result."""
+    out = set()
+    for match in SHA.finditer(body):
+        sha = match.group(0)
+        if re.fullmatch(r"\d+e\d+", sha):
+            continue  # a number in scientific notation, not an id
+        if COMMIT_WORDS.search(body[max(0, match.start() - 160):match.start()]):
+            out.add(sha)
+    return sorted(out)
 
 
 def git(repo: Path, *args: str, check: bool = True, strip: bool = True) -> str:
@@ -286,11 +310,11 @@ def check(args) -> tuple[int, dict]:
     body = args.body or ""
     if args.report:
         body += "\n" + Path(args.report).read_text(encoding="utf-8", errors="replace")
-    for sha in sorted(set(SHA.findall(body))):
-        if re.fullmatch(r"\d+e\d+", sha):
-            continue  # a number in scientific notation, not an id
+    for sha in prose_references(body):
         if not commit_exists(repo, sha):
-            findings.append(finding("FAIL", f"prose names {sha}", "no such commit in this repository"))
+            findings.append(finding("REVIEW", f"prose names {sha}", "the prose calls it a commit, but there is no such "
+                                    "commit in this repository: inspect it, or pass it with --commits to check it as "
+                                    "a claim"))
 
     if args.report or args.body is not None:
         if args.since:
