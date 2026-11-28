@@ -87,7 +87,10 @@ normal, not an error, so read the table instead of the exit code. Under `--root`
 [Test profiles with `--root`](#test-profiles-with---root)) it creates the redirected home folders inside the
 root, and nothing outside it. With more than one Codex home (Orca's managed account homes), `plan` prints one
 plan per home: the system home first, then `## Plan for the Codex home …` for each other home (`--json`:
-`plans`, one entry per home).
+`plans`, one entry per home). When an earlier AIEWS installed into OpenCode (removed in 0.9.400), `plan` ends with
+`## Optional cleanup: removed channel OpenCode` (`--json`: `optional_cleanup`): the `~/.config/opencode` paths
+`state.json` still records and any `opencode/` folder left in a channel. Neither `plan` nor `install` changes them;
+mention them to the member as an optional cleanup by hand.
 
 Summarize the plan in plain language, then ask in **one** message only the questions that apply:
 
