@@ -10,12 +10,12 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.303、AIE Work System：Human Driven、AI Powered、Evidence Verified" width="100%">
+    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.400、AIE Work System：Human Driven、AI Powered、Evidence Verified" width="100%">
   </picture>
 </p>
 
 <p align="center">
-  <img alt="Version 0.9.303" src="https://img.shields.io/badge/version-0.9.303-AC009B?style=flat-square">
+  <img alt="Version 0.9.400" src="https://img.shields.io/badge/version-0.9.400-AC009B?style=flat-square">
   <img alt="Home: Orca" src="https://img.shields.io/badge/home-Orca-CF02C0?style=flat-square">
   <img alt="Agents: Claude Code, Codex, Antigravity, OpenCode" src="https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20OpenCode-6B4A78?style=flat-square">
   <img alt="Ten Skills" src="https://img.shields.io/badge/Skills-10-0338E0?style=flat-square">
@@ -149,6 +149,18 @@ Core は持ち運べます。Orca がなくても同じエージェントが同�
 手順 1〜5 は 0.9.202 の検証での実際のセッションに基づきます（[レポート](evals/aiews-09202-13/REPORT.md)）。手順 6 は
 検証器自身のスイートとリリースチェックで確認されています。
 
+## 0.9.400 の新機能：自ら働くコントロール
+
+強いガイドから、実際に働くセンサーへ。あなたの働き方は変わりません。
+
+- **セキュリティガード。** 環境変数を一覧する、サンドボックスを無効にする、Git フックを飛ばす、名前でプロセスを止めるコマンドは、実行前に拒否されます（Claude Code、Codex、Antigravity、OpenCode）。ほかの経路で表示された認証情報はターンの終わりに報告されます。
+- **タスクごとのコスト。** `tools/token_meter.py` がエージェント自身のトランスクリプトから、セッションごと・Orca タスクごとのトークンを測ります。ベースライン付きです。
+- **ライブ Evidence Loop。** コントロールにした過去のエラーが戻るコミットを止め（pre-commit ゲート）、ターンの終わりに警告します。CI だけではありません。
+- **検証されたレポート。** `aiews_report.py check` が、Worker の申告（ファイル、コミット、push、PR、チェック）を、誰かがレポートを読む前に Git と GitHub と照合します。
+- **軽いセッション。** セッション開始時のテキストを削減。Orca にしか直せない点は要望として記録しました（[orca-requests.md](deployment/orca/orca-requests.md)）。
+
+詳細と測定：[リリースノート](distribution/RELEASE-0.9.400.md)。
+
 ## インストール：エージェントに頼む
 
 1. **アクセス権を取得します。** リポジトリは非公開です。`icaceresc/aie-ws` へのアクセスを依頼し、クローンします：
@@ -166,7 +178,7 @@ Git、Python 3.9 以降（Evidence Loop には 3.13）、そしてサインイ�
 リポジトリは非公開なので、アクセス権が必要です。
 
 ```text
-git clone --branch v0.9.303 https://github.com/icaceresc/aie-ws.git
+git clone --branch v0.9.400 https://github.com/icaceresc/aie-ws.git
 cd aie-ws
 python -B deployment/setup/aiews_setup.py plan
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
@@ -186,7 +198,7 @@ python -B deployment/setup/aiews_setup.py verify
 
 ```text
 git fetch --tags
-git checkout v0.9.303
+git checkout v0.9.400
 python -B deployment/setup/aiews_setup.py plan
 # the wrapper keeps open Codex sessions working (it only runs the command if none is open); see INSTALL.md
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
@@ -208,7 +220,7 @@ Codex では、名前が変わったフックを `/hooks` で信頼し、その�
 - **インストールを取り消す**：`python -B deployment/setup/aiews_setup.py rollback`（apply ごとに 1 回）。
 - **0.9.203 に戻す**：すべての apply について、逆順に、すべて、`python -B deployment/setup/aiews_setup.py rollback --backup <id>` を実行し（Orca ホームの apply のロールバックは同じ `CODEX_HOME` で）、その後 `verify`。Setup は順序違いのロールバックを拒否し、次のバックアップとその `CODEX_HOME` を示す `NEXT` を表示します。v0.9.203 のチェックアウトから再インストールしても 0.9.300 は元に**戻りません**：そのインストーラーが管理するのは `aiws-local` だけなので、2 つのプラグインセットが両方有効なままになります。`~/.aiws` にある 0.9.203 のストアには手が加わっていません。0.9.300 で書かれた記憶を持ち帰るには、`aiews_memory.py export --out <file>` を実行してから `import --merge <file>` を実行します（ストアを置き換えてしまう単なる `import` は決して使わないでください）。`~/.aiws` を削除するかどうかはあなたの判断です。
 
-詳細は[リリースノート](distribution/RELEASE-0.9.303.md)と [deployment/continuity](deployment/continuity/README.md) にあります。
+詳細は[リリースノート](distribution/RELEASE-0.9.400.md)と [deployment/continuity](deployment/continuity/README.md) にあります。
 
 ## 私たちの働き方
 
@@ -220,6 +232,8 @@ Codex では、名前が変わったフックを `/hooks` で信頼し、その�
 
 ## 制限事項
 
+- **ガードはヒューリスティックで、サンドボックスではありません。** 既知のコマンドとその一般的な変形を止めますが、意図的なスクリプトは止めません。認証情報をエージェントの環境から外すのは Orca の役割です（要望 ORCA-1）。Windows ではシェルコマンドごとに約 200 ms かかります。
+- **0.9.400 の新しい部分は Claude Code でのみライブ検証しました。** Codex と Antigravity には各ステップの証拠に正確な検証手順があります。
 - **Agent Memory は実験的です。** エージェントが保存するかどうか、学びをどれだけ細かく分けるか、記憶を使うかどうかは
   モデル次第です。誤った forget は記録され元に戻せますが、誰かが restore するまでその記憶は見えなくなります。
   記憶はコンピューター間で同期されません：export と import を使ってください。プロジェクトごとのスコープは
@@ -238,7 +252,7 @@ Codex では、名前が変わったフックを `/hooks` で信頼し、その�
 
 [Orchestration](skills/aiews-orchestration/SKILL.md) · [Worker Core](worker/aiews-worker.md) · [Skills](skills/) · [Orca](deployment/orca/README.md) ·
 [Project Persistence と Agent Memory](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) ·
-[配布物](distribution/README.md) · [インストール手順書](INSTALL.md) · [リリースノート](distribution/RELEASE-0.9.303.md)
+[配布物](distribution/README.md) · [インストール手順書](INSTALL.md) · [リリースノート](distribution/RELEASE-0.9.400.md)
 
 ## クレジットとライセンス
 

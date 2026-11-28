@@ -10,12 +10,12 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.303，AIE Work System：Human Driven、AI Powered、Evidence Verified" width="100%">
+    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.400，AIE Work System：Human Driven、AI Powered、Evidence Verified" width="100%">
   </picture>
 </p>
 
 <p align="center">
-  <img alt="Version 0.9.303" src="https://img.shields.io/badge/version-0.9.303-AC009B?style=flat-square">
+  <img alt="Version 0.9.400" src="https://img.shields.io/badge/version-0.9.400-AC009B?style=flat-square">
   <img alt="Home: Orca" src="https://img.shields.io/badge/home-Orca-CF02C0?style=flat-square">
   <img alt="Agents: Claude Code, Codex, Antigravity, OpenCode" src="https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20OpenCode-6B4A78?style=flat-square">
   <img alt="Ten Skills" src="https://img.shields.io/badge/Skills-10-0338E0?style=flat-square">
@@ -148,6 +148,18 @@ Core 保持可移植：没有 Orca，同样的智能体仍以同样的方式工�
 步骤 1–5 来自 0.9.202 验证中的真实会话（[报告](evals/aiews-09202-13/REPORT.md)）；步骤 6 由验证器自带的
 测试套件和一次发布检查来确认。
 
+## 0.9.400 新内容：自己起作用的控制
+
+从强有力的指南，到真正起作用的传感器；你的工作方式不变。
+
+- **安全防护。** 列出环境变量、关闭沙箱、跳过 Git 钩子或按名称结束进程的命令，会在运行前被拒绝，适用于 Claude Code、Codex、Antigravity 和 OpenCode。通过其他途径打印出的凭据会在回合结束时报告。
+- **每个任务的成本。** `tools/token_meter.py` 从智能体自己的记录中按会话和按 Orca 任务统计 token，并给出基线。
+- **实时 Evidence Loop。** 已变成控制的错误，现在会阻止把它带回来的提交（pre-commit 关卡），并在回合结束时提醒，而不只在 CI 中。
+- **经过核验的报告。** `aiews_report.py check` 在任何人阅读报告之前，用 Git 和 GitHub 核对 Worker 声明的内容（文件、提交、push、PR、检查）。
+- **更轻的会话。** 会话开始时的文本更少；只有 Orca 能修的问题已写成请求（[orca-requests.md](deployment/orca/orca-requests.md)）。
+
+详情与测量：[发布说明](distribution/RELEASE-0.9.400.md)。
+
 ## 安装：告诉你的智能体
 
 1. **获取访问权限。** 仓库是私有的：请申请 `icaceresc/aie-ws` 的访问权限，然后克隆它：
@@ -165,7 +177,7 @@ Core 保持可移植：没有 Orca，同样的智能体仍以同样的方式工�
 仓库是私有的，所以你需要有访问权限。
 
 ```text
-git clone --branch v0.9.303 https://github.com/icaceresc/aie-ws.git
+git clone --branch v0.9.400 https://github.com/icaceresc/aie-ws.git
 cd aie-ws
 python -B deployment/setup/aiews_setup.py plan
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
@@ -185,7 +197,7 @@ python -B deployment/setup/aiews_setup.py verify
 
 ```text
 git fetch --tags
-git checkout v0.9.303
+git checkout v0.9.400
 python -B deployment/setup/aiews_setup.py plan
 # the wrapper keeps open Codex sessions working (it only runs the command if none is open); see INSTALL.md
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
@@ -207,7 +219,7 @@ python -B deployment/setup/aiews_setup.py verify
 - **撤销一次安装**：`python -B deployment/setup/aiews_setup.py rollback`（每次 apply 一次）。
 - **回到 0.9.203**：对每一次 apply，按相反顺序、逐一执行 `python -B deployment/setup/aiews_setup.py rollback --backup <id>`，全部执行（Orca home 那次 apply 的回滚要使用相同的 `CODEX_HOME`），然后 `verify`。Setup 会拒绝乱序的回滚，并打印 `NEXT`，给出下一个备份及其 `CODEX_HOME`。从 v0.9.203 的检出重新安装**不会**还原 0.9.300：该安装器只管理 `aiws-local`，因此两套插件会同时保持启用。`~/.aiws` 中的 0.9.203 存储没有被动过；要把 0.9.300 下写入的记忆带回去，先运行 `aiews_memory.py export --out <file>`，再运行 `import --merge <file>`（绝不要用单纯的 `import`，它会替换整个存储）。是否删除 `~/.aiws` 由你决定。
 
-更多内容见[发布说明](distribution/RELEASE-0.9.303.md)和 [deployment/continuity](deployment/continuity/README.md)。
+更多内容见[发布说明](distribution/RELEASE-0.9.400.md)和 [deployment/continuity](deployment/continuity/README.md)。
 
 ## 我们的工作方式
 
@@ -219,6 +231,8 @@ python -B deployment/setup/aiews_setup.py verify
 
 ## 局限
 
+- **防护是启发式的，不是沙箱。** 它拦住已知命令及其常见变体，拦不住刻意编写的脚本；把凭据移出智能体的环境是 Orca 的事（请求 ORCA-1）。在 Windows 上每个 shell 命令约多花 200 毫秒。
+- **0.9.400 的新部分只用 Claude Code 做过实时验证；** Codex 和 Antigravity 在每一步的证据里都有精确的验证步骤。
 - **Agent Memory 是实验性的。** 智能体是否保存、把经验拆得多细，以及是否使用某条记忆，都取决于模型。
   错误的 forget 会被记录且可撤销，但在有人 restore 之前，那条记忆会被隐藏。
   记忆不会在电脑之间同步：请用 export 和 import。按项目划分的范围是针对单个用户的约定，
@@ -236,7 +250,7 @@ python -B deployment/setup/aiews_setup.py verify
 
 [Orchestration](skills/aiews-orchestration/SKILL.md) · [Worker Core](worker/aiews-worker.md) · [Skills](skills/) · [Orca](deployment/orca/README.md) ·
 [Project Persistence 与 Agent Memory](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) ·
-[分发包](distribution/README.md) · [安装手册](INSTALL.md) · [发布说明](distribution/RELEASE-0.9.303.md)
+[分发包](distribution/README.md) · [安装手册](INSTALL.md) · [发布说明](distribution/RELEASE-0.9.400.md)
 
 ## 致谢与许可
 

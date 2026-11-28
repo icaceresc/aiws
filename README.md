@@ -10,12 +10,12 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.303, the AIE Work System: Human Driven, AI Powered, Evidence Verified" width="100%">
+    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.400, the AIE Work System: Human Driven, AI Powered, Evidence Verified" width="100%">
   </picture>
 </p>
 
 <p align="center">
-  <img alt="Version 0.9.303" src="https://img.shields.io/badge/version-0.9.303-AC009B?style=flat-square">
+  <img alt="Version 0.9.400" src="https://img.shields.io/badge/version-0.9.400-AC009B?style=flat-square">
   <img alt="Home: Orca" src="https://img.shields.io/badge/home-Orca-CF02C0?style=flat-square">
   <img alt="Agents: Claude Code, Codex, Antigravity, OpenCode" src="https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20OpenCode-6B4A78?style=flat-square">
   <img alt="Ten Skills" src="https://img.shields.io/badge/Skills-10-0338E0?style=flat-square">
@@ -150,6 +150,18 @@ What was seen working in real sessions for 0.9.202 (0.9.300 keeps the capabiliti
 Steps 1–5 come from real sessions in the 0.9.202 validation ([report](evals/aiews-09202-13/REPORT.md)); step 6 is
 checked by the verifier's own suite and a release check.
 
+## New in 0.9.400: controls that act by themselves
+
+From strong guides to working sensors; the way you work does not change.
+
+- **Security guards.** A command that lists the environment, disables a sandbox, skips Git hooks or kills processes by name is denied before it runs, in Claude Code, Codex, Antigravity and OpenCode. A credential printed by any other route is reported at the end of the turn.
+- **Cost per task.** `tools/token_meter.py` measures tokens per session and per Orca task from the agents' own transcripts, with a baseline.
+- **Live Evidence Loop.** An error turned into a control now stops the commit that brings it back (pre-commit gate) and warns at the end of the turn, not only in CI.
+- **Verified reports.** `aiews_report.py check` compares what a Worker declares (files, commits, push, PR, checks) with Git and GitHub before anyone reads the report.
+- **Lighter sessions.** Less text at session start; what only Orca can fix is written as requests ([orca-requests.md](deployment/orca/orca-requests.md)).
+
+Details and measurements: [release notes](distribution/RELEASE-0.9.400.md).
+
 ## Install: tell your agent
 
 1. **Get access.** The repository is private: ask for access to `icaceresc/aie-ws`, then clone it:
@@ -167,7 +179,7 @@ You need Git, Python 3.9 or later (3.13 for the Evidence Loop) and at least one 
 already signed in. The repository is private, so you need access to it.
 
 ```text
-git clone --branch v0.9.303 https://github.com/icaceresc/aie-ws.git
+git clone --branch v0.9.400 https://github.com/icaceresc/aie-ws.git
 cd aie-ws
 python -B deployment/setup/aiews_setup.py plan
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
@@ -187,7 +199,7 @@ From your existing clone (an older one may be named `ai-work-system`; GitHub red
 
 ```text
 git fetch --tags
-git checkout v0.9.303
+git checkout v0.9.400
 python -B deployment/setup/aiews_setup.py plan
 # the wrapper keeps open Codex sessions working (it only runs the command if none is open); see INSTALL.md
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py apply --yes
@@ -209,7 +221,7 @@ retire the 0.9.203 Codex plugin. With Orca there are two Codex homes (the system
 - **Undo an installation**: `python -B deployment/setup/aiews_setup.py rollback` (once per apply).
 - **Back to 0.9.203**: `python -B deployment/setup/aiews_setup.py rollback --backup <id>` for every apply, in reverse order, all of them (the Orca-home apply's rollback with the same `CODEX_HOME`), then `verify`. Setup refuses an out-of-order rollback and prints `NEXT` with the next backup and its `CODEX_HOME`. Reinstalling from a v0.9.203 checkout does **not** revert 0.9.300: that installer manages only `aiws-local`, so both plugin sets would stay active. The 0.9.203 store in `~/.aiws` is untouched; to carry memories written under 0.9.300 back, run `aiews_memory.py export --out <file>` and then `import --merge <file>` (never a plain `import`, which replaces the store). Removing `~/.aiws` is your decision.
 
-More in [the release notes](distribution/RELEASE-0.9.303.md) and [deployment/continuity](deployment/continuity/README.md).
+More in [the release notes](distribution/RELEASE-0.9.400.md) and [deployment/continuity](deployment/continuity/README.md).
 
 ## How we work
 
@@ -221,6 +233,8 @@ More in [the release notes](distribution/RELEASE-0.9.303.md) and [deployment/con
 
 ## Limitations
 
+- **The guard is a heuristic, not a sandbox.** It stops the known commands and their common variants, not a determined script; keeping credentials out of the agents' environment is Orca's (request ORCA-1). Each shell command pays about 200 ms on Windows.
+- **0.9.400's new pieces were verified live with Claude Code only;** Codex and Antigravity have exact test procedures in each step's evidence.
 - **Agent Memory is experimental.** Whether an agent saves, how finely it splits learnings and
   whether it uses a memory depend on the model. A wrong forget is logged and reversible, but hides
   the memory until someone restores it. Memories never sync between computers: export and import them.
@@ -239,7 +253,7 @@ More in [the release notes](distribution/RELEASE-0.9.303.md) and [deployment/con
 
 [Orchestration](skills/aiews-orchestration/SKILL.md) · [Worker Core](worker/aiews-worker.md) · [Skills](skills/) · [Orca](deployment/orca/README.md) ·
 [Project Persistence and Agent Memory](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) ·
-[Distributions](distribution/README.md) · [Install runbook](INSTALL.md) · [Release notes](distribution/RELEASE-0.9.303.md)
+[Distributions](distribution/README.md) · [Install runbook](INSTALL.md) · [Release notes](distribution/RELEASE-0.9.400.md)
 
 ## Credits and license
 
