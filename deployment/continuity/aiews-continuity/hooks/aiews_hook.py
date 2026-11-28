@@ -26,6 +26,9 @@ Then, only in a repository with registered controls (`evidence/controls/`), the 
 (`aiews_verify/live.py`, 0.9.400) checks the uncommitted work against them; it waits at most LIVE_WAIT seconds and
 otherwise finishes in the background for the next turn end (`AIEWS_LIVE_LOOP=off` pauses it). Elsewhere it costs one
 directory test.
+
+After the session-start answer is printed, one `session.start` event goes to the local event record (`aiews_events.py`,
+schema v1, 0.9.500): channel and version only; it never delays or changes the answer.
 """
 from __future__ import annotations
 

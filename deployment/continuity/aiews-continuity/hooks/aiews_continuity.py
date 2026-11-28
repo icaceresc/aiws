@@ -5,8 +5,10 @@ Usage: aiews_continuity.py session-start|stop [--runtime claude|codex|antigravit
        aiews_continuity.py check [REPOSITORY]                                        (CLI; exit 1 on findings)
 
 One core for every runtime; the native adapters only call it. Read-only by design: it opens `project/context.md` and
-files directly inside `project/plans/`, never follows links, writes nothing and uses no network. Its only process is
-one optional, read-only `git status` (no optional locks) at turn end, to see whether a closed plan is uncommitted.
+files directly inside `project/plans/`, never follows links, writes nothing in the repository and uses no network
+(after a session-start answer it adds one closed `session.start` event to the local event record, `aiews_events.py`).
+Its only process is one optional, read-only `git status` (no optional locks) at turn end, to see whether a closed
+plan is uncommitted.
 Without project control or an active plan it prints nothing. Errors print nothing and exit 0 (fail open).
 It never edits, closes, approves or marks a plan; the writer named by the mission does that (Worker Core section 7).
 AIEWS_CONTINUITY=off disables it; AIEWS_CONTINUITY_DEBUG=1 prints errors to stderr.

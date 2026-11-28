@@ -184,7 +184,8 @@ class Emitters(unittest.TestCase):
                              (healthy.returncode, healthy.stdout, healthy.stderr))
         report = [HOOKS / "aiews_report.py", "check", "--repo", self.repo, "--base", self.base, "--head", "HEAD",
                   "--files", "a.txt"]
-        self.assertEqual(self.run_py(report).stdout, self.run_py(report, env=self.env(AIEWS_HOME="")).stdout)
+        absent_home = self.env(AIEWS_HOME=str(self.tmp / "no-such-home"))  # never "": that means the real ~/.aiews
+        self.assertEqual(self.run_py(report).stdout, self.run_py(report, env=absent_home).stdout)
         self.assertFalse((self.tmp / "no-such-home").exists())  # never creates the AIEWS home
 
 
@@ -265,6 +266,20 @@ class Writer(unittest.TestCase):
         if os.environ.get("AIEWS_EVENTS_REPORT") == "1":
             print(json.dumps({"attempted": procs * each, "written": sum(written), "kept_after_rotation": kept}),
                   file=sys.stderr)
+
+
+REAL_EVENTS = Path.home() / ".aiews" / "events"
+_REAL_BEFORE: list = []
+
+
+def setUpModule():
+    _REAL_BEFORE.append(sorted((p.name, p.stat().st_size) for p in REAL_EVENTS.iterdir()) if REAL_EVENTS.is_dir()
+                        else None)
+
+
+def tearDownModule():
+    after = sorted((p.name, p.stat().st_size) for p in REAL_EVENTS.iterdir()) if REAL_EVENTS.is_dir() else None
+    assert after == _REAL_BEFORE[0], "a test wrote to the real ~/.aiews/events"
 
 
 if __name__ == "__main__":
