@@ -52,13 +52,20 @@ class Report(unittest.TestCase):
         git(self.repo, "commit", "-qm", message)
         return git(self.repo, "rev-parse", "HEAD")
 
-    def run_check(self, *args: str) -> tuple[int, dict]:
+    def run_check(self, *args: str, repo: Path | None = None, base: str = "main") -> tuple[int, dict]:
         out = Path(self.tmp.name) / "out.json"
         env = dict(os.environ, AIEWS_HOME=str(self.home))
-        done = subprocess.run([sys.executable, "-B", str(SCRIPT), "check", "--repo", str(self.repo), "--base", "main",
-                               *args, "--json", str(out)], capture_output=True, text=True, env=env, timeout=120)
+        done = subprocess.run([sys.executable, "-B", str(SCRIPT), "check", "--repo", str(repo or self.repo), "--base",
+                               base, *args, "--json", str(out)], capture_output=True, text=True, env=env, timeout=120)
         self.assertIn(done.returncode, (0, 1, 3), done.stdout + done.stderr)
+        self.last_stdout = done.stdout
         return done.returncode, json.loads(out.read_text(encoding="utf-8"))
+
+    def reviewer_clone(self) -> Path:
+        """A second checkout, as an orchestrator's: it has feat/x only as origin/feat/x."""
+        clone = Path(self.tmp.name) / "review"
+        git(Path(self.tmp.name), "clone", "-q", "-b", "main", str(self.remote), str(clone))
+        return clone
 
     def claims(self, result: dict) -> dict:
         return {f["claim"]: f["level"] for f in result["findings"]}
@@ -144,6 +151,44 @@ class Report(unittest.TestCase):
         git(self.repo, "remote", "set-url", "origin", str(Path(self.tmp.name) / "missing.git"))
         code, result = self.run_check("--branch", "feat/x", "--pushed")
         self.assertEqual((code, self.claims(result)["pushed"]), (3, "REVIEW"))
+
+    def test_remote_only_branch_passes(self):
+        git(self.repo, "push", "-q", "origin", "feat/x")
+        clone = self.reviewer_clone()
+        code, result = self.run_check("--branch", "feat/x", "--files", "b.txt,c.txt", "--commits",
+                                      f"{self.c1[:7]},{self.c2}", "--pushed", "--clean",
+                                      repo=clone, base="origin/main")
+        self.assertEqual((code, result["verdict"]), (0, "PASS"), result)
+        self.assertEqual((result["head"], result["changed_files"], result["commits_in_range"]), (self.c2, 2, 2))
+        self.assertIn("refs/remotes/origin/feat/x", result["note"])
+        self.assertIn("NOTE: ", self.last_stdout)
+
+    def test_remote_only_branch_moved_after_fetch_fails_pushed(self):
+        git(self.repo, "push", "-q", "origin", "feat/x")
+        clone = self.reviewer_clone()
+        self.write("d.txt", "d\n")
+        self.commit("three, pushed after the reviewer fetched")
+        git(self.repo, "push", "-q", "origin", "feat/x")
+        code, result = self.run_check("--branch", "feat/x", "--pushed", repo=clone, base="origin/main")
+        self.assertEqual((code, self.claims(result)["pushed"]), (1, "FAIL"))
+        self.assertEqual(result["head"], self.c2)  # the stale remote-tracking ref, not the remote
+
+    def test_local_branch_wins_over_the_remote_tracking_ref(self):
+        git(self.repo, "push", "-q", "origin", "feat/x")
+        git(self.repo, "fetch", "-q", "origin")
+        self.write("d.txt", "d\n")
+        local = self.commit("three, local only")
+        code, result = self.run_check("--branch", "feat/x", "--pushed")
+        self.assertEqual((code, self.claims(result)["pushed"], result["head"], result["note"]), (1, "FAIL", local, ""))
+
+    def test_unknown_branch_is_a_usage_error_that_says_fetch(self):
+        clone = self.reviewer_clone()
+        for name in ("no/such-branch", "--no-such-option"):
+            done = subprocess.run([sys.executable, "-B", str(SCRIPT), "check", "--repo", str(clone), "--base",
+                                   "origin/main", f"--branch={name}"], capture_output=True, text=True, timeout=60)
+            self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+            self.assertIn(f"branch {name} exists neither locally nor as refs/remotes/origin/{name}", done.stdout)
+            self.assertIn("fetch", done.stdout)
 
     def test_usage_error(self):
         done = subprocess.run([sys.executable, "-B", str(SCRIPT), "check", "--repo", str(self.repo), "--base",

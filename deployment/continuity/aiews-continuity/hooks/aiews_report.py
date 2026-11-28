@@ -3,6 +3,8 @@
 
 Usage:
   aiews_report.py check --repo R --base REF [--head REF | --branch NAME] [claims...] [--json FILE]
+  --branch NAME is the local branch when it exists; otherwise the remote-tracking ref REMOTE/NAME (--remote, default
+  origin) is checked and a NOTE line says so, so a reviewer needs no local branch, only a fetch. Neither: exit 2.
 Claims (each optional; give what the report declares):
   --files a,b,...     files the report says it changed (worker_done --files-modified)
   --files-file FILE   the same list from a file (commas or one per line): the safe way to pass a Worker's list
@@ -141,11 +143,32 @@ def guard_events(repo: Path, since: str, session: str | None) -> list[dict]:
     return out
 
 
+def resolve_branch(repo: Path, name: str, remote: str) -> tuple[str, str]:
+    """The commit of --branch NAME and a note: the local branch as before, else refs/remotes/REMOTE/NAME.
+
+    A name is data: it reaches Git as one argv element, and one starting with '-' is only ever passed inside a
+    full ref name (refs/...), so Git cannot read it as an option. Read-only: no fetch, no branch is created.
+    """
+    local = name if not name.startswith("-") else f"refs/heads/{name}"
+    sha = git(repo, "rev-parse", "--verify", "--quiet", f"{local}^{{commit}}", check=False)
+    if sha:
+        return sha, ""
+    tracking = f"refs/remotes/{remote}/{name}"
+    sha = git(repo, "rev-parse", "--verify", "--quiet", f"{tracking}^{{commit}}", check=False)
+    if sha:
+        return sha, f"branch {name} is not local: checked the remote-tracking ref {tracking} ({sha[:7]})"
+    raise RuntimeError(f"branch {name} exists neither locally nor as {tracking}; fetch it first "
+                       f"(git fetch {remote}) and run the check again")
+
+
 def check(args) -> tuple[int, dict]:
     repo = Path(args.repo).resolve()
     findings: list[dict] = []
-    head_ref = args.head or args.branch or "HEAD"
-    head = git(repo, "rev-parse", "--verify", f"{head_ref}^{{commit}}")
+    note = ""
+    if args.branch is not None:
+        head, note = resolve_branch(repo, args.branch, args.remote)
+    else:
+        head = git(repo, "rev-parse", "--verify", f"{args.head or 'HEAD'}^{{commit}}")
     base = git(repo, "rev-parse", "--verify", f"{args.base}^{{commit}}")
     merge_base = git(repo, "merge-base", base, head)
     changed = changed_paths(repo, f"{merge_base}..{head}")
@@ -262,7 +285,8 @@ def check(args) -> tuple[int, dict]:
 
     levels = {f["level"] for f in findings}
     verdict = "FAIL" if "FAIL" in levels else "REVIEW" if "REVIEW" in levels else "PASS"
-    result = {"verdict": verdict, "repo": str(repo), "base": base, "head": head, "changed_files": len(changed),
+    result = {"verdict": verdict, "repo": str(repo), "base": base, "head": head, "note": note,
+              "changed_files": len(changed),
               "uncommitted_files": len(worktree), "commits_in_range": len(in_range), "findings": findings}
     return EXIT[verdict], result
 
@@ -296,6 +320,8 @@ def main(argv: list[str]) -> int:
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as error:
         print(f"ERROR: {error}")
         return 2
+    if result["note"]:
+        print(f"NOTE: {result['note']}")
     print(f"{result['verdict']}: {result['head'][:7]} against {result['base'][:7]} "
           f"({result['changed_files']} files, {result['commits_in_range']} commits)")
     for f in result["findings"]:
