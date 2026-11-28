@@ -20,6 +20,10 @@ def git(repo: Path, *args: str) -> str:
     return done.stdout.strip()
 
 
+def git_ok(repo: Path, *args: str) -> bool:
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, timeout=60).returncode == 0
+
+
 class Report(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -55,6 +59,8 @@ class Report(unittest.TestCase):
     def run_check(self, *args: str, repo: Path | None = None, base: str = "main") -> tuple[int, dict]:
         out = Path(self.tmp.name) / "out.json"
         env = dict(os.environ, AIEWS_HOME=str(self.home))
+        for name in ("PYTHONUTF8", "PYTHONIOENCODING"):  # the default runtime: cp1252 for child pipes on Windows
+            env.pop(name, None)
         done = subprocess.run([sys.executable, "-B", str(SCRIPT), "check", "--repo", str(repo or self.repo), "--base",
                                base, *args, "--json", str(out)], capture_output=True, text=True, env=env, timeout=120)
         self.assertIn(done.returncode, (0, 1, 3), done.stdout + done.stderr)
@@ -211,6 +217,38 @@ class Report(unittest.TestCase):
         code, result = self.run_check("--branch", "feat/x", "--pushed", repo=clone, base="origin/main")
         self.assertEqual((code, result["head"]), (0, self.c2), result)
         self.assertIn("refs/remotes/origin/feat/x", result["note"])
+
+    def test_refs_named_like_a_full_ref_never_stand_in_for_the_branch(self):
+        clone = self.reviewer_clone()
+        git(self.repo, "push", "-q", "origin", "feat/x:refs/heads/actual")
+        git(clone, "fetch", "-q", "origin")
+        git(clone, "tag", "refs/heads/ghost", "origin/actual")  # stored as refs/tags/refs/heads/ghost
+        git(clone, "tag", "refs/remotes/origin/phantom", "origin/actual")
+        git(clone, "branch", "refs/heads/local-ghost", "origin/actual")  # stored as refs/heads/refs/heads/local-ghost
+        for name in ("ghost", "phantom", "local-ghost"):
+            self.assertIn("exists neither locally nor as", self.usage_error(clone, name), name)
+        git(clone, "tag", "refs/heads/actual", "origin/main")  # would shadow refs/remotes/origin/actual in a lookup
+        code, result = self.run_check("--branch", "actual", "--pushed", repo=clone, base="origin/main")
+        self.assertEqual((code, result["head"]), (0, self.c2), result)
+        self.assertIn("refs/remotes/origin/actual", result["note"])
+
+    def test_a_case_variant_is_not_the_branch(self):
+        git(self.repo, "branch", "topic", "feat/x")
+        if not git_ok(self.repo, "rev-parse", "--verify", "--quiet", "refs/heads/TOPIC"):
+            self.skipTest("this file system or ref store does not match ref names case-insensitively")
+        self.assertIn("exists neither locally nor as", self.usage_error(self.repo, "TOPIC"))
+
+    def test_non_ascii_branch_names_are_pushed(self):
+        names = ["café"]
+        if git_ok(self.repo, "check-ref-format", "refs/heads/line separator"):
+            names.append("line separator")
+        for name in names:
+            git(self.repo, "branch", name, "feat/x")
+            git(self.repo, "push", "-q", "origin", name)
+            code, result = self.run_check(f"--branch={name}", "--pushed")
+            self.assertEqual((code, result["verdict"], result["head"]), (0, "PASS", self.c2), (name, result))
+        if len(names) == 1:
+            self.skipTest("this Git does not accept U+2028 in a branch name; the accented name passed")
 
     def test_pushed_compares_only_the_exact_remote_ref(self):
         # ls-remote also lists refs whose tail matches: a decoy at the old commit must not hide a moved branch

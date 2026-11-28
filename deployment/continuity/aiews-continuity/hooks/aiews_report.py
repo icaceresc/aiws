@@ -144,6 +144,20 @@ def guard_events(repo: Path, since: str, session: str | None) -> list[dict]:
     return out
 
 
+def records(output: str) -> list[list[str]]:
+    """Git's lines split on LF only and fields on TAB only: a ref name may hold U+2028 and other characters that
+    str.splitlines() treats as line breaks, but never a control character."""
+    return [line.split("\t") for line in output.split("\n") if line]
+
+
+def exact_ref(repo: Path, refname: str) -> str:
+    """The commit of the ref named exactly REFNAME (case-sensitive), by enumeration, never by Git's lookup rules: a
+    lookup of refs/heads/X also finds refs/tags/refs/heads/X, and a case-insensitive file system finds a case variant."""
+    listing = git(repo, "for-each-ref", "--format=%(objectname)%09%(refname)", refname, check=False, strip=False)
+    oid = next((f[0] for f in records(listing) if len(f) == 2 and f[1] == refname), "")
+    return commit_exists(repo, oid) if oid else ""
+
+
 def resolve_branch(repo: Path, name: str, remote: str) -> tuple[str, str]:
     """The commit of the branch NAME and a note: exactly refs/heads/NAME, else refs/remotes/REMOTE/NAME.
 
@@ -155,11 +169,11 @@ def resolve_branch(repo: Path, name: str, remote: str) -> tuple[str, str]:
         ["git", "check-ref-format", f"refs/heads/{name}"], capture_output=True, timeout=60).returncode == 0)
     if not valid:
         raise RuntimeError(f"--branch {name!r} is not a branch name; give a revision with --head instead")
-    sha = git(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{name}^{{commit}}", check=False)
+    sha = exact_ref(repo, f"refs/heads/{name}")
     if sha:
         return sha, ""
     tracking = f"refs/remotes/{remote}/{name}"
-    sha = git(repo, "rev-parse", "--verify", "--quiet", f"{tracking}^{{commit}}", check=False)
+    sha = exact_ref(repo, tracking)
     if sha:
         return sha, f"branch {name} is not local: checked the remote-tracking ref {tracking} ({sha[:7]})"
     raise RuntimeError(f"branch {name} exists neither locally nor as {tracking}; fetch it first "
@@ -209,11 +223,10 @@ def check(args) -> tuple[int, dict]:
             findings.append(finding("REVIEW", "pushed", "no --branch given, push not checkable"))
         else:
             listing = subprocess.run(["git", "-C", str(repo), "ls-remote", args.remote, f"refs/heads/{args.branch}"],
-                                     capture_output=True, text=True, timeout=120)
+                                     capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
             # ls-remote matches a pattern by its tail (refs/heads/x/refs/heads/NAME too): only the exact ref counts
             exact = f"refs/heads/{args.branch}"
-            remote_sha = next((fields[0] for fields in (line.split("\t") for line in listing.stdout.splitlines())
-                               if len(fields) == 2 and fields[1] == exact), "")
+            remote_sha = next((f[0] for f in records(listing.stdout) if len(f) == 2 and f[1] == exact), "")
             if listing.returncode:
                 findings.append(finding("REVIEW", "pushed", f"the remote {args.remote} could not be read"))
             elif not remote_sha:
@@ -323,6 +336,8 @@ def main(argv: list[str]) -> int:
     c.add_argument("--since")
     c.add_argument("--json")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):  # a branch name the console code page cannot show must not crash the check
+        sys.stdout.reconfigure(errors="backslashreplace")
     try:
         code, result = check(args)
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as error:
