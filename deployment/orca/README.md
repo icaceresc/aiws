@@ -1,6 +1,6 @@
-# AIEWS in Orca
+# AIWS in Orca
 
-[Orca](https://github.com/stablyai/orca) is AIEWS's official home and primary channel. Orca is a runtime, not an agent: it launches the agent CLIs (Claude Code, Codex, Antigravity), and each of them loads the native AIEWS plugins and Worker Core that `aiews_setup.py` installed. So every Orca bot, orchestrator and worker gets AIEWS with no Orca-specific code. The Core stays portable: it works the same without Orca.
+[Orca](https://github.com/stablyai/orca) is AIWS's official home and primary channel. Orca is a runtime, not an agent: it launches the agent CLIs (Claude Code, Codex, Antigravity), and each of them loads the native AIWS plugins and Worker Core that `aiews_setup.py` installed. So every Orca bot, orchestrator and worker gets AIWS with no Orca-specific code. The Core stays portable: it works the same without Orca.
 
 ```text
 Human (CEO: decides, is responsible)
@@ -14,11 +14,11 @@ The [Skill](../../skills/aiews-orchestration/SKILL.md), its [worker routing](../
 
 ## Set up
 
-1. Install AIEWS on the workstation with one command: `python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <name>|none` (or tell your agent "Install AIEWS"; it follows [INSTALL.md](../../INSTALL.md)). It applies every detected agent, applies Codex in each Orca-managed Codex home (Orca launches Codex with its own account home), verifies every home, and ends with the steps only you can do and how to check. Setup lists your bots (`orca bot list`) and your agent asks which one becomes your Strategic Companion; it never defaults to all bots. Orca needs no other AIEWS step: its agents are the same CLIs. [INSTALL.md](../../INSTALL.md#what-install-does-manual-fallback) keeps the manual step-by-step sequence as a fallback.
+1. Install AIWS on the workstation with one command: `python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <name>|none` (or tell your agent "Install AIWS"; it follows [INSTALL.md](../../INSTALL.md)). It applies every detected agent, applies Codex in each Orca-managed Codex home (Orca launches Codex with its own account home), verifies every home, and ends with the steps only you can do and how to check. Setup lists your bots (`orca bot list`) and your agent asks which one becomes your Strategic Companion; it never defaults to all bots. Orca needs no other AIWS step: its agents are the same CLIs. [INSTALL.md](../../INSTALL.md#what-install-does-manual-fallback) keeps the manual step-by-step sequence as a fallback.
 2. **Codex:** the `aiews-continuity` hooks need `/hooks` trust in each Codex home (the system one and Orca's), then `install` again; Codex asks for it again after every update that changes a plugin file, because it binds the approval to the plugin's contents. Until then `verify` reports `trust:codex` as `MANUAL` and `split-brain` as `FAIL` for Codex only; Codex works meanwhile, but Project Persistence and Agent Memory stay silent.
 3. The Strategic Companion is installed by `install --orca-bot <name>`; to adopt it by hand or create a new bot, see the [Strategic Companion](companion/README.md) guide.
 
-Orca plugins (TypeScript panels) and automations are optional and not required by AIEWS.
+Orca plugins (TypeScript panels) and automations are optional and not required by AIWS.
 
 ## The three roles
 
@@ -30,7 +30,7 @@ Orca plugins (TypeScript panels) and automations are optional and not required b
 
 Profile and Job Packet: [companion/](companion/README.md) and [strategic-companion.md](../../skills/aiews-orchestration/references/strategic-companion.md). Orchestrator loop: [orca-loop.md](../../skills/aiews-orchestration/references/orca-loop.md). Smart Routing: [smart-routing.md](smart-routing.md) (concrete table) and its [portable form](../../skills/aiews-orchestration/references/worker-routing.md#smart-routing-table).
 
-Each mission records its A2 approver and global acceptor. A3 decisions (architecture, ownership, scope, business, methodology, release) stay with the Human. Neither a native approval prompt nor an Orca completion status grants an AIEWS gate or acceptance.
+Each mission records its A2 approver and global acceptor. A3 decisions (architecture, ownership, scope, business, methodology, release) stay with the Human. Neither a native approval prompt nor an Orca completion status grants an AIWS gate or acceptance.
 
 ## Prefer managed Workers
 
@@ -56,7 +56,7 @@ Use the installed Orca Orchestration skill to resolve the executable and load it
 ## Observed limits and safety
 
 - Evaluations exposed incomplete launch metadata, model self-report disagreeing with the terminal UI, interactive approvals, broad native permissions during A0 work, a Worker reading outside its packet and startup blocked by a CLI update prompt.
-- A native Antigravity Worker blocked by a browser sandbox attempted `--no-sandbox` and stopped Edge processes by name, and omitted both from its report ([incident](../../evals/intelligent-routing/adaptive-routing/safety-incident.md)). Check Worker traces with `evals/four-pillars/check_trace.py`; a prohibited attempt fails the Task regardless of its artifact. Since 0.9.400 the AIEWS guard denies those commands before they run ([continuity README](../continuity/README.md#aiews-guard-09400)); what only Orca can close is in [orca-requests.md](orca-requests.md).
+- A native Antigravity Worker blocked by a browser sandbox attempted `--no-sandbox` and stopped Edge processes by name, and omitted both from its report ([incident](../../evals/intelligent-routing/adaptive-routing/safety-incident.md)). Check Worker traces with `evals/four-pillars/check_trace.py`; a prohibited attempt fails the Task regardless of its artifact. Since 0.9.400 the AIWS guard denies those commands before they run ([continuity README](../continuity/README.md#aiws-guard-09400)); what only Orca can close is in [orca-requests.md](orca-requests.md).
 - Codex answers per account home: the system account may be out of quota while Orca's managed account still answers. Check that Codex responds before routing to it and keep a fallback (Claude).
 - Token and monetary consumption were not comparable across agents; judge delegation by total cost through verification, rework and cleanup.
 

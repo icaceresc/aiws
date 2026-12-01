@@ -1,4 +1,4 @@
-# AIEWS Worker
+# AIWS Worker
 
 > **Scope:** portable, harness-agnostic Worker behavior. It composes with the product's native instructions and tools, an optional Environment Adapter (environment detail) and project context (project detail). Where the task's own contract is more specific, the task governs.
 

@@ -10,31 +10,33 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.500, AIE Work System: Human Driven, AI Powered, Evidence Verified. Пульт управления с семью горящими контрольными лампами." width="100%">
+    <img src="docs/hero-light.svg" alt="AIWS 0.9.501, AI Work System: Human Driven, AI Powered, Evidence Verified. Пульт управления с семью горящими контрольными лампами." width="100%">
   </picture>
 </p>
 
 <p align="center">
-  <img alt="Версия 0.9.500" src="https://img.shields.io/badge/version-0.9.500-AC009B?style=flat-square">
+  <img alt="Версия 0.9.501" src="https://img.shields.io/badge/version-0.9.501-AC009B?style=flat-square">
   <img alt="Агенты: Claude Code, Codex, Antigravity" src="https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity-6B4A78?style=flat-square">
   <img alt="Дом: Orca" src="https://img.shields.io/badge/home-Orca-CF02C0?style=flat-square">
   <img alt="Проверено на Windows 11" src="https://img.shields.io/badge/tested-Windows%2011-0078D4?style=flat-square">
   <img alt="Лицензия MIT" src="https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square">
 </p>
 
-# AIE-WS — The AIE Work System
+# AIWS — AI Work System
 
 ## Какую проблему решает
 
 ИИ-агенты быстро пишут код, но говорят «готово» без доказательств, выходят за рамки задачи и забывают всё между сессиями.
 
-AIE-WS делает вас CEO команды ИИ-инженеров: у каждой миссии есть письменный контракт, и каждый результат возвращается с доказательствами.
+AI Work System (AIWS) делает вас CEO команды ИИ-инженеров: у каждой миссии есть письменный контракт, и каждый результат возвращается с доказательствами.
 
 Его проверки работают как сигнализация с контрольной лампой: они не просто существуют, они показывают вам, что включены.
 
-AIE-WS — не новое приложение. Он устанавливается в агентов, которыми вы уже пользуетесь: Claude Code, Codex и Antigravity.
+AIWS — не новое приложение. Он устанавливается в агентов, которыми вы уже пользуетесь: Claude Code, Codex и Antigravity.
 Он добавляет инструкции, Skills и несколько небольших хуков. В командах пишется `aiews`. Это первый продукт AIE (AIE =
 Analytics, Intelligence and Engineering).
+
+Ранее AIEWS (0.9.300–0.9.500): папка данных `~/.aiews`, идентификаторы плагинов `aiews` и `aiews-continuity` и названия Skills сохраняют это написание, поэтому существующие установки обновляются на месте.
 
 ## Ваша команда ИИ-инженеров
 
@@ -48,12 +50,12 @@ Analytics, Intelligence and Engineering).
 | Роль | Делает | Никогда |
 |---|---|---|
 | 👤 **Human** | CEO. Ставит цель, даёт GO, принимает результат. | — |
-| 🧭 **Head of Engineering** | Ваш главный бот в Orca, официальном доме AIE-WS. Развивает идею вместе с вами, пишет **Job Packet**, после вашего GO запускает одного Orchestrator и сверяет его отчёты с доказательствами. | Выполнять работу. |
+| 🧭 **Head of Engineering** | Ваш главный бот в Orca, официальном доме AIWS. Развивает идею вместе с вами, пишет **Job Packet**, после вашего GO запускает одного Orchestrator и сверяет его отчёты с доказательствами. | Выполнять работу. |
 | 🗺️ **Project Orchestrator** | Один на миссию. Пишет план, выбирает каждого Worker через **Smart Routing**, проверяет доказательства. | Расширять рамки. |
 | 🛠️ **Workers** | Выполняют одну ограниченную задачу, проверяют её локально, отчитываются с доказательствами. | Принимать собственную работу. |
 
 - **Head of Engineering** — это роль, а не программа. Вы выбираете для неё одного бота Orca (`install --orca-bot <name>`).
-  Бот сохраняет имя, которое вы ему дали, например Punky. AIE-WS устанавливает роль как его профиль *Strategic Companion*.
+  Бот сохраняет имя, которое вы ему дали, например Punky. AIWS устанавливает роль как его профиль *Strategic Companion*.
 - **Job Packet**: контракт миссии: цель, рамки, что можно и что нельзя менять, проверки, условия остановки и решения,
   которые остаются за вами ([шаблон](deployment/orca/companion/job-packet-template.md)).
 - **Smart Routing**: поддерживаемая таблица, которая предлагает агента, модель и уровень усилий для каждого вида задач и
@@ -77,7 +79,7 @@ Analytics, Intelligence and Engineering).
 | 🔁 | **Evidence Loop** | Запускает доверенные тесты в отдельном процессе вместе с контролями, записанными для уже исправленных дефектов. Когда он запускается, вернувшийся покрытый дефект обнаруживается, даже если агент изменил тесты. | Вердикт: PASS, REVIEW или FAIL. В репозитории с зарегистрированными контролями FAIL предупреждает агента в конце хода (медленная проверка сообщает в одном из следующих ходов); необязательный pre-commit-шлюз отклоняет коммит с FAIL (REVIEW проходит: решаете вы при интеграции). |
 | 🧾 | **Проверка отчётов** | `aiews_report.py check` сравнивает то, что заявляет Worker (файлы, коммиты, push, PR), с Git и GitHub и запускает тестовые команды, которые даёт Orchestrator. | Вердикт до того, как кто-то прочтёт отчёт: PASS, REVIEW или FAIL. |
 | 🔢 | **Счётчик токенов** | `tools/token_meter.py` считает токены по сессиям и по задачам Orca из собственных транскриптов агентов. | Одна строка на задачу Orca (или на сессию без id задачи) среди сессий, которые он может прочитать. Antigravity указывается отдельно как UNKNOWN, никогда как ноль. |
-| 🧠 | **Непрерывность и память** | План хранится на диске в `project/`, выводы — в Agent Memory. Там, где работают хуки AIEWS (в Codex — только после `/hooks`), новая сессия любого агента начинается с активным планом и памятью проекта; план, не помещающийся в стартовый бюджет, заменяется предупреждением с его путём. | В конце каждого хода хуки предупреждают агента, если план и контекст расходятся; кроме того, `aiews_continuity.py check` падает, если релиз с локальным тегом всё ещё назван кандидатом (сначала выполните `git fetch --tags`). |
+| 🧠 | **Непрерывность и память** | План хранится на диске в `project/`, выводы — в Agent Memory. Там, где работают хуки AIWS (в Codex — только после `/hooks`), новая сессия любого агента начинается с активным планом и памятью проекта; план, не помещающийся в стартовый бюджет, заменяется предупреждением с его путём. | В конце каждого хода хуки предупреждают агента, если план и контекст расходятся; кроме того, `aiews_continuity.py check` падает, если релиз с локальным тегом всё ещё назван кандидатом (сначала выполните `git fetch --tags`). |
 | 📼 | **Журнал событий v1** | Чёрный ящик. Одна строка на событие: запреты, канарейки, вердикты и запуски сессий. Без содержимого, команд, значений и путей. | Строки в `~/.aiews/events/`. |
 | 🧪 | **Набор регрессий** | 15 тестовых случаев из уже встреченных сбоев: 11 регрессий и 4 контроля поведения, которое уже было правильным (`evals/aiews-09500/regressions/run.py`). | 15 из 15 проходят на 0.9.500; на 0.9.400 проходят только 4 контроля. |
 
@@ -98,7 +100,7 @@ flowchart TD
 1. **Job Packet.** Вы и Head of Engineering превращаете идею в контракт.
 2. **GO.** Решаете вы. До этого ничего не запускается.
 3. **План.** Orchestrator записывает план в `project/plans/`, чтобы другая сессия любого агента могла продолжить с этого места.
-4. **Маршрутизация и работа.** Smart Routing выбирает подходящего Worker для каждой задачи; там, где работают хуки AIEWS, guard проверяет каждую команду оболочки.
+4. **Маршрутизация и работа.** Smart Routing выбирает подходящего Worker для каждой задачи; там, где работают хуки AIWS, guard проверяет каждую команду оболочки.
 5. **Доказательства.** Тесты и Evidence Loop проверяют код; проверка отчётов сравнивает заявления Worker с Git и GitHub.
 6. **Ревью.** Агент другого семейства проверяет точный коммит, только на чтение ([памятка ревьюера](deployment/orca/companion/reviewer-brief-template.md)).
 7. **Ваше решение.** Вы принимаете или меняете курс. То, что Job Packet оставляет за вами, возвращается к вам вопросом; остальные решения следуют полномочиям, которые даёт Job Packet.
@@ -106,7 +108,7 @@ flowchart TD
 ## Установка, обновление, откат
 
 **Установка в один шаг.** Клонируйте репозиторий (он приватный: запросите доступ к `icaceresc/aie-ws`), откройте в этой
-папке Claude Code, Codex или Antigravity и скажите: *«Install AIEWS»*. Агент следует [INSTALL.md](INSTALL.md): спрашивает
+папке Claude Code, Codex или Antigravity и скажите: *«Install AIWS»*. Агент следует [INSTALL.md](INSTALL.md): спрашивает
 только необходимое (например, какой бот Orca станет вашим Head of Engineering), устанавливает, проверяет и передаёт вам
 шаги, которые можете сделать только вы.
 
@@ -116,7 +118,7 @@ flowchart TD
 <summary>Вручную</summary>
 
 ```text
-git clone --branch v0.9.500 https://github.com/icaceresc/aie-ws.git
+git clone --branch v0.9.501 https://github.com/icaceresc/aie-ws.git
 cd aie-ws
 python -B deployment/setup/aiews_setup.py plan
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
@@ -134,14 +136,14 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 3. Повторите в каждом доме Codex, которым пользуетесь (системном и Orca).
 4. Перезапустите открытые сессии агентов.
 
-Делайте это снова после каждого обновления, которое меняет файл плагина (0.9.500 меняет). До этого guard в Codex не
+Делайте это снова после каждого обновления, которое меняет файл плагина (0.9.501 меняет). До этого guard в Codex не
 работает, а `verify` показывает `trust:codex` как MANUAL.
 
 **Обновление** из вашего клона. Замените `none` именем своего бота Orca, чтобы обновился и его профиль Head of Engineering; используйте `none` только без Orca или без выбранного бота:
 
 ```text
 git fetch --tags
-git checkout v0.9.500
+git checkout v0.9.501
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
 ```
 
@@ -159,6 +161,15 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 
 Подробнее в [deployment/continuity](deployment/continuity/README.md).
 </details>
+
+## Новое в 0.9.501: снова AI Work System, актуальный Smart Routing
+
+Небольшой патч-релиз поверх 0.9.500; проверки те же.
+
+- **AI Work System (AIWS).** Продукт возвращает своё имя; идентификаторы и папка данных остаются прежними, поэтому обновление не требует миграции.
+- **Smart Routing из реальных каталогов.** Таблица маршрутизации следует моделям, которые каждый установленный агент предлагает сегодня (Claude Code, Codex, Antigravity), читает 5-часовой и недельный запас там, где агент его сообщает (`orca account list`, `agy -p /usage`), и помечает остальное как UNKNOWN.
+
+Подробности: [заметки к релизу 0.9.501](distribution/RELEASE-0.9.501.md).
 
 ## Новое в 0.9.500: проверки, работу которых видно
 
@@ -181,23 +192,23 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 - **Codex нужен `/hooks`** в каждом доме Codex, снова после каждого обновления, которое меняет файл плагина.
 - **Живые проверки частичны.** Канарейку видели вживую на всех трёх агентах (Codex — в изолированном доме); проверки
   закрытия и журнал событий доказаны тестами, но ещё не вживую на каждом агенте.
-- **Журнал событий может потерять событие** (занята блокировка, ошибка диска, нет дома AIEWS). AIEWS никогда его не читает,
+- **Журнал событий может потерять событие** (занята блокировка, ошибка диска, нет дома AIWS). AIWS никогда его не читает,
   и он никогда не блокирует проверку.
 - **Agent Memory экспериментальна.** Сохранит ли агент память и воспользуется ли ей, зависит от модели. Память никогда не
   синхронизируется между компьютерами.
 - **Smart Routing — эвристика.** Измеренной экономии нет.
 - **Проверялась только Windows 11.** Сессии на macOS и Linux — нет.
-- Никаких обещаний правильных результатов или полной автономии: агенты всё ещё могут ошибаться. AIE-WS делает их работу ограниченной, видимой и проверяемой.
+- Никаких обещаний правильных результатов или полной автономии: агенты всё ещё могут ошибаться. AIWS делает их работу ограниченной, видимой и проверяемой.
 
 ## Ссылки
 
-- **Начните здесь:** [INSTALL.md](INSTALL.md) · [Заметки к релизу 0.9.500](distribution/RELEASE-0.9.500.md)
+- **Начните здесь:** [INSTALL.md](INSTALL.md) · [Заметки к релизу 0.9.501](distribution/RELEASE-0.9.501.md)
 - **Как работает команда:** [Worker Core](worker/aiews-worker.md) · [Оркестрация](skills/aiews-orchestration/SKILL.md) ·
   [Профиль Head of Engineering](deployment/orca/companion/README.md) · [Шаблон Job Packet](deployment/orca/companion/job-packet-template.md) ·
   [Smart Routing](deployment/orca/smart-routing.md) · [Памятка ревьюера](deployment/orca/companion/reviewer-brief-template.md)
 - **Проверки:** [Guard, непрерывность, память и журнал событий](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) ·
   [Набор регрессий](evals/aiews-09500/regressions/README.md) · [Счётчик токенов](tools/token_meter.py)
-- **Orca, официальный дом:** [Orca](https://github.com/stablyai/orca) · [AIE-WS в Orca](deployment/orca/README.md) · [Запросы к Orca](deployment/orca/orca-requests.md)
+- **Orca, официальный дом:** [Orca](https://github.com/stablyai/orca) · [AIWS в Orca](deployment/orca/README.md) · [Запросы к Orca](deployment/orca/orca-requests.md)
 
 <details>
 <summary>Десять Skills</summary>
@@ -222,6 +233,6 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 >
 > *Строгость без бюрократии · Совершенство без перфекционизма · Автономия без безответственности*
 
-**Благодарности и лицензия.** AIE-WS: [лицензия MIT](LICENSE). Иконки флагов: [lipis/flag-icons](https://github.com/lipis/flag-icons) ([MIT](docs/flags/LICENSE)).
+**Благодарности и лицензия.** AIWS: [лицензия MIT](LICENSE). Иконки флагов: [lipis/flag-icons](https://github.com/lipis/flag-icons) ([MIT](docs/flags/LICENSE)).
 Project Persistence заимствует идеи из [Planning with Files](https://github.com/OthmanAdi/planning-with-files) (MIT).
-Agent Memory вдохновлена [Engram](https://github.com/Gentleman-Programming/engram) (MIT); AIE-WS не зависит от неё и не содержит её кода.
+Agent Memory вдохновлена [Engram](https://github.com/Gentleman-Programming/engram) (MIT); AIWS не зависит от неё и не содержит её кода.

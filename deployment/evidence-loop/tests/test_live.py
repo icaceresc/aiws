@@ -138,7 +138,7 @@ class Live(Fixture):
     def test_claude_and_codex_turn_end_dispatcher(self):
         hook = PACKAGE_PARENT.parent / "continuity" / "aiews-continuity" / "hooks" / "aiews_hook.py"
         self.write("src/refund.py", DEFECT)
-        # An absent AIEWS home: the hook also feeds the local event record (0.9.500), never the real ~/.aiews.
+        # An absent AIWS home: the hook also feeds the local event record (0.9.500), never the real ~/.aiews.
         env = dict(os.environ, AIEWS_MEMORY="off", AIEWS_CONTINUITY="off",
                    AIEWS_HOME=str(Path(self.repo).parent / "absent-aiews-home"))
         for _ in range(20):  # a check longer than the turn-end wait finishes in the background and is cached

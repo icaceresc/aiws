@@ -10,31 +10,33 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="AIE-WS 0.9.500, el AIE Work System: Human Driven, AI Powered, Evidence Verified. Un panel de control con siete luces testigo encendidas." width="100%">
+    <img src="docs/hero-light.svg" alt="AIWS 0.9.501, el AI Work System: Human Driven, AI Powered, Evidence Verified. Un panel de control con siete luces testigo encendidas." width="100%">
   </picture>
 </p>
 
 <p align="center">
-  <img alt="Versión 0.9.500" src="https://img.shields.io/badge/version-0.9.500-AC009B?style=flat-square">
+  <img alt="Versión 0.9.501" src="https://img.shields.io/badge/version-0.9.501-AC009B?style=flat-square">
   <img alt="Agentes: Claude Code, Codex, Antigravity" src="https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity-6B4A78?style=flat-square">
   <img alt="Casa: Orca" src="https://img.shields.io/badge/home-Orca-CF02C0?style=flat-square">
   <img alt="Probado en Windows 11" src="https://img.shields.io/badge/tested-Windows%2011-0078D4?style=flat-square">
   <img alt="Licencia MIT" src="https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square">
 </p>
 
-# AIE-WS — The AIE Work System
+# AIWS — AI Work System
 
 ## El problema que resuelve
 
 Los agentes de IA escriben código rápido, pero dicen "listo" sin pruebas, se salen del alcance y olvidan todo entre sesiones.
 
-AIE-WS te hace CEO de un equipo de ingeniería de IA: cada misión tiene un contrato escrito y cada resultado vuelve con evidencia.
+AI Work System (AIWS) te hace CEO de un equipo de ingeniería de IA: cada misión tiene un contrato escrito y cada resultado vuelve con evidencia.
 
 Sus controles funcionan como alarmas con luz testigo: no solo existen, te muestran que están encendidos.
 
-AIE-WS no es una aplicación nueva. Se instala en los agentes que ya usás: Claude Code, Codex y Antigravity. Agrega
+AIWS no es una aplicación nueva. Se instala en los agentes que ya usás: Claude Code, Codex y Antigravity. Agrega
 instrucciones, Skills y unos pocos hooks pequeños. En los comandos se escribe `aiews`. Es el primer producto de AIE (AIE =
 Analytics, Intelligence and Engineering).
+
+Antes AIEWS (0.9.300–0.9.500): la carpeta de datos `~/.aiews`, los ids de plugin `aiews` y `aiews-continuity` y los nombres de las Skills conservan esa grafía, así que las instalaciones existentes se actualizan en su lugar.
 
 ## Tu equipo de ingeniería de IA
 
@@ -48,12 +50,12 @@ Analytics, Intelligence and Engineering).
 | Rol | Hace | Nunca |
 |---|---|---|
 | 👤 **Human** | El CEO. Fija el objetivo, da el GO, acepta el resultado. | — |
-| 🧭 **Head of Engineering** | Tu bot principal en Orca, la casa oficial de AIE-WS. Desarrolla la idea con vos, escribe el **Job Packet**, inicia un Orchestrator después de tu GO y revisa sus informes contra la evidencia. | Ejecutar el trabajo. |
+| 🧭 **Head of Engineering** | Tu bot principal en Orca, la casa oficial de AIWS. Desarrolla la idea con vos, escribe el **Job Packet**, inicia un Orchestrator después de tu GO y revisa sus informes contra la evidencia. | Ejecutar el trabajo. |
 | 🗺️ **Project Orchestrator** | Uno por misión. Escribe el plan, elige cada Worker con **Smart Routing**, verifica la evidencia. | Ampliar el alcance. |
 | 🛠️ **Workers** | Hacen una tarea acotada, la verifican localmente, informan con evidencia. | Aceptar su propio trabajo. |
 
 - **Head of Engineering** es un rol, no un programa. Elegís un bot de Orca para ese rol (`install --orca-bot <name>`). El
-  bot conserva el nombre que le diste, por ejemplo Punky. AIE-WS instala el rol como su perfil *Strategic Companion*.
+  bot conserva el nombre que le diste, por ejemplo Punky. AIWS instala el rol como su perfil *Strategic Companion*.
 - **Job Packet**: el contrato de la misión: objetivo, alcance, qué puede y qué no puede cambiar, verificaciones, condiciones
   para parar y las decisiones que siguen siendo tuyas ([plantilla](deployment/orca/companion/job-packet-template.md)).
 - **Smart Routing**: una tabla mantenida que sugiere agente, modelo y esfuerzo para cada tipo de tarea, y siempre pone una
@@ -77,7 +79,7 @@ Cada control no solo existe. Te muestra que está encendido.
 | 🔁 | **Evidence Loop** | Corre los tests de confianza en un proceso aparte, junto con los controles registrados para defectos ya corregidos. Cuando corre, un defecto cubierto que vuelve queda detectado, aunque el agente edite los tests. | Un veredicto: PASS, REVIEW o FAIL. En un repositorio con controles registrados, un FAIL avisa al agente al final del turno (un chequeo lento avisa en un turno posterior); el gate de pre-commit, opcional, rechaza un commit con FAIL (REVIEW pasa: vos decidís al integrar). |
 | 🧾 | **Chequeo de informes** | `aiews_report.py check` compara lo que declara un Worker (archivos, commits, push, PR) con Git y GitHub, y corre los comandos de test que aporta el Orchestrator. | Un veredicto antes de que alguien lea el informe: PASS, REVIEW o FAIL. |
 | 🔢 | **Medidor de tokens** | `tools/token_meter.py` mide tokens por sesión y por tarea de Orca a partir de las transcripciones de los propios agentes. | Una fila por tarea de Orca (o por sesión sin id de tarea) entre las sesiones que puede leer. Antigravity se informa aparte como UNKNOWN, nunca como cero. |
-| 🧠 | **Continuidad y memoria** | El plan queda en disco en `project/`, los aprendizajes en Agent Memory. Donde corren los hooks de AIEWS (en Codex, solo después de `/hooks`), una sesión nueva de cualquier agente arranca con el plan activo y las memorias del proyecto; un plan demasiado grande para el presupuesto de inicio se reemplaza por un aviso con su ruta. | Al final de cada turno los hooks avisan al agente cuando el plan y el contexto no coinciden; `aiews_continuity.py check` además falla cuando una release con tag local sigue diciendo candidata (corré antes `git fetch --tags`). |
+| 🧠 | **Continuidad y memoria** | El plan queda en disco en `project/`, los aprendizajes en Agent Memory. Donde corren los hooks de AIWS (en Codex, solo después de `/hooks`), una sesión nueva de cualquier agente arranca con el plan activo y las memorias del proyecto; un plan demasiado grande para el presupuesto de inicio se reemplaza por un aviso con su ruta. | Al final de cada turno los hooks avisan al agente cuando el plan y el contexto no coinciden; `aiews_continuity.py check` además falla cuando una release con tag local sigue diciendo candidata (corré antes `git fetch --tags`). |
 | 📼 | **Registro de eventos v1** | La caja negra. Una línea por evento: denegaciones, canarios, veredictos e inicios de sesión. Sin contenido, comandos, valores ni rutas. | Las líneas en `~/.aiews/events/`. |
 | 🧪 | **Conjunto de regresión** | 15 casos de test de fallas ya vividas: 11 regresiones y 4 controles de comportamiento que ya era correcto (`evals/aiews-09500/regressions/run.py`). | 15 de 15 pasan en 0.9.500; en 0.9.400 solo pasan los 4 controles. |
 
@@ -98,7 +100,7 @@ flowchart TD
 1. **Job Packet.** Vos y el Head of Engineering convierten una idea en un contrato.
 2. **GO.** Vos decidís. Nada corre antes.
 3. **Plan.** El Orchestrator registra el plan en `project/plans/`, así otra sesión, de cualquier agente, puede continuar desde ahí.
-4. **Ruteo y trabajo.** Smart Routing elige el Worker adecuado para cada tarea; donde corren los hooks de AIEWS, el guard revisa cada comando de shell.
+4. **Ruteo y trabajo.** Smart Routing elige el Worker adecuado para cada tarea; donde corren los hooks de AIWS, el guard revisa cada comando de shell.
 5. **Evidencia.** Los tests y el Evidence Loop verifican el código; el chequeo de informes compara lo que afirma el Worker con Git y GitHub.
 6. **Revisión.** Un agente de otra familia revisa el commit exacto, en solo lectura ([guía del revisor](deployment/orca/companion/reviewer-brief-template.md)).
 7. **Tu decisión.** Aceptás o redirigís. Lo que el Job Packet te reserva vuelve a vos como pregunta; las demás decisiones siguen la autoridad que da el Job Packet.
@@ -106,7 +108,7 @@ flowchart TD
 ## Instalar, actualizar, revertir
 
 **Instalá en un paso.** Cloná el repositorio (es privado: pedí acceso a `icaceresc/aie-ws`), abrí Claude Code, Codex o
-Antigravity en esa carpeta y decí: *"Instalá AIEWS"*. El agente sigue [INSTALL.md](INSTALL.md): pregunta solo lo
+Antigravity en esa carpeta y decí: *"Instalá AIWS"*. El agente sigue [INSTALL.md](INSTALL.md): pregunta solo lo
 necesario (por ejemplo qué bot de Orca será tu Head of Engineering), instala, verifica y te entrega los pasos que solo
 vos podés hacer.
 
@@ -116,7 +118,7 @@ Necesitás Git, Python 3.9 o posterior (3.13 para el Evidence Loop) y al menos u
 <summary>A mano</summary>
 
 ```text
-git clone --branch v0.9.500 https://github.com/icaceresc/aie-ws.git
+git clone --branch v0.9.501 https://github.com/icaceresc/aie-ws.git
 cd aie-ws
 python -B deployment/setup/aiews_setup.py plan
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
@@ -134,14 +136,14 @@ que sea tu Head of Engineering. Para adoptar un repositorio: `python -B deployme
 3. Repetilo en cada casa de Codex que uses (la del sistema y la de Orca).
 4. Reiniciá las sesiones de agentes abiertas.
 
-Hacelo de nuevo después de cada actualización que cambie un archivo del plugin (0.9.500 lo hace). Hasta entonces el
+Hacelo de nuevo después de cada actualización que cambie un archivo del plugin (0.9.501 lo hace). Hasta entonces el
 guard no corre en Codex y `verify` muestra `trust:codex` como MANUAL.
 
 **Actualizá** desde tu clon. Reemplazá `none` por el nombre de tu bot de Orca para que también se actualice su perfil de Head of Engineering; usá `none` solo sin Orca o sin un bot elegido:
 
 ```text
 git fetch --tags
-git checkout v0.9.500
+git checkout v0.9.501
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
 ```
 
@@ -159,6 +161,15 @@ después `verify` desde un checkout de `v0.9.400`.
 
 Más en [deployment/continuity](deployment/continuity/README.md).
 </details>
+
+## Novedades de 0.9.501: otra vez AI Work System, Smart Routing al día
+
+Un lanzamiento de parche pequeño sobre 0.9.500; los controles son los mismos.
+
+- **AI Work System (AIWS).** El producto recupera su nombre; los identificadores y la carpeta de datos quedan igual, así que actualizar no necesita migración.
+- **Smart Routing desde los catálogos reales.** La tabla de ruteo sigue los modelos que ofrece hoy cada agente instalado (Claude Code, Codex, Antigravity), lee el margen de 5 horas y semanal donde un agente lo informa (`orca account list`, `agy -p /usage`), y marca el resto como UNKNOWN.
+
+Detalles: [notas de release 0.9.501](distribution/RELEASE-0.9.501.md).
 
 ## Novedades de 0.9.500: controles que se ven funcionar
 
@@ -181,23 +192,23 @@ Detalles y mediciones: [notas de release 0.9.500](distribution/RELEASE-0.9.500.m
 - **Codex necesita `/hooks`** en cada casa de Codex, de nuevo después de cada actualización que cambie un archivo del plugin.
 - **Las pruebas en vivo son parciales.** El canario se vio en vivo en los tres agentes (Codex en una casa aislada); los
   controles de cierre y el registro de eventos están probados con tests, todavía no en vivo en cada agente.
-- **El registro de eventos puede perder un evento** (un lock tomado, un error de disco, una casa de AIEWS que falta). AIEWS
+- **El registro de eventos puede perder un evento** (un lock tomado, un error de disco, una casa de AIWS que falta). AIWS
   nunca lo lee, y nunca bloquea un control.
 - **Agent Memory es experimental.** Que un agente guarde o use una memoria depende del modelo. Las memorias nunca se
   sincronizan entre computadoras.
 - **Smart Routing es una heurística.** Sin ahorros medidos.
 - **Solo se probó Windows 11.** Las sesiones en macOS y Linux no.
-- Sin promesa de resultados correctos ni de autonomía total: los agentes todavía pueden equivocarse. AIE-WS hace que su trabajo sea acotado, visible y verificable.
+- Sin promesa de resultados correctos ni de autonomía total: los agentes todavía pueden equivocarse. AIWS hace que su trabajo sea acotado, visible y verificable.
 
 ## Links
 
-- **Empezá acá:** [INSTALL.md](INSTALL.md) · [Notas de release 0.9.500](distribution/RELEASE-0.9.500.md)
+- **Empezá acá:** [INSTALL.md](INSTALL.md) · [Notas de release 0.9.501](distribution/RELEASE-0.9.501.md)
 - **Cómo trabaja el equipo:** [Worker Core](worker/aiews-worker.md) · [Orquestación](skills/aiews-orchestration/SKILL.md) ·
   [Perfil del Head of Engineering](deployment/orca/companion/README.md) · [Plantilla de Job Packet](deployment/orca/companion/job-packet-template.md) ·
   [Smart Routing](deployment/orca/smart-routing.md) · [Guía del revisor](deployment/orca/companion/reviewer-brief-template.md)
 - **Los controles:** [Guard, continuidad, memoria y registro de eventos](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) ·
   [Conjunto de regresión](evals/aiews-09500/regressions/README.md) · [Medidor de tokens](tools/token_meter.py)
-- **Orca, la casa oficial:** [Orca](https://github.com/stablyai/orca) · [AIE-WS en Orca](deployment/orca/README.md) · [Pedidos a Orca](deployment/orca/orca-requests.md)
+- **Orca, la casa oficial:** [Orca](https://github.com/stablyai/orca) · [AIWS en Orca](deployment/orca/README.md) · [Pedidos a Orca](deployment/orca/orca-requests.md)
 
 <details>
 <summary>Las diez Skills</summary>
@@ -222,6 +233,6 @@ Detalles y mediciones: [notas de release 0.9.500](distribution/RELEASE-0.9.500.m
 >
 > *Que exista. Que funcione. Que mejore.*
 
-**Créditos y licencia.** AIE-WS: [Licencia MIT](LICENSE). Íconos de banderas: [lipis/flag-icons](https://github.com/lipis/flag-icons) ([MIT](docs/flags/LICENSE)).
+**Créditos y licencia.** AIWS: [Licencia MIT](LICENSE). Íconos de banderas: [lipis/flag-icons](https://github.com/lipis/flag-icons) ([MIT](docs/flags/LICENSE)).
 Project Persistence adapta ideas de [Planning with Files](https://github.com/OthmanAdi/planning-with-files) (MIT).
-Agent Memory se inspiró en [Engram](https://github.com/Gentleman-Programming/engram) (MIT); AIE-WS no depende de él ni contiene su código.
+Agent Memory se inspiró en [Engram](https://github.com/Gentleman-Programming/engram) (MIT); AIWS no depende de él ni contiene su código.

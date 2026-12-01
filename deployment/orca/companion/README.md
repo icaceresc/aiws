@@ -4,17 +4,17 @@ The Strategic Companion is the Orca bot that works above the Project Orchestrato
 
 ## Adopt it in an existing bot
 
-Let setup do it: ask your agent to "Install AIEWS" and choose the bot when it asks, or run it yourself:
+Let setup do it: ask your agent to "Install AIWS" and choose the bot when it asks, or run it yourself:
 
 ```text
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <name>
 ```
 
-Setup lists your bots (`orca bot list`); you always choose which one becomes the Companion, since it changes how that bot works, and setup writes to a bot only with `--orca-bot <name>` (`none` skips it); keep that bot idle (no chat running) during the install, because setup rechecks `SOUL.md` right before replacing it and refuses if it changed. It installs [SOUL-block.md](SOUL-block.md) into `~/.orca/bots/<name>/SOUL.md` between the markers `<!-- BEGIN AIEWS Strategic Companion <version> (managed by AIEWS setup; edit outside these markers) -->` and `<!-- END AIEWS Strategic Companion -->`, after backing up `SOUL.md`. A later `install` updates the block in place, `verify` checks it matches the installed version, and `rollback` removes exactly that block and leaves the rest of `SOUL.md`. Each bot is checked as `orca-companion:<bot folder>`. If you edit inside the markers, if an unmarked `## AIEWS Strategic Companion` section differs from the official block, or if the official block was pasted more than once without markers, setup reports a CONFLICT and leaves it alone; so it does for a name that matches more than one bot folder. If `orca bot list` fails (for example, Orca is not running), setup reads the bot folders instead and says so. It never touches `MEMORY.md`, `AGENTS.md`, `CLAUDE.md` or `bot.json`. Details: [INSTALL.md](../../../INSTALL.md#the-orca-companion-component).
+Setup lists your bots (`orca bot list`); you always choose which one becomes the Companion, since it changes how that bot works, and setup writes to a bot only with `--orca-bot <name>` (`none` skips it); keep that bot idle (no chat running) during the install, because setup rechecks `SOUL.md` right before replacing it and refuses if it changed. It installs [SOUL-block.md](SOUL-block.md) into `~/.orca/bots/<name>/SOUL.md` between the markers `<!-- BEGIN AIWS Strategic Companion <version> (managed by AIWS setup; edit outside these markers) -->` and `<!-- END AIWS Strategic Companion -->`, after backing up `SOUL.md`. A later `install` updates the block in place, `verify` checks it matches the installed version, and `rollback` removes exactly that block and leaves the rest of `SOUL.md`. Each bot is checked as `orca-companion:<bot folder>`. If you edit inside the markers, if an unmarked `## AIWS Strategic Companion` section differs from the official block, or if the official block was pasted more than once without markers, setup reports a CONFLICT and leaves it alone; so it does for a name that matches more than one bot folder. If `orca bot list` fails (for example, Orca is not running), setup reads the bot folders instead and says so. It never touches `MEMORY.md`, `AGENTS.md`, `CLAUDE.md` or `bot.json`. Details: [INSTALL.md](../../../INSTALL.md#the-orca-companion-component).
 
 Then keep `job-packet-template.md` where the bot can read it (this repository, or a copy in the bot's folder), and point the block at it if you move it. Ask the bot to restate its role and how it routes in its own words. That is the check.
 
-**Manual fallback.** Install AIEWS first ([INSTALL.md](../../../INSTALL.md)), open `~/.orca/bots/<name>/SOUL.md` and paste the block from [SOUL-block.md](SOUL-block.md) at the end. Orca owns `AGENTS.md`, `CLAUDE.md` and `bot.json`: leave them alone. The next `install --orca-bot <name>` adopts a block you pasted by hand (it wraps it in the markers in place, without duplicating it).
+**Manual fallback.** Install AIWS first ([INSTALL.md](../../../INSTALL.md)), open `~/.orca/bots/<name>/SOUL.md` and paste the block from [SOUL-block.md](SOUL-block.md) at the end. Orca owns `AGENTS.md`, `CLAUDE.md` and `bot.json`: leave them alone. The next `install --orca-bot <name>` adopts a block you pasted by hand (it wraps it in the markers in place, without duplicating it).
 
 Bot templates (`orca bot create --template`) are built into Orca; there are no user- or repository-defined templates, so the SOUL block is the adoption path.
 
@@ -23,7 +23,7 @@ Bot templates (`orca bot create --template`) are built into Orca; there are no u
 From a bot's chat (it needs your press on Create):
 
 ```text
-orca bot create --offer --name <name> --purpose "Strategic Companion for AIEWS missions" \
+orca bot create --offer --name <name> --purpose "Strategic Companion for AIWS missions" \
   --watches "my ideas and the missions' reports" --does "writes Job Packets, delegates one Orchestrator per mission, answers gates" \
   --reports "short results with evidence and the decisions that are mine"
 ```

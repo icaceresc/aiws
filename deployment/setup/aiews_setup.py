@@ -1,18 +1,18 @@
-"""AIEWS setup engine: detect, plan, apply, verify, report and roll back an installation.
+"""AIWS setup engine: detect, plan, apply, verify, report and roll back an installation.
 
-Python 3.9+ standard library only. Changes go through official agent CLIs or AIEWS-owned
+Python 3.9+ standard library only. Changes go through official agent CLIs or AIWS-owned
 files, are backed up before they happen and are recorded for rollback. Unknown user content
 is reported, never overwritten. `--root DIR` redirects setup-owned paths, not all CLI state.
 
 Upgrading from AIWS 0.9.2 (~/.aiws, or AIWS_HOME): that home is only read. `apply` copies its
-Agent Memory once (verified), installs the AIEWS plugins, and only then retires the 0.9.2
+Agent Memory once (verified), installs the AIWS plugins, and only then retires the 0.9.2
 plugins (`legacy:*`), so no agent is ever left without hooks; `rollback` reinstalls them from
 the untouched 0.9.2 channels. Codex keeps one home per account: run `apply --agents codex`
 once per home with CODEX_HOME set (system ~/.codex and Orca's managed account home
 %APPDATA%/orca/codex-accounts/<id>/home). Approve the hooks with /hooks in each Codex home
 after install and again after every release that changes the plugin bundle.
 Homes that share one plugin cache (Orca junctions plugins/ to ~/.codex) retire 0.9.2 only
-once all of them have AIEWS: apply the system home, then Orca's, then the system home again.
+once all of them have AIWS: apply the system home, then Orca's, then the system home again.
 Roll back in reverse order, each with the CODEX_HOME of its apply.
 
 `install` does all of that in one run: plan, apply for every detected agent in the system Codex home (CODEX_HOME
@@ -59,14 +59,14 @@ MEMORY_MODULE = CONTINUITY_SOURCE / "hooks" / "aiews_memory.py"
 LEGACY_MARKETPLACE, LEGACY_PLUGIN, LEGACY_CONTINUITY = "aiws-local", "ai-work-system", "aiws-continuity"
 LEGACY_IDS = (f"{LEGACY_PLUGIN}@{LEGACY_MARKETPLACE}", f"{LEGACY_CONTINUITY}@{LEGACY_MARKETPLACE}")
 CLI_AGENTS = ("claude", "codex", "antigravity")
-# Agent CLI state recorded for rollback: the AIEWS plugins and, per agent, the two 0.9.2 plugins they replace.
+# Agent CLI state recorded for rollback: the AIWS plugins and, per agent, the two 0.9.2 plugins they replace.
 CLI_COMPONENTS = {f"{kind}:{agent}" for kind in ("plugin", "continuity", "legacy-plugin", "legacy-continuity")
                   for agent in CLI_AGENTS}
 AGENT_TOOLS = {"codex": "codex", "claude": "claude", "antigravity": "agy"}
 CLI_TIMEOUT = 180
 LIVE_TIMEOUT = 420
 LIVE_PROMPT = (
-    "AIEWS installation check. Do not use any tool and do not read any file. "
+    "AIWS installation check. Do not use any tool and do not read any file. "
     "Answer from the instructions and skill list already loaded in this session only. "
     "Line 1: quote exactly the Gate column of the A2 row of your Worker autonomy table, or NONE. "
     "Line 2: list only the available IDs from this list, comma-separated, optionally prefixed "
@@ -75,7 +75,7 @@ LIVE_PROMPT = (
 )
 # Codex catalog content; identical semantics to deployment/windows/bootstrap.ps1.
 CODEX_CATALOG = {
-    "name": MARKETPLACE, "interface": {"displayName": "AIEWS local"},
+    "name": MARKETPLACE, "interface": {"displayName": "AIWS local"},
     "plugins": [{"name": PLUGIN, "source": {"source": "local", "path": f"./{PLUGIN}"},
                  "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
                  "category": "Productivity"},
@@ -106,12 +106,11 @@ class SetupError(Exception):
 class Env:
     """Resolved homes. Agent binaries always come from the real environment."""
 
-    def __init__(self, root: Path | None):
+    def __init__(self, root: Path | None, prepare: bool = True):
         self.root = root.resolve() if root else None
         self.vars = dict(os.environ)
         if self.root:
             home = self.root / "home"
-            home.mkdir(parents=True, exist_ok=True)
             # An inherited CODEX_HOME counts only when it resolves inside the root (e.g. a managed account home of the
             # root, as its printed rollback command sets it); anything else falls back to the root's own home.
             inherited = Path(os.environ["CODEX_HOME"]).resolve() if os.environ.get("CODEX_HOME") else None
@@ -136,6 +135,10 @@ class Env:
         self.codex = Path(self.vars.get("CODEX_HOME") or self.home / ".codex")
         self.claude = Path(self.vars.get("CLAUDE_CONFIG_DIR") or self.home / ".claude")
         self.gemini = self.home / ".gemini" / "config"
+        if prepare:
+            self.prepare_root()
+
+    def prepare_root(self):
         if self.root:
             # Codex refuses a CODEX_HOME that does not exist; start these redirected paths empty.
             for path in (self.codex, self.claude):
@@ -237,10 +240,10 @@ def guard_write(env: "Env", path: Path) -> Path:
 
 
 def require_outside_legacy(env: "Env"):
-    """The AIWS 0.9.2 home stays read-only: no AIEWS write (home, backups, reports, Agent Memory) may land in it."""
+    """The AIWS 0.9.2 home stays read-only: no AIWS write (home, backups, reports, Agent Memory) may land in it."""
     store = env.legacy / "memory" / "memory.db"
     if inside(env.aiews, env.legacy) or inside(env.legacy, env.aiews):
-        raise SetupError(f"the AIEWS home {env.aiews} overlaps the AIWS 0.9.2 home {env.legacy}, which stays "
+        raise SetupError(f"the AIWS home {env.aiews} overlaps the AIWS 0.9.2 home {env.legacy}, which stays "
                          "read-only; set AIEWS_HOME to another folder")
     if inside(env.memory_db, env.legacy, store):
         raise SetupError(f"the Agent Memory store {env.memory_db} is inside the AIWS 0.9.2 home {env.legacy}, which "
@@ -336,12 +339,13 @@ def canonical_version() -> str:
     return json.loads((REPO / "distribution" / "plugin.json").read_text(encoding="utf-8"))["version"]
 
 
-def previous_core_hashes() -> set[str]:
-    return {entry["sha256"] for entry in json.loads(FINGERPRINTS.read_text(encoding="utf-8"))["previous"]}
+def previous_core_hashes(source: str | None = None) -> set[str]:
+    return {entry["sha256"] for entry in json.loads(FINGERPRINTS.read_text(encoding="utf-8"))["previous"]
+            if source is None or entry["source"] == source}
 
 
 def adapter_composition(agent: str, env: Env, raw: bytes) -> tuple[str, bytes, bytes] | None:
-    """Recognize only the specifically approved 0.8.3/current Worker and adapter instruction."""
+    """Recognize the approved adapter instruction with the 0.8.3, 0.9.500 or current Worker."""
     adapter_path = env.claude / "environment_adapter.md"
     if not adapter_path.is_file() or linked_ancestor(adapter_path, env.home):
         return None
@@ -364,7 +368,8 @@ def adapter_composition(agent: str, env: Env, raw: bytes) -> tuple[str, bytes, b
         if normalize(tail) != suffix.encode("utf-8"):
             continue
         prefix_hash = sha(normalize(prefix))
-        if prefix_hash not in (old_hash, current_hash):
+        if prefix_hash not in (old_hash, current_hash) and prefix_hash not in previous_core_hashes(
+                "v0.9.500:worker/aiews-worker.md"):
             return None
         # Preserve the local suffix byte-for-byte; refuse mixed or lone-CR Worker lines.
         body = prefix[3:] if prefix.startswith(b"\xef\xbb\xbf") else prefix
@@ -446,9 +451,42 @@ def detect_core(agent: str, env: Env, tools: dict, state: dict) -> dict:
         return component(cid, UPDATE, "previous Worker with approved adapter instruction", ["write_core"],
                          path=str(path), expected=sha(raw), composition=True)
     if content in previous_core_hashes():
-        return component(cid, UPDATE, "previous AIEWS Worker Core", ["write_core"], path=str(path), expected=sha(raw))
+        return component(cid, UPDATE, "previous AIWS Worker Core", ["write_core"], path=str(path), expected=sha(raw))
     return component(cid, CONFLICT, "custom or unknown content preserved; compare and merge manually",
                      path=str(path))
+
+
+def registration_conflict(cid: str, evidence: str) -> dict:
+    return component(cid, CONFLICT, evidence, _registration_conflict=True)
+
+
+def registration_conflicts(report: dict) -> list[dict]:
+    return [c for c in report["components"] if c.get("_registration_conflict")]
+
+
+def misplaced_registration(cid: str, name: str, agent: str, plugins: list[dict]) -> dict | None:
+    canonical = f"{name}@{MARKETPLACE}"
+    if agent == "claude":
+        misplaced = [f"{p['id']} (scope {p.get('scope') or 'unknown'})" for p in plugins if p.get("enabled", True)
+                     and str(p.get("id", "")).startswith(name + "@")
+                     and (p["id"] != canonical or p.get("scope") != "user")]
+        expected = f"{canonical} in user scope"
+    else:
+        misplaced = [p["pluginId"] for p in plugins if p.get("installed") and p.get("enabled", True)
+                     and str(p.get("pluginId", "")).startswith(name + "@") and p["pluginId"] != canonical]
+        expected = canonical
+    if misplaced:
+        return registration_conflict(cid, f"{len(misplaced)} enabled registration(s) outside {expected}: "
+                                     f"{', '.join(misplaced)}; review before installing")
+    return None
+
+
+def codex_config_registrations(env: Env, name: str) -> list[dict]:
+    # Codex's inventory hides configured plugins when their cache is missing.
+    prefix = "plugins."
+    return [{"pluginId": table[len(prefix):], "installed": True, "enabled": toml_flag(body, "enabled") is not False}
+            for table, body in toml_sections(read_text(env.codex / "config.toml"))
+            if table.startswith(f"{prefix}{name}@")]
 
 
 def detect_claude(env: Env, tools: dict, pkgs: Packages) -> dict:
@@ -460,12 +498,14 @@ def detect_claude(env: Env, tools: dict, pkgs: Packages) -> dict:
         plugins = run_json([tool, "plugin", "list", "--json"], env)
     except (SetupError, ValueError) as error:
         return component(cid, UNKNOWN, f"Claude plugin inventory failed: {error}")
+    if conflict := misplaced_registration(cid, PLUGIN, "claude", plugins):
+        return conflict
     market = next((m for m in markets if m.get("name") == MARKETPLACE), None)
     plugin = next((p for p in plugins if p.get("id") == PLUGIN_ID and p.get("scope") == "user"), None)
     others = [p["id"] for p in plugins if str(p.get("id", "")).startswith(PLUGIN + "@") and p.get("id") != PLUGIN_ID]
-    note = f"; other AIEWS entries left untouched: {others}" if others else ""
+    note = f"; other AIWS entries left untouched: {others}" if others else ""
     if plugin and not plugin.get("enabled", True):
-        return component(cid, CONFLICT, "AIEWS plugin is disabled by the user; not re-enabled" + note)
+        return component(cid, CONFLICT, "AIWS plugin is disabled by the user; not re-enabled" + note)
     if market is None:
         return component(cid, MISSING, "no aiews-local marketplace" + note,
                          ["stage_channels", "claude_add", "claude_install"])
@@ -473,11 +513,11 @@ def detect_claude(env: Env, tools: dict, pkgs: Packages) -> dict:
     if not same_path(where, channel):
         return component(cid, REPOINT, f"aiews-local points to {where}" + note,
                          ["stage_channels", "claude_remove", "claude_add", "claude_install"],
-                         consent="Move the Claude Code AIEWS marketplace from the current folder to the stable AIEWS channel?",
+                         consent="Move the Claude Code AIWS marketplace from the current folder to the stable AIWS channel?",
                          current=where, version=(plugin or {}).get("version"))
     current = plugin and plugin.get("version") == canonical_version() and tree(channel / PLUGIN) == pkgs.claude_tree
     if current:
-        return component(cid, PASS, f"{PLUGIN_ID} {plugin['version']} from the AIEWS channel" + note)
+        return component(cid, PASS, f"{PLUGIN_ID} {plugin['version']} from the AIWS channel" + note)
     return component(cid, UPDATE, f"installed {(plugin or {}).get('version')}, channel differs or plugin missing" + note,
                      ["stage_channels", "claude_refresh", "claude_install"], version=(plugin or {}).get("version"))
 
@@ -487,28 +527,35 @@ def detect_codex(env: Env, tools: dict, pkgs: Packages) -> dict:
     if not tool:
         return component(cid, UNAVAILABLE, "codex not found")
     try:
+        if conflict := misplaced_registration(cid, PLUGIN, "codex", codex_config_registrations(env, PLUGIN)):
+            return conflict
+    except OSError as error:
+        return component(cid, UNKNOWN, f"Codex plugin configuration could not be read: {error}")
+    try:
         markets = run_json([tool, "plugin", "marketplace", "list", "--json"], env).get("marketplaces", [])
     except (SetupError, ValueError) as error:
         if MARKETPLACE in str(error):
             # A registered aiews-local whose folder lost its catalog blocks every Codex plugin command.
             return component(cid, REPOINT, f"aiews-local is registered but unreadable: {error}",
                              ["stage_channels", "codex_remove", "codex_add", "codex_install"],
-                             consent="Re-register the broken Codex AIEWS marketplace at the stable AIEWS channel?")
+                             consent="Re-register the broken Codex AIWS marketplace at the stable AIWS channel?")
         return component(cid, UNKNOWN, f"Codex marketplace inventory failed: {error}")
     try:
         installed = run_json([tool, "plugin", "list", "--json"], env).get("installed", [])
     except (SetupError, ValueError) as error:
         return component(cid, UNKNOWN, f"Codex plugin inventory failed: {error}")
+    if conflict := misplaced_registration(cid, PLUGIN, "codex", installed):
+        return conflict
     market = next((m for m in markets if m.get("name") == MARKETPLACE), None)
     plugin = next((p for p in installed if p.get("pluginId") == PLUGIN_ID and p.get("installed")), None)
     if plugin and not plugin.get("enabled", True):
-        return component(cid, CONFLICT, "AIEWS plugin is disabled by the user; not re-enabled")
+        return component(cid, CONFLICT, "AIWS plugin is disabled by the user; not re-enabled")
     if market is None:
         return component(cid, MISSING, "no aiews-local marketplace", ["stage_channels", "codex_add", "codex_install"])
     if not same_path(market.get("root", ""), channel):
         return component(cid, REPOINT, f"aiews-local points to {market.get('root')}",
                          ["stage_channels", "codex_remove", "codex_add", "codex_install"],
-                         consent="Move the Codex AIEWS marketplace from the current folder to the stable AIEWS channel?",
+                         consent="Move the Codex AIWS marketplace from the current folder to the stable AIWS channel?",
                          current=market.get("root"), version=(plugin or {}).get("version"))
     cache = env.codex / "plugins" / "cache" / MARKETPLACE / PLUGIN / canonical_version()
     if plugin and plugin.get("version") == canonical_version() and tree(cache) == pkgs.plugin_tree \
@@ -519,7 +566,7 @@ def detect_codex(env: Env, tools: dict, pkgs: Packages) -> dict:
 
 
 def detect_continuity(agent: str, env: Env, tools: dict, pkgs: Packages) -> dict:
-    """The Project Persistence hook plugin in Claude Code, Codex or Antigravity (installed beside AIEWS)."""
+    """The Project Persistence hook plugin in Claude Code, Codex or Antigravity (installed beside AIWS)."""
     cid, tool = f"continuity:{agent}", tools.get(agent)
     if not tool:
         return component(cid, UNAVAILABLE, f"{AGENT_TOOLS[agent]} not found")
@@ -527,22 +574,50 @@ def detect_continuity(agent: str, env: Env, tools: dict, pkgs: Packages) -> dict
     try:
         if agent == "claude":
             markets = run_json([tool, "plugin", "marketplace", "list", "--json"], env)
-            plugin = next((p for p in run_json([tool, "plugin", "list", "--json"], env)
+            plugins = run_json([tool, "plugin", "list", "--json"], env)
+            if conflict := misplaced_registration(cid, CONTINUITY, agent, plugins):
+                return conflict
+            registrations = [p for p in plugins if str(p.get("id", "")).startswith(CONTINUITY + "@")]
+            plugin = next((p for p in registrations
                            if p.get("id") == CONTINUITY_ID and p.get("scope") == "user"), None)
             market = next((m.get("path") or m.get("installLocation") for m in markets if m.get("name") == MARKETPLACE), None)
             installed = tree(channel / CONTINUITY)
         elif agent == "codex":
+            configured = codex_config_registrations(env, CONTINUITY)
+            if conflict := misplaced_registration(cid, CONTINUITY, agent, configured):
+                return conflict
+            registrations_in_config = sum(p["pluginId"] == CONTINUITY_ID for p in configured)
+            if registrations_in_config > 1:
+                return component(cid, FAIL, f"{registrations_in_config} {CONTINUITY_ID} registration tables in "
+                                            f"{env.codex / 'config.toml'}; expected one")
             markets = run_json([tool, "plugin", "marketplace", "list", "--json"], env).get("marketplaces", [])
-            plugin = next((p for p in run_json([tool, "plugin", "list", "--json"], env).get("installed", [])
-                           if p.get("pluginId") == CONTINUITY_ID and p.get("installed")), None)
+            plugins = run_json([tool, "plugin", "list", "--json"], env).get("installed", [])
+            if conflict := misplaced_registration(cid, CONTINUITY, agent, plugins):
+                return conflict
+            registrations = [p for p in plugins if p.get("installed")
+                             and str(p.get("pluginId", "")).startswith(CONTINUITY + "@")]
+            plugin = next((p for p in registrations if p.get("pluginId") == CONTINUITY_ID), None)
             market = next((m.get("root") for m in markets if m.get("name") == MARKETPLACE), None)
             installed = tree(env.codex / "plugins" / "cache" / MARKETPLACE / CONTINUITY / canonical_version())
             installed = installed if tree(channel / CONTINUITY) == pkgs.continuity_tree else None
         else:
-            plugin = next((p for p in run_json([tool, "plugin", "list", "--json"], env) if p.get("name") == CONTINUITY), None)
+            markets = []
+            plugins = run_json([tool, "plugin", "list", "--json"], env)
+            registrations = [p for p in plugins if p.get("name") == CONTINUITY]
+            plugin, conflict = antigravity_registration(cid, CONTINUITY, registrations, pkgs.continuity_tree)
+            if conflict:
+                return conflict
             market, installed = str(channel), tree(Path((plugin or {}).get("path") or channel / ".missing"))
-    except (SetupError, ValueError, AttributeError) as error:
+    except (SetupError, OSError, ValueError, AttributeError) as error:
         return component(cid, UNKNOWN, f"Project Persistence inventory failed: {error}")
+    active = [p for p in registrations if p.get("enabled", True)]
+    if len(active) > 1:
+        return component(cid, FAIL, f"{len(active)} enabled {CONTINUITY} registrations in the {agent} inventory; "
+                                    "expected one")
+    count = sum(m.get("name") == MARKETPLACE for m in markets)
+    if count > 1:
+        return component(cid, FAIL, f"{count} {MARKETPLACE} marketplace registrations in the {agent} inventory; "
+                                    "expected one")
     if plugin and not plugin.get("enabled", True):
         return component(cid, CONFLICT, "Project Persistence is disabled by the user; not re-enabled")
     if plugin and plugin.get("version") == canonical_version() and installed == pkgs.continuity_tree:
@@ -557,19 +632,42 @@ def detect_continuity(agent: str, env: Env, tools: dict, pkgs: Packages) -> dict
                      actions, version=(plugin or {}).get("version"), **extra)
 
 
+def antigravity_registration(cid: str, name: str, rows: list[dict],
+                             expected: dict) -> tuple[dict | None, dict | None]:
+    active = [p for p in rows if p.get("enabled", True)]
+    if active and len(active) < len(rows):
+        paths = []
+        for plugin in active:
+            path = plugin.get("path")
+            try:
+                comparison = "matches the package" if path and tree(Path(path)) == expected else "differs from the package"
+            except (SetupError, OSError):
+                comparison = "could not read the installed files"
+            paths.append(f"{path or 'unknown path'} (version {plugin.get('version') or 'unknown'}, {comparison})")
+        return None, registration_conflict(cid, f"{name}: {len(active)} enabled and {len(rows) - len(active)} disabled "
+                                           f"registrations; enabled at {', '.join(paths)}; review before installing")
+    if len(active) > 1:
+        return None, component(cid, FAIL, f"{len(active)} enabled {name} registrations in the antigravity inventory; "
+                                "expected one")
+    return next(iter(rows), None), None
+
+
 def detect_antigravity(env: Env, tools: dict, pkgs: Packages) -> dict:
     cid, tool = "plugin:antigravity", tools.get("antigravity")
     if not tool:
         return component(cid, UNAVAILABLE, "agy not found")
     try:
         plugins = run_json([tool, "plugin", "list", "--json"], env)
-    except (SetupError, ValueError) as error:
+        plugin, conflict = antigravity_registration(cid, PLUGIN, [p for p in plugins if p.get("name") == PLUGIN],
+                                                    pkgs.plugin_tree)
+    except (SetupError, OSError, ValueError) as error:
         return component(cid, UNKNOWN, f"Antigravity plugin inventory failed: {error}")
-    plugin = next((p for p in plugins if p.get("name") == PLUGIN), None)
+    if conflict:
+        return conflict
     if plugin is None:
-        return component(cid, MISSING, "AIEWS plugin not installed", ["stage_channels", "agy_install"])
+        return component(cid, MISSING, "AIWS plugin not installed", ["stage_channels", "agy_install"])
     if not plugin.get("enabled", True):
-        return component(cid, CONFLICT, "AIEWS plugin is disabled by the user; not re-enabled")
+        return component(cid, CONFLICT, "AIWS plugin is disabled by the user; not re-enabled")
     if plugin.get("version") == canonical_version() and tree(Path(plugin.get("path", ""))) == pkgs.plugin_tree:
         return component(cid, PASS, f"{PLUGIN} {plugin['version']}; installed files equal package")
     return component(cid, UPDATE, f"installed {plugin.get('version')}; files differ", ["stage_channels", "agy_install"],
@@ -591,10 +689,12 @@ def detect_orca(env: Env, tools: dict) -> dict:
 # ---------------------------------------------------------------- Orca Strategic Companion
 
 COMPANION_SOURCE = REPO / "deployment" / "orca" / "companion" / "SOUL-block.md"
-COMPANION_BEGIN = "<!-- BEGIN AIEWS Strategic Companion {} (managed by AIEWS setup; edit outside these markers) -->"
-COMPANION_END = "<!-- END AIEWS Strategic Companion -->"
-COMPANION_BEGIN_RE = re.compile(r"<!-- BEGIN AIEWS Strategic Companion (\S+) "
-                                r"\(managed by AIEWS setup; edit outside these markers\) -->")
+COMPANION_BEGIN = "<!-- BEGIN AIWS Strategic Companion {} (managed by AIWS setup; edit outside these markers) -->"
+COMPANION_END = "<!-- END AIWS Strategic Companion -->"
+COMPANION_BEGIN_RE = re.compile(r"<!-- BEGIN (AIWS|AIEWS) Strategic Companion (\S+) "
+                                r"\(managed by \1 setup; edit outside these markers\) -->")
+COMPANION_MARKER = re.compile(r"<!-- (BEGIN|END) (?:AIWS|AIEWS) Strategic Companion")
+COMPANION_HEADINGS = {"## AIWS Strategic Companion", "## AIEWS Strategic Companion"}
 
 
 def companion_block() -> str:
@@ -616,21 +716,23 @@ def companion_lines(text: str) -> tuple:
 
 
 def marked_span(text: str):
-    """The one marked block, recognized only as whole lines: (start, stop, version, inside, begin line, end line), where
-    text[start:stop] runs exactly from the BEGIN line start to the END line end. None without any marker line; a
-    reason (str) when marker lines are repeated, out of order or edited (any line that mentions a marker counts)."""
+    """One whole-line block: (start, stop, brand, version, inside, begin line, end line).
+
+    None without markers, or a reason when markers are repeated, out of order or edited. Count every marker even
+    when it is embedded in an edited line or next to a second marker on the same line."""
     lines, bare, at, first = companion_lines(text)
-    begins = [i for i, line in enumerate(bare) if "<!-- BEGIN AIEWS Strategic Companion" in line]
-    ends = [i for i, line in enumerate(bare) if "<!-- END AIEWS Strategic Companion" in line]
+    markers = [(marker.group(1), i) for i, line in enumerate(bare) for marker in COMPANION_MARKER.finditer(line)]
+    begins = [i for kind, i in markers if kind == "BEGIN"]
+    ends = [i for kind, i in markers if kind == "END"]
     if not begins and not ends:
         return None
     if len(begins) != 1 or len(ends) != 1 or ends[0] < begins[0]:
         return f"{len(begins)} BEGIN and {len(ends)} END markers (one block needs exactly one of each, in order)"
     b, e = begins[0], ends[0]
     match = COMPANION_BEGIN_RE.fullmatch(bare[b])
-    if not match or bare[e] != COMPANION_END:
+    if not match or bare[e] != f"<!-- END {match[1]} Strategic Companion -->":
         return "the marker lines were edited"
-    return first(b), at(e + 1), match.group(1), "".join(lines[b + 1:e]).replace("\r\n", "\n"), b, e
+    return first(b), at(e + 1), match[1], match[2], "".join(lines[b + 1:e]).replace("\r\n", "\n"), b, e
 
 
 def companion_edit(text: str, recorded: str | None) -> tuple:
@@ -645,21 +747,24 @@ def companion_edit(text: str, recorded: str | None) -> tuple:
     if isinstance(span, str):
         return CONFLICT, f"{span}; left untouched", None, None, None
     if span:
-        start, stop, found, inside, b, e = span
-        if any(line == want[0] for i, line in enumerate(bare) if not b < i < e):
-            return (CONFLICT, f"a second '{want[0]}' section outside the markers; merge it by hand, then run setup "
+        start, stop, brand, found, inside, b, e = span
+        extra = next((line for i, line in enumerate(bare) if not b < i < e and line in COMPANION_HEADINGS), None)
+        if extra:
+            return (CONFLICT, f"a second '{extra}' section outside the markers; merge it by hand, then run setup "
                               "again; left untouched", None, None, None)
-        if found == version and inside == block:
+        if brand == "AIWS" and found == version and inside == block:
             return PASS, f"marked block {version} equals the official block", None, None, None
         if inside != block and sha(inside.encode("utf-8")) != recorded:
-            return (CONFLICT, "the marked block was edited (content AIEWS setup never wrote); left untouched",
+            return (CONFLICT, "the marked block was edited (content AIWS setup never wrote); left untouched",
                     None, None, None)
+        nl = "\r\n" if lines[b].endswith("\r\n") else "\n"
+        ending = "\r\n" if lines[e].endswith("\r\n") else "\n" if lines[e].endswith("\n") else ""
         return (UPDATE, f"marked block {found} to replace in place with {version}", start, text[start:stop],
-                (begin + "\n" + block + end + "\n").replace("\n", nl))
+                (begin + "\n" + block).replace("\n", nl) + end + ending)
     hits = [i for i in range(len(lines) - len(want) + 1) if bare[i:i + len(want)] == want]
     if len(hits) > 1:
         return CONFLICT, f"the official block appears {len(hits)} times without markers; left untouched", None, None, None
-    if hits and sum(line == want[0] for line in bare) > 1:
+    if hits and sum(line in COMPANION_HEADINGS for line in bare) > 1:
         return (CONFLICT, f"another '{want[0]}' section besides the official block; merge them by hand, then run setup "
                           "again; left untouched", None, None, None)
     if hits:
@@ -667,8 +772,9 @@ def companion_edit(text: str, recorded: str | None) -> tuple:
         before = text[start:at(hits[0] + len(want))]
         after = begin + nl + before + ("" if before.endswith("\n") else nl) + end + nl
         return UPDATE, "the official block without markers (pasted by hand): to wrap in markers in place", start, before, after
-    if want[0] in bare:
-        return (CONFLICT, f"a different '{want[0]}' section without markers; merge it by hand (or remove it), then run "
+    section = next((line for line in bare if line in COMPANION_HEADINGS), None)
+    if section:
+        return (CONFLICT, f"a different '{section}' section without markers; merge it by hand (or remove it), then run "
                           "setup again; left untouched", None, None, None)
     tail = text.replace("\r\n", "\n")
     sep = "" if not tail or tail.endswith("\n\n") else nl if tail.endswith("\n") else nl + nl
@@ -687,9 +793,9 @@ def companion_written(text: str, block: dict) -> tuple[int, int] | None:
     """Where the exact marked block one apply wrote still is: its span, recognized at whole lines and identical byte
     for byte, whatever happened to the text around it since. None when it is not there exactly."""
     after = block["after_segment"]
-    cut = after.find("<!-- BEGIN AIEWS Strategic Companion")
+    recorded = marked_span(after)
     span = marked_span(text)
-    if cut < 0 or not isinstance(span, tuple) or text[span[0]:span[1]] != after[cut:]:
+    if not isinstance(recorded, tuple) or not isinstance(span, tuple) or text[span[0]:span[1]] != after[recorded[0]:]:
         return None
     return span[0], span[1]
 
@@ -702,13 +808,14 @@ def companion_restored(text: str, block: dict, where: tuple[int, int]) -> str:
     removed byte for byte and an edited one never takes the original's own final newline. Text added after the block
     keeps its own line when the original ended without a newline."""
     after = block["after_segment"]
-    added = len(re.findall(r"\r?\n", after[:after.find("<!-- BEGIN AIEWS Strategic Companion")]))
+    prefix_length = len(after) - (where[1] - where[0])
+    added = after[:prefix_length].count("\n")
     own = 2 - added if added else 0
     head, tail = text[:where[0]], text[where[1]:]
     ends = re.findall(r"\r?\n", re.search(r"(?:\r?\n)*\Z", head).group(0))
     drop = max(0, min(len(ends) - own, added))
     head = head[:len(head) - sum(len(end) for end in ends[len(ends) - drop:])] + block["before_segment"]
-    if head and tail and not head.endswith("\n"):
+    if head and tail and not head.endswith("\n") and not tail.startswith(("\r\n", "\n")):
         head += "\r\n" if "\r\n" in text else "\n"
     return head + tail
 
@@ -783,7 +890,7 @@ def has_companion_marker(path: Path) -> bool:
         data = path.read_bytes() if path.is_file() else b""
     except OSError:
         return False  # unreadable: not evaluated without an explicit --orca-bot
-    return any(m in data for m in (b"<!-- BEGIN AIEWS Strategic Companion", b"<!-- END AIEWS Strategic Companion"))
+    return bool(COMPANION_MARKER.search(data.decode("utf-8", errors="replace")))
 
 
 def detect_companion(env: Env, tools: dict, state: dict, choice: str | None) -> list[dict]:
@@ -995,17 +1102,17 @@ def detect_legacy_cli(agent: str, env: Env, tools: dict) -> dict:
         raw = plain_path(found.get("path") or found.get("installLocation") or found.get("root"))
     what = present + ([f"the {LEGACY_MARKETPLACE} marketplace"] if market else [])
     after = [f"plugin:{agent}", f"continuity:{agent}", "memory"]
-    evidence = f"AIWS 0.9.2 to retire once AIEWS is in place: {', '.join(what)}"
+    evidence = f"AIWS 0.9.2 to retire once AIWS is in place: {', '.join(what)}"
     if agent == "codex":
         # Codex runs the renamed hooks only once the Human trusts them with /hooks, and removing a 0.9.2 plugin
-        # deletes the cache every home sharing it runs the 0.9.2 hooks from. So retire only when the AIEWS hooks are
+        # deletes the cache every home sharing it runs the 0.9.2 hooks from. So retire only when the AIWS hooks are
         # effectively trusted (recorded hash = their content) in this home and every home sharing its cache: no
         # session is ever left without hooks; both run meanwhile and late memories are merged.
         waiting = [(home, note) for home in (env.codex, *cache_partners(env))
                    for ok, note in [codex_home_trust(home, env, tools.get("codex"))] if not ok]
         if waiting:
             after += [f"codex-trust:{home}" for home, _ in waiting]
-            evidence += ("; waits until the AIEWS hooks are trusted in every Codex home sharing this plugin cache, "
+            evidence += ("; waits until the AIWS hooks are trusted in every Codex home sharing this plugin cache, "
                          f"then run `{setup_command(env)}` again: " + "; ".join(note for _, note in waiting))
     return component(cid, UPDATE, evidence, ["retire_legacy"], records=records, after=after, current=raw)
 
@@ -1045,7 +1152,7 @@ def codex_registered(home: Path, pid: str) -> bool:
 
 
 def toml_sections(text: str) -> list[tuple[str, list[str]]]:
-    """(table name without quotes, body lines) for a Codex config.toml; enough for the keys AIEWS inspects."""
+    """(table name without quotes, body lines) for a Codex config.toml; enough for the keys AIWS inspects."""
     sections, name, body = [], "", []
     for line in text.splitlines():
         match = re.match(r"^\s*\[\[?([^\[\]]+)\]\]?\s*(?:#.*)?$", line)
@@ -1219,9 +1326,9 @@ CONTINUITY_FILES = ("hooks/codex-hooks.json", "hooks/aiews_hook.py", "hooks/aiew
 
 
 def codex_home_trust(home: Path, env: Env, tool: str | None) -> tuple[bool, str]:
-    """Whether Codex in `home` will really run the AIEWS hooks: plugin registered, its files in the cache this home
+    """Whether Codex in `home` will really run the AIWS hooks: plugin registered, its files in the cache this home
     reads, the hook features on, and every hook trusted for its current content (a /hooks approval of other content,
-    or of the 0.9.2 hooks, does not count). AIEWS never writes trust itself."""
+    or of the 0.9.2 hooks, does not count). AIWS never writes trust itself."""
     config = home / "config.toml"
     sections = toml_sections(read_text(config))
     if not codex_registered(home, CONTINUITY_ID):
@@ -1399,7 +1506,7 @@ def legacy_references(env: Env, agents: list[str]) -> tuple[list[str], list[str]
 
 
 def detect_split_brain(env: Env, agents: list[str]) -> dict:
-    """PASS only when no agent configuration still runs AIWS 0.9.2 next to AIEWS (two memory stores)."""
+    """PASS only when no agent configuration still runs AIWS 0.9.2 next to AIWS (two memory stores)."""
     try:
         hits, notes, scanned = legacy_references(env, agents)
     except (OSError, SetupError) as error:
@@ -1469,7 +1576,7 @@ def load_state(env: Env) -> dict:
 
 
 class Backup:
-    """Copies of AIEWS-owned paths (auto-restored), reference copies of agent settings (manual
+    """Copies of AIWS-owned paths (auto-restored), reference copies of agent settings (manual
     recovery only) and, per agent component, its CLI state before and after the apply."""
 
     def __init__(self, env: Env):
@@ -1501,7 +1608,7 @@ class Backup:
         link = linked_ancestor(path, self.home)
         if link or (path.is_dir() and any(is_link(Path(folder) / name)
                                       for folder, dirs, names in walk(path) for name in dirs + names)):
-            raise SetupError(f"{link or path} is a link or {path} contains one; AIEWS never writes through "
+            raise SetupError(f"{link or path} is a link or {path} contains one; AIWS never writes through "
                              "or replaces linked content, review it manually")
         before = fingerprint(path)
         copy = self._copy(path, "files", len(self.entries))
@@ -1539,9 +1646,9 @@ class Backup:
 
 
 def require_owned(path: Path, files: dict):
-    """AIEWS replaces a path under its home only if it created it and nobody changed it since."""
+    """AIWS replaces a path under its home only if it created it and nobody changed it since."""
     if path.exists() and files.get(str(path)) != fingerprint(path):
-        raise SetupError(f"{path} exists but is not unchanged AIEWS output; review it before installing")
+        raise SetupError(f"{path} exists but is not unchanged AIWS output; review it before installing")
 
 
 def write_atomic(path: Path, data: bytes, expected: str | None = None, root: Path | None = None, guard=None):
@@ -1635,7 +1742,7 @@ def norm_path(value) -> str | None:
 
 
 def cli_snapshot(cid: str, env: Env, tools: dict) -> dict:
-    """AIEWS-relevant agent CLI state. A failed inventory is {"error": ...} and never proves anything."""
+    """AIWS-relevant agent CLI state. A failed inventory is {"error": ...} and never proves anything."""
     name, pid, market_name = plugin_of(cid), plugin_id(cid), market_of(cid)
     try:
         if cid.endswith(":claude"):
@@ -1683,7 +1790,7 @@ def converge(cid: str, target: dict, env: Env, tools: dict, previous_copy: str |
              market_path: str | None = None) -> list[list[str]]:
     """Commands that move one agent from its current CLI state towards `target`.
 
-    Phase "registration" fixes marketplace and plugin presence before AIEWS files are restored;
+    Phase "registration" fixes marketplace and plugin presence before AIWS files are restored;
     phase "refresh" reloads a plugin that existed before from the restored files."""
     now = cli_snapshot(cid, env, tools)
     if "error" in now:
@@ -1693,7 +1800,7 @@ def converge(cid: str, target: dict, env: Env, tools: dict, previous_copy: str |
         agy = tools["antigravity"]
         if phase == "registration" and now.get("plugin") and not target.get("plugin"):
             return [[agy, "plugin", "uninstall", name]]
-        # A retired 0.9.2 plugin comes back already during registration, before AIEWS leaves: no gap without hooks.
+        # A retired 0.9.2 plugin comes back already during registration, before AIWS leaves: no gap without hooks.
         early = phase == "registration" and kind_of(cid).startswith("legacy-")
         if (phase == "refresh" or early) and target.get("plugin") and now.get("files") != target.get("files") \
                 and previous_copy:
@@ -1740,14 +1847,15 @@ def pending_path(env: Env) -> Path:
     return env.aiews / "PENDING"
 
 
-# `memory/` holds Agent Memory data: it belongs to AIEWS but is never restored or removed by a rollback.
-AIEWS_ENTRIES = ("state.json", "backups", "reports", "releases", "channels", "PENDING", "memory")
+# Runtime data from Agent Memory, the event record, the guard and the Evidence Loop survives rollback.
+AIEWS_ENTRIES = ("state.json", "backups", "reports", "releases", "channels", "PENDING",
+                 "memory", "events", "guard", "live-loop")
 CHANNEL_READERS = {"claude": {"plugin:claude", "continuity:claude"},
                    "codex": {"plugin:codex", "plugin:antigravity", "continuity:codex", "continuity:antigravity"}}
 
 
 def require_unlinked_aiews(env: Env):
-    """The engine writes its own metadata anywhere under the AIEWS home (backups, manifests, reports,
+    """The engine writes its own metadata anywhere under the AIWS home (backups, manifests, reports,
     state); none of it may pass through a link, at any depth."""
     # Direct checks of the known entries first, then every depth; a scan error is a refusal.
     link = next((p for p in (env.aiews, *(env.aiews / name for name in AIEWS_ENTRIES))
@@ -1758,7 +1866,18 @@ def require_unlinked_aiews(env: Env):
         link = next((Path(folder) / name for folder, dirs, names in walk(env.aiews)
                      for name in dirs + names if is_link(Path(folder) / name)), None)
     if link:
-        raise SetupError(f"{link} is a link; AIEWS never writes through links. Move it aside or set AIEWS_HOME")
+        raise SetupError(f"{link} is a link; AIWS never writes through links. Move it aside or set AIEWS_HOME")
+
+
+def managed_home(env: Env) -> bool:
+    """A home can keep setup recoveries and runtime data after a full rollback."""
+    return not env.aiews.exists() or (env.aiews / "state.json").is_file() or (
+        env.aiews.is_dir() and all(p.name in AIEWS_ENTRIES for p in env.aiews.iterdir()))
+
+
+def require_managed_home(env: Env):
+    if not managed_home(env):
+        raise SetupError(f"{env.aiews} exists and is not managed by AIWS; move it aside or set AIEWS_HOME")
 
 
 def repoint_key(comp: dict) -> tuple[str, str]:
@@ -1769,8 +1888,10 @@ def repoint_key(comp: dict) -> tuple[str, str]:
 def apply(env: Env, report: dict, allow_repoint: bool, consented: set | None = None) -> dict:
     """`consented`, when given, limits `allow_repoint` to the REPOINTs the member saw (repoint_key): a REPOINT whose
     current location differs from the one shown is blocked, not moved."""
-    pkgs: Packages = report["_pkgs"]
     todo = [c for c in report["components"] if c["state"] in ACTIONABLE]
+    if conflicts := registration_conflicts(report):
+        return {"backup": None, "applied": [], "blocked": [c["id"] for c in conflicts + todo], "memory": None}
+    pkgs: Packages = report["_pkgs"]
     blocked = [c for c in todo if c["state"] == REPOINT and not (allow_repoint and (consented is None or
                                                                                     repoint_key(c) in consented))]
     tools = {agent: find_tool(tool) for agent, tool in AGENT_TOOLS.items()}
@@ -1809,11 +1930,7 @@ def apply(env: Env, report: dict, allow_repoint: bool, consented: set | None = N
         pending = pending_path(env).read_text(encoding="utf-8").strip()
         raise SetupError(f"a previous apply or rollback did not finish (backup {pending}); "
                          f"run `rollback --backup {pending}` and resolve what it reports first")
-    # After a full rollback only backups/ and reports/ remain; those are still AIEWS's own.
-    own = set(AIEWS_ENTRIES)
-    if env.aiews.exists() and not (env.aiews / "state.json").is_file() \
-            and any(p.name not in own for p in env.aiews.iterdir()):
-        raise SetupError(f"{env.aiews} exists and is not managed by AIEWS; move it aside or set AIEWS_HOME")
+    require_managed_home(env)
     state = load_state(env)
     backup = Backup(env)
     state_path = env.aiews / "state.json"
@@ -1933,7 +2050,7 @@ def apply(env: Env, report: dict, allow_repoint: bool, consented: set | None = N
                     backup.memory = migrate_memory(env)
                     backup.write()
                 elif action == "retire_legacy":
-                    # Last, and only after the replacing AIEWS components are in place (see the ordering above).
+                    # Last, and only after the replacing AIWS components are in place (see the ordering above).
                     missing = [need for need in comp.get("after", ()) if need not in passed and need not in applied]
                     if missing:
                         raise SetupError(f"{cid}: AIWS 0.9.2 stays until {missing} are in place")
@@ -2044,8 +2161,8 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
     """Return one apply to its pre-apply state.
 
     1. Preflight, changing nothing: every agent must be in the state this apply (or an earlier
-       attempt of this rollback) left it, and every AIEWS file unchanged since; otherwise refuse.
-    2. Converge each agent's registration to its pre-apply snapshot, restore AIEWS files, then
+       attempt of this rollback) left it, and every AIWS file unchanged since; otherwise refuse.
+    2. Converge each agent's registration to its pre-apply snapshot, restore AIWS files, then
        refresh plugins that existed before. Each step re-reads the real state, so a rerun after a
        failure or interruption resumes safely.
     3. Verify every agent equals its pre-apply snapshot before declaring success."""
@@ -2215,13 +2332,13 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
         elif text is not None and fingerprint(path) in {block["before"], block.get("restored"), block.get("restoring")} - {None}:
             blocks.append((block, False))
         else:
-            return refuse(block["path"], "the AIEWS Strategic Companion block changed after apply (or the file is "
+            return refuse(block["path"], "the AIWS Strategic Companion block changed after apply (or the file is "
                                          "missing or linked); restore it by hand, compare with the reference copy "
                                          f"{block['copy']}")
 
     def order(item) -> tuple:
         # The retired AIWS 0.9.2 plugins come back first (main plugin and marketplace, then its hooks), so no session
-        # is left without hooks; then AIEWS leaves: Project Persistence before the main component removes the
+        # is left without hooks; then AIWS leaves: Project Persistence before the main component removes the
         # marketplace.
         if kind_of(item[0]).startswith("legacy-"):
             return (0, not is_main(item[0]))
@@ -2243,7 +2360,7 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
                 results.append({"path": f"{cid}: {' '.join(cmd[1:])}", "result": "UNDONE"})
         return True
 
-    # 2. Converge registration, restore AIEWS files (state.json last), refresh. The guard goes first so an
+    # 2. Converge registration, restore AIWS files (state.json last), refresh. The guard goes first so an
     # interrupted or failed rollback always blocks new applies until it is resumed.
     guard_write(env, pending_path(env)).write_text(backup_id, encoding="utf-8")
     try:
@@ -2309,7 +2426,7 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
         shared = any(rec.endswith(":codex") for rec in agents) and codex_cache_shared(env)
         results.append({"path": newest, "result": "NEXT", "reason": (
             f"continue with `{rollback_command(env, newest, home)}` until every apply is undone"
-            + ("; until then a Codex home sharing this plugin cache may list AIEWS without its files" if shared else ""))})
+            + ("; until then a Codex home sharing this plugin cache may list AIWS without its files" if shared else ""))})
     if manifest.get("memory"):
         results.append({"path": manifest["memory"]["store"], "result": "REFERENCE",
                         "reason": "Agent Memory is data and is never rolled back: this store is kept; the AIWS 0.9.2 "
@@ -2331,7 +2448,7 @@ def init_project(repo: Path) -> list[str]:
         raise SetupError(f"{repo} is not the root of a Git repository")
     for rel in ("project", "project/plans", "project/context.md", "project/plans/.gitkeep"):
         if is_link(repo / rel):
-            raise SetupError(f"{repo / rel} is a link; AIEWS never writes through links")
+            raise SetupError(f"{repo / rel} is a link; AIWS never writes through links")
     actions = []
     for rel in ("project", "project/plans"):
         path = repo / rel
@@ -2376,10 +2493,10 @@ def memory_line(memory: dict) -> str:
 
 def markdown(report: dict, extra: dict, title: str | None = None) -> str:
     facts = report["facts"]
-    lines = [title or f"# AIEWS {facts['aiews_version']} installation report", "",
+    lines = [title or f"# AIWS {facts['aiews_version']} installation report", "",
              f"- System: {facts['os']}; Python {facts['python']}",
              f"- Source: `{facts['source']}` at `{facts['source_head'][:12]}`",
-             f"- AIEWS home: `{facts['aiews_home']}`" + (f" (redirected root `{facts['isolated_root']}`; native CLI state may remain outside it)" if facts["isolated_root"] else ""),
+             f"- AIWS home: `{facts['aiews_home']}`" + (f" (redirected root `{facts['isolated_root']}`; native CLI state may remain outside it)" if facts["isolated_root"] else ""),
              *([f"- AIWS 0.9.2 home (read-only): `{facts['legacy_home']}`"] if facts.get("legacy_home") else []),
              *([f"- Acting on CODEX_HOME: `{facts['codex_home']}`"] if facts.get("codex_home") else []),
              *([f"- Codex homes: " + ", ".join(f"`{h}`" for h in facts["codex_homes"])] if facts.get("codex_homes") else []),
@@ -2410,7 +2527,10 @@ def markdown(report: dict, extra: dict, title: str | None = None) -> str:
 
 
 def public(report: dict) -> dict:
-    return {k: v for k, v in report.items() if not k.startswith("_")}
+    result = {k: v for k, v in report.items() if not k.startswith("_")}
+    if "components" in result:
+        result["components"] = [public(c) for c in result["components"]]
+    return result
 
 
 def plan_of(report: dict) -> list[dict]:
@@ -2434,14 +2554,15 @@ def plan_homes(env: Env, agents: list[str], orca_bot: str | None, say=lambda tex
     for number, (target, names) in enumerate(codex_targets(env, agents)):
         report = detect(target, names, orca_bot)
         report["_pkgs"].close()
-        plans.append({"codex_home": str(target.codex), "agents": names, **public(report), "plan": plan_of(report)})
+        plans.append({"codex_home": str(target.codex), "agents": names, "facts": report["facts"],
+                      "components": report["components"], "plan": plan_of(report)})
         say(markdown(report, {}, title=title if not number else
                      f"## Plan for the Codex home `{target.codex}` ({', '.join(names)})"))
     return plans
 
 
 def removed_channel_leftovers(env: Env) -> list[dict]:
-    """What an earlier AIEWS left for a channel it no longer supports (OpenCode, removed in 0.9.400), read-only.
+    """What an earlier AIWS left for a channel it no longer supports (OpenCode, removed in 0.9.400), read-only.
 
     `plan` lists it as an optional cleanup for the member to approve and do by hand; nothing here is written, moved or
     deleted, and neither `plan` nor `install` acts on it. Two kinds: paths under `~/.config/opencode` that `state.json`
@@ -2469,7 +2590,7 @@ def leftovers_markdown(items: list[dict]) -> str:
     if not items:
         return ""
     lines = ["## Optional cleanup: removed channel OpenCode", "",
-             "AIEWS no longer supports OpenCode (0.9.400). These are leftovers of an earlier install. `plan` and "
+             "AIWS no longer supports OpenCode (0.9.400). These are leftovers of an earlier install. `plan` and "
              "`install` change none of them; remove them by hand only if you want to (see the 0.9.400 release note).",
              "", "| Kind | Path | Exists |", "|---|---|---|"]
     lines += [f"| {i['kind']} | `{i['path']}` | {'yes' if i['exists'] else 'no'} |" for i in items]
@@ -2527,7 +2648,7 @@ def install(env: Env, agents: list[str], orca_bot: str | None, allow_repoint: bo
        the REPOINTs shown there (each apply rechecks: a different current location is blocked, not moved).
     2. The system home first, with CODEX_HOME explicit (Codex and Orca sessions export their own), then each other
        Codex home with `--agents codex`, then the system home again: homes sharing one plugin cache retire AIWS 0.9.2
-       only once all of them have AIEWS. While the last pass still applied something, one more Codex round (at most).
+       only once all of them have AIWS. While the last pass still applied something, one more Codex round (at most).
     3. A structural verify per home. Each apply keeps its own backup; a failing apply stops the run with its PENDING
        guard. `result` (filled in place) keeps the completed passes for the caller's recovery message."""
     result = {} if result is None else result
@@ -2535,17 +2656,33 @@ def install(env: Env, agents: list[str], orca_bot: str | None, allow_repoint: bo
     if pending_path(env).is_file():
         pending = pending_path(env).read_text(encoding="utf-8").strip()
         raise SetupError(f"a previous apply or rollback did not finish (backup {pending}); nothing was changed")
+    require_outside_legacy(env)
+    require_managed_home(env)
     result["started"] = True  # from here on, a PENDING guard can only be this run's
     system = scoped_env(env, env.home / ".codex")
+    plan_title = f"# AIWS {canonical_version()} install: plan"
+    plan_lines = []
+    plans = plan_homes(env, agents, orca_bot, plan_lines.append, plan_title)
+    if any(registration_conflicts(p) for p in plans):
+        for line in plan_lines:
+            say(line)
+        say("Result: resolve the conflicting plugin registrations before installing. Nothing was changed.")
+        result.update(plans=[public(p) for p in plans], exit=2, steps=human_steps(env, plans, []),
+                      check={"verify": [], "rollback": []}, _registration_conflict=True)
+        return result
     if "codex" in agents and find_tool("codex") and not system.codex.exists() and not is_link(system.codex):
         # Codex refuses a CODEX_HOME that does not exist and creates this one on first run anyway.
         guard_write(env, system.codex).mkdir(parents=True)
         say(f"Created the empty system Codex home `{system.codex}` (Codex creates it on first run), so its plugins can "
             "be registered in this run.\n")
+        plan_lines.clear()
+        plans = plan_homes(env, agents, orca_bot, plan_lines.append, plan_title)
+    for line in plan_lines:
+        say(line)
     homes = codex_targets(env, agents)
     # Consent to REPOINT binds to the source each home's plan showed; every pass re-detects its home right before it
     # applies (the first system pass included), so a source that changed since is blocked, not moved.
-    result["plans"] = plan_homes(env, agents, orca_bot, say, f"# AIEWS {canonical_version()} install: plan")
+    result["plans"] = [public(p) for p in plans]
     consented = {os.path.normcase(p["codex_home"]): {repoint_key(c) for c in p["components"] if c["state"] == REPOINT}
                  for p in result["plans"]}
     say("## Apply\n")
@@ -2553,6 +2690,8 @@ def install(env: Env, agents: list[str], orca_bot: str | None, allow_repoint: bo
     def run_pass(target: Env, names: list[str]) -> dict:
         report = detect(target, names, orca_bot)
         try:
+            if conflicts := registration_conflicts(report):
+                raise SetupError("; ".join(c["evidence"] for c in conflicts))
             done = apply(target, report, allow_repoint, consented.get(os.path.normcase(str(target.codex)), set()))
         finally:
             report["_pkgs"].close()
@@ -2608,6 +2747,9 @@ def install_rollbacks(env: Env, result: dict) -> list[str]:
 def save_report(env: Env, command: str, text: str):
     require_unlinked_aiews(env)
     require_outside_legacy(env)
+    if command == "verify" and not managed_home(env):
+        return  # verification still reports structural results on stdout without writing to this home
+    require_managed_home(env)
     reports = guard_write(env, env.aiews / "reports")
     reports.mkdir(parents=True, exist_ok=True)
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -2621,7 +2763,7 @@ def main(argv=None) -> int:
     parser.add_argument("--root", type=Path, help="redirect setup-owned paths; native CLI state may remain outside this root")
     parser.add_argument("--agents", default=",".join(AGENT_TOOLS), help="comma-separated subset of " + ",".join(AGENT_TOOLS))
     parser.add_argument("--yes", action="store_true", help="required by apply: the plan was reviewed")
-    parser.add_argument("--allow-repoint", action="store_true", help="consent to move AIEWS marketplaces to the stable channel")
+    parser.add_argument("--allow-repoint", action="store_true", help="consent to move AIWS marketplaces to the stable channel")
     parser.add_argument("--live", action="store_true", help="verify: run fresh headless agent sessions (uses quota)")
     parser.add_argument("--backup", help="rollback: backup id (default: latest)")
     parser.add_argument("--orca-bot", help="the Orca bot that becomes your Strategic Companion (name, any case), "
@@ -2641,9 +2783,15 @@ def main(argv=None) -> int:
         code, text = project_check(args.repo)
         print(text)
         return code
-    env = Env(args.root)
+    env = Env(args.root, prepare=False)
     partial: dict = {}  # install: the passes completed so far, for the recovery message
     try:
+        if args.command in ("install", "apply", "verify"):
+            require_outside_legacy(env)
+        if args.command in ("install", "apply"):
+            require_managed_home(env)
+        if args.command in ("detect", "rollback"):
+            env.prepare_root()
         if args.command == "rollback":
             results = rollback(env, args.backup)
             print(json.dumps(results, indent=2) if args.json else "\n".join(
@@ -2661,18 +2809,19 @@ def main(argv=None) -> int:
                 if not args.json:
                     print(text, flush=True)
             result = install(env, agents, args.orca_bot, args.allow_repoint, say, partial)
-            save_report(env, "install", "\n".join(chunks) + "\n")
+            if not result.get("_registration_conflict"):
+                save_report(env, "install", "\n".join(chunks) + "\n")
             if args.json:
-                print(json.dumps(result, indent=2))
+                print(json.dumps(public(result), indent=2))
             return result["exit"]
         if args.command == "plan":
             # The same per-home preflight as install: every REPOINT the member may consent to, with its source.
             chunks = []
             plans = plan_homes(env, agents, args.orca_bot, chunks.append)
-            top = {k: v for k, v in plans[0].items() if k not in ("codex_home", "agents")}
+            top = {k: v for k, v in public(plans[0]).items() if k not in ("codex_home", "agents")}
             leftovers = removed_channel_leftovers(env)  # optional cleanup: listed, never acted on
             chunks += [leftovers_markdown(leftovers)] if leftovers else []
-            print(json.dumps({**top, "plans": plans, "optional_cleanup": leftovers}, indent=2) if args.json
+            print(json.dumps({**top, "plans": [public(p) for p in plans], "optional_cleanup": leftovers}, indent=2) if args.json
                   else "\n".join(chunks))
             states = {c["state"] for p in plans for c in p["components"]}
             return 0 if states <= {PASS, UNAVAILABLE, MANUAL} else 2
@@ -2680,15 +2829,20 @@ def main(argv=None) -> int:
         extra = {}
         try:
             if args.command == "apply":
+                if env.root and not env.codex.exists() and "codex" in agents and not registration_conflicts(report):
+                    env.prepare_root()
+                    report["_pkgs"].close()
+                    report = detect(env, agents, args.orca_bot)
                 extra["apply"] = apply(env, report, args.allow_repoint)
-                report["_pkgs"].close()
-                report = detect(env, agents, args.orca_bot)
+                if not registration_conflicts(report):
+                    report["_pkgs"].close()
+                    report = detect(env, agents, args.orca_bot)
             if args.command == "verify" and args.live:
                 extra["live"] = [live_probe(a, env) for a in agents]
         finally:
             report["_pkgs"].close()
         text = markdown(report, extra)
-        if args.command in ("apply", "verify"):
+        if args.command == "verify" or (args.command == "apply" and not registration_conflicts(report)):
             save_report(env, args.command, text)
         print(json.dumps({**public(report), **extra}, indent=2) if args.json else text)
         states = {c["state"] for c in report["components"]}

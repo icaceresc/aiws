@@ -1,4 +1,4 @@
-# AIEWS plugin distributions
+# AIWS plugin distributions
 
 `plugin.json` owns shared identity/version metadata, not an installable generic
 distribution. Existing targets are Codex and Claude Code; Antigravity
@@ -36,8 +36,9 @@ The [Antigravity distribution](../deployment/antigravity/README.md) uses the nat
 the one-plugin ZIPs contain no hooks. See
 [deployment/continuity/README.md](../deployment/continuity/README.md).
 
-The display name and the technical identifier are both **AIEWS** / `aiews` (through 0.9.203 the
-identifier was `ai-work-system`; 0.9.300 renamed it, see the [release notes](RELEASE-0.9.300.md)).
+The display name is **AI Work System (AIWS)** and the technical identifier is `aiews` (through 0.9.203 the
+identifier was `ai-work-system`; 0.9.300 renamed it and the product to AIEWS, see the [release notes](RELEASE-0.9.300.md);
+0.9.501 took back the name AIWS and kept the identifier, see the [release notes](RELEASE-0.9.501.md)).
 Claude commands use the plugin's technical namespace; `displayName` changes
 presentation, not lookup. Start a new conversation after an install/update.
 

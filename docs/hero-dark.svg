@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="440" viewBox="0 0 1280 440" role="img" aria-labelledby="t d">
-<title id="t">AIE-WS 0.9.500, the AIE Work System</title>
-<desc id="d">AIE-WS 0.9.500: Human Driven, AI Powered, Evidence Verified. Beside the name, a control panel whose seven pilot lights are on: guard, Evidence Loop, report check, token meter, memory, event record and regression tests.</desc>
+<title id="t">AIWS 0.9.501, the AI Work System</title>
+<desc id="d">AIWS 0.9.501: Human Driven, AI Powered, Evidence Verified. Beside the name, a control panel whose seven pilot lights are on: guard, Evidence Loop, report check, token meter, memory, event record and regression tests.</desc>
 <defs>
 <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1d0f24"/><stop offset="1" stop-color="#2a1533"/></linearGradient>
 <linearGradient id="word" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e04fd2"/><stop offset="1" stop-color="#f07ae4"/></linearGradient>
@@ -8,9 +8,9 @@
 </defs>
 <g font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif">
 <rect width="1280" height="440" rx="24" fill="url(#bg)"/>
-<text x="70" y="96" font-size="22" font-weight="600" letter-spacing="4" fill="#c9b3d4">v0.9.500 · CONTROLS YOU CAN SEE WORKING</text>
-<text x="62" y="222" font-size="132" font-weight="800" letter-spacing="-3" fill="url(#word)">AIE-WS</text>
-<text x="70" y="278" font-size="38" font-weight="600" fill="#f6e9f8">The AIE Work System</text>
+<text x="70" y="96" font-size="22" font-weight="600" letter-spacing="4" fill="#c9b3d4">v0.9.501 · CONTROLS YOU CAN SEE WORKING</text>
+<text x="62" y="222" font-size="132" font-weight="800" letter-spacing="-3" fill="url(#word)">AIWS</text>
+<text x="70" y="278" font-size="38" font-weight="600" fill="#f6e9f8">AI Work System</text>
 <text x="70" y="328" font-size="26" fill="#c9b3d4">Human Driven · AI Powered · Evidence Verified</text>
 <text x="70" y="384" font-size="24" font-style="italic" fill="#f6e9f8">Make it exist. Make it work. Make it better.</text>
 <rect x="840" y="64" width="380" height="330" rx="20" fill="#0f0713" stroke="url(#word)" stroke-width="3"/>

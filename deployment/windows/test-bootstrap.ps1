@@ -216,25 +216,25 @@ try {
     Copy-Item (Join-Path $script:RepoRoot 'distribution/plugin.json') -Destination (Join-Path $cache 'plugin.json')
     $PluginInstalled = $true
     $rows = @(Invoke-Bootstrap -Mode Install -Agents Codex -CodexPlugin)
-    Assert ((Row $rows 'AIEWS Codex plugin').Status -eq 'PASS') 'Installed enabled canonical plugin is recognized'
+    Assert ((Row $rows 'AIWS Codex plugin').Status -eq 'PASS') 'Installed enabled canonical plugin is recognized'
     Assert ($PluginInstalls -eq 0) 'Existing plugin is never reinstalled'
     $PluginEnabled = $false
     $rows = @(Invoke-Bootstrap -Mode Install -Agents Codex -CodexPlugin)
-    Assert ((Row $rows 'AIEWS Codex plugin').Status -eq 'CONFLICT' -and $PluginInstalls -eq 0) 'Disabled plugin requires owner review'
+    Assert ((Row $rows 'AIWS Codex plugin').Status -eq 'CONFLICT' -and $PluginInstalls -eq 0) 'Disabled plugin requires owner review'
     $PluginEnabled = $true
     [IO.File]::AppendAllText((Join-Path $cache 'skills/aiews-orchestration/SKILL.md'), 'changed')
     $rows = @(Invoke-Bootstrap -Mode Install -Agents Codex -CodexPlugin)
-    Assert ((Row $rows 'AIEWS Codex plugin').Status -eq 'CONFLICT' -and $PluginInstalls -eq 0) 'Cache drift requires owner review'
+    Assert ((Row $rows 'AIWS Codex plugin').Status -eq 'CONFLICT' -and $PluginInstalls -eq 0) 'Cache drift requires owner review'
     $InventoryFails = $true
     $rows = @(Invoke-Bootstrap -Mode Install -Agents Codex -CodexPlugin)
-    Assert ((Row $rows 'AIEWS Codex plugin').Status -eq 'UNKNOWN' -and $PluginInstalls -eq 0) 'Unsupported CLI never triggers blind plugin installation'
+    Assert ((Row $rows 'AIWS Codex plugin').Status -eq 'UNKNOWN' -and $PluginInstalls -eq 0) 'Unsupported CLI never triggers blind plugin installation'
     $InventoryFails = $false; $InventoryMalformed = $true
     $rows = @(Invoke-Bootstrap -Mode Install -Agents Codex -CodexPlugin)
-    Assert ((Row $rows 'AIEWS Codex plugin').Status -eq 'UNKNOWN' -and $PluginInstalls -eq 0) 'Unknown CLI JSON schema is rejected'
+    Assert ((Row $rows 'AIWS Codex plugin').Status -eq 'UNKNOWN' -and $PluginInstalls -eq 0) 'Unknown CLI JSON schema is rejected'
     $InventoryMalformed = $false; $PluginInstalled = $false; $LegacyInstalled = $true
     $rows = @(Invoke-Bootstrap -Mode Install -Agents Codex -CodexPlugin)
-    Assert ((Row $rows 'AIEWS Codex plugin').Status -eq 'MANUAL' -and $PluginInstalls -eq 0) 'AIWS 0.9.2 install is never doubled by bootstrap'
-    Assert ((Row $rows 'AIEWS Codex plugin').Action -match 'aiews_setup.py') 'AIWS 0.9.2 install points to the setup engine upgrade'
+    Assert ((Row $rows 'AIWS Codex plugin').Status -eq 'MANUAL' -and $PluginInstalls -eq 0) 'AIWS 0.9.2 install is never doubled by bootstrap'
+    Assert ((Row $rows 'AIWS Codex plugin').Action -match 'aiews_setup.py') 'AIWS 0.9.2 install points to the setup engine upgrade'
     $LegacyInstalled = $false
 
     # Run the real plugin installation function with simulated native commands, in a fake repo.

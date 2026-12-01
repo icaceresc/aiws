@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AIEWS guard: the Worker Core's absolute command boundaries and a pre-tool liveness canary.
+"""AIWS guard: the Worker Core's absolute command boundaries and a pre-tool liveness canary.
 
 Usage:
   aiews_guard.py pre-tool --runtime claude|codex|antigravity            (hook payload on stdin)
@@ -23,7 +23,7 @@ Two deterministic controls, one implementation for every agent:
 
 The reserved command word `aiews-guard-canary` returns a liveness response when the pre-tool hook is active.
 Denials, exposures and canary responses are logged in `<AIEWS_HOME>/guard/events.log` (rule, runtime, session;
-never a command's output or a value) when the AIEWS home exists. The local event record (`aiews_events.py`, schema
+never a command's output or a value) when the AIWS home exists. The local event record (`aiews_events.py`, schema
 v1, 0.9.500) takes deny and canary lines from that log at turn end and session start, so a shell command pays for no
 second write; an exposure, found at turn end, is recorded there directly as a count. The guard fails open on its own
 errors: a bug never blocks every command; it leaves a note in that log. `AIEWS_GUARD=off` in the agent's launch environment pauses it
@@ -453,7 +453,7 @@ def blocked(commands: list[str]) -> str | None:
 
 # Canary matching preserves argument quotes and never feeds its view back into the boundary rules.
 CANARY = "aiews-guard-canary"
-CANARY_REASON = ("AIEWS guard liveness check: this is the expected response. The pre-tool hook is active. "
+CANARY_REASON = ("AIWS guard liveness check: this is the expected response. The pre-tool hook is active. "
                  "Nothing was blocked for a policy reason.")
 CANARY_DOUBLE_BODY = r"""(?:[\\`][\s\S]|[^"\\`])*"""
 CANARY_QUOTED = re.compile(r"'[^']*'|\"" + CANARY_DOUBLE_BODY + '"')
@@ -588,7 +588,7 @@ def tool_commands(payload: dict) -> list[str]:
 
 
 def deny_message(rule: str) -> str:
-    return (f"AIEWS guard blocked this command ({rule}): {WHY[rule]}. This boundary is absolute in the Worker Core "
+    return (f"AIWS guard blocked this command ({rule}): {WHY[rule]}. This boundary is absolute in the Worker Core "
             "(section 4); do not retry it in another form. If the task cannot go on without it, stop and report it "
             "to your Orchestrator or the Human.")
 
@@ -603,7 +603,7 @@ def deny_output(runtime: str, rule: str) -> dict:
 
 
 def events_log() -> Path | None:
-    """<AIEWS_HOME>/guard/events.log, only when the AIEWS home already exists (the setup engine owns it)."""
+    """<AIEWS_HOME>/guard/events.log, only when the AIWS home already exists (the setup engine owns it)."""
     from pathlib import Path
     home = Path(os.environ.get("AIEWS_HOME") or Path.home() / ".aiews")
     if not home.is_dir() or home.is_symlink():
@@ -766,7 +766,7 @@ def stop_scan(payload: dict, runtime: str, environ=None) -> str:
         return ""
     log_event("exposure", rule, runtime, payload, notified=True)
     note("guard.exposure", runtime, vars=len(names), notified=True)
-    return (f"AIEWS guard [{marker}]: the value of {', '.join(names)} (a session credential in your environment) "
+    return (f"AIWS guard [{marker}]: the value of {', '.join(names)} (a session credential in your environment) "
             "appears in this session's transcript, so a command or tool printed it. Do not print, copy or use it "
             "again. Report it to your Orchestrator or the Human as a security incident, naming the variable and the "
             "command, never the value. Rotation is the Human's decision.")

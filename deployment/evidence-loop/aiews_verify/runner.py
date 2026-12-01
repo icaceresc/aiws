@@ -227,7 +227,7 @@ def install_guard(tree):
             caller = sys._getframe(1)
             if event in FRAME_EVENTS or (event == 'object.__getattr__' and len(args) > 1 and args[1] in FRAME_ATTRS):
                 if frame_denied(caller):
-                    raise PermissionError('AIEWS claim-proof run: frame access is not allowed')
+                    raise PermissionError('AIWS claim-proof run: frame access is not allowed')
                 return
             if not agent_on_stack(caller):
                 return
@@ -238,7 +238,7 @@ def install_guard(tree):
             flags = args[2] if len(args) > 2 and type(args[2]) is int else 0
             writing = isinstance(mode, str) and any(flag in mode for flag in 'wax+')
             if isinstance(mode, int) or writing or flags & WRITE_FLAGS:
-                raise PermissionError('AIEWS claim-proof run: writes are not allowed')
+                raise PermissionError('AIWS claim-proof run: writes are not allowed')
             if isinstance(path, (str, bytes)) and not isinstance(path, int):
                 text = path.decode('utf-8', 'replace') if isinstance(path, bytes) else path
                 try:
@@ -254,7 +254,7 @@ def install_guard(tree):
                     finally:
                         inside[0] = False
                     if not allowed:
-                        raise PermissionError('AIEWS claim-proof run: reading the exported tree is not allowed')
+                        raise PermissionError('AIWS claim-proof run: reading the exported tree is not allowed')
             return
         if event in ('os.listdir', 'os.scandir'):
             # JP-12 cycle 1: the import system's own directory listing (`FileFinder._fill_cache`) of the code under
@@ -272,7 +272,7 @@ def install_guard(tree):
             if allowed:
                 return
         if event.startswith(DENIED_EVENTS):
-            raise PermissionError('AIEWS claim-proof run: ' + event + ' is not allowed')
+            raise PermissionError('AIWS claim-proof run: ' + event + ' is not allowed')
     sys.addaudithook(hook)
 
 

@@ -40,7 +40,7 @@ For a hybrid, declare a primary mode and design for it. Do not build a finer tax
 - **Purpose before pixels.** Do not plan slides while a material purpose, audience, or delivery mode is unresolved.
 - **No invented evidence.** Do not fabricate figures, precision, sources, or a brand identity. Mark, source, or remove unsupported content, with Human or Orchestrator awareness.
 - **Preserve information.** In a redesign, inventory the source content first, including notes and chart data. Composition may change; a silent change or omission may not, and a material omission is a Human or Orchestrator gate.
-- **Sources over cache.** Authoritative design sources outrank any derived design summary, which is optional, created only when it saves re-reading a large source set, and never AIEWS CORE. Surface material conflicts only.
+- **Sources over cache.** Authoritative design sources outrank any derived design summary, which is optional, created only when it saves re-reading a large source set, and never AIWS CORE. Surface material conflicts only.
 - **Proportional effort.** Depth follows the stated deadline and stakes; see [production and QA](references/production-and-qa.md).
 - **Defect-driven iteration.** Fix identified defects only; the stop rule is in [production and QA](references/production-and-qa.md).
 - **Render before claiming.** Claim visual QA only after actually rendering and inspecting slides; otherwise report it as NOT PERFORMED. A valid file is not a verified design, nor a plausible slide verified geometry.

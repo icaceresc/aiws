@@ -1,17 +1,17 @@
 # Workstation Bootstrap v1 — Windows
 
-Procedimiento para preparar un usuario de Windows con AIEWS y, opcionalmente, el [entorno de coordinación Orca](../orca/README.md).
+Procedimiento para preparar un usuario de Windows con AIWS y, opcionalmente, el [entorno de coordinación Orca](../orca/README.md).
 Un único punto de entrada: `bootstrap.ps1`. Funciona desde PowerShell sin Orca instalado.
 No cambia las Skills, el Worker Core canónico, permisos, modelos ni licencias.
 
 ## Inicio mínimo
 
 1. Obtenga Git para Windows desde [su sitio oficial](https://git-scm.com/install/windows)
-   y un checkout de AIEWS autorizado por AIE. Puede usar una copia privada entregada por
+   y un checkout de AIWS autorizado por AIE. Puede usar una copia privada entregada por
    el equipo antes de tener Git. No inserte tokens en URLs o comandos.
 2. Abra **Windows PowerShell 5.1 o PowerShell 7**, como el usuario que utilizará los
    agentes, sin elevar a administrador. Entre al checkout revisado. Use la revisión
-   aprobada por el equipo; el bootstrap no clona, cambia ramas ni actualiza AIEWS.
+   aprobada por el equipo; el bootstrap no clona, cambia ramas ni actualiza AIWS.
 3. Elija los proveedores que ese integrante tiene autorizados. Ejemplo con Codex:
 
    ```powershell
@@ -55,7 +55,7 @@ revisar/firmar/permitir el archivo. El script y los instaladores hijos no usan `
 | Claude Code | Igual, mediante instalador nativo oficial | Login; Git Bash es opcional según la documentación actual |
 | Antigravity | Usa `agy`; instalador oficial con `--skip-aliases --skip-path` | Configuración inicial y login manuales; el script encuentra la ruta por usuario sin editar PATH |
 | Worker Core | Crea la copia canónica si falta; acepta LF/CRLF/BOM equivalentes sin reescribir | Una diferencia desconocida se conserva; la actualización opcional solo admite versiones anteriores verificadas, como se explica abajo |
-| Plugin AIEWS para Codex | Opcional, con `-CodexPlugin`; builder existente y CLI oficial de Codex | Python 3.13 solo si necesita construir; conflictos de canal/marketplace/versión quedan para revisión |
+| Plugin AIWS para Codex | Opcional, con `-CodexPlugin`; builder existente y CLI oficial de Codex | Python 3.13 solo si necesita construir; conflictos de canal/marketplace/versión quedan para revisión |
 | Skills de Orca | Comprueba acceso a `orca skills get orchestration` y `orca skills get orca-cli` | Instalar descubrimiento de Skills es opcional; la guía incluida se puede consultar directamente |
 
 `Check` es el modo predeterminado; `Check` y `Verify` no ejecutan rutas de instalación.
@@ -106,9 +106,9 @@ su descubrimiento por Orca. Si `agy` no resuelve en PATH, puede invocarlo como
 mediante la configuración soportada de Orca. El bootstrap no modifica perfiles para
 resolver ese paso ni promete que un proceso Orca ya abierto herede un PATH nuevo.
 
-## Plugin AIEWS opcional
+## Plugin AIWS opcional
 
-Solo corresponde a quien usará AIEWS desde Codex. No publica ni importa nada en un
+Solo corresponde a quien usará AIWS desde Codex. No publica ni importa nada en un
 workspace remoto:
 
 ```powershell

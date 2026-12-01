@@ -49,7 +49,7 @@ frontmatter `name` and `description` load initially, while `SKILL.md` and
 `references/*.md` are read on demand.
 
 To update, compare each existing project `.agents/skills/<id>/` directory against the
-previously verified package, preserve local changes, and replace only the owned AIEWS
+previously verified package, preserve local changes, and replace only the owned AIWS
 Skill directories. For a 0.8.3 upgrade, verify and remove the old `ai-work-system-orchestrator`, `model-development`, and `semantic-data-dictionary` directories after preserving local changes. To uninstall, remove only those ten directories after checking for
 local edits; leave other `.agents/` files and global configuration untouched.
 
@@ -68,7 +68,7 @@ existing files; each rule file is capped at 24,000 bytes with a 20,000-token agg
 rules budget). A project may reference or supply the canonical `worker/aiews-worker.md`
 alongside a separately owned [Environment Adapter](../../worker/environment_adapter.example.md)
 without replacing existing `AGENTS.md` files. Native Antigravity permission controls
-(`--mode`, `--sandbox`, file/network policies) are separate from AIEWS `A0`–`A3`
+(`--mode`, `--sandbox`, file/network policies) are separate from AIWS `A0`–`A3`
 autonomy gates.
 
 ## Observed CLI, model, permissions and disposable A0/A1 verification

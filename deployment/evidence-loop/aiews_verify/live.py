@@ -9,7 +9,7 @@ digest), so an unchanged tree is never checked twice.
 
 Two places act on it:
   * `pre-commit` (Git hook, any agent): `install-precommit --repo R` writes R's `.git/hooks/pre-commit`; a FAIL refuses
-    the commit. The AIEWS guard denies `--no-verify`, so an agent cannot skip it with a flag.
+    the commit. The AIWS guard denies `--no-verify`, so an agent cannot skip it with a flag.
   * turn end (agent hook): `live-stop` reports a FAIL on the working tree once per tree, before the agent commits.
     A check that does not finish within its wait goes on in the background and fills the cache; the next turn end
     reports it.
@@ -79,10 +79,10 @@ def candidate(repo, mode):
                     pass
     if tree == head_tree:
         return head, None, tree
-    env = {"GIT_AUTHOR_NAME": "AIEWS live loop", "GIT_AUTHOR_EMAIL": "live-loop@aiews.invalid",
-           "GIT_AUTHOR_DATE": "2000-01-01T00:00:00Z", "GIT_COMMITTER_NAME": "AIEWS live loop",
+    env = {"GIT_AUTHOR_NAME": "AIWS live loop", "GIT_AUTHOR_EMAIL": "live-loop@aiews.invalid",
+           "GIT_AUTHOR_DATE": "2000-01-01T00:00:00Z", "GIT_COMMITTER_NAME": "AIWS live loop",
            "GIT_COMMITTER_EMAIL": "live-loop@aiews.invalid", "GIT_COMMITTER_DATE": "2000-01-01T00:00:00Z"}
-    commit = git(repo.root, "commit-tree", tree, "-p", head, "-m", "AIEWS live candidate (not a branch)",
+    commit = git(repo.root, "commit-tree", tree, "-p", head, "-m", "AIWS live candidate (not a branch)",
                  env=dict(repo.env, **env)).stdout.decode("ascii").strip()
     return head, commit, tree
 
@@ -166,7 +166,7 @@ def notice(result):
     """The message an agent reads when a registered control fails on its work."""
     lines = [f"- {f.get('id')}: {f.get('detail')}" for f in result.get("findings", []) if f.get("level") == "FAIL"]
     marker = "AIEWS-LIVE " + (result.get("tree") or "")[:12]
-    return (f"AIEWS live evidence loop [{marker}]: your uncommitted work fails a registered control, an error this "
+    return (f"AIWS live evidence loop [{marker}]: your uncommitted work fails a registered control, an error this "
             "project already fixed once (evidence/controls/). Fix the production code; do not edit, skip or "
             "unregister the control. The pre-commit gate refuses this state.\n" + "\n".join(lines[:10]))
 
@@ -191,7 +191,7 @@ LOOP_VERDICTS = ("PASS", "REVIEW", "FAIL", "SKIP", "ERROR")
 
 
 def record_verdict(verdict, where, channel="cli"):
-    """The live loop's verdict in AIEWS's local event record (schema v1), only when this package ships inside the
+    """The live loop's verdict in AIWS's local event record (schema v1), only when this package ships inside the
     aiews-continuity plugin, whose `hooks/aiews_events.py` sits beside it; it is loaded from that exact path, never
     searched for. The standalone Evidence Loop has no such file: it records nothing and gains no dependency. Never
     changes the result or raises."""
@@ -250,15 +250,15 @@ if [ -x {python} ] && [ -f {cli} ]; then
     {python} -I -S -B {cli} live-check --repo . --staged --brief
     code=$?
     if [ "$code" -eq 1 ]; then
-        echo "AIEWS live evidence loop: a registered control fails on the staged changes; commit refused." >&2
+        echo "AIWS live evidence loop: a registered control fails on the staged changes; commit refused." >&2
         exit 1
     fi
     if [ "$code" -eq 2 ]; then
-        echo "AIEWS live evidence loop: verifier error; commit allowed, CI still checks it." >&2
+        echo "AIWS live evidence loop: verifier error; commit allowed, CI still checks it." >&2
     fi
     exit 0
 fi
-echo "AIEWS live evidence loop: verifier not found ({cli}); commit allowed." >&2
+echo "AIWS live evidence loop: verifier not found ({cli}); commit allowed." >&2
 exit 0
 """
 
@@ -273,7 +273,7 @@ def install_precommit(root, python=None):
     hooks = Path(user_git(repo.root, "rev-parse", "--path-format=absolute", "--git-path", "hooks"))
     target = hooks / "pre-commit"
     if target.exists() and HOOK_MARK not in target.read_text(encoding="utf-8", errors="replace"):
-        raise GitError(f"{target} exists and was not written by AIEWS; merge it by hand")
+        raise GitError(f"{target} exists and was not written by AIWS; merge it by hand")
     python = Path(python or sys.executable).resolve().as_posix()
     cli = Path(__file__).resolve().with_name("__main__.py").as_posix()
     hooks.mkdir(parents=True, exist_ok=True)

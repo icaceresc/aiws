@@ -35,7 +35,7 @@ class TemporaryDirectory(tempfile.TemporaryDirectory):
 
 
 # 0.9.400: the package also ships inside the aiews-continuity plugin (`hooks/aiews_verify/`) for the live loop; there
-# its work and cache folders live in the AIEWS home instead of a source checkout's scratch/.
+# its work and cache folders live in the AIWS home instead of a source checkout's scratch/.
 PACKAGED = Path(__file__).resolve().parents[1].name == "hooks"
 
 

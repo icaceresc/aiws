@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""AIEWS Project Persistence ensure (0.9.202): complete the project control of an adopted repository.
+"""AIWS Project Persistence ensure (0.9.202): complete the project control of an adopted repository.
 
 Usage: aiews_project.py session-start [--runtime ...]   (hook payload on stdin)  |  aiews_project.py ensure [REPO]
 
-A Git repository has adopted AIEWS when it has `project/context.md` or `project/plans/`. For such a repository this
+A Git repository has adopted AIWS when it has `project/context.md` or `project/plans/`. For such a repository this
 creates only what is missing: `project/plans/` (with `.gitkeep` when empty) or a `project/context.md` with
 `active_plan: none`. It never overwrites, never follows links, and never touches a repository without that signal
 (adopt one explicitly with `deployment/setup/aiews_setup.py init --repo PATH`). It prints nothing and fails open.

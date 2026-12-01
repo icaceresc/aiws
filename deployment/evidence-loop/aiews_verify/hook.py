@@ -45,7 +45,7 @@ def install_hook(repo, protect, python):
         "                continue\n"
         "            fi ;;\n"
         "    esac\n"
-        "    echo 'AIEWS Evidence Loop FAIL: verifier Python unavailable' >&2\n"
+        "    echo 'AIWS Evidence Loop FAIL: verifier Python unavailable' >&2\n"
         "    exit 2\n"
         "done\n"
         "exit 0\n"
@@ -62,26 +62,26 @@ def pre_receive(repo, protected, updates):
     for line in updates:
         old, new, ref = line.rstrip("\r\n").split(" ")
         if repo.ref_alias(ref, protected):
-            print(f"AIEWS Evidence Loop FAIL: noncanonical ref {ref} aliases {protected}", file=sys.stderr)
+            print(f"AIWS Evidence Loop FAIL: noncanonical ref {ref} aliases {protected}", file=sys.stderr)
             return 1
         if ref != protected:
             continue
         if not OID.fullmatch(old) or not OID.fullmatch(new):
             raise GitError("invalid protected ref update")
         if not new.strip("0"):
-            print(f"AIEWS Evidence Loop FAIL: deletion of {ref} refused", file=sys.stderr)
+            print(f"AIWS Evidence Loop FAIL: deletion of {ref} refused", file=sys.stderr)
             return 1
         if not old.strip("0"):
-            print(f"AIEWS Evidence Loop FAIL: {ref} requires a trusted base and fast-forward",
+            print(f"AIWS Evidence Loop FAIL: {ref} requires a trusted base and fast-forward",
                   file=sys.stderr)
             return 1
         if problem := update_problem(repo, old, old, new, ref):
-            print(f"AIEWS Evidence Loop {problem['level']}: {ref}: {problem['detail']}", file=sys.stderr)
+            print(f"AIWS Evidence Loop {problem['level']}: {ref}: {problem['detail']}", file=sys.stderr)
             return EXIT[problem["level"]]
         code, result = check(repo, old, new)
         if (code == 0) != (result["verdict"] == "PASS"):
             raise GitError("verifier verdict and exit status disagree")
-        print(f"AIEWS Evidence Loop {result['verdict']}: {ref} {old} -> {new}", file=sys.stderr)
+        print(f"AIWS Evidence Loop {result['verdict']}: {ref} {old} -> {new}", file=sys.stderr)
         for finding in result["findings"]:
             print(f"  {finding['id']}: {finding['detail']}", file=sys.stderr)
         if code != 0:

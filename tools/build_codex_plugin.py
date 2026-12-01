@@ -1,4 +1,4 @@
-"""Build the AIEWS Codex plugin from an explicit positive allowlist."""
+"""Build the AIWS Codex plugin from an explicit positive allowlist."""
 
 from __future__ import annotations
 
@@ -42,9 +42,9 @@ LOGO_DESTINATION = Path("assets/logo.png")
 # Brand colors are exact banner pixels: #CF02C0 at (1044, 2), #F500FB at (835, 6).
 # Their sRGB contrast is 4.75:1 against white and 4.81:1 against #212121, respectively.
 CODEX_INTERFACE = {
-    "displayName": "AIEWS",
+    "displayName": "AI Work System (AIWS)",
     "shortDescription": "Verifiable technical workflows",
-    "developerName": "AIEWS",
+    "developerName": "AI Work System (AIWS)",
     "composerIcon": "./assets/logo.png",
     "logo": "./assets/logo.png",
     "brandColor": "#CF02C0",

@@ -168,7 +168,7 @@ class Retain(unittest.TestCase):
         done = subprocess.run([sys.executable, "-B", str(TOOL), "--codex-home", str(elsewhere), "--allow-unprotected", "--",
                                sys.executable, "-c", "pass"], capture_output=True, text=True, timeout=60)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        self.assertIn("watching 0 AIEWS plugin folder(s)", done.stdout)
+        self.assertIn("watching 0 AIWS plugin folder(s)", done.stdout)
         subprocess.run(["cmd", "/c", "rmdir", str(elsewhere / "plugins" / "cache")], check=False, capture_output=True)
 
     @unittest.skipUnless(os.name == "nt", "directory junctions are a Windows feature")
@@ -181,7 +181,7 @@ class Retain(unittest.TestCase):
         self.extra = ["--allow-unprotected"]
         done = self.run_tool(sys.executable, "-c", "pass")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        self.assertIn("watching 1 AIEWS plugin folder(s)", done.stdout)  # the version with the junction is skipped
+        self.assertIn("watching 1 AIWS plugin folder(s)", done.stdout)  # the version with the junction is skipped
         subprocess.run(["cmd", "/c", "rmdir", str(old / "linked")], check=False, capture_output=True)
 
     @unittest.skipUnless(os.name == "nt", "directory junctions are a Windows feature")
@@ -207,7 +207,7 @@ class Retain(unittest.TestCase):
         done = subprocess.run([sys.executable, "-B", str(TOOL), "--codex-home", str(self.home), "--codex-home", str(other),
                                "--", sys.executable, "-c", "pass"], capture_output=True, text=True, timeout=60)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)  # shared cache: the first home protects it
-        self.assertIn("watching 2 AIEWS plugin folder(s)", done.stdout)
+        self.assertIn("watching 2 AIWS plugin folder(s)", done.stdout)
         subprocess.run(["cmd", "/c", "rmdir", str(other / "plugins")], check=False, capture_output=True)
 
     def test_a_redirected_install_is_watched_where_setup_redirects_its_codex_home(self):
@@ -219,7 +219,7 @@ class Retain(unittest.TestCase):
                               capture_output=True, text=True, timeout=60)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn(str(root / "home" / ".codex"), done.stdout)  # the redirected home, not the machine's own
-        self.assertIn("watching 1 AIEWS plugin folder(s) in 1 Codex home(s)", done.stdout)
+        self.assertIn("watching 1 AIWS plugin folder(s) in 1 Codex home(s)", done.stdout)
 
     BARE = re.compile(r"aiews_setup\.py\s+(install|apply)(?![A-Za-z0-9_-])")
 

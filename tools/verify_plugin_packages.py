@@ -62,20 +62,20 @@ def main() -> None:
                 builder.validate_codex_manifest(data, builder.load_portable_manifest())
                 manifest = json.loads(data)
                 ui = manifest["extensions"]["com.openai"]["interface"]
-                assert ui["displayName"] == "AIEWS" and len(ui["shortDescription"]) <= 30
+                assert ui["displayName"] == "AI Work System (AIWS)" and len(ui["shortDescription"]) <= 30
             else:
                 path = ".claude-plugin/plugin.json"
                 data = archive.read("aiews/" + path)
                 metadata = builder.load_metadata()
                 builder.validate_claude_manifest(data, metadata)
                 manifest = json.loads(data)
-                assert manifest["displayName"] == "AIEWS"
+                assert manifest["displayName"] == "AI Work System (AIWS)"
                 catalog = builder.DIST_ROOT / ".claude-plugin" / "marketplace.json"
                 assert catalog.read_bytes() == builder.marketplace(metadata)
                 assert "README.md" in {Path(n).name for n in names}
             assert (builder.PACKAGE / path).read_bytes() == data
             assert manifest["name"] == "aiews" and manifest["version"] == version
-        print(f"PASS: {filename}: {len(expected)} exact members, canonical bytes and AIEWS branding")
+        print(f"PASS: {filename}: {len(expected)} exact members, canonical bytes and AIWS branding")
 
 
 if __name__ == "__main__":

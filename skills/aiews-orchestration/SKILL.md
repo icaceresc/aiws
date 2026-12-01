@@ -3,7 +3,7 @@ name: aiews-orchestration
 description: Transform a non-trivial idea, problem, project, or request into bounded and verifiable technical execution. Use for uncertain intent, finite missions, bounded delegation, or global verification; do not use for direct factual answers, simple calculations, or trivial transformations.
 ---
 
-# AIEWS Orchestration
+# AIWS Orchestration
 
 ## Trigger
 
@@ -32,7 +32,7 @@ Use this Skill when the real outcome, boundaries, evidence, path or decision own
 - Consult [worker routing](references/worker-routing.md) when technical delegation, autonomy, Job Packets, execution setup, or independent verification applies.
 - Consult [strategic companion](references/strategic-companion.md) when you act as the strategic layer above Project Orchestrators, and [Orca loop](references/orca-loop.md) when you are an Orchestrator launched in Orca; worker routing carries the Smart Routing table.
 - Consult [development work](references/development-and-model-work.md) for repository or code changes.
-- Route specialist methodology to its canonical Skill while this Skill keeps mission planning, Human gates, delegation and global verification: models, predictive experiments, data experiments and analytical notebooks → Data Science; presentations and slide decks → Presentation Design; descriptive analytics, BI dashboards, metric definitions and analytical source models → Data Analysis (analysis that serves a model's development stays with Data Science); data pipelines, ingestion and change capture, dimensional models and history, storage layout and pipeline reliability → Data Engineering; agent Skill research, design, evaluation and maintenance → Skill Engineering; source-system meaning, grain, relationships, lineage and uncertainty → Data Dictionary; software implementation and review, infrastructure operations and reliability, and defensive security → AIEWS Development (`aiews-development`), AIEWS Infrastructure (`aiews-infrastructure`) and AIEWS Cybersecurity (`aiews-cybersecurity`). A specialist Skill never replaces this Orchestrator or the repository's existing tooling.
+- Route specialist methodology to its canonical Skill while this Skill keeps mission planning, Human gates, delegation and global verification: models, predictive experiments, data experiments and analytical notebooks → Data Science; presentations and slide decks → Presentation Design; descriptive analytics, BI dashboards, metric definitions and analytical source models → Data Analysis (analysis that serves a model's development stays with Data Science); data pipelines, ingestion and change capture, dimensional models and history, storage layout and pipeline reliability → Data Engineering; agent Skill research, design, evaluation and maintenance → Skill Engineering; source-system meaning, grain, relationships, lineage and uncertainty → Data Dictionary; software implementation and review, infrastructure operations and reliability, and defensive security → AIWS Development (`aiews-development`), AIWS Infrastructure (`aiews-infrastructure`) and AIWS Cybersecurity (`aiews-cybersecurity`). A specialist Skill never replaces this Orchestrator or the repository's existing tooling.
 - Consult [operating principles](references/operating-principles.md) when evidence quality, critical reasoning, adoption rules, Human interface, or other transversal principles need detail.
 
 ## DONE

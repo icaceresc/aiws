@@ -33,10 +33,10 @@ py -3.13 -B -m aiews_verify install-precommit --repo R        # opt R into the p
 - **Pre-commit gate (any agent).** `install-precommit` writes `.git/hooks/pre-commit` (never over a hook it did not
   write, never under `core.hooksPath`). FAIL refuses the commit; REVIEW passes (the Human decides at integration); a
   missing verifier or a verifier error lets the commit through with a warning (CI and pre-receive still check). The
-  AIEWS guard denies `--no-verify` and deleting `.git/hooks/*`, so an agent cannot skip it with a flag.
+  AIWS guard denies `--no-verify` and deleting `.git/hooks/*`, so an agent cannot skip it with a flag.
 - **Turn end (agent hooks).** The `aiews-continuity` plugin ships this package as `hooks/aiews_verify/`. In a
   repository with `evidence/controls/`, Claude Code and Codex (`aiews_hook.py stop`) and Antigravity (`live-stop`)
-  run `live-check --worktree` and give the agent a FAIL once per tree (`AIEWS-LIVE <tree>` marker), before it
+  run `live-check --worktree` and give the agent a FAIL once per tree (`AIWS-LIVE <tree>` marker), before it
   commits. The turn end waits at most 6 s; a longer check goes on in the background and fills the cache, and the
   next turn end reports it. Elsewhere it costs one directory test. `AIEWS_LIVE_LOOP=off` pauses it.
 - **Where it writes.** From a source checkout: `scratch/live-loop/` (cache, temporary indexes). Installed in the

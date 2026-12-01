@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure what AIEWS adds to an agent session: fixed context per session and hook cost.
+"""Measure what AIWS adds to an agent session: fixed context per session and hook cost.
 
 Reproducible, read-only on the installed home, offline. It never prints a secret and never writes outside a new
 `scratch/tmp-*` folder it removes. Tokens are an estimate (UTF-8 bytes / 4, rounded up): the same rule for baseline and
@@ -9,7 +9,7 @@ Fixed cost per session (what the model reads before the first prompt)
   * instructions: the Worker contract installed as the global CLAUDE.md / AGENTS.md
   * skill listing: name + description of every Skill (the body loads only when the Skill is used)
   * hook context: the additionalContext the SessionStart hooks inject (memory recall, active plan)
-  * SOUL block: the managed AIEWS block of an Orca bot (only sessions of that bot)
+  * SOUL block: the managed AIWS block of an Orca bot (only sessions of that bot)
 Hook cost: latency (p50/p95 over --runs, each hook alone and the whole event run in parallel as the harness does,
 optionally with --concurrent agents starting at once) and output size; events with a hook per tool call.
 
@@ -62,8 +62,9 @@ def skill_listing(skills: Path, prefix: str) -> str:
 
 
 def soul_block(path: Path) -> str:
-    text = path.read_text(encoding="utf-8")
-    match = re.search(r"<!-- BEGIN AIEWS.*?END AIEWS[^>]*-->", text, re.S)
+    text = path.read_text(encoding="utf-8-sig")
+    match = re.search(r"^<!-- BEGIN (AIWS|AIEWS) Strategic Companion [^\n]* -->\n"
+                      r".*?^<!-- END \1 Strategic Companion -->$", text, re.M | re.S)
     return match.group(0) if match else ""
 
 
@@ -223,7 +224,7 @@ def main() -> int:
                     help="a source aiews-continuity folder used for both agents (candidate: deployment/continuity/aiews-continuity)")
     ap.add_argument("--skills", default=None, help="a Skills folder used for both agents (candidate: skills)")
     ap.add_argument("--worker-file", default=None, help="Worker contract to count (default: <home>/.claude/CLAUDE.md)")
-    ap.add_argument("--soul", default=None, help="a bot SOUL.md whose managed AIEWS block is counted")
+    ap.add_argument("--soul", default=None, help="a bot SOUL.md whose managed AIWS block is counted")
     ap.add_argument("--remote", default="https://github.com/icaceresc/aie-ws.git",
                     help="origin of the synthetic project: its memories are the ones recalled ('' for none)")
     ap.add_argument("--runs", type=int, default=7)
@@ -265,7 +266,7 @@ def main() -> int:
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-    print(f"## AIEWS overhead: {args.label}\n")
+    print(f"## AIWS overhead: {args.label}\n")
     print(f"Worker contract ({worker.name}): {out['instructions']['bytes']} B, ~{out['instructions']['tokens']} tokens")
     if "soul_block" in out:
         print(f"Bot SOUL managed block: {out['soul_block']['bytes']} B, ~{out['soul_block']['tokens']} tokens (that bot only)")

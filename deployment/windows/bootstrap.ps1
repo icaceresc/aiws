@@ -267,7 +267,7 @@ function Install-Plugin([string]$Codex) {
         }
     } else {
         $catalog = @{
-            name = 'aiews-local'; interface = @{ displayName = 'AIEWS local' }
+            name = 'aiews-local'; interface = @{ displayName = 'AIWS local' }
             plugins = @(@{ name = 'aiews'; source = @{ source = 'local'; path = './aiews' }
                 policy = @{ installation = 'AVAILABLE'; authentication = 'ON_INSTALL' }; category = 'Productivity' })
         }
@@ -295,7 +295,7 @@ function Invoke-Bootstrap {
     if ($Mode -eq 'Install' -and $Agents.Count -eq 0) { throw 'Select at least one agent explicitly with -Agents.' }
     $paths = Get-UserPaths
     $source = Join-Path $script:RepoRoot 'worker/aiews-worker.md'
-    if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw 'Run from a complete, reviewed AIEWS checkout.' }
+    if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw 'Run from a complete, reviewed AIWS checkout.' }
     $rows = [Collections.Generic.List[object]]::new()
     if ($Agents.Count -eq 0) {
         $rows.Add([pscustomobject]@{ Component = 'Agent selection'; Status = 'MANUAL'; Evidence = 'No provider selected'; Action = 'Rerun with -Agents Codex, Claude and/or Antigravity.' })
@@ -379,13 +379,13 @@ function Invoke-Bootstrap {
             }
             $action = switch ($state) {
                 'PASS' { '' }
-                'LEGACY' { 'AIWS 0.9.2 is installed: upgrade with python -B deployment/setup/aiews_setup.py plan, then apply --yes (copies Agent Memory once, retires 0.9.2, keeps rollback). Bootstrap never installs AIEWS beside it.' }
+                'LEGACY' { 'AIWS 0.9.2 is installed: upgrade with python -B deployment/setup/aiews_setup.py plan, then apply --yes (copies Agent Memory once, retires 0.9.2, keeps rollback). Bootstrap never installs AIWS beside it.' }
                 default { 'Review disabled/stale plugin or marketplace; use supported Codex UI/CLI with owner consent.' }
             }
-            $rows.Add([pscustomobject]@{ Component = 'AIEWS Codex plugin'; Status = $(if ($state -eq 'LEGACY') { 'MANUAL' } else { $state }); Evidence = 'CLI enabled state and canonical Skill/logo bytes in installed cache'; Action = $action })
+            $rows.Add([pscustomobject]@{ Component = 'AIWS Codex plugin'; Status = $(if ($state -eq 'LEGACY') { 'MANUAL' } else { $state }); Evidence = 'CLI enabled state and canonical Skill/logo bytes in installed cache'; Action = $action })
         } catch {
             $detail = if ($_.Exception -is [InvalidOperationException]) { $_.Exception.Message } else { 'Plugin check/install could not complete' }
-            $rows.Add([pscustomobject]@{ Component = 'AIEWS Codex plugin'; Status = 'UNKNOWN'; Evidence = $detail; Action = 'Check CLI compatibility, Python 3.13 and marketplace ownership using README.md. No automatic retry.' })
+            $rows.Add([pscustomobject]@{ Component = 'AIWS Codex plugin'; Status = 'UNKNOWN'; Evidence = $detail; Action = 'Check CLI compatibility, Python 3.13 and marketplace ownership using README.md. No automatic retry.' })
         }
     }
     return $rows.ToArray()

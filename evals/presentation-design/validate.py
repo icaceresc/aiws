@@ -78,7 +78,7 @@ REQUIRED_FAILURE_MODES = (
 )
 REQUIRED_PHRASES = {
     "SKILL.md": (
-        "NOT PERFORMED", "Speaker-led", "Read-ahead", "primary mode", "never AIEWS CORE",
+        "NOT PERFORMED", "Speaker-led", "Read-ahead", "primary mode", "never AIWS CORE",
         "sequential visual communication experience", "Proportional effort",
         "Defect-driven iteration",
     ),

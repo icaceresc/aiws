@@ -1,4 +1,4 @@
-"""Focused tests for AIEWS Agent Memory (hooks/aiews_memory.py) and Project Persistence ensure (hooks/aiews_project.py).
+"""Focused tests for AIWS Agent Memory (hooks/aiews_memory.py) and Project Persistence ensure (hooks/aiews_project.py).
 
 One functional check per operation plus the regressions that matter: scope isolation, Human-gated forgetting with
 recovery, portable backup integrity, disable switch, hook formats and the once-per-session save reminder.
@@ -744,7 +744,7 @@ class Migration(Base):
     def test_first_hook_migrates_and_recalls_then_is_a_noop(self):
         before = self.seed_legacy()
         context = self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "m1"})
-        self.assertIn("AIEWS Agent Memory", context["hookSpecificOutput"]["additionalContext"])
+        self.assertIn("AIWS Agent Memory", context["hookSpecificOutput"]["additionalContext"])
         self.check_copy()
         copied = self.target.read_bytes()
         again = json.loads(self.mem("migrate"))
@@ -917,7 +917,7 @@ class Migration(Base):
         self.assertTrue((self.target.parent / "DISABLED").is_file())
         self.assertIsNone(self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "p2"}))
         self.mem("enable")
-        self.assertIn("AIEWS Agent Memory", self.hook("session-start", "claude", {"cwd": str(self.alpha),
+        self.assertIn("AIWS Agent Memory", self.hook("session-start", "claude", {"cwd": str(self.alpha),
                                                                                   "session_id": "p3"})
                       ["hookSpecificOutput"]["additionalContext"])
         self.assertEqual(self.state_of_legacy(), before)
@@ -1019,7 +1019,7 @@ class Migration(Base):
         self.assertIn("migrate --accept", json.loads(self.mem("migrate"))["conflicts_hint"])
         self.mem("migrate", "--accept", "deadbeef", "--reason", "x", code=2)
         self.mem("migrate", "--accept", changed, code=2)  # a reason is required
-        out = json.loads(self.mem("migrate", "--accept", changed, tagged, "--reason", "kept the AIEWS versions"))
+        out = json.loads(self.mem("migrate", "--accept", changed, tagged, "--reason", "kept the AIWS versions"))
         self.assertEqual(out["legacy_conflicts"], [])
         self.assertEqual(json.loads(self.mem("status"))["migration_state"], "migrated")
         conn = self.module.connect(self.legacy)  # a later change to the memory merged above is a conflict too
@@ -1164,7 +1164,7 @@ class ProjectEnsure(Base):
     def test_repository_without_adoption_is_untouched(self):
         self.ensure(self.alpha)
         self.assertFalse((self.alpha / "project").exists())
-        (self.beta / "project").mkdir()  # e.g. an sbt `project/` folder: not an AIEWS signal
+        (self.beta / "project").mkdir()  # e.g. an sbt `project/` folder: not an AIWS signal
         self.ensure(self.beta)
         self.assertEqual(list((self.beta / "project").iterdir()), [])
         self.env["AIEWS_CONTINUITY"] = "off"

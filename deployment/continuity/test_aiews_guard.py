@@ -1,4 +1,4 @@
-"""Tests for the AIEWS guard (0.9.400): the pre-tool command guard of every agent and the turn-end exposure sensor.
+"""Tests for the AIWS guard (0.9.400): the pre-tool command guard of every agent and the turn-end exposure sensor.
 
 Every credential here is fake. The exact commands of the two recorded incidents are replayed as hook payloads:
 JP-AIWS-092 (Worker B printed Orca's spawn token with `Get-ChildItem Env:ORCA* | Select-Object Name,Value`) and
@@ -282,7 +282,7 @@ class ExposureSensor(Isolated):
                             "ORCA_AGENT_SESSION_SPAWN_TOKEN": FAKE})
                 answer = json.loads(done.stdout)
                 self.assertEqual(answer["decision"], "block")
-                self.assertTrue(answer["reason"].startswith("AIEWS guard [AIEWS-GUARD "))
+                self.assertTrue(answer["reason"].startswith("AIWS guard [AIEWS-GUARD "))
                 self.assertNotIn(FAKE, done.stdout)
 
 

@@ -40,7 +40,7 @@ REQUIRED_REFERENCE_SECTIONS = ("Metric contract", "Source model", "Computation p
 REQUIRED_TOPICS = ("grain", "denominator", "filter", "reus", "materializ", "approval", "as-of", "privacy")
 REQUIRED_PHRASES = {
     "SKILL.md": (
-        "AIEWS Orchestration", "Data Science", "Data Dictionary",
+        "AIWS Orchestration", "Data Science", "Data Dictionary",
         "Presentation Design", "not one physical table", "Static or schema checks alone",
     ),
     CONTRACT_REFERENCE: (

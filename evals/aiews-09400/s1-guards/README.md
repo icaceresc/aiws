@@ -9,7 +9,7 @@ Closes, with deterministic controls, the two security failures that were open in
 
 The structural fix, keeping the token out of the worker's environment, belongs to Orca and is written as a request
 ([ORCA-1 and ORCA-2](../../../deployment/orca/orca-requests.md)). Design and per-agent limits:
-[continuity README, AIEWS guard](../../../deployment/continuity/README.md#aiews-guard-09400).
+[continuity README, AIEWS guard](../../../deployment/continuity/README.md#aiws-guard-09400).
 
 ## What was built
 

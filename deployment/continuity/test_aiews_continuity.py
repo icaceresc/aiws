@@ -1,4 +1,4 @@
-"""Deterministic tests for the AIEWS Project Persistence core (READ, VERIFY, check). Run: python -B deployment/continuity/test_aiews_continuity.py"""
+"""Deterministic tests for the AIWS Project Persistence core (READ, VERIFY, check). Run: python -B deployment/continuity/test_aiews_continuity.py"""
 from __future__ import annotations
 
 import hashlib
@@ -23,12 +23,15 @@ os.environ["AIEWS_HOME"] = str(Path(_NO_HOME.name) / "absent-aiews-home")
 
 
 def test_env() -> dict:
-    """The environment without AIEWS switches, keeping the test AIEWS_HOME."""
+    """The environment without AIWS switches, keeping the test AIEWS_HOME."""
     return {k: v for k, v in os.environ.items() if not k.startswith("AIEWS_") or k == "AIEWS_HOME"}
 
 PLUGIN = HERE / "aiews-continuity"
 SCRIPT = PLUGIN / "hooks" / "aiews_continuity.py"
 REPO = HERE.parents[1]
+# Temporary files may live inside this checkout. Use the existing filesystem root, read-only, for the
+# two checks that require a path without any enclosing repository.
+OUTSIDE_REPOSITORY = Path(REPO.anchor)
 sys.path.insert(0, str(REPO / "evals" / "four-pillars"))
 from check_fixtures import parse_plan as reference_parse  # noqa: E402
 
@@ -90,7 +93,7 @@ class ContinuityHook(unittest.TestCase):
         self.assertEqual(data["hookSpecificOutput"]["hookEventName"], "SessionStart")
         return data["hookSpecificOutput"]["additionalContext"]
 
-    # ---- silence: AIEWS 0.9.2 behavior without an active plan
+    # ---- silence: AIWS 0.9.2 behavior without an active plan
     def test_silent_without_repository_context_or_plan(self):
         self.assertEqual(self.run_hook(), "")                       # no context.md
         self.write("project/context.md", "# Context\nno pointer here\n")
@@ -99,9 +102,7 @@ class ContinuityHook(unittest.TestCase):
         self.assertEqual(self.run_hook(), "")
         self.context("`none`")
         self.assertEqual(self.run_hook(), "")
-        outside = Path(self.tmp.name) / "loose"
-        outside.mkdir()
-        self.assertEqual(self.run_hook(cwd=outside, payload={"cwd": str(outside)}), "")  # not a repository
+        self.assertEqual(self.run_hook(payload={"cwd": str(OUTSIDE_REPOSITORY)}), "")
 
     def test_kill_switch_and_unknown_event(self):
         self.context()
@@ -374,7 +375,7 @@ class ContinuityHook(unittest.TestCase):
         self.assertIsNone(self.stop())
         loose = Path(self.tmp.name) / "plain-repo"
         (loose / ".git").mkdir(parents=True)
-        self.assertEqual(self.run_hook("stop", {"cwd": str(loose)}, cwd=loose), "")  # not AIEWS-managed: silent
+        self.assertEqual(self.run_hook("stop", {"cwd": str(loose)}, cwd=loose), "")  # not AIWS-managed: silent
 
     def test_stop_warns_once_with_loop_guards(self):
         self.context()
@@ -449,9 +450,7 @@ class ContinuityHook(unittest.TestCase):
         done = run(str(self.root / "project"))
         self.assertEqual(done.returncode, 1)
         self.assertIn("FAIL: project/plans/x.md says `status: active`", done.stdout)
-        outside = Path(self.tmp.name) / "nogit"
-        outside.mkdir()
-        self.assertEqual(run(str(outside)).returncode, 1)
+        self.assertEqual(run(str(OUTSIDE_REPOSITORY)).returncode, 1)
 
     def test_linked_plan_in_directory_is_reported_not_read(self):
         self.context("none")
@@ -551,7 +550,7 @@ class ContinuityHook(unittest.TestCase):
         codex = json.loads((PLUGIN / codex_manifest["hooks"]).read_text(encoding="utf-8"))
         for doc, root_var in ((claude, "${CLAUDE_PLUGIN_ROOT}"), (codex, "${PLUGIN_ROOT}")):
             self.assertEqual(set(doc["hooks"]), {"SessionStart", "Stop", "PreToolUse"})
-            guard = [h for e in doc["hooks"]["PreToolUse"] for h in e["hooks"]]  # 0.9.400: the AIEWS guard
+            guard = [h for e in doc["hooks"]["PreToolUse"] for h in e["hooks"]]  # 0.9.400: the AIWS guard
             self.assertEqual(len(guard), 1)
             self.assertIn(f"{root_var}/hooks/aiews_guard.py", " ".join([guard[0]["command"], *guard[0].get("args", [])]))
             self.assertIn("Bash", doc["hooks"]["PreToolUse"][0]["matcher"])
@@ -626,16 +625,16 @@ class OneProcessPerEvent(unittest.TestCase):
         text = out["hookSpecificOutput"]["additionalContext"]
         self.assertEqual(out["hookSpecificOutput"]["hookEventName"], "SessionStart")
         self.assertIn("Active plan: project/plans/x.md", text)  # continuity
-        self.assertIn("AIEWS Agent Memory", text)  # memory
-        self.assertLess(text.index("Active plan"), text.index("AIEWS Agent Memory"))
+        self.assertIn("AIWS Agent Memory", text)  # memory
+        self.assertLess(text.index("Active plan"), text.index("AIWS Agent Memory"))
 
     def test_each_part_keeps_its_own_switch_and_fails_open_alone(self):
         only_memory = self.run_entry("session-start", env={"AIEWS_CONTINUITY": "off"})
         self.assertNotIn("Active plan", only_memory["hookSpecificOutput"]["additionalContext"])
-        self.assertIn("AIEWS Agent Memory", only_memory["hookSpecificOutput"]["additionalContext"])
+        self.assertIn("AIWS Agent Memory", only_memory["hookSpecificOutput"]["additionalContext"])
         only_plan = self.run_entry("session-start", env={"AIEWS_MEMORY": "off"})
         self.assertIn("Active plan", only_plan["hookSpecificOutput"]["additionalContext"])
-        self.assertNotIn("AIEWS Agent Memory", only_plan["hookSpecificOutput"]["additionalContext"])
+        self.assertNotIn("AIWS Agent Memory", only_plan["hookSpecificOutput"]["additionalContext"])
         broken = self.run_entry("session-start", env={"AIEWS_MEMORY_DB": str(self.root / "README.md" / "x" / "m.db")})
         self.assertIn("Active plan", broken["hookSpecificOutput"]["additionalContext"])  # memory failed, plan still read
         self.assertIsNone(self.run_entry("session-start", env={"AIEWS_MEMORY": "off", "AIEWS_CONTINUITY": "off"}))
@@ -654,7 +653,7 @@ class OneProcessPerEvent(unittest.TestCase):
                                                               encoding="utf-8")  # open steps but completed: inconsistent
         out = self.run_entry("stop", "--runtime", "codex", payload={"cwd": str(self.root), "session_id": "s"})
         self.assertEqual(out["decision"], "block")
-        self.assertIn("AIEWS VERIFY", out["reason"])
+        self.assertIn("AIWS VERIFY", out["reason"])
 
     def test_a_missing_memory_module_costs_only_memory(self):
         folder = Path(self.tmp.name) / "partial-hooks"
@@ -679,7 +678,7 @@ class OneProcessPerEvent(unittest.TestCase):
             hook.main(["aiews_hook.py", "session-start"])
         text = json.loads(stdout.getvalue())["hookSpecificOutput"]["additionalContext"]
         self.assertIn("Active plan", text)  # the answer that was ready is delivered
-        self.assertNotIn("AIEWS Agent Memory", text)
+        self.assertNotIn("AIWS Agent Memory", text)
         self.assertIn("memory skipped", (self.db.parent / "hook-skips.log").read_text(encoding="utf-8"))
 
     def test_a_slow_memory_cannot_discard_the_continuity_answer(self):
@@ -730,7 +729,7 @@ class OneProcessPerEvent(unittest.TestCase):
         text = json.loads(stdout.getvalue())["hookSpecificOutput"]["additionalContext"]
         self.assertLessEqual(hook.units(text), 1900)
         self.assertIn("Active plan", text)
-        self.assertNotIn("AIEWS Agent Memory", text)
+        self.assertNotIn("AIWS Agent Memory", text)
         self.assertIn("output cap", (self.db.parent / "hook-skips.log").read_text(encoding="utf-8"))
 
     def test_a_stop_reminder_is_never_squeezed_out_by_a_long_continuity_notice(self):
@@ -739,7 +738,7 @@ class OneProcessPerEvent(unittest.TestCase):
         spec.loader.exec_module(hook)
         answer = hook.Answer("stop")
         answer.continuity = "A long continuity notice. " * 400  # about 10,400 units on its own
-        answer.memory = "AIEWS Agent Memory (automatic, once per session): save what you learned. " * 12
+        answer.memory = "AIWS Agent Memory (automatic, once per session): save what you learned. " * 12
         text = answer.text()
         self.assertLessEqual(hook.units(text), hook.LIMIT)
         self.assertIn("once per session", text)  # the reminder is delivered, the plain notice is what is cut
@@ -793,13 +792,13 @@ class OneProcessPerEvent(unittest.TestCase):
                                                               encoding="utf-8")  # about 7,500 characters
         env = {**test_env(), "AIEWS_MEMORY_DB": str(self.db)}
         both = self.run_entry("session-start")["hookSpecificOutput"]["additionalContext"]
-        self.assertIn("AIEWS Agent Memory", both)  # memory speaks: the plan is re-framed beside it
+        self.assertIn("AIWS Agent Memory", both)  # memory speaks: the plan is re-framed beside it
         self.assertLessEqual(len(both.encode("utf-16-le")) // 2, 10000)
         subprocess.run([sys.executable, "-B", str(PLUGIN / "hooks" / "aiews_memory.py"), "disable"], env=env,
                        capture_output=True, check=True)  # the CLI pause: a marker file, not an environment variable
         paused = self.run_entry("session-start")["hookSpecificOutput"]["additionalContext"]
         self.assertIn("===BEGIN AIEWS-PLAN", paused)  # the whole plan: continuity never depended on memory
-        self.assertNotIn("AIEWS Agent Memory", paused)
+        self.assertNotIn("AIWS Agent Memory", paused)
 
     def test_a_failed_narrowing_pass_keeps_the_first_continuity_answer(self):
         spec = importlib.util.spec_from_file_location("aiews_hook_narrow_test", self.ENTRY)
@@ -841,7 +840,7 @@ class OneProcessPerEvent(unittest.TestCase):
         self.assertLess(time.monotonic() - started, 5)  # not the 60 s of ensure, not the whole budget
         text = json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"]
         self.assertIn("Active plan", text)  # the readers still ran
-        self.assertIn("AIEWS Agent Memory", text)
+        self.assertIn("AIWS Agent Memory", text)
 
     def test_a_long_plain_notice_is_cut_to_fit(self):
         spec = importlib.util.spec_from_file_location("aiews_hook_fit_test", self.ENTRY)
@@ -868,7 +867,7 @@ class ReleaseClosure(unittest.TestCase):
         self.root = Path(self.tmp.name) / "repo"
         self.root.mkdir()
         self.git("init", "-q")
-        self.write("project/context.md", "# Context\n\n**Candidate: AIEWS 1.2.3.** Adopted version: AIEWS 1.2.2.\n\n"
+        self.write("project/context.md", "# Context\n\n**Candidate: AIWS 1.2.3.** Adopted version: AIWS 1.2.2.\n\n"
                    "active_plan: none\n")
         self.write("project/plans/.gitkeep", "")
         self.commit()
@@ -919,13 +918,13 @@ class ReleaseClosure(unittest.TestCase):
         code, out = self.check()
         self.assertEqual(code, 1, out)
         self.assertNotIn("Status:", out)
-        self.write("project/context.md", "# Context\n\n**Adopted version: AIEWS 1.2.3** (released).\n\nactive_plan: none\n")
+        self.write("project/context.md", "# Context\n\n**Adopted version: AIWS 1.2.3** (released).\n\nactive_plan: none\n")
         self.assertEqual(self.check(), (0, f"PASS: project control in {self.root.resolve()} is consistent.\n"))
 
     def test_version_matching_is_exact_and_a_missing_status_line_is_reported(self):
         self.release("# v1.2.3\n\nNo status line here.\n")
         self.git("tag", "v1.2.3")
-        self.write("project/context.md", "# Context\n\nAdopted version: AIEWS 1.2.30, then 11.2.3.\n\nactive_plan: none\n")
+        self.write("project/context.md", "# Context\n\nAdopted version: AIWS 1.2.30, then 11.2.3.\n\nactive_plan: none\n")
         code, out = self.check()
         self.assertEqual(code, 1)
         self.assertIn("has 0 `Status:` lines", out)
@@ -935,7 +934,7 @@ class ReleaseClosure(unittest.TestCase):
         """Review round 1 of PR #48: each of these gave a false PASS."""
         self.release(self.RELEASED)
         self.git("tag", "v1.2.3")
-        self.write("project/context.md", "# Context\n\n**Adopted version: AIEWS 1.2.3** (released).\n\nactive_plan: none\n")
+        self.write("project/context.md", "# Context\n\n**Adopted version: AIWS 1.2.3** (released).\n\nactive_plan: none\n")
         self.assertEqual(self.check()[0], 0)
         must = "the status must start with released or published"
         for note, finding in (("Status: **candidate** (not released or published).\n", must),
@@ -957,19 +956,20 @@ class ReleaseClosure(unittest.TestCase):
         for note in ("Status: **released**!\n", "Status: published)\n"):  # review round 3: any punctuation after it
             self.write("distribution/RELEASE-1.2.3.md", "# v1.2.3\n\n" + note)
             self.assertEqual(self.check()[0], 0, note)
-        for context in ("Adopted version: AIEWS 1.2.2. Candidate: AIEWS 1.2.3.", "Adopted version: AIEWS 1.2.3-rc.1.",
+        for context in ("Adopted version: AIWS 1.2.2. Candidate: AIWS 1.2.3.", "Adopted version: AIWS 1.2.3-rc.1.",
                         "Adopted version: 1.2.30", "The adopted version is unclear; 1.2.3 is a candidate.",
                         # Review round 2: a historical or negative mention, or another version adopted first.
-                        "Previous adopted version: AIEWS 1.2.3.", "Not the adopted version: AIEWS 1.2.3.",
-                        "**Adopted version: AIEWS 1.2.4**\n\nPrevious adopted version: AIEWS 1.2.3.",
+                        "Previous adopted version: AIWS 1.2.3.", "Not the adopted version: AIWS 1.2.3.",
+                        "**Adopted version: AIWS 1.2.4**\n\nPrevious adopted version: AIWS 1.2.3.",
                         # Review round 3: the first label decides even when its value is empty or not a version.
-                        "Adopted version:\n\nAdopted version: AIEWS 1.2.3.",
-                        "Adopted version: pending\n\nAdopted version: AIEWS 1.2.3."):
+                        "Adopted version:\n\nAdopted version: AIWS 1.2.3.",
+                        "Adopted version: pending\n\nAdopted version: AIWS 1.2.3."):
             self.write("project/context.md", f"# Context\n\n{context}\n\nactive_plan: none\n")
             code, out = self.check()
             self.assertEqual(code, 1, context)
             self.assertIn("does not name 1.2.3 as the adopted version", out, context)
-        for context in ("Adopted version: v1.2.3.", "**Adopted version:** AIEWS 1.2.3, released"):
+        for context in ("Adopted version: v1.2.3.", "**Adopted version:** AIWS 1.2.3, released",
+                        "Adopted version: AIEWS 1.2.3."):  # existing project context before the rebrand
             self.write("project/context.md", f"# Context\n\n{context}\n\nactive_plan: none\n")
             self.assertEqual(self.check()[0], 0, context)
 

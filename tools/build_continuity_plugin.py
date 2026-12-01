@@ -1,11 +1,11 @@
-"""Build the AIEWS Project Persistence plugin (`aiews-continuity`) from its single source folder.
+"""Build the AIWS Project Persistence plugin (`aiews-continuity`) from its single source folder.
 
 The same folder serves Claude Code, Codex and Antigravity through thin native adapters around one
 read-only core. The Claude and Codex builders place it beside `aiews` in their local marketplaces;
 this script also writes the standalone release archive `dist/continuity/aiews-continuity.zip`.
 
 0.9.400: the Evidence Loop verifier (`deployment/evidence-loop/aiews_verify/`, its single source) ships inside the
-plugin as `hooks/aiews_verify/`, so the live loop (pre-commit gate and turn-end check) runs wherever AIEWS is installed.
+plugin as `hooks/aiews_verify/`, so the live loop (pre-commit gate and turn-end check) runs wherever AIWS is installed.
 """
 
 from __future__ import annotations

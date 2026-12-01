@@ -17,7 +17,7 @@ Deliver the smallest understandable software change that satisfies a verified ne
 
 Inspect and use the toolchain already adopted by the repository. Its CI, formatter, linter, type checker, test runner, language and tool versions, package workflow, and packaging configuration are authoritative; do not bypass known repository commands with ad-hoc replacements.
 
-For a Python repository that already uses `uv`, use its declared `uv` workflow for environment, dependency, and Python command execution as appropriate—for example, `uv sync` and `uv run`. Do not fall back to bare `pip` or `python` merely for convenience. When AIEWS creates a new Python repository and no conflicting project convention exists, `uv` is the default environment, package, and runtime workflow. This default does not authorize changing tooling in an existing repository.
+For a Python repository that already uses `uv`, use its declared `uv` workflow for environment, dependency, and Python command execution as appropriate—for example, `uv sync` and `uv run`. Do not fall back to bare `pip` or `python` merely for convenience. When AIWS creates a new Python repository and no conflicting project convention exists, `uv` is the default environment, package, and runtime workflow. This default does not authorize changing tooling in an existing repository.
 
 When Docker or container configuration is already owned by the repository, respect and use it where applicable. Do not introduce Docker into every project: add containerization only when the project, runtime, deployment, or reproducibility requirement materially justifies it.
 

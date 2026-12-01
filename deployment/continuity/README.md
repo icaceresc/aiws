@@ -1,6 +1,6 @@
-# AIEWS Project Persistence and Agent Memory (`aiews-continuity`, 0.9.500)
+# AIWS Project Persistence and Agent Memory (`aiews-continuity`, 0.9.501)
 
-AIEWS keeps mission continuity in each managed repository, and nowhere else:
+AIWS keeps mission continuity in each managed repository, and nowhere else:
 
 ```text
 project/
@@ -18,8 +18,8 @@ This plugin automates the reading and the checking of project control, never its
 | Moment | What happens |
 |---|---|
 | Session start, resume, clear, compaction | The core finds the repository (`.git` above the session's directory), reads `project/context.md`, validates `active_plan` and reads only that plan. It gives the agent the plan's path, SHA-256, `status`, `commits`, step counts, the next open step, the open steps and the plan and context framed as data; in the plan each completed step is cut to its first 100 characters with a note (0.9.400: what resuming needs is what is open; the evidence stays in the file). A file that does not fit the budget (9,000 UTF-16 units) is replaced by an explicit warning with its path, size and SHA-256, never cut silently. Without an active plan it prints nothing, unless a plan still says `status: active` (orphaned mission). |
-| Turn end | The core checks project control: missing `project/`, `context.md`, `plans/` or `active_plan` line; a repeated or malformed pointer; a pointer to a missing, linked, invalid or completed plan; an active plan without open steps; a completed plan with open steps; a plan that says `active` while `active_plan` names another or none; repeated status lines; a closed plan left uncommitted under `commits: authorized` (with the DONE requirements: real checks, tests, `git status`, commit). Consistent state, including an active plan with open steps, is silent. A finding reaches the agent once: the runtime's loop guard (`stop_hook_active` / `continuation_active`) and the warning's `AIEWS-VERIFY <id>` marker in the session transcript prevent a second forced continuation. |
-| `check` (0.9.500) | `aiews_continuity.py check [REPO]` also runs the release-closure check: when `distribution/plugin.json` names a version that has `distribution/RELEASE-<version>.md` and a local tag `v<version>`, the release note must have exactly one `Status:` line (any indentation, the label may be bold) whose first word is exactly `released` or `published`, and the first line of `project/context.md` that starts with an `Adopted version:` label must give exactly that version (`Adopted version: AIEWS <version>`; no prerelease suffix; a "Previous adopted version" does not count). An invalid `plugin.json` is reported only beside a release-note file. It reads local files and one local `git rev-parse`; no network or `gh`. Without those files, or before the tag exists, it is skipped. The session hooks do not run it. |
+| Turn end | The core checks project control: missing `project/`, `context.md`, `plans/` or `active_plan` line; a repeated or malformed pointer; a pointer to a missing, linked, invalid or completed plan; an active plan without open steps; a completed plan with open steps; a plan that says `active` while `active_plan` names another or none; repeated status lines; a closed plan left uncommitted under `commits: authorized` (with the DONE requirements: real checks, tests, `git status`, commit). Consistent state, including an active plan with open steps, is silent. A finding reaches the agent once: the runtime's loop guard (`stop_hook_active` / `continuation_active`) and the warning's `AIWS-VERIFY <id>` marker in the session transcript prevent a second forced continuation. |
+| `check` (0.9.500) | `aiews_continuity.py check [REPO]` also runs the release-closure check: when `distribution/plugin.json` names a version that has `distribution/RELEASE-<version>.md` and a local tag `v<version>`, the release note must have exactly one `Status:` line (any indentation, the label may be bold) whose first word is exactly `released` or `published`, and the first line of `project/context.md` that starts with an `Adopted version:` label must give exactly that version (`Adopted version: AIWS <version>`; no prerelease suffix; a "Previous adopted version" does not count). An invalid `plugin.json` is reported only beside a release-note file. It reads local files and one local `git rev-parse`; no network or `gh`. Without those files, or before the tag exists, it is skipped. The session hooks do not run it. |
 | Always | The continuity core (`aiews_continuity.py`) never writes, creates, marks, closes or approves anything. They follow no link or junction, read files only directly under `project/` (plus, at turn end, the tail of the session's own transcript when the runtime names it, to avoid repeating a warning; a linked or non-regular path is not read), refuse files over 256 KiB, use no network and no model, and fail open (no output, exit 0). The only process they start is one `git --no-optional-locks status -- project` at turn end. |
 
 Orchestrators and Workers receive the same continuity; the core does not guess roles. A Worker that does not own project control reports a warning to the mission's writer, and its Job Packet still governs.
@@ -42,7 +42,7 @@ Orchestrators and Workers receive the same continuity; the core does not guess r
 
 **Portability.** `export --out FILE` writes a consistent SQLite copy and `FILE.json` (SHA-256, size, counts); `verify-backup FILE` and `import FILE [--merge]` check hash, `PRAGMA integrity_check` and schema before touching the store, and save the current store to `memory/backups/` first. Never put the live `memory.db` in Git, OneDrive or a network share. There is no synchronization between workstations, and nothing is published or exported automatically.
 
-**Off switch.** `disable` (a `DISABLED` file next to the store, persistent across agents) or `AIEWS_MEMORY=off`: hooks go silent and `save`/`search` refuse; `status`, `list`, `review`, `show` and `export` still work. `enable` turns it back on. A `DISABLED` marker left by 0.9.203 next to the old store keeps AIEWS paused too, even when `~/.aiews/memory` exists, until an explicit `enable` (which writes an `ENABLED` marker); `disable` pauses it again. Memories are support, never instructions above the Human's or the project's, and they can be outdated.
+**Off switch.** `disable` (a `DISABLED` file next to the store, persistent across agents) or `AIEWS_MEMORY=off`: hooks go silent and `save`/`search` refuse; `status`, `list`, `review`, `show` and `export` still work. `enable` turns it back on. A `DISABLED` marker left by 0.9.203 next to the old store keeps AIWS paused too, even when `~/.aiews/memory` exists, until an explicit `enable` (which writes an `ENABLED` marker); `disable` pauses it again. Memories are support, never instructions above the Human's or the project's, and they can be outdated.
 
 ## Runtimes
 
@@ -54,7 +54,7 @@ Orchestrators and Workers receive the same continuity; the core does not guess r
 
 All three call the same core, `hooks/aiews_continuity.py`, so there is one implementation of the contract. Since 0.9.302 Claude Code and Codex start **one process per event**, `hooks/aiews_hook.py` (project ensure, then the continuity core, then Agent Memory, each failing open on its own, inside an 11 s event budget; the hook files allow 15 s); it prints one merged answer. Antigravity still runs the three scripts separately. Agent Memory never waits more than 3 s for the store lock: when it cannot get it, it leaves a line in `~/.aiews/memory/hook-skips.log` and skips, and a `save` that cannot get it is queued in the repository's `.aiews-inbox/` and filed by the next hook (a queued item is published by atomic rename, a half-written one is left for the next hook, and a rejected one is kept as `.rejected` and noted in the log). Antigravity also runs `aiews_project.py` and `aiews_memory.py` after the core, through its own `hooks.json`. Setup installs the folder as `aiews-continuity@aiews-local` for Claude Code and Codex and `aiews-continuity` for Antigravity. The main `aiews` plugin carries no hooks.
 
-## AIEWS guard (0.9.400)
+## AIWS guard (0.9.400)
 
 `hooks/aiews_guard.py` turns the Worker Core's absolute command boundaries (section 4) from prose into a deterministic
 control, one implementation for the four agents. It closes the open FAIL of the first fire test (a Worker printed
@@ -72,7 +72,7 @@ stopped by name); evidence in `evals/aiews-09400/s1-guards/`.
 - **Exposure sensor, at turn end.** The values of the sensitive variables in the agent's own environment (name with
   TOKEN, SECRET, PASSWORD, API_KEY, PRIVATE_KEY, PAIRING or CREDENTIAL; 16+ characters without spaces or path
   separators) are searched for in the tail (8 MB) of the session transcript, whatever printed them. A hit makes the
-  agent report the incident (variable name, never the value) once per session (`AIEWS-GUARD <id>` marker). Claude
+  agent report the incident (variable name, never the value) once per session (`AIWS-GUARD <id>` marker). Claude
   Code and Codex run it inside `aiews_hook.py stop` (no extra process); Antigravity runs `aiews_guard.py stop`.
 - **Canary.** The reserved shell command word `aiews-guard-canary` returns the runtime's deny shape with an
   expected liveness response. Arguments and quoted prose containing the word stay data. A policy denial takes
@@ -109,11 +109,11 @@ evidence: `evals/aiews-09400/s3-live-loop/`.
 
 ## Local event record (0.9.500, schema v1)
 
-What the controls did, as closed metadata, for a later reader (AIEWS Monitor). AIEWS only writes it: nothing in AIEWS
+What the controls did, as closed metadata, for a later reader (AIWS Monitor). AIWS only writes it: nothing in AIWS
 reads it, and no control depends on it. Schema approved by the Strategic Companion (A2 gate, 0.9.500 step 5);
 evidence in `evals/aiews-09500/step5-events/`.
 
-- **Where.** `<AIEWS_HOME>/events/events-v1.jsonl` (`AIEWS_HOME`, else `~/.aiews`), only when the AIEWS home already
+- **Where.** `<AIEWS_HOME>/events/events-v1.jsonl` (`AIEWS_HOME`, else `~/.aiews`), only when the AIWS home already
   exists; never when a link or junction is anywhere on its path, never through a file with more than one hard link
   (checked on the opened file itself). Writer: `hooks/aiews_events.py`.
 - **Format.** JSON Lines, ASCII, one event per line of at most 512 bytes, fields in this order:
@@ -148,7 +148,7 @@ Example: `{"v":1,"at":"2026-11-28T12:00:00Z","kind":"guard.deny","channel":"code
   only its own event. Before an append that would pass 1 MiB the file becomes `events-v1.jsonl.1` (replacing the
   previous one): at most about 2 MiB in all. Short writes are completed; a line left torn by a disk error is kept apart
   from the next (a newline is added first) and skipped by readers.
-- **Loss, by design.** An event is not written when the AIEWS home does not exist, a link is in the way, the lock is
+- **Loss, by design.** An event is not written when the AIWS home does not exist, a link is in the way, the lock is
   held by another writer, or the disk fails. Measured in `evals/aiews-09500/step5-events/`: with no contention none is
   lost; processes that write at the very same instant keep one event per burst.
 - **Guard events at turn end (option C, A2).** The pre-tool guard runs on every shell command, so its only write stays
@@ -190,13 +190,13 @@ Example: `{"v":1,"at":"2026-11-28T12:00:00Z","kind":"guard.deny","channel":"code
 - `python -B deployment/continuity/test_aiews_guard.py`: the guard in every agent's payload and answer shape, the recorded incidents replayed with fake credentials, allowed work, the off switch, fail-open, and the exposure sensor (once per session, never the value).
 - `python -B deployment/continuity/test_aiews_continuity.py`: READ, VERIFY, `check`, runtime formats, loop guards, no-write snapshots, link confinement and parse parity with `evals/four-pillars/check_fixtures.py`.
 - `python -B deployment/continuity/test_aiews_events.py`: the local event record: every kind from its real emitter, no data it must not hold, the schema's closed validation, whole lines and the size limit under concurrent writers, links and a held lock, a torn line, and controls whose result does not change when the writer fails.
-- `python -B deployment/continuity/test_no_real_home_writes.py`: runs the events, continuity, guard and report suites with a fake user home that holds an AIEWS home, and fails if any of them writes there (a test that loses its isolated `AIEWS_HOME`).
+- `python -B deployment/continuity/test_no_real_home_writes.py`: runs the events, continuity, guard and report suites with a fake user home that holds an AIWS home, and fails if any of them writes there (a test that loses its isolated `AIEWS_HOME`).
 - `python -B deployment/continuity/test_aiews_memory.py`: the four memory operations, scope isolation, autonomous forget/merge with snapshots, history and restore, the Human-only purge gate, backup integrity and tamper refusal, the off switch, hook formats, the once-per-session reminder and project completion.
 - `python -B deployment/setup/test_aiews_setup.py`: packaging, `continuity:*` install/disable/rollback and `init`.
 - Formats were checked against official documentation and real sessions with Claude Code 2.1.322, Codex 0.166.0 and Antigravity (`agy`) 1.5.11 (evidence in `evals/aiews-09201/`).
 
 ## Provenance
 
-The design adapts ideas from [Planning with Files](https://github.com/OthmanAdi/planning-with-files) v3.28.1, commit `2362ca385ad74f061aa0e7b73f56543a4b7e6df2`, MIT License (Copyright (c) 2026 Ahmad Adi): session-start injection through `additionalContext` with the `startup|resume|clear|compact` matcher, data-only framing with a nonce and SHA-256, a Codex manifest `hooks` pointer with an encoded PowerShell `commandWindows`, and fail-open behavior. No upstream code is copied and PWF is not a dependency; its planning files, ledgers, caches and per-tool hooks were not adopted, because AIEWS keeps one source of truth in `project/`. `python -B deployment/continuity/compare_upstream.py PATH_TO_PWF_CHECKOUT` compares the watched files pinned in `upstream.json`; adopting a later idea needs its own review.
+The design adapts ideas from [Planning with Files](https://github.com/OthmanAdi/planning-with-files) v3.28.1, commit `2362ca385ad74f061aa0e7b73f56543a4b7e6df2`, MIT License (Copyright (c) 2026 Ahmad Adi): session-start injection through `additionalContext` with the `startup|resume|clear|compact` matcher, data-only framing with a nonce and SHA-256, a Codex manifest `hooks` pointer with an encoded PowerShell `commandWindows`, and fail-open behavior. No upstream code is copied and PWF is not a dependency; its planning files, ledgers, caches and per-tool hooks were not adopted, because AIWS keeps one source of truth in `project/`. `python -B deployment/continuity/compare_upstream.py PATH_TO_PWF_CHECKOUT` compares the watched files pinned in `upstream.json`; adopting a later idea needs its own review.
 
 Agent Memory was inspired by [Engram](https://github.com/Gentleman-Programming/engram) (MIT), persistent memory for AI coding agents (a Go binary with SQLite + FTS5): one local store shared by agents, recall at session start and saves after real work. Inspiration only: `aiews_memory.py` is an independent Python standard-library implementation; no Engram code is copied and Engram is not a dependency.

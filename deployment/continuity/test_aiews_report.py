@@ -1,4 +1,4 @@
-"""Tests for the AIEWS report check (0.9.400) on a disposable repository with a bare remote."""
+"""Tests for the AIWS report check (0.9.400) on a disposable repository with a bare remote."""
 from __future__ import annotations
 
 import json

@@ -1,4 +1,4 @@
-"""Build the native AIEWS Claude Code plugin and its local marketplace."""
+"""Build the native AIWS Claude Code plugin and its local marketplace."""
 
 from __future__ import annotations
 
@@ -33,8 +33,8 @@ def load_metadata() -> dict:
     metadata = json.loads(METADATA.read_text(encoding="utf-8"))
     if metadata.get("name") != "aiews" or not metadata.get("version"):
         raise ValueError("Unexpected shared plugin identity")
-    if metadata.get("author", {}).get("name") != "AIEWS":
-        raise ValueError("Shared author/display branding must be AIEWS")
+    if metadata.get("author", {}).get("name") != "AI Work System (AIWS)":
+        raise ValueError("Shared author/display branding must be AI Work System (AIWS)")
     return metadata
 
 
@@ -97,7 +97,7 @@ def marketplace(metadata: dict) -> bytes:
         "plugins": [{"name": metadata["name"], "source": "./aiews",
                      "displayName": metadata["author"]["name"]},
                     {"name": "aiews-continuity", "source": "./aiews-continuity",
-                     "displayName": "AIEWS Project Persistence"}],
+                     "displayName": "AIWS Project Persistence"}],
     }
     return (json.dumps(catalog, indent=2) + "\n").encode("utf-8")
 

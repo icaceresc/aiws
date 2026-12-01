@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Keep the previous AIEWS plugin folders of Codex callable while an upgrade runs.
+"""Keep the previous AIWS plugin folders of Codex callable while an upgrade runs.
 
 Codex deletes the previous version folder of a plugin it updates, but a Codex session that is already open keeps
-running the hook command lines it loaded at start, which point at that folder. This wrapper snapshots every AIEWS
+running the hook command lines it loaded at start, which point at that folder. This wrapper snapshots every AIWS
 plugin version folder in the Codex plugin caches, runs the command you give it (normally `aiews_setup.py install`),
 and puts back any snapshot folder the moment it has disappeared (an atomic rename from a copy prepared on the same
 volume), so the old paths stay callable for open sessions. A folder that still exists is never written into while the command runs, even if Codex left it half deleted; once the command has ended, only the files such a folder lost are put back (nothing that is there is touched). It touches
@@ -112,7 +112,7 @@ def tree_has_reparse(top: Path) -> bool:
 
 
 class Retainer:
-    """For each AIEWS plugin version folder: a `snapshot` (full copy, scratch) and a `stage` (a second copy next to the
+    """For each AIWS plugin version folder: a `snapshot` (full copy, scratch) and a `stage` (a second copy next to the
     Codex plugin cache, on the same volume). A folder that has vanished comes back by renaming the stage into place,
     which is atomic and takes about a millisecond; a fresh stage is then prepared from the snapshot. A folder that
     still exists is never written into, whatever state it is in: it belongs to the updater until the command ends."""
@@ -254,7 +254,7 @@ def main(argv: list[str]) -> int:
     retainer = None
     try:
         retainer = Retainer(homes, scratch, args.poll_ms / 1000)
-        print(f"retain: watching {len(retainer.entries)} AIEWS plugin folder(s) in {len(homes)} Codex home(s):")
+        print(f"retain: watching {len(retainer.entries)} AIWS plugin folder(s) in {len(homes)} Codex home(s):")
         for home in homes:
             print(f"retain:   {home}")
         if retainer.uncovered and not args.allow_unprotected:

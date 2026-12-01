@@ -2,7 +2,7 @@
 
 ## Scope and workflow
 
-This reference owns mission boundaries and integration governance for repository work. Route software implementation, debugging, review and testing methodology to the canonical AIEWS Development (`aiews-development`) Skill, and models, predictive experiments, data experiments and analytical notebooks to Data Science. Neither specialist changes the Human gates or repository-owned tooling.
+This reference owns mission boundaries and integration governance for repository work. Route software implementation, debugging, review and testing methodology to the canonical AIWS Development (`aiews-development`) Skill, and models, predictive experiments, data experiments and analytical notebooks to Data Science. Neither specialist changes the Human gates or repository-owned tooling.
 
 Use this reasoning sequence proportionally: Intent → Understand → Specify → Baseline → Isolate → define a failing check or other evidence → implement the minimum → verify → explain → Human gate when required → merge or rollback → DONE. A trivial change may traverse it in seconds without ceremonial artifacts; a material stage must not be silently skipped.
 
@@ -14,7 +14,7 @@ For non-trivial work, establish the expected behavior, invariants, constraints, 
 
 ## Repository-owned executable tooling
 
-Route executable tooling decisions, including `uv sync`, `uv run` and conditional Docker use, to the canonical AIEWS Development (`aiews-development`) Skill. Honor the repository's existing toolchain and do not change it without the applicable authorization.
+Route executable tooling decisions, including `uv sync`, `uv run` and conditional Docker use, to the canonical AIWS Development (`aiews-development`) Skill. Honor the repository's existing toolchain and do not change it without the applicable authorization.
 
 Development Job Packets name the repository's real commands whenever they are known, rather than generic substitutes. If the toolchain is unknown, inspect the repository before choosing commands; do not invent one.
 

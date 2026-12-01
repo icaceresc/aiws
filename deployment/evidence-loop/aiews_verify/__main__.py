@@ -129,7 +129,7 @@ def main(argv=None):
         print(payload)
         return code
     except Exception as exc:
-        print(f"AIEWS Evidence Loop FAIL: {type(exc).__name__}: {str(exc)[:500]}", file=sys.stderr)
+        print(f"AIWS Evidence Loop FAIL: {type(exc).__name__}: {str(exc)[:500]}", file=sys.stderr)
         if args.command == "live-check" and args.brief:
             record_verdict("ERROR", "pre-commit")
         return 2

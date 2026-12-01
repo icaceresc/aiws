@@ -34,7 +34,7 @@ REQUIRED_WORKFLOW_STEPS = (
     "Operate and hand off",
 )
 REQUIRED_SKILL_PHRASES = (
-    "AIEWS Orchestration", "Data Analysis", "Data Science", "Data Dictionary",
+    "AIWS Orchestration", "Data Analysis", "Data Science", "Data Dictionary",
     "simplest reliable data architecture", "Reuse before rebuild", "Complexity by demonstrated need",
     "is an example, never a requirement", "Resolve a trivial, reversible change",
     "a hash is not identity", "finished without error",

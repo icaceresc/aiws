@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""AIEWS local event record, schema v1 (0.9.500): what the controls did, as closed metadata. Writers only.
+"""AIWS local event record, schema v1 (0.9.500): what the controls did, as closed metadata. Writers only.
 
 One JSON line per event in `<AIEWS_HOME>/events/events-v1.jsonl` (`AIEWS_HOME`, else `~/.aiews`), written only when
-the AIEWS home already exists (the setup engine owns it). The schema is closed: every value is an enum, a bounded
+the AIWS home already exists (the setup engine owns it). The schema is closed: every value is an enum, a bounded
 integer, a boolean, a UTC time or a version, so an event cannot carry content, a command, an argument, an output, a
 credential name or value, a path, a repository, a session or an account. Emitters pass already-reduced metadata
 (`record(kind, channel, **fields)`), never a hook payload. The schema is documented in `deployment/continuity/README.md`
-(section "Local event record"); AIEWS Monitor is its intended reader, and nothing in AIEWS reads it.
+(section "Local event record"); AIWS Monitor is its intended reader, and nothing in AIWS reads it.
 
 The record is auxiliary. A control decides first and returns the same result whatever happens here: `record()` never
-raises, never retries and returns False when the event was not written (invalid, no AIEWS home, a link in the way, the
+raises, never retries and returns False when the event was not written (invalid, no AIWS home, a link in the way, the
 lock held by another writer, a disk error). Append and rotation run in one local, non-blocking critical section (an
 exclusive lock on `events-v1.lock`: `msvcrt.locking` on Windows, `fcntl.flock` elsewhere); a writer that finds the
 lock taken drops only its own event. The file never exceeds LIMIT bytes: before an append that would pass it, the file
@@ -130,7 +130,7 @@ def unlinked_dir(path: Path, parents: bool = True) -> bool:
 
 
 def folder() -> Path | None:
-    """`<AIEWS_HOME>/events`, created only inside an existing AIEWS home; None when the home is missing or any part of
+    """`<AIEWS_HOME>/events`, created only inside an existing AIWS home; None when the home is missing or any part of
     the path is a link or junction. Another writer creating the folder at the same time is not an error."""
     home = Path(os.environ.get("AIEWS_HOME") or Path.home() / ".aiews").absolute()
     try:

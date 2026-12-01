@@ -1,4 +1,4 @@
-"""Independent Evidence Loop verifier for the AIEWS integration alpha."""
+"""Independent Evidence Loop verifier for the AIWS integration alpha."""
 
 import hashlib
 import json

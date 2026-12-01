@@ -1,0 +1,340 @@
+{
+ "observed": "2026-11-30",
+ "note": "Model catalogs as the installed CLIs listed them on the personal PC. No account identity. Source commands in routing.md.",
+ "claude": {
+  "cli": "Claude Code 2.1.332",
+  "source": "/model picker (interactive) + claude -p --model <id> microtasks",
+  "picker": [
+   "Default (Opus 5.5)",
+   "Opus 5.5",
+   "Fable 5.2",
+   "Sonnet 5.5",
+   "Haiku 5.5"
+  ],
+  "more_models": [
+   "Fable 5.1",
+   "Haiku 4.5",
+   "Sonnet 5",
+   "Opus 5",
+   "Fable 5",
+   "Opus 4.8",
+   "Opus 4.7",
+   "Opus 4.6",
+   "Sonnet 4.6"
+  ],
+  "ids": [
+   "claude-opus-5-5",
+   "claude-sonnet-5-5",
+   "claude-haiku-5-5",
+   "claude-fable-5-2"
+  ],
+  "effort": [
+   "low",
+   "medium",
+   "high",
+   "xhigh",
+   "max"
+  ]
+ },
+ "codex": {
+  "cli": "codex-cli 0.172.0",
+  "source": "codex debug models",
+  "models": [
+   {
+    "id": "gpt-6.2-sol",
+    "visibility": "list",
+    "default_effort": "low",
+    "effort": [
+     "low",
+     "medium",
+     "high",
+     "xhigh",
+     "max",
+     "ultra"
+    ],
+    "retirement_at": null,
+    "description": "Fast, go-to model for coding and everyday work."
+   },
+   {
+    "id": "gpt-6.2-astra",
+    "visibility": "list",
+    "default_effort": "low",
+    "effort": [
+     "low",
+     "medium",
+     "high",
+     "xhigh",
+     "max",
+     "ultra"
+    ],
+    "retirement_at": null,
+    "description": "Our most capable model for complex coding and professional work."
+   },
+   {
+    "id": "gpt-6.1-terra",
+    "visibility": "list",
+    "default_effort": "low",
+    "effort": [
+     "low",
+     "medium",
+     "high",
+     "xhigh",
+     "max",
+     "ultra"
+    ],
+    "retirement_at": null,
+    "description": "Efficient model that excels at visual understanding and computer use."
+   },
+   {
+    "id": "gpt-reserve",
+    "visibility": "hide",
+    "default_effort": "medium",
+    "effort": [
+     "low",
+     "medium",
+     "high",
+     "xhigh",
+     "max"
+    ],
+    "retirement_at": null,
+    "description": "Fast and affordable agentic coding model."
+   },
+   {
+    "id": "gpt-6.1-sol",
+    "visibility": "list",
+    "default_effort": "low",
+    "effort": [
+     "low",
+     "medium",
+     "high",
+     "xhigh",
+     "max",
+     "ultra"
+    ],
+    "retirement_at": null,
+    "description": "Previous generation model for coding and everyday work."
+   },
+   {
+    "id": "gpt-6-astra",
+    "visibility": "list",
+    "default_effort": "low",
+    "effort": [
+     "low",
+     "medium",
+     "high",
+     "xhigh",
+     "max",
+     "ultra"
+    ],
+    "retirement_at": null,
+    "description": "Previous generation model for complex coding and professional work."
+   },
+   {
+    "id": "gpt-6-sol",
+    "visibility": "list",
+    "default_effort": "medium",
+    "effort": [
+     "low",
+     "medium",
+     "high",
+     "xhigh",
+     "max",
+     "ultra"
+    ],
+    "retirement_at": null,
+    "description": "Legacy model for coding and everyday work."
+   },
+   {
+    "id": "gpt-6-luna",
+    "visibility": "list",
+    "default_effort": "medium",
+    "effort": [
+     "low",
+     "medium",
+     "high",
+     "xhigh",
+     "max"
+    ],
+    "retirement_at": null,
+    "description": "Fast and affordable model for easier tasks."
+   },
+   {
+    "id": "gpt-5.6-sol",
+    "visibility": "list",
+    "default_effort": "low",
+    "effort": [
+     "low",
+     "medium",
+     "high",
+     "xhigh",
+     "max",
+     "ultra"
+    ],
+    "retirement_at": "2026-12-23T20:00:00Z",
+    "description": "Legacy model for coding and everyday work."
+   },
+   {
+    "id": "gpt-5.6-terra",
+    "visibility": "list",
+    "default_effort": "medium",
+    "effort": [
+     "low",
+     "medium",
+     "high",
+     "xhigh",
+     "max",
+     "ultra"
+    ],
+    "retirement_at": "2026-12-23T20:00:00Z",
+    "description": "Legacy balanced model for agentic coding."
+   },
+   {
+    "id": "gpt-5.6-luna",
+    "visibility": "list",
+    "default_effort": "medium",
+    "effort": [
+     "low",
+     "medium",
+     "high",
+     "xhigh",
+     "max"
+    ],
+    "retirement_at": null,
+    "description": "Legacy fast model for simpler tasks."
+   },
+   {
+    "id": "codex-auto-review",
+    "visibility": "hide",
+    "default_effort": "medium",
+    "effort": [
+     "low",
+     "medium",
+     "high",
+     "xhigh",
+     "max"
+    ],
+    "retirement_at": null,
+    "description": "Automatic approval review model for Codex."
+   }
+  ]
+ },
+ "antigravity": {
+  "cli": "agy 1.5.20",
+  "source": "agy models",
+  "models": [
+   {
+    "id": "gemini-4-neon-high",
+    "name": "Gemini 4 Neon (High)"
+   },
+   {
+    "id": "gemini-4-neon-xhigh",
+    "name": "Gemini 4 Neon (XHigh)"
+   },
+   {
+    "id": "gemini-4-neon-medium",
+    "name": "Gemini 4 Neon (Medium)"
+   },
+   {
+    "id": "gemini-4-neon-low",
+    "name": "Gemini 4 Neon (Low)"
+   },
+   {
+    "id": "gemini-4-carbon-medium",
+    "name": "Gemini 4 Carbon (Medium)"
+   },
+   {
+    "id": "gemini-4-carbon-high",
+    "name": "Gemini 4 Carbon (High)"
+   },
+   {
+    "id": "gemini-4-carbon-low",
+    "name": "Gemini 4 Carbon (Low)"
+   },
+   {
+    "id": "gemini-4-argon-medium",
+    "name": "Gemini 4 Argon (Medium)"
+   },
+   {
+    "id": "gemini-4-argon-high",
+    "name": "Gemini 4 Argon (High)"
+   },
+   {
+    "id": "gemini-4-argon-low",
+    "name": "Gemini 4 Argon (Low)"
+   },
+   {
+    "id": "gemini-4-hydrogen-high",
+    "name": "Gemini 4 Hydrogen (High)"
+   },
+   {
+    "id": "gemini-4-hydrogen-xhigh",
+    "name": "Gemini 4 Hydrogen (XHigh)"
+   },
+   {
+    "id": "gemini-4-hydrogen-medium",
+    "name": "Gemini 4 Hydrogen (Medium)"
+   },
+   {
+    "id": "gemini-4-hydrogen-low",
+    "name": "Gemini 4 Hydrogen (Low)"
+   },
+   {
+    "id": "gemini-pro-orchestrator-neon",
+    "name": "Orchestrator (Neon)"
+   },
+   {
+    "id": "gemini-pro-orchestrator",
+    "name": "Orchestrator (Carbon)"
+   },
+   {
+    "id": "gemini-pro-orchestrator-argon",
+    "name": "Orchestrator (Argon)"
+   },
+   {
+    "id": "gemini-3.8-flash-high",
+    "name": "Gemini 3.8 Flash (High)"
+   },
+   {
+    "id": "gemini-3.8-flash-medium",
+    "name": "Gemini 3.8 Flash (Medium)"
+   },
+   {
+    "id": "gemini-3.8-flash-low",
+    "name": "Gemini 3.8 Flash (Low)"
+   },
+   {
+    "id": "claude-opus-5-5-low",
+    "name": "Claude Opus 5.5 (Low)"
+   },
+   {
+    "id": "claude-opus-5-5-medium",
+    "name": "Claude Opus 5.5 (Medium)"
+   },
+   {
+    "id": "claude-opus-5-5-high",
+    "name": "Claude Opus 5.5 (High)"
+   },
+   {
+    "id": "claude-sonnet-5-5-low",
+    "name": "Claude Sonnet 5.5 (Low)"
+   },
+   {
+    "id": "claude-sonnet-5-5-medium",
+    "name": "Claude Sonnet 5.5 (Medium)"
+   },
+   {
+    "id": "claude-sonnet-5-5-high",
+    "name": "Claude Sonnet 5.5 (High)"
+   },
+   {
+    "id": "gpt-oss-120b-medium",
+    "name": "GPT-OSS 120B (Medium)"
+   }
+  ],
+  "leaving_2026_11_30": [
+   "gemini-4-argon-*",
+   "gemini-3.8-flash-*",
+   "gpt-oss-120b-medium"
+  ]
+ }
+}

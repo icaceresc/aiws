@@ -1,4 +1,4 @@
-"""Tests for the AIEWS local event record, schema v1 (0.9.500 step 5). Run: python -B deployment/continuity/test_aiews_events.py
+"""Tests for the AIWS local event record, schema v1 (0.9.500 step 5). Run: python -B deployment/continuity/test_aiews_events.py
 
 Every kind is produced by its real emitter in a scripted fixture (guard deny, canary and exposure; report-check
 verdict; live-loop verdict from the packaged layout; session start through both entries), then the record is checked
@@ -49,9 +49,9 @@ def git(repo: Path, *args: str) -> str:
 class Schema(unittest.TestCase):
     def test_closed_fields_enums_and_saturating_counters(self):
         ok = E.build("report.verdict", "cli", {"verdict": "REVIEW", "fail": 0, "review": 2}, at="2026-11-28T12:00:00Z",
-                     version="0.9.500")
+                     version=VERSION)
         self.assertEqual(ok, {"v": 1, "at": "2026-11-28T12:00:00Z", "kind": "report.verdict", "channel": "cli",
-                              "aiews": "0.9.500", "verdict": "REVIEW", "fail": 0, "review": 2})
+                              "aiews": VERSION, "verdict": "REVIEW", "fail": 0, "review": 2})
         self.assertEqual(E.build("guard.exposure", "codex", {"vars": 100000, "notified": True})["vars"], 4096)
         self.assertEqual(E.build("guard.canary", "somebody", {})["channel"], "unknown")
         for kind, fields in (("guard.deny", {"rule": "rm -rf /"}),                      # not an enum value
@@ -64,7 +64,7 @@ class Schema(unittest.TestCase):
                              ("loop.verdict", {"verdict": "pass", "where": "turn-end"}),
                              ("free.text", {})):
             self.assertIsNone(E.build(kind, "codex", fields), (kind, fields))
-        for bad in ({**ok, "extra": 1}, {**ok, "v": True}, {**ok, "aiews": "0.9.500-dev"}, {**ok, "at": "today"},
+        for bad in ({**ok, "extra": 1}, {**ok, "v": True}, {**ok, "aiews": f"{VERSION}-dev"}, {**ok, "at": "today"},
                     dict(reversed(list(ok.items()))), {**ok, "review": 10000}):
             self.assertFalse(E.valid(bad), bad)
         self.assertTrue(E.valid(ok))
@@ -270,7 +270,7 @@ class Emitters(unittest.TestCase):
                   "--files", "a.txt"]
         absent_home = self.env(AIEWS_HOME=str(self.tmp / "no-such-home"))  # never "": that means the real ~/.aiews
         self.assertEqual(self.run_py(report).stdout, self.run_py(report, env=absent_home).stdout)
-        self.assertFalse((self.tmp / "no-such-home").exists())  # never creates the AIEWS home
+        self.assertFalse((self.tmp / "no-such-home").exists())  # never creates the AIWS home
 
 
 class Writer(unittest.TestCase):
@@ -355,7 +355,7 @@ class Writer(unittest.TestCase):
     def test_an_events_folder_created_by_another_writer_is_used(self):
         (self.home / "events").mkdir()  # as if another writer won the race to create it
         self.assertTrue(E.record("guard.canary", "codex"))
-        self.assertIsNone(E.build("session.start", "codex", {}, version="0.9.500\n"))  # formats must match whole
+        self.assertIsNone(E.build("session.start", "codex", {}, version=VERSION + "\n"))  # formats must match whole
         self.assertFalse(E.valid({"v": 1, "at": "2026-11-28T12:00:00Z\n", "kind": "guard.canary", "channel": "codex",
                                   "aiews": "0.9.500"}))
 

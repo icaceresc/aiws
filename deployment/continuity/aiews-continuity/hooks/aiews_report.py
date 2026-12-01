@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AIEWS report check (0.9.400): what a Worker declares, compared mechanically with Git, the remote and GitHub.
+"""AIWS report check (0.9.400): what a Worker declares, compared mechanically with Git, the remote and GitHub.
 
 Usage:
   aiews_report.py check --repo R --base REF [--head REF | --branch NAME] [claims...] [--json FILE]
@@ -17,7 +17,7 @@ Claims (each optional; give what the report declares):
   --test "CMD"        a check the report says passes; the ORCHESTRATOR supplies the command, never the report
                       (repeatable; run in R with a timeout, exit 0 expected)
   --report FILE       the report's prose, saved to a file by the orchestrator: a hex id it calls a commit ("commit
-                      X", "merged as X", "**Commit:** X", a list under "Commits:") must exist (else REVIEW), and the AIEWS guard's events in this repository's
+                      X", "merged as X", "**Commit:** X", a list under "Commits:") must exist (else REVIEW), and the AIWS guard's events in this repository's
                       folder since the work began must be mentioned.
                       Never paste a Worker's text into a command line (`$(...)` would run in your shell); --body is
                       only for text you wrote yourself.

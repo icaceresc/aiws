@@ -130,7 +130,7 @@ def check_skill() -> None:
             fail(f"SKILL.md must contain one skeleton entry for {phase}")
     if "iterative reasoning structure" not in text or "not automatically six project-plan phases" not in text:
         fail("SKILL.md must distinguish CRISP-DM from a rigid plan template")
-    if "CRISP-DM Deployment" not in text or "AIEWS Deployment" not in text:
+    if "CRISP-DM Deployment" not in text or "AIWS Deployment" not in text:
         fail("SKILL.md must distinguish the two Deployment meanings")
 
     portable_text = "\n".join(

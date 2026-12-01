@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AIEWS hook entry for Claude Code and Codex: one process per event (0.9.302).
+"""AIWS hook entry for Claude Code and Codex: one process per event (0.9.302).
 
 Usage: aiews_hook.py session-start|stop [--runtime claude|codex]   (hook payload on stdin)
 
@@ -17,7 +17,7 @@ dropped (with a note in `hook-skips.log`) rather than exceed the cap. The parts 
 `AIEWS_CONTINUITY=off` pauses ensure and continuity, `AIEWS_MEMORY=off` (or `aiews_memory.py disable`) pauses memory.
 The individual scripts remain the CLI and the entry for Antigravity.
 
-At turn end it also runs the AIEWS guard's exposure sensor (`aiews_guard.stop_scan`, 0.9.400) first: a session
+At turn end it also runs the AIWS guard's exposure sensor (`aiews_guard.stop_scan`, 0.9.400) first: a session
 credential printed into the transcript is reported before anything else (`AIEWS_GUARD=off` pauses it). The guard's
 pre-tool command check is its own hook entry (`aiews_guard.py pre-tool`), kept out of this process so a shell command
 pays only for the guard.
