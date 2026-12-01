@@ -49,4 +49,17 @@ legacy home, which proved nothing about it).
 | 5 | `verify` (`v0.9.500`) | every row PASS as in step 1; `aiews@aiews-local 0.9.500 from the AIEWS channel`; `claude plugin list` shows 0.9.500 |
 | — | SHA-256 of both files under `<root>/home/.aiws`, before the second step 2 and after the second step 5 | identical |
 
-The same path from the published tag, in a clean clone, is recorded after the release (see the plan).
+The same rehearsal ran again on the final candidate `d1fe053` with the same results.
+
+## From the published release (2026-12-01)
+
+| Check | Result |
+|---|---|
+| Required checks on the reviewed head `25d6ab8` (run 46448366832, attempt 2) | `aiews-checks`, `windows-bootstrap`, `evidence-loop-windows` PASS |
+| Squash `822b40b` | same tree as `25d6ab8`; tag `v0.9.501` → `822b40b`; `main` = `822b40b`; CI on the push to `main` PASS |
+| Release `v0.9.501` | Latest; seven assets; a fresh download matches `SHA256SUMS` and `SOURCE.json` (commit `822b40b`); the zips rebuilt from the tag in a clean clone are byte-identical to the ones reviewed on the branch |
+| Install on the personal PC | from a clean clone of `main` (= `v0.9.501`, version `0.9.501`): `python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot punky`: exit 0, one apply per Codex home with its backup, the open Codex sessions kept their hooks through the wrapper |
+| Codex trust | `/hooks` in the system Codex home and in Orca's managed Codex home, through the Codex interface: the three `aiews-continuity@aiews-local` hooks (guard, session start, turn end) reviewed one by one and trusted; no other hook changed |
+| `verify` with each home's `CODEX_HOME` | 17 of 17 PASS in both: `plugin:claude` 0.9.501 from the AIWS channel, `trust:codex` "the 3 aiews-continuity hooks are trusted (recorded hashes match their content)" in both homes, `orca-companion:punky` "marked block 0.9.501 equals the official block", legacy and split-brain PASS |
+| One hook installation per agent | `claude plugin list`, `codex plugin list` in both Codex homes and `agy plugin list`: one `aiews` and one `aiews-continuity` 0.9.501 each; one `aiews-continuity` table per Codex `config.toml` |
+| Punky's `SOUL.md` | only the managed block changed (0.9.500 `AIEWS` markers → 0.9.501 `AIWS` markers); the text outside it is byte-identical |
