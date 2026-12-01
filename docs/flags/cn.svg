@@ -8,4 +8,5 @@
   <use xlink:href="#cn-a" width="30" height="20" transform="matrix(-3.38573 -23.75998 23.75968 -3.38578 288 95.8)"/>
   <use xlink:href="#cn-a" width="30" height="20" transform="matrix(6.5991 -23.0749 23.0746 6.59919 288 168)"/>
   <use xlink:href="#cn-a" width="30" height="20" transform="matrix(14.9991 -18.73557 18.73533 14.99929 240 216)"/>
+  <rect x="16" y="16" width="608" height="448" fill="none" stroke="#8c959f" stroke-opacity=".5" stroke-width="32"/>
 </svg>

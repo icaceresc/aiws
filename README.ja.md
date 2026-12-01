@@ -1,7 +1,7 @@
 <p align="center">
   <a href="README.md"><img src="docs/flags/gb.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.md">English</a> &nbsp;·&nbsp;
   <a href="README.es.md"><img src="docs/flags/py.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.es.md">Español</a> &nbsp;·&nbsp;
-  <a href="README.de.md"><img src="docs/flags/de.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.de.md">Deutsch</a> &nbsp;·&nbsp;
+  <a href="README.de.md"><img src="docs/flags/de.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.de.md">Deutsch</a><br>
   <a href="README.ja.md"><img src="docs/flags/jp.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.ja.md"><b>日本語</b></a> &nbsp;·&nbsp;
   <a href="README.zh.md"><img src="docs/flags/cn.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.zh.md">中文</a> &nbsp;·&nbsp;
   <a href="README.ru.md"><img src="docs/flags/ru.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.ru.md">Русский</a>
@@ -9,8 +9,9 @@
 
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/hero-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="AIWS 0.9.501、AI Work System：Human Driven, AI Powered, Evidence Verified。7 つの表示灯が点灯したコントロールパネル。" width="100%">
+    <img src="docs/hero-dark.svg" alt="AIWS 0.9.501、AI Work System：Human Driven, AI Powered, Evidence Verified。7 つの表示灯が点灯したコントロールパネル。" width="100%">
   </picture>
 </p>
 
@@ -40,17 +41,19 @@ AIWS は新しいアプリではありません。すでに使っているエー
 
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/hierarchy-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/hierarchy-dark.svg">
-    <img src="docs/hierarchy-light.svg" alt="4 つの階層：Human（CEO）、Head of Engineering（Strategic Companion プロファイル、Orca でのあなたの別名）、ミッションごとに 1 つの Project Orchestrator、そして Claude Code・Codex・Antigravity 上の Workers。Job Packet と GO は下へ、証拠と報告は上へ流れます。" width="720">
+    <img src="docs/hierarchy-dark.svg" alt="4 つの階層：Human（CEO）、Head of Engineering（Strategic Companion プロファイル、Orca でのあなたの別名）、ミッションごとに 1 つの Project Orchestrator、そして Claude Code・Codex・Antigravity 上の Workers。Job Packet と GO は下へ、証拠と報告は上へ流れます。" width="600">
   </picture>
 </p>
 
-| 役割 | すること | 決してしないこと |
-|---|---|---|
-| 👤 **Human** | CEO。目標を決め、GO を出し、結果を受け入れます。 | — |
-| 🧭 **Head of Engineering** | Orca（AIWS の公式ホーム）にあるあなたのメインボット。あなたとアイデアを育て、**Job Packet** を書き、あなたの GO の後に Orchestrator を 1 つ起動し、その報告を証拠と照らし合わせて確認します。 | 作業を実行すること。 |
-| 🗺️ **Project Orchestrator** | ミッションごとに 1 つ。計画を書き、**Smart Routing** で各 Worker を選び、証拠を検証します。 | 範囲を広げること。 |
-| 🛠️ **Workers** | 範囲の決まったタスクを 1 つ行い、ローカルで確認し、証拠付きで報告します。 | 自分の作業を自分で受け入れること。 |
+- 👤 **Human** — CEO。目標を決め、GO を出し、結果を受け入れます。
+- 🧭 **Head of Engineering** — Orca（AIWS の公式ホーム）にあるあなたのメインボット。あなたとアイデアを育て、**Job Packet** を書き、あなたの GO の後に Orchestrator を 1 つ起動し、その報告を証拠と照らし合わせて確認します。<br>
+  ⛔ *決してしないこと：* 作業を実行すること。
+- 🗺️ **Project Orchestrator** — ミッションごとに 1 つ。計画を書き、**Smart Routing** で各 Worker を選び、証拠を検証します。<br>
+  ⛔ *決してしないこと：* 範囲を広げること。
+- 🛠️ **Workers** — 範囲の決まったタスクを 1 つ行い、ローカルで確認し、証拠付きで報告します。<br>
+  ⛔ *決してしないこと：* 自分の作業を自分で受け入れること。
 
 - **Head of Engineering** はプログラムではなく役割です。その役割に Orca のボットを 1 つ選びます（`install --orca-bot <name>`）。ボットはあなたが付けた名前のままです（例：Punky）。AIWS はこの役割をそのボットの *Strategic Companion* プロファイルとしてインストールします。
 - **Job Packet**：ミッションの契約。目標、範囲、変えてよいものと変えてはいけないもの、チェック、停止条件、そしてあなたに残る決定（[テンプレート](deployment/orca/companion/job-packet-template.md)）。
@@ -61,22 +64,28 @@ AIWS は新しいアプリではありません。すでに使っているエー
 
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/controls-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/controls-dark.svg">
-    <img src="docs/controls-light.svg" alt="7 枚のタイルが点灯したコントロールパネル：ガード、Evidence Loop、報告チェック、トークンメーター、継続性とメモリ、イベント記録 v1、回帰セット。それぞれに動いている証拠が付いています。" width="100%">
+    <img src="docs/controls-dark.svg" alt="7 枚のタイルが点灯したコントロールパネル：ガード、Evidence Loop、報告チェック、トークンメーター、継続性とメモリ、イベント記録 v1、回帰セット。それぞれに動いている証拠が付いています。" width="600">
   </picture>
 </p>
 
 各コントロールはただ存在するだけではありません。オンであることを見せてくれます。
 
-| | コントロール | すること | 表示灯：オンだと分かる方法 |
-|---|---|---|---|
-| 🛡️ | **ガード** | シェルコマンドの実行前に、環境の一覧表示、サンドボックスの無効化、Git フックの回避、名前によるプロセスの終了を拒否します。 | `aiews-guard-canary` はガードが動いているときだけ応答を受けます。3 つのエージェントすべてでライブ確認済み。 |
-| 🔁 | **Evidence Loop** | 信頼済みのテストを別プロセスで実行し、すでに修正された不具合のために記録されたコントロールも実行します。実行されると、エージェントがテストを編集していても、対象の不具合が戻ってきたことを検出します。 | 判定：PASS、REVIEW、FAIL。コントロールが登録されたリポジトリでは、FAIL がターンの終わりにエージェントへ警告します（時間のかかるチェックは後のターンで報告します）。任意の pre-commit ゲートは FAIL のコミットを拒否します（REVIEW は通過し、統合時にあなたが決めます）。 |
-| 🧾 | **報告チェック** | `aiews_report.py check` は Worker の申告（ファイル、コミット、push、PR）を Git と GitHub と比べ、Orchestrator が指定したテストコマンドを実行します。 | 誰かが報告を読む前の判定：PASS、REVIEW、FAIL。 |
-| 🔢 | **トークンメーター** | `tools/token_meter.py` はエージェント自身のトランスクリプトから、セッションごと・Orca タスクごとのトークンを測ります。 | 読めるセッションについて、Orca タスクごとに 1 行（タスク ID のないセッションはセッションごと）。Antigravity はゼロではなく UNKNOWN として別に報告されます。 |
-| 🧠 | **継続性とメモリ** | 計画は `project/` にディスク上で残り、学びは Agent Memory に残ります。AIWS のフックが動く場所では（Codex では `/hooks` の後だけ）、どのエージェントの新しいセッションも有効な計画とプロジェクトのメモリを持って始まります。開始時の予算に収まらない計画は、そのパスを示す警告に置き換えられます。 | 毎ターンの終わりに、計画とコンテキストが食い違えばフックがエージェントに警告します。さらに `aiews_continuity.py check` は、ローカルのタグがあるリリースがまだ候補版と書かれていると失敗します（先に `git fetch --tags` を実行）。 |
-| 📼 | **イベント記録 v1** | ブラックボックス。イベントごとに 1 行：拒否、カナリア、判定、セッション開始。内容、コマンド、値、パスは含みません。 | `~/.aiews/events/` の行。 |
-| 🧪 | **回帰セット** | すでに経験した失敗から作った 15 のテストケース：11 の回帰と、もともと正しかった動作の 4 つのコントロール（`evals/aiews-09500/regressions/run.py`）。 | 0.9.500 では 15 件中 15 件が合格。0.9.400 では 4 つのコントロールだけが合格します。 |
+- 🛡️ **ガード** — シェルコマンドの実行前に、環境の一覧表示、サンドボックスの無効化、Git フックの回避、名前によるプロセスの終了を拒否します。<br>
+  💡 *表示灯：* `aiews-guard-canary` はガードが動いているときだけ応答を受けます。3 つのエージェントすべてでライブ確認済み。
+- 🔁 **Evidence Loop** — 信頼済みのテストを別プロセスで実行し、すでに修正された不具合のために記録されたコントロールも実行します。実行されると、エージェントがテストを編集していても、対象の不具合が戻ってきたことを検出します。<br>
+  💡 *表示灯：* 判定：PASS、REVIEW、FAIL。コントロールが登録されたリポジトリでは、FAIL がターンの終わりにエージェントへ警告します（時間のかかるチェックは後のターンで報告します）。任意の pre-commit ゲートは FAIL のコミットを拒否します（REVIEW は通過し、統合時にあなたが決めます）。
+- 🧾 **報告チェック** — `aiews_report.py check` は Worker の申告（ファイル、コミット、push、PR）を Git と GitHub と比べ、Orchestrator が指定したテストコマンドを実行します。<br>
+  💡 *表示灯：* 誰かが報告を読む前の判定：PASS、REVIEW、FAIL。
+- 🔢 **トークンメーター** — `tools/token_meter.py` はエージェント自身のトランスクリプトから、セッションごと・Orca タスクごとのトークンを測ります。<br>
+  💡 *表示灯：* 読めるセッションについて、Orca タスクごとに 1 行（タスク ID のないセッションはセッションごと）。Antigravity はゼロではなく UNKNOWN として別に報告されます。
+- 🧠 **継続性とメモリ** — 計画は `project/` にディスク上で残り、学びは Agent Memory に残ります。AIWS のフックが動く場所では（Codex では `/hooks` の後だけ）、どのエージェントの新しいセッションも有効な計画とプロジェクトのメモリを持って始まります。開始時の予算に収まらない計画は、そのパスを示す警告に置き換えられます。<br>
+  💡 *表示灯：* 毎ターンの終わりに、計画とコンテキストが食い違えばフックがエージェントに警告します。さらに `aiews_continuity.py check` は、ローカルのタグがあるリリースがまだ候補版と書かれていると失敗します（先に `git fetch --tags` を実行）。
+- 📼 **イベント記録 v1** — ブラックボックス。イベントごとに 1 行：拒否、カナリア、判定、セッション開始。内容、コマンド、値、パスは含みません。<br>
+  💡 *表示灯：* `~/.aiews/events/` の行。
+- 🧪 **回帰セット** — すでに経験した失敗から作った 15 のテストケース：11 の回帰と、もともと正しかった動作の 4 つのコントロール（`evals/aiews-09500/regressions/run.py`）。<br>
+  💡 *表示灯：* 0.9.500 では 15 件中 15 件が合格。0.9.400 では 4 つのコントロールだけが合格します。
 
 ## ミッションの流れ：最初から最後まで
 
@@ -102,7 +111,7 @@ flowchart TD
 
 ## インストール、アップデート、ロールバック
 
-**1 ステップでインストール。** リポジトリをクローンし（非公開です：`icaceresc/aie-ws` へのアクセスを依頼してください）、そのフォルダで Claude Code、Codex、Antigravity のいずれかを開いて *「Install AIWS」* と伝えます。エージェントは[INSTALL.md](INSTALL.md) に従い、必要なことだけを尋ね（例えばどの Orca ボットを Head of Engineering にするか）、インストールし、検証し、あなたにしかできない手順を渡します。
+**1 ステップでインストール。** リポジトリをクローンし（非公開です：`icaceresc/aiws` へのアクセスを依頼してください）、そのフォルダで Claude Code、Codex、Antigravity のいずれかを開いて *「Install AIWS」* と伝えます。エージェントは[INSTALL.md](INSTALL.md) に従い、必要なことだけを尋ね（例えばどの Orca ボットを Head of Engineering にするか）、インストールし、検証し、あなたにしかできない手順を渡します。
 
 必要なもの：Git、Python 3.9 以上（Evidence Loop には 3.13）、サインイン済みの 3 つのエージェントのうち少なくとも 1 つ。
 
@@ -110,8 +119,8 @@ flowchart TD
 <summary>手動で</summary>
 
 ```text
-git clone --branch v0.9.501 https://github.com/icaceresc/aie-ws.git
-cd aie-ws
+git clone --branch v0.9.501 https://github.com/icaceresc/aiws.git
+cd aiws
 python -B deployment/setup/aiews_setup.py plan
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
 ```
@@ -169,7 +178,7 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 - **イベント記録 v1。** `~/.aiews/events/events-v1.jsonl` にあるローカルのブラックボックス。
 - **レビュアー向けブリーフ。** すべての独立レビューは 1 つのテンプレートから始まります：読み取り専用、正確な SHA、まず報告チェック。
 
-詳細と測定値：[0.9.500 リリースノート](distribution/RELEASE-0.9.500.md)。以前のバージョン：[リリース](https://github.com/icaceresc/aie-ws/releases) と [distribution/](distribution/)。
+詳細と測定値：[0.9.500 リリースノート](distribution/RELEASE-0.9.500.md)。以前のバージョン：[リリース](https://github.com/icaceresc/aiws/releases) と [distribution/](distribution/)。
 
 ## 正直な制限
 
@@ -192,18 +201,16 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 <details>
 <summary>10 の Skills</summary>
 
-| Skill | 用途 |
-|---|---|
-| [aiews-orchestration](skills/aiews-orchestration/SKILL.md) | アイデアを範囲のある、検証済みのミッションにする |
-| [aiews-development](skills/aiews-development/SKILL.md) | ソフトウェアの構築、デバッグ、レビュー、テスト |
-| [aiews-infrastructure](skills/aiews-infrastructure/SKILL.md) | 運用、デプロイ、信頼性 |
-| [aiews-cybersecurity](skills/aiews-cybersecurity/SKILL.md) | 防御的セキュリティ：脅威モデル、アクセスレビュー、ハードニング |
-| [data-analysis](skills/data-analysis/SKILL.md) | 指標、ダッシュボード、BI |
-| [data-dictionary](skills/data-dictionary/SKILL.md) | ソースデータの意味：粒度、時間、系譜 |
-| [data-engineering](skills/data-engineering/SKILL.md) | パイプライン、データモデル、データ品質 |
-| [data-science](skills/data-science/SKILL.md) | 実験、統計的推論、予測モデル |
-| [presentation-design](skills/presentation-design/SKILL.md) | 証拠から作るプレゼンテーション |
-| [skill-engineering](skills/skill-engineering/SKILL.md) | Skills の作成と保守 |
+- [aiews-orchestration](skills/aiews-orchestration/SKILL.md) — アイデアを範囲のある、検証済みのミッションにする
+- [aiews-development](skills/aiews-development/SKILL.md) — ソフトウェアの構築、デバッグ、レビュー、テスト
+- [aiews-infrastructure](skills/aiews-infrastructure/SKILL.md) — 運用、デプロイ、信頼性
+- [aiews-cybersecurity](skills/aiews-cybersecurity/SKILL.md) — 防御的セキュリティ：脅威モデル、アクセスレビュー、ハードニング
+- [data-analysis](skills/data-analysis/SKILL.md) — 指標、ダッシュボード、BI
+- [data-dictionary](skills/data-dictionary/SKILL.md) — ソースデータの意味：粒度、時間、系譜
+- [data-engineering](skills/data-engineering/SKILL.md) — パイプライン、データモデル、データ品質
+- [data-science](skills/data-science/SKILL.md) — 実験、統計的推論、予測モデル
+- [presentation-design](skills/presentation-design/SKILL.md) — 証拠から作るプレゼンテーション
+- [skill-engineering](skills/skill-engineering/SKILL.md) — Skills の作成と保守
 </details>
 
 > **Make it exist. Make it work. Make it better.**

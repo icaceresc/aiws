@@ -1,7 +1,7 @@
 <p align="center">
   <a href="README.md"><img src="docs/flags/gb.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.md">English</a> &nbsp;·&nbsp;
   <a href="README.es.md"><img src="docs/flags/py.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.es.md">Español</a> &nbsp;·&nbsp;
-  <a href="README.de.md"><img src="docs/flags/de.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.de.md"><b>Deutsch</b></a> &nbsp;·&nbsp;
+  <a href="README.de.md"><img src="docs/flags/de.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.de.md"><b>Deutsch</b></a><br>
   <a href="README.ja.md"><img src="docs/flags/jp.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.ja.md">日本語</a> &nbsp;·&nbsp;
   <a href="README.zh.md"><img src="docs/flags/cn.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.zh.md">中文</a> &nbsp;·&nbsp;
   <a href="README.ru.md"><img src="docs/flags/ru.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.ru.md">Русский</a>
@@ -9,8 +9,9 @@
 
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/hero-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="AIWS 0.9.501, das AI Work System: Human Driven, AI Powered, Evidence Verified. Ein Kontrollpult mit sieben leuchtenden Kontrollleuchten." width="100%">
+    <img src="docs/hero-dark.svg" alt="AIWS 0.9.501, das AI Work System: Human Driven, AI Powered, Evidence Verified. Ein Kontrollpult mit sieben leuchtenden Kontrollleuchten." width="100%">
   </picture>
 </p>
 
@@ -42,17 +43,19 @@ Früher AIEWS (0.9.300–0.9.500): Der Datenordner `~/.aiews`, die Plugin-IDs `a
 
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/hierarchy-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/hierarchy-dark.svg">
-    <img src="docs/hierarchy-light.svg" alt="Vier Ebenen: Human (CEO), Head of Engineering (Profil Strategic Companion, dein Alias in Orca), ein Project Orchestrator pro Mission und Workers auf Claude Code, Codex oder Antigravity. Job Packet und GO gehen nach unten; Belege und Berichte gehen nach oben." width="720">
+    <img src="docs/hierarchy-dark.svg" alt="Vier Ebenen: Human (CEO), Head of Engineering (Profil Strategic Companion, dein Alias in Orca), ein Project Orchestrator pro Mission und Workers auf Claude Code, Codex oder Antigravity. Job Packet und GO gehen nach unten; Belege und Berichte gehen nach oben." width="600">
   </picture>
 </p>
 
-| Rolle | Tut | Nie |
-|---|---|---|
-| 👤 **Human** | Der CEO. Setzt das Ziel, gibt das GO, nimmt das Ergebnis ab. | — |
-| 🧭 **Head of Engineering** | Dein Haupt-Bot in Orca, dem offiziellen Zuhause von AIWS. Entwickelt die Idee mit dir, schreibt das **Job Packet**, startet nach deinem GO einen Orchestrator und prüft dessen Berichte gegen die Belege. | Die Arbeit ausführen. |
-| 🗺️ **Project Orchestrator** | Einer pro Mission. Schreibt den Plan, wählt jeden Worker mit **Smart Routing**, prüft die Belege. | Den Umfang erweitern. |
-| 🛠️ **Workers** | Erledigen eine begrenzte Aufgabe, prüfen sie lokal, berichten mit Belegen. | Ihre eigene Arbeit abnehmen. |
+- 👤 **Human** — Der CEO. Setzt das Ziel, gibt das GO, nimmt das Ergebnis ab.
+- 🧭 **Head of Engineering** — Dein Haupt-Bot in Orca, dem offiziellen Zuhause von AIWS. Entwickelt die Idee mit dir, schreibt das **Job Packet**, startet nach deinem GO einen Orchestrator und prüft dessen Berichte gegen die Belege.<br>
+  ⛔ *Nie:* Die Arbeit ausführen.
+- 🗺️ **Project Orchestrator** — Einer pro Mission. Schreibt den Plan, wählt jeden Worker mit **Smart Routing**, prüft die Belege.<br>
+  ⛔ *Nie:* Den Umfang erweitern.
+- 🛠️ **Workers** — Erledigen eine begrenzte Aufgabe, prüfen sie lokal, berichten mit Belegen.<br>
+  ⛔ *Nie:* Ihre eigene Arbeit abnehmen.
 
 - **Head of Engineering** ist eine Rolle, kein Programm. Du wählst dafür einen Orca-Bot (`install --orca-bot <name>`). Der
   Bot behält den Namen, den du ihm gegeben hast, zum Beispiel Punky. AIWS installiert die Rolle als sein Profil *Strategic Companion*.
@@ -66,22 +69,28 @@ Früher AIEWS (0.9.300–0.9.500): Der Datenordner `~/.aiews`, die Plugin-IDs `a
 
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/controls-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/controls-dark.svg">
-    <img src="docs/controls-light.svg" alt="Ein Kontrollpult mit sieben leuchtenden Kacheln: Guard, Evidence Loop, Berichtsprüfung, Token-Zähler, Kontinuität und Gedächtnis, Ereignisprotokoll v1 und Regressionssatz, jede mit dem Beweis, dass sie läuft." width="100%">
+    <img src="docs/controls-dark.svg" alt="Ein Kontrollpult mit sieben leuchtenden Kacheln: Guard, Evidence Loop, Berichtsprüfung, Token-Zähler, Kontinuität und Gedächtnis, Ereignisprotokoll v1 und Regressionssatz, jede mit dem Beweis, dass sie läuft." width="600">
   </picture>
 </p>
 
 Jede Kontrolle ist nicht nur da. Sie zeigt dir, dass sie eingeschaltet ist.
 
-| | Kontrolle | Was sie tut | Kontrollleuchte: woran du siehst, dass sie an ist |
-|---|---|---|---|
-| 🛡️ | **Guard** | Bevor ein Shell-Befehl läuft, verweigert er das Auflisten der Umgebung, das Abschalten einer Sandbox, das Umgehen der Git-Hooks und das Beenden von Prozessen nach Namen. | `aiews-guard-canary` bekommt nur dann eine Antwort, wenn der Guard läuft. Live gesehen auf allen drei Agenten. |
-| 🔁 | **Evidence Loop** | Führt die vertrauenswürdigen Tests in einem eigenen Prozess aus, dazu die Kontrollen für bereits behobene Fehler. Wenn er läuft, wird ein abgedeckter Fehler, der zurückkommt, erkannt, auch wenn der Agent die Tests ändert. | Ein Urteil: PASS, REVIEW oder FAIL. In einem Repository mit registrierten Kontrollen warnt ein FAIL den Agenten am Ende des Zuges (eine langsame Prüfung meldet sich in einem späteren Zug); das optionale Pre-Commit-Gate verweigert einen Commit mit FAIL (REVIEW geht durch: du entscheidest bei der Integration). |
-| 🧾 | **Berichtsprüfung** | `aiews_report.py check` vergleicht, was ein Worker angibt (Dateien, Commits, Push, PR), mit Git und GitHub und führt die Testbefehle aus, die der Orchestrator vorgibt. | Ein Urteil, bevor jemand den Bericht liest: PASS, REVIEW oder FAIL. |
-| 🔢 | **Token-Zähler** | `tools/token_meter.py` misst Tokens pro Sitzung und pro Orca-Aufgabe aus den eigenen Transkripten der Agenten. | Eine Zeile pro Orca-Aufgabe (oder pro Sitzung ohne Aufgaben-ID) unter den Sitzungen, die er lesen kann. Antigravity wird gesondert als UNKNOWN gemeldet, nie als null. |
-| 🧠 | **Kontinuität und Gedächtnis** | Der Plan bleibt auf der Platte in `project/`, das Gelernte in Agent Memory. Wo die AIWS-Hooks laufen (in Codex erst nach `/hooks`), startet eine neue Sitzung jedes Agenten mit dem aktiven Plan und den Gedächtnissen des Projekts; ein Plan, der das Startbudget überschreitet, wird durch eine Warnung mit seinem Pfad ersetzt. | Am Ende jedes Zuges warnen die Hooks den Agenten, wenn Plan und Kontext nicht übereinstimmen; `aiews_continuity.py check` schlägt außerdem fehl, wenn ein Release mit lokalem Tag noch als Kandidat gilt (vorher `git fetch --tags` ausführen). |
-| 📼 | **Ereignisprotokoll v1** | Die Blackbox. Eine Zeile pro Ereignis: Verweigerungen, Canaries, Urteile und Sitzungsstarts. Ohne Inhalte, Befehle, Werte oder Pfade. | Die Zeilen in `~/.aiews/events/`. |
-| 🧪 | **Regressionssatz** | 15 Testfälle aus bereits erlebten Fehlern: 11 Regressionen und 4 Kontrollen für Verhalten, das schon richtig war (`evals/aiews-09500/regressions/run.py`). | 15 von 15 bestehen auf 0.9.500; auf 0.9.400 bestehen nur die 4 Kontrollen. |
+- 🛡️ **Guard** — Bevor ein Shell-Befehl läuft, verweigert er das Auflisten der Umgebung, das Abschalten einer Sandbox, das Umgehen der Git-Hooks und das Beenden von Prozessen nach Namen.<br>
+  💡 *Kontrollleuchte:* `aiews-guard-canary` bekommt nur dann eine Antwort, wenn der Guard läuft. Live gesehen auf allen drei Agenten.
+- 🔁 **Evidence Loop** — Führt die vertrauenswürdigen Tests in einem eigenen Prozess aus, dazu die Kontrollen für bereits behobene Fehler. Wenn er läuft, wird ein abgedeckter Fehler, der zurückkommt, erkannt, auch wenn der Agent die Tests ändert.<br>
+  💡 *Kontrollleuchte:* Ein Urteil: PASS, REVIEW oder FAIL. In einem Repository mit registrierten Kontrollen warnt ein FAIL den Agenten am Ende des Zuges (eine langsame Prüfung meldet sich in einem späteren Zug); das optionale Pre-Commit-Gate verweigert einen Commit mit FAIL (REVIEW geht durch: du entscheidest bei der Integration).
+- 🧾 **Berichtsprüfung** — `aiews_report.py check` vergleicht, was ein Worker angibt (Dateien, Commits, Push, PR), mit Git und GitHub und führt die Testbefehle aus, die der Orchestrator vorgibt.<br>
+  💡 *Kontrollleuchte:* Ein Urteil, bevor jemand den Bericht liest: PASS, REVIEW oder FAIL.
+- 🔢 **Token-Zähler** — `tools/token_meter.py` misst Tokens pro Sitzung und pro Orca-Aufgabe aus den eigenen Transkripten der Agenten.<br>
+  💡 *Kontrollleuchte:* Eine Zeile pro Orca-Aufgabe (oder pro Sitzung ohne Aufgaben-ID) unter den Sitzungen, die er lesen kann. Antigravity wird gesondert als UNKNOWN gemeldet, nie als null.
+- 🧠 **Kontinuität und Gedächtnis** — Der Plan bleibt auf der Platte in `project/`, das Gelernte in Agent Memory. Wo die AIWS-Hooks laufen (in Codex erst nach `/hooks`), startet eine neue Sitzung jedes Agenten mit dem aktiven Plan und den Gedächtnissen des Projekts; ein Plan, der das Startbudget überschreitet, wird durch eine Warnung mit seinem Pfad ersetzt.<br>
+  💡 *Kontrollleuchte:* Am Ende jedes Zuges warnen die Hooks den Agenten, wenn Plan und Kontext nicht übereinstimmen; `aiews_continuity.py check` schlägt außerdem fehl, wenn ein Release mit lokalem Tag noch als Kandidat gilt (vorher `git fetch --tags` ausführen).
+- 📼 **Ereignisprotokoll v1** — Die Blackbox. Eine Zeile pro Ereignis: Verweigerungen, Canaries, Urteile und Sitzungsstarts. Ohne Inhalte, Befehle, Werte oder Pfade.<br>
+  💡 *Kontrollleuchte:* Die Zeilen in `~/.aiews/events/`.
+- 🧪 **Regressionssatz** — 15 Testfälle aus bereits erlebten Fehlern: 11 Regressionen und 4 Kontrollen für Verhalten, das schon richtig war (`evals/aiews-09500/regressions/run.py`).<br>
+  💡 *Kontrollleuchte:* 15 von 15 bestehen auf 0.9.500; auf 0.9.400 bestehen nur die 4 Kontrollen.
 
 ## Eine Mission, von Anfang bis Ende
 
@@ -107,7 +116,7 @@ flowchart TD
 
 ## Installieren, aktualisieren, zurückrollen
 
-**In einem Schritt installieren.** Klone das Repository (es ist privat: bitte um Zugriff auf `icaceresc/aie-ws`), öffne
+**In einem Schritt installieren.** Klone das Repository (es ist privat: bitte um Zugriff auf `icaceresc/aiws`), öffne
 Claude Code, Codex oder Antigravity in diesem Ordner und sag: *„Install AIWS“*. Der Agent folgt [INSTALL.md](INSTALL.md):
 Er fragt nur, was er muss (zum Beispiel welcher Orca-Bot dein Head of Engineering wird), installiert, prüft und gibt dir
 die Schritte, die nur du erledigen kannst.
@@ -118,8 +127,8 @@ Du brauchst Git, Python 3.9 oder neuer (3.13 für den Evidence Loop) und mindest
 <summary>Von Hand</summary>
 
 ```text
-git clone --branch v0.9.501 https://github.com/icaceresc/aie-ws.git
-cd aie-ws
+git clone --branch v0.9.501 https://github.com/icaceresc/aiws.git
+cd aiws
 python -B deployment/setup/aiews_setup.py plan
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
 ```
@@ -183,7 +192,7 @@ Details: [Release Notes 0.9.501](distribution/RELEASE-0.9.501.md).
 - **Ereignisprotokoll v1.** Die lokale Blackbox in `~/.aiews/events/events-v1.jsonl`.
 - **Reviewer-Briefing.** Jedes unabhängige Review startet aus einer Vorlage: nur lesend, exakter SHA, zuerst die Berichtsprüfung.
 
-Details und Messungen: [Release Notes 0.9.500](distribution/RELEASE-0.9.500.md). Frühere Versionen: [Releases](https://github.com/icaceresc/aie-ws/releases) und [distribution/](distribution/).
+Details und Messungen: [Release Notes 0.9.500](distribution/RELEASE-0.9.500.md). Frühere Versionen: [Releases](https://github.com/icaceresc/aiws/releases) und [distribution/](distribution/).
 
 ## Ehrliche Grenzen
 
@@ -213,18 +222,16 @@ Details und Messungen: [Release Notes 0.9.500](distribution/RELEASE-0.9.500.md).
 <details>
 <summary>Die zehn Skills</summary>
 
-| Skill | Wofür |
-|---|---|
-| [aiews-orchestration](skills/aiews-orchestration/SKILL.md) | Aus einer Idee begrenzte, geprüfte Missionen machen |
-| [aiews-development](skills/aiews-development/SKILL.md) | Software bauen, debuggen, reviewen und testen |
-| [aiews-infrastructure](skills/aiews-infrastructure/SKILL.md) | Betrieb, Deployment und Zuverlässigkeit |
-| [aiews-cybersecurity](skills/aiews-cybersecurity/SKILL.md) | Defensive Sicherheit: Bedrohungsmodelle, Zugriffsprüfung, Härtung |
-| [data-analysis](skills/data-analysis/SKILL.md) | Kennzahlen, Dashboards und BI |
-| [data-dictionary](skills/data-dictionary/SKILL.md) | Was Quelldaten bedeuten: Granularität, Zeit, Herkunft |
-| [data-engineering](skills/data-engineering/SKILL.md) | Pipelines, Datenmodelle und Datenqualität |
-| [data-science](skills/data-science/SKILL.md) | Experimente, statistische Inferenz und Vorhersagemodelle |
-| [presentation-design](skills/presentation-design/SKILL.md) | Präsentationen auf Basis von Belegen |
-| [skill-engineering](skills/skill-engineering/SKILL.md) | Skills erstellen und pflegen |
+- [aiews-orchestration](skills/aiews-orchestration/SKILL.md) — Aus einer Idee begrenzte, geprüfte Missionen machen
+- [aiews-development](skills/aiews-development/SKILL.md) — Software bauen, debuggen, reviewen und testen
+- [aiews-infrastructure](skills/aiews-infrastructure/SKILL.md) — Betrieb, Deployment und Zuverlässigkeit
+- [aiews-cybersecurity](skills/aiews-cybersecurity/SKILL.md) — Defensive Sicherheit: Bedrohungsmodelle, Zugriffsprüfung, Härtung
+- [data-analysis](skills/data-analysis/SKILL.md) — Kennzahlen, Dashboards und BI
+- [data-dictionary](skills/data-dictionary/SKILL.md) — Was Quelldaten bedeuten: Granularität, Zeit, Herkunft
+- [data-engineering](skills/data-engineering/SKILL.md) — Pipelines, Datenmodelle und Datenqualität
+- [data-science](skills/data-science/SKILL.md) — Experimente, statistische Inferenz und Vorhersagemodelle
+- [presentation-design](skills/presentation-design/SKILL.md) — Präsentationen auf Basis von Belegen
+- [skill-engineering](skills/skill-engineering/SKILL.md) — Skills erstellen und pflegen
 </details>
 
 > **Make it exist. Make it work. Make it better.**

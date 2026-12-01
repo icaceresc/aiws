@@ -3,7 +3,7 @@
 ## Installing AI Work System (AIWS)
 
 This section applies **only** when the user asks you to install, update, repair or verify AIWS
-("install AIWS", "install AIEWS" (its former name), "instalá aie-ws", "instalame aie-ws, la última versión", …). Then follow [INSTALL.md](INSTALL.md), the runbook: its
+("install AIWS", "instalá aiws", "instalame aiws, la última versión", or the former names: "install AIEWS", "instalá aie-ws", …). Then follow [INSTALL.md](INSTALL.md), the runbook: its
 core is one command, `python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install` (the wrapper keeps open Codex sessions working and is a no-op otherwise; INSTALL.md explains). Run `plan` first and ask
 the user, in one message, only what the plan cannot decide: which Orca bot becomes their Strategic
 Companion (always asked when Orca has bots), consent for any REPOINT, and whether you may run live

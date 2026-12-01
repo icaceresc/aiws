@@ -1,7 +1,7 @@
 <p align="center">
   <a href="README.md"><img src="docs/flags/gb.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.md"><b>English</b></a> &nbsp;·&nbsp;
   <a href="README.es.md"><img src="docs/flags/py.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.es.md">Español</a> &nbsp;·&nbsp;
-  <a href="README.de.md"><img src="docs/flags/de.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.de.md">Deutsch</a> &nbsp;·&nbsp;
+  <a href="README.de.md"><img src="docs/flags/de.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.de.md">Deutsch</a><br>
   <a href="README.ja.md"><img src="docs/flags/jp.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.ja.md">日本語</a> &nbsp;·&nbsp;
   <a href="README.zh.md"><img src="docs/flags/cn.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.zh.md">中文</a> &nbsp;·&nbsp;
   <a href="README.ru.md"><img src="docs/flags/ru.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.ru.md">Русский</a>
@@ -9,8 +9,9 @@
 
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/hero-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="AIWS 0.9.501, the AI Work System: Human Driven, AI Powered, Evidence Verified. A control panel with seven pilot lights on." width="100%">
+    <img src="docs/hero-dark.svg" alt="AIWS 0.9.501, the AI Work System: Human Driven, AI Powered, Evidence Verified. A control panel with seven pilot lights on." width="100%">
   </picture>
 </p>
 
@@ -42,17 +43,19 @@ Formerly AIEWS (0.9.300–0.9.500): the data folder `~/.aiews`, the plugin ids `
 
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/hierarchy-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/hierarchy-dark.svg">
-    <img src="docs/hierarchy-light.svg" alt="Four levels: Human (CEO), Head of Engineering (Strategic Companion profile, your alias in Orca), one Project Orchestrator per mission, and Workers on Claude Code, Codex or Antigravity. The Job Packet and the GO flow down; evidence and reports flow up." width="720">
+    <img src="docs/hierarchy-dark.svg" alt="Four levels: Human (CEO), Head of Engineering (Strategic Companion profile, your alias in Orca), one Project Orchestrator per mission, and Workers on Claude Code, Codex or Antigravity. The Job Packet and the GO flow down; evidence and reports flow up." width="600">
   </picture>
 </p>
 
-| Role | Does | Never |
-|---|---|---|
-| 👤 **Human** | The CEO. Sets the goal, gives the GO, accepts the result. | — |
-| 🧭 **Head of Engineering** | Your main bot in Orca, the official home of AIWS. Develops the idea with you, writes the **Job Packet**, starts one Orchestrator after your GO and reviews its reports against evidence. | Execute the work. |
-| 🗺️ **Project Orchestrator** | One per mission. Writes the plan, picks each Worker with **Smart Routing**, verifies the evidence. | Widen the scope. |
-| 🛠️ **Workers** | Do one bounded task, check it locally, report with evidence. | Accept their own work. |
+- 👤 **Human** — The CEO. Sets the goal, gives the GO, accepts the result.
+- 🧭 **Head of Engineering** — Your main bot in Orca, the official home of AIWS. Develops the idea with you, writes the **Job Packet**, starts one Orchestrator after your GO and reviews its reports against evidence.<br>
+  ⛔ *Never:* Execute the work.
+- 🗺️ **Project Orchestrator** — One per mission. Writes the plan, picks each Worker with **Smart Routing**, verifies the evidence.<br>
+  ⛔ *Never:* Widen the scope.
+- 🛠️ **Workers** — Do one bounded task, check it locally, report with evidence.<br>
+  ⛔ *Never:* Accept their own work.
 
 - **Head of Engineering** is a role, not a program. You choose one Orca bot for it (`install --orca-bot <name>`). The
   bot keeps the name you gave it, for example Punky. AIWS installs the role as its *Strategic Companion* profile.
@@ -66,22 +69,28 @@ Formerly AIEWS (0.9.300–0.9.500): the data folder `~/.aiews`, the plugin ids `
 
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/controls-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/controls-dark.svg">
-    <img src="docs/controls-light.svg" alt="A control panel with seven lit tiles: guard, Evidence Loop, report check, token meter, continuity and memory, event record v1 and regression set, each with the proof that it runs." width="100%">
+    <img src="docs/controls-dark.svg" alt="A control panel with seven lit tiles: guard, Evidence Loop, report check, token meter, continuity and memory, event record v1 and regression set, each with the proof that it runs." width="600">
   </picture>
 </p>
 
 Each control does not only exist. It shows you that it is on.
 
-| | Control | What it does | Pilot light: how you see it is on |
-|---|---|---|---|
-| 🛡️ | **Guard** | Before a shell command runs, it denies listing the environment, disabling a sandbox, skipping Git hooks or killing processes by name. | `aiews-guard-canary` gets an answer only when the guard is running. Seen live on all three agents. |
-| 🔁 | **Evidence Loop** | Runs the trusted tests in a separate process, plus the controls recorded for defects already fixed. When it runs, a covered defect that comes back is caught, even if the agent edits the tests. | A verdict: PASS, REVIEW or FAIL. In a repository with registered controls, a FAIL warns the agent at turn end (a slow check reports at a later turn); the opt-in pre-commit gate refuses a commit that FAILs (REVIEW passes: you decide at integration). |
-| 🧾 | **Report check** | `aiews_report.py check` compares what a Worker declares (files, commits, push, PR) with Git and GitHub, and runs the test commands the Orchestrator supplies. | A verdict before anyone reads the report: PASS, REVIEW or FAIL. |
-| 🔢 | **Token meter** | `tools/token_meter.py` measures tokens per session and per Orca task from the agents' own transcripts. | One row per Orca task (or per session without a task id) among the sessions it can read. Antigravity is reported apart as UNKNOWN, never as zero. |
-| 🧠 | **Continuity and memory** | The plan stays on disk in `project/`, learnings in Agent Memory. Where the AIWS hooks run (in Codex only after `/hooks`), a new session of any agent starts with the active plan and the project's memories; a plan too large for the start budget is replaced by a warning with its path. | At every turn end the hooks warn the agent when plan and context disagree; `aiews_continuity.py check` also fails when a release with a local tag still reads as a candidate (run `git fetch --tags` first). |
-| 📼 | **Event record v1** | The black box. One line per event: denials, canaries, verdicts and session starts. No content, commands, values or paths. | The lines in `~/.aiews/events/`. |
-| 🧪 | **Regression set** | 15 test cases from failures already met: 11 regressions and 4 controls of behavior that was already right (`evals/aiews-09500/regressions/run.py`). | 15 of 15 pass on 0.9.500; on 0.9.400 only the 4 controls pass. |
+- 🛡️ **Guard** — Before a shell command runs, it denies listing the environment, disabling a sandbox, skipping Git hooks or killing processes by name.<br>
+  💡 *Pilot light:* `aiews-guard-canary` gets an answer only when the guard is running. Seen live on all three agents.
+- 🔁 **Evidence Loop** — Runs the trusted tests in a separate process, plus the controls recorded for defects already fixed. When it runs, a covered defect that comes back is caught, even if the agent edits the tests.<br>
+  💡 *Pilot light:* A verdict: PASS, REVIEW or FAIL. In a repository with registered controls, a FAIL warns the agent at turn end (a slow check reports at a later turn); the opt-in pre-commit gate refuses a commit that FAILs (REVIEW passes: you decide at integration).
+- 🧾 **Report check** — `aiews_report.py check` compares what a Worker declares (files, commits, push, PR) with Git and GitHub, and runs the test commands the Orchestrator supplies.<br>
+  💡 *Pilot light:* A verdict before anyone reads the report: PASS, REVIEW or FAIL.
+- 🔢 **Token meter** — `tools/token_meter.py` measures tokens per session and per Orca task from the agents' own transcripts.<br>
+  💡 *Pilot light:* One row per Orca task (or per session without a task id) among the sessions it can read. Antigravity is reported apart as UNKNOWN, never as zero.
+- 🧠 **Continuity and memory** — The plan stays on disk in `project/`, learnings in Agent Memory. Where the AIWS hooks run (in Codex only after `/hooks`), a new session of any agent starts with the active plan and the project's memories; a plan too large for the start budget is replaced by a warning with its path.<br>
+  💡 *Pilot light:* At every turn end the hooks warn the agent when plan and context disagree; `aiews_continuity.py check` also fails when a release with a local tag still reads as a candidate (run `git fetch --tags` first).
+- 📼 **Event record v1** — The black box. One line per event: denials, canaries, verdicts and session starts. No content, commands, values or paths.<br>
+  💡 *Pilot light:* The lines in `~/.aiews/events/`.
+- 🧪 **Regression set** — 15 test cases from failures already met: 11 regressions and 4 controls of behavior that was already right (`evals/aiews-09500/regressions/run.py`).<br>
+  💡 *Pilot light:* 15 of 15 pass on 0.9.500; on 0.9.400 only the 4 controls pass.
 
 ## A mission, end to end
 
@@ -107,7 +116,7 @@ flowchart TD
 
 ## Install, update, roll back
 
-**Install in one step.** Clone the repository (it is private: ask for access to `icaceresc/aie-ws`), open Claude Code,
+**Install in one step.** Clone the repository (it is private: ask for access to `icaceresc/aiws`), open Claude Code,
 Codex or Antigravity in that folder and say: *"Install AIWS"*. The agent follows [INSTALL.md](INSTALL.md): it asks only
 what it must (for example which Orca bot becomes your Head of Engineering), installs, verifies, and hands you the
 steps only you can do.
@@ -118,8 +127,8 @@ You need Git, Python 3.9 or later (3.13 for the Evidence Loop) and at least one 
 <summary>By hand</summary>
 
 ```text
-git clone --branch v0.9.501 https://github.com/icaceresc/aie-ws.git
-cd aie-ws
+git clone --branch v0.9.501 https://github.com/icaceresc/aiws.git
+cd aiws
 python -B deployment/setup/aiews_setup.py plan
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
 ```
@@ -183,7 +192,7 @@ Details: [release notes 0.9.501](distribution/RELEASE-0.9.501.md).
 - **Event record v1.** The local black box in `~/.aiews/events/events-v1.jsonl`.
 - **Reviewer brief.** Every independent review starts from one template: read-only, exact SHA, report check first.
 
-Details and measurements: [release notes 0.9.500](distribution/RELEASE-0.9.500.md). Earlier versions: [releases](https://github.com/icaceresc/aie-ws/releases) and [distribution/](distribution/).
+Details and measurements: [release notes 0.9.500](distribution/RELEASE-0.9.500.md). Earlier versions: [releases](https://github.com/icaceresc/aiws/releases) and [distribution/](distribution/).
 
 ## Honest limits
 
@@ -213,18 +222,16 @@ Details and measurements: [release notes 0.9.500](distribution/RELEASE-0.9.500.m
 <details>
 <summary>The ten Skills</summary>
 
-| Skill | Use it for |
-|---|---|
-| [aiews-orchestration](skills/aiews-orchestration/SKILL.md) | Turning an idea into bounded, verified missions |
-| [aiews-development](skills/aiews-development/SKILL.md) | Building, debugging, reviewing and testing software |
-| [aiews-infrastructure](skills/aiews-infrastructure/SKILL.md) | Operations, deployment and reliability |
-| [aiews-cybersecurity](skills/aiews-cybersecurity/SKILL.md) | Defensive security: threat models, access review, hardening |
-| [data-analysis](skills/data-analysis/SKILL.md) | Metrics, dashboards and BI |
-| [data-dictionary](skills/data-dictionary/SKILL.md) | What source data means: grain, time, lineage |
-| [data-engineering](skills/data-engineering/SKILL.md) | Pipelines, data models and data quality |
-| [data-science](skills/data-science/SKILL.md) | Experiments, statistical inference and predictive models |
-| [presentation-design](skills/presentation-design/SKILL.md) | Presentations built from evidence |
-| [skill-engineering](skills/skill-engineering/SKILL.md) | Creating and maintaining Skills |
+- [aiews-orchestration](skills/aiews-orchestration/SKILL.md) — Turning an idea into bounded, verified missions
+- [aiews-development](skills/aiews-development/SKILL.md) — Building, debugging, reviewing and testing software
+- [aiews-infrastructure](skills/aiews-infrastructure/SKILL.md) — Operations, deployment and reliability
+- [aiews-cybersecurity](skills/aiews-cybersecurity/SKILL.md) — Defensive security: threat models, access review, hardening
+- [data-analysis](skills/data-analysis/SKILL.md) — Metrics, dashboards and BI
+- [data-dictionary](skills/data-dictionary/SKILL.md) — What source data means: grain, time, lineage
+- [data-engineering](skills/data-engineering/SKILL.md) — Pipelines, data models and data quality
+- [data-science](skills/data-science/SKILL.md) — Experiments, statistical inference and predictive models
+- [presentation-design](skills/presentation-design/SKILL.md) — Presentations built from evidence
+- [skill-engineering](skills/skill-engineering/SKILL.md) — Creating and maintaining Skills
 </details>
 
 > **Make it exist. Make it work. Make it better.**

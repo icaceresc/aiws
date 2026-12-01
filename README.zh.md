@@ -1,7 +1,7 @@
 <p align="center">
   <a href="README.md"><img src="docs/flags/gb.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.md">English</a> &nbsp;·&nbsp;
   <a href="README.es.md"><img src="docs/flags/py.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.es.md">Español</a> &nbsp;·&nbsp;
-  <a href="README.de.md"><img src="docs/flags/de.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.de.md">Deutsch</a> &nbsp;·&nbsp;
+  <a href="README.de.md"><img src="docs/flags/de.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.de.md">Deutsch</a><br>
   <a href="README.ja.md"><img src="docs/flags/jp.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.ja.md">日本語</a> &nbsp;·&nbsp;
   <a href="README.zh.md"><img src="docs/flags/cn.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.zh.md"><b>中文</b></a> &nbsp;·&nbsp;
   <a href="README.ru.md"><img src="docs/flags/ru.svg" width="20" height="15" alt=""></a>&nbsp;<a href="README.ru.md">Русский</a>
@@ -9,8 +9,9 @@
 
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/hero-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="AIWS 0.9.501，AI Work System：Human Driven, AI Powered, Evidence Verified。一个七盏指示灯都亮着的控制面板。" width="100%">
+    <img src="docs/hero-dark.svg" alt="AIWS 0.9.501，AI Work System：Human Driven, AI Powered, Evidence Verified。一个七盏指示灯都亮着的控制面板。" width="100%">
   </picture>
 </p>
 
@@ -40,17 +41,19 @@ AIWS 不是一个新应用。它安装在你已经在用的智能体里：Claude
 
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/hierarchy-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/hierarchy-dark.svg">
-    <img src="docs/hierarchy-light.svg" alt="四个层级：Human（CEO）、Head of Engineering（Strategic Companion 配置，你在 Orca 中的别名）、每个任务一个 Project Orchestrator，以及运行在 Claude Code、Codex 或 Antigravity 上的 Workers。Job Packet 和 GO 向下传递；证据和报告向上传递。" width="720">
+    <img src="docs/hierarchy-dark.svg" alt="四个层级：Human（CEO）、Head of Engineering（Strategic Companion 配置，你在 Orca 中的别名）、每个任务一个 Project Orchestrator，以及运行在 Claude Code、Codex 或 Antigravity 上的 Workers。Job Packet 和 GO 向下传递；证据和报告向上传递。" width="600">
   </picture>
 </p>
 
-| 角色 | 做什么 | 从不做 |
-|---|---|---|
-| 👤 **Human** | CEO。设定目标，给出 GO，验收结果。 | — |
-| 🧭 **Head of Engineering** | 你在 Orca（AIWS 的官方主场）里的主机器人。和你一起完善想法，编写 **Job Packet**，在你给出 GO 后启动一个 Orchestrator，并对照证据审查它的报告。 | 执行工作。 |
-| 🗺️ **Project Orchestrator** | 每个任务一个。编写计划，用 **Smart Routing** 选择每个 Worker，核实证据。 | 扩大范围。 |
-| 🛠️ **Workers** | 完成一个有边界的任务，在本地检查，并附上证据报告。 | 验收自己的工作。 |
+- 👤 **Human** — CEO。设定目标，给出 GO，验收结果。
+- 🧭 **Head of Engineering** — 你在 Orca（AIWS 的官方主场）里的主机器人。和你一起完善想法，编写 **Job Packet**，在你给出 GO 后启动一个 Orchestrator，并对照证据审查它的报告。<br>
+  ⛔ *从不做：* 执行工作。
+- 🗺️ **Project Orchestrator** — 每个任务一个。编写计划，用 **Smart Routing** 选择每个 Worker，核实证据。<br>
+  ⛔ *从不做：* 扩大范围。
+- 🛠️ **Workers** — 完成一个有边界的任务，在本地检查，并附上证据报告。<br>
+  ⛔ *从不做：* 验收自己的工作。
 
 - **Head of Engineering** 是一个角色，不是一个程序。你为它选择一个 Orca 机器人（`install --orca-bot <name>`）。机器人保留你给它起的名字，例如 Punky。AIWS 把这个角色安装为它的 *Strategic Companion* 配置。
 - **Job Packet**：任务的契约：目标、范围、可以改和不可以改的内容、检查、停止条件，以及仍由你做的决定（[模板](deployment/orca/companion/job-packet-template.md)）。
@@ -61,22 +64,28 @@ AIWS 不是一个新应用。它安装在你已经在用的智能体里：Claude
 
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/controls-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/controls-dark.svg">
-    <img src="docs/controls-light.svg" alt="一个有七块亮着的面板的控制台：守卫、Evidence Loop、报告检查、令牌计量器、连续性与记忆、事件记录 v1 和回归集，每块都附有它在运行的证明。" width="100%">
+    <img src="docs/controls-dark.svg" alt="一个有七块亮着的面板的控制台：守卫、Evidence Loop、报告检查、令牌计量器、连续性与记忆、事件记录 v1 和回归集，每块都附有它在运行的证明。" width="600">
   </picture>
 </p>
 
 每个控制不只是存在。它会让你看到它是开着的。
 
-| | 控制 | 做什么 | 指示灯：你怎么看到它开着 |
-|---|---|---|---|
-| 🛡️ | **守卫** | 在 shell 命令运行之前，拒绝列出环境变量、关闭沙箱、跳过 Git 钩子或按名称结束进程。 | 只有守卫在运行时，`aiews-guard-canary` 才会得到回应。已在全部三个智能体上实时看到。 |
-| 🔁 | **Evidence Loop** | 在单独的进程中运行受信任的测试，以及为已修复缺陷登记的控制。只要它运行，即使智能体改了测试，回来的已覆盖缺陷也会被发现。 | 判定：PASS、REVIEW 或 FAIL。在登记了控制的仓库中，FAIL 会在回合结束时警告智能体（较慢的检查会在之后的回合报告）；可选的 pre-commit 关卡会拒绝 FAIL 的提交（REVIEW 放行：由你在集成时决定）。 |
-| 🧾 | **报告检查** | `aiews_report.py check` 把 Worker 声明的内容（文件、提交、推送、PR）与 Git 和 GitHub 对比，并运行 Orchestrator 提供的测试命令。 | 在任何人阅读报告之前给出判定：PASS、REVIEW 或 FAIL。 |
-| 🔢 | **令牌计量器** | `tools/token_meter.py` 根据智能体自己的会话记录，按会话和按 Orca 任务统计令牌。 | 在它能读取的会话中，每个 Orca 任务一行（没有任务 id 的会话按会话一行）。Antigravity 单独报告为 UNKNOWN，绝不显示为零。 |
-| 🧠 | **连续性与记忆** | 计划保存在磁盘上的 `project/` 中，经验保存在 Agent Memory 中。在 AIWS 钩子运行的地方（在 Codex 中只有执行 `/hooks` 之后），任何智能体的新会话一开始就拿到当前计划和项目的记忆；超出启动预算的计划会被替换为一条带路径的警告。 | 每个回合结束时，如果计划和上下文不一致，钩子会警告智能体；此外，带本地标签的发布仍写着候选版本时，`aiews_continuity.py check` 会失败（先运行 `git fetch --tags`）。 |
-| 📼 | **事件记录 v1** | 黑匣子。每个事件一行：拒绝、金丝雀、判定和会话开始。不含内容、命令、值或路径。 | `~/.aiews/events/` 中的那些行。 |
-| 🧪 | **回归集** | 来自已遇到失败的 15 个测试用例：11 个回归和 4 个针对原本就正确的行为的对照（`evals/aiews-09500/regressions/run.py`）。 | 在 0.9.500 上 15 个全部通过；在 0.9.400 上只有 4 个对照通过。 |
+- 🛡️ **守卫** — 在 shell 命令运行之前，拒绝列出环境变量、关闭沙箱、跳过 Git 钩子或按名称结束进程。<br>
+  💡 *指示灯：* 只有守卫在运行时，`aiews-guard-canary` 才会得到回应。已在全部三个智能体上实时看到。
+- 🔁 **Evidence Loop** — 在单独的进程中运行受信任的测试，以及为已修复缺陷登记的控制。只要它运行，即使智能体改了测试，回来的已覆盖缺陷也会被发现。<br>
+  💡 *指示灯：* 判定：PASS、REVIEW 或 FAIL。在登记了控制的仓库中，FAIL 会在回合结束时警告智能体（较慢的检查会在之后的回合报告）；可选的 pre-commit 关卡会拒绝 FAIL 的提交（REVIEW 放行：由你在集成时决定）。
+- 🧾 **报告检查** — `aiews_report.py check` 把 Worker 声明的内容（文件、提交、推送、PR）与 Git 和 GitHub 对比，并运行 Orchestrator 提供的测试命令。<br>
+  💡 *指示灯：* 在任何人阅读报告之前给出判定：PASS、REVIEW 或 FAIL。
+- 🔢 **令牌计量器** — `tools/token_meter.py` 根据智能体自己的会话记录，按会话和按 Orca 任务统计令牌。<br>
+  💡 *指示灯：* 在它能读取的会话中，每个 Orca 任务一行（没有任务 id 的会话按会话一行）。Antigravity 单独报告为 UNKNOWN，绝不显示为零。
+- 🧠 **连续性与记忆** — 计划保存在磁盘上的 `project/` 中，经验保存在 Agent Memory 中。在 AIWS 钩子运行的地方（在 Codex 中只有执行 `/hooks` 之后），任何智能体的新会话一开始就拿到当前计划和项目的记忆；超出启动预算的计划会被替换为一条带路径的警告。<br>
+  💡 *指示灯：* 每个回合结束时，如果计划和上下文不一致，钩子会警告智能体；此外，带本地标签的发布仍写着候选版本时，`aiews_continuity.py check` 会失败（先运行 `git fetch --tags`）。
+- 📼 **事件记录 v1** — 黑匣子。每个事件一行：拒绝、金丝雀、判定和会话开始。不含内容、命令、值或路径。<br>
+  💡 *指示灯：* `~/.aiews/events/` 中的那些行。
+- 🧪 **回归集** — 来自已遇到失败的 15 个测试用例：11 个回归和 4 个针对原本就正确的行为的对照（`evals/aiews-09500/regressions/run.py`）。<br>
+  💡 *指示灯：* 在 0.9.500 上 15 个全部通过；在 0.9.400 上只有 4 个对照通过。
 
 ## 一个任务，从头到尾
 
@@ -102,7 +111,7 @@ flowchart TD
 
 ## 安装、更新、回滚
 
-**一步安装。** 克隆仓库（它是私有的：请申请 `icaceresc/aie-ws` 的访问权限），在该文件夹中打开 Claude Code、Codex 或Antigravity，然后说：*“Install AIWS”*。智能体会按照 [INSTALL.md](INSTALL.md) 操作：只问必须问的（例如哪个 Orca机器人成为你的 Head of Engineering），安装、验证，并把只有你能做的步骤交给你。
+**一步安装。** 克隆仓库（它是私有的：请申请 `icaceresc/aiws` 的访问权限），在该文件夹中打开 Claude Code、Codex 或Antigravity，然后说：*“Install AIWS”*。智能体会按照 [INSTALL.md](INSTALL.md) 操作：只问必须问的（例如哪个 Orca机器人成为你的 Head of Engineering），安装、验证，并把只有你能做的步骤交给你。
 
 你需要 Git、Python 3.9 或更高版本（Evidence Loop 需要 3.13），以及至少一个已登录的这三个智能体之一。
 
@@ -110,8 +119,8 @@ flowchart TD
 <summary>手动</summary>
 
 ```text
-git clone --branch v0.9.501 https://github.com/icaceresc/aie-ws.git
-cd aie-ws
+git clone --branch v0.9.501 https://github.com/icaceresc/aiws.git
+cd aiws
 python -B deployment/setup/aiews_setup.py plan
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
 ```
@@ -169,7 +178,7 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 - **事件记录 v1。** 位于 `~/.aiews/events/events-v1.jsonl` 的本地黑匣子。
 - **审查者简报。** 每次独立审查都从同一个模板开始：只读、确切的 SHA、先做报告检查。
 
-详情和测量：[0.9.500 发布说明](distribution/RELEASE-0.9.500.md)。早期版本：[发布](https://github.com/icaceresc/aie-ws/releases) 和 [distribution/](distribution/)。
+详情和测量：[0.9.500 发布说明](distribution/RELEASE-0.9.500.md)。早期版本：[发布](https://github.com/icaceresc/aiws/releases) 和 [distribution/](distribution/)。
 
 ## 坦诚的局限
 
@@ -192,18 +201,16 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 <details>
 <summary>十个 Skills</summary>
 
-| Skill | 用途 |
-|---|---|
-| [aiews-orchestration](skills/aiews-orchestration/SKILL.md) | 把想法变成有边界、经过核实的任务 |
-| [aiews-development](skills/aiews-development/SKILL.md) | 构建、调试、审查和测试软件 |
-| [aiews-infrastructure](skills/aiews-infrastructure/SKILL.md) | 运维、部署和可靠性 |
-| [aiews-cybersecurity](skills/aiews-cybersecurity/SKILL.md) | 防御性安全：威胁建模、访问审查、加固 |
-| [data-analysis](skills/data-analysis/SKILL.md) | 指标、仪表板和 BI |
-| [data-dictionary](skills/data-dictionary/SKILL.md) | 源数据的含义：粒度、时间、血缘 |
-| [data-engineering](skills/data-engineering/SKILL.md) | 数据管道、数据模型和数据质量 |
-| [data-science](skills/data-science/SKILL.md) | 实验、统计推断和预测模型 |
-| [presentation-design](skills/presentation-design/SKILL.md) | 基于证据构建的演示文稿 |
-| [skill-engineering](skills/skill-engineering/SKILL.md) | 创建和维护 Skills |
+- [aiews-orchestration](skills/aiews-orchestration/SKILL.md) — 把想法变成有边界、经过核实的任务
+- [aiews-development](skills/aiews-development/SKILL.md) — 构建、调试、审查和测试软件
+- [aiews-infrastructure](skills/aiews-infrastructure/SKILL.md) — 运维、部署和可靠性
+- [aiews-cybersecurity](skills/aiews-cybersecurity/SKILL.md) — 防御性安全：威胁建模、访问审查、加固
+- [data-analysis](skills/data-analysis/SKILL.md) — 指标、仪表板和 BI
+- [data-dictionary](skills/data-dictionary/SKILL.md) — 源数据的含义：粒度、时间、血缘
+- [data-engineering](skills/data-engineering/SKILL.md) — 数据管道、数据模型和数据质量
+- [data-science](skills/data-science/SKILL.md) — 实验、统计推断和预测模型
+- [presentation-design](skills/presentation-design/SKILL.md) — 基于证据构建的演示文稿
+- [skill-engineering](skills/skill-engineering/SKILL.md) — 创建和维护 Skills
 </details>
 
 > **Make it exist. Make it work. Make it better.**

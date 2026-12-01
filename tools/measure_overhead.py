@@ -225,7 +225,7 @@ def main() -> int:
     ap.add_argument("--skills", default=None, help="a Skills folder used for both agents (candidate: skills)")
     ap.add_argument("--worker-file", default=None, help="Worker contract to count (default: <home>/.claude/CLAUDE.md)")
     ap.add_argument("--soul", default=None, help="a bot SOUL.md whose managed AIWS block is counted")
-    ap.add_argument("--remote", default="https://github.com/icaceresc/aie-ws.git",
+    ap.add_argument("--remote", default="https://github.com/icaceresc/aiws.git",
                     help="origin of the synthetic project: its memories are the ones recalled ('' for none)")
     ap.add_argument("--runs", type=int, default=7)
     ap.add_argument("--concurrent", type=int, default=1, help="agents starting at once for the parallel wall time")

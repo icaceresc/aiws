@@ -8,4 +8,5 @@
     <path fill="#fff" d="M-128 32h720v480h-720z"/>
     <circle cx="523.1" cy="344.1" r="194.9" fill="#bc002d" transform="translate(-168.4 8.6)scale(.76554)"/>
   </g>
+  <rect x="16" y="16" width="608" height="448" fill="none" stroke="#8c959f" stroke-opacity=".5" stroke-width="32"/>
 </svg>

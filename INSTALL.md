@@ -1,7 +1,7 @@
 # Install AIWS — runbook for agents
 
 Use this when a user asks you to install, update, repair or verify AI Work System (AIWS) ("Install AIWS",
-"Instalame aie-ws, la última versión"; the former name AIEWS means the same product). You are acting for the user on their own machine. Work from this checkout;
+"Instalame aiws, la última versión"; the former names AIEWS and aie-ws mean the same product). You are acting for the user on their own machine. Work from this checkout;
 do not copy its files by hand. One engine does the work, and its core is one command:
 
 ```text
@@ -43,7 +43,7 @@ content.
 from the checkout, so a stale checkout installs a stale AIWS. Releases are annotated tags `vX.Y.Z` on `main`.
 
 ```text
-git clone https://github.com/icaceresc/aie-ws.git <folder>      # new machine
+git clone https://github.com/icaceresc/aiws.git <folder>        # new machine
 cd <folder>
 git fetch --tags origin refs/heads/main:refs/remotes/origin/main   # existing clone: start here
 git switch -C main --no-track origin/main
@@ -57,6 +57,13 @@ The two hashes must be equal. `git switch -C` makes the local `main` exactly the
 locally advanced `main` cannot pass for the latest version, and it also works in a clone that was restricted to one
 branch. It is meant for a clean clone: do not use it where `main` holds local work. The last line prints the version
 you will install.
+
+The repository was renamed from `icaceresc/aie-ws` to `icaceresc/aiws` (2026-12-01). A clone made before that keeps
+working, because GitHub redirects the old name; an installed AIWS does not depend on the clone's URL or folder. To
+point an old clone at the new name, run `git remote set-url origin https://github.com/icaceresc/aiws.git`. Agent
+Memory files memories under the remote, so move them once on that computer with
+`python -B deployment/continuity/aiews-continuity/hooks/aiews_memory.py rescope --from git:github.com/icaceresc/aie-ws --to git:github.com/icaceresc/aiws --reason "repository renamed"`
+(add `--dry-run` first to see the count; `rescope --undo <batch>` moves them back).
 
 If the branch you need is already checked out in another worktree of the same repository (common for Orca-managed
 repositories; `git switch` refuses it), work from that worktree after the same fetch, or use a separate clone.
