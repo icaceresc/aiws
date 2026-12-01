@@ -8,11 +8,7 @@
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/hero-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-dark.svg" alt="AIWS 0.9.501, AI Work System: Human Driven, AI Powered, Evidence Verified. Пульт управления с семью горящими контрольными лампами." width="100%">
-  </picture>
+  <img src="docs/hero-dark.svg" alt="AIWS 0.9.501, AI Work System: Human Driven, AI Powered, Evidence Verified. Пульт управления с семью горящими контрольными лампами." width="100%">
 </p>
 
 <p align="center">
@@ -42,11 +38,7 @@ Analytics, Intelligence and Engineering).
 ## Ваша команда ИИ-инженеров
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/hierarchy-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/hierarchy-dark.svg">
-    <img src="docs/hierarchy-dark.svg" alt="Четыре уровня: Human (CEO), Head of Engineering (профиль Strategic Companion, ваш псевдоним в Orca), один Project Orchestrator на миссию и Workers на Claude Code, Codex или Antigravity. Job Packet и GO идут вниз; доказательства и отчёты идут вверх." width="600">
-  </picture>
+  <img src="docs/hierarchy-dark.svg" alt="Четыре уровня: Human (CEO), Head of Engineering (профиль Strategic Companion, ваш псевдоним в Orca), один Project Orchestrator на миссию и Workers на Claude Code, Codex или Antigravity. Job Packet и GO идут вниз; доказательства и отчёты идут вверх." width="600">
 </p>
 
 - 👤 **Human** — CEO. Ставит цель, даёт GO, принимает результат.
@@ -68,11 +60,7 @@ Analytics, Intelligence and Engineering).
 ## Сигнализация с контрольной лампой: датчики, которые доказывают, что работают
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/controls-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/controls-dark.svg">
-    <img src="docs/controls-dark.svg" alt="Пульт управления с семью горящими плитками: guard, Evidence Loop, проверка отчётов, счётчик токенов, непрерывность и память, журнал событий v1 и набор регрессий, у каждой — доказательство, что она работает." width="600">
-  </picture>
+  <img src="docs/controls-dark.svg" alt="Пульт управления с семью горящими плитками: guard, Evidence Loop, проверка отчётов, счётчик токенов, непрерывность и память, журнал событий v1 и набор регрессий, у каждой — доказательство, что она работает." width="600">
 </p>
 
 Каждая проверка не просто существует. Она показывает вам, что включена.

@@ -8,11 +8,7 @@
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/hero-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-dark.svg" alt="AIWS 0.9.501, el AI Work System: Human Driven, AI Powered, Evidence Verified. Un panel de control con siete luces testigo encendidas." width="100%">
-  </picture>
+  <img src="docs/hero-dark.svg" alt="AIWS 0.9.501, el AI Work System: Human Driven, AI Powered, Evidence Verified. Un panel de control con siete luces testigo encendidas." width="100%">
 </p>
 
 <p align="center">
@@ -42,11 +38,7 @@ Antes AIEWS (0.9.300–0.9.500): la carpeta de datos `~/.aiews`, los ids de plug
 ## Tu equipo de ingeniería de IA
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/hierarchy-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/hierarchy-dark.svg">
-    <img src="docs/hierarchy-dark.svg" alt="Cuatro niveles: Human (CEO), Head of Engineering (perfil Strategic Companion, tu alias en Orca), un Project Orchestrator por misión y Workers en Claude Code, Codex o Antigravity. El Job Packet y el GO bajan; la evidencia y los informes suben." width="600">
-  </picture>
+  <img src="docs/hierarchy-dark.svg" alt="Cuatro niveles: Human (CEO), Head of Engineering (perfil Strategic Companion, tu alias en Orca), un Project Orchestrator por misión y Workers en Claude Code, Codex o Antigravity. El Job Packet y el GO bajan; la evidencia y los informes suben." width="600">
 </p>
 
 - 👤 **Human** — El CEO. Fija el objetivo, da el GO, acepta el resultado.
@@ -68,11 +60,7 @@ Antes AIEWS (0.9.300–0.9.500): la carpeta de datos `~/.aiews`, los ids de plug
 ## Alarmas con luz testigo: sensores que demuestran que funcionan
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/controls-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/controls-dark.svg">
-    <img src="docs/controls-dark.svg" alt="Un panel de control con siete tarjetas encendidas: guard, Evidence Loop, chequeo de informes, medidor de tokens, continuidad y memoria, registro de eventos v1 y conjunto de regresión, cada una con la prueba de que corre." width="600">
-  </picture>
+  <img src="docs/controls-dark.svg" alt="Un panel de control con siete tarjetas encendidas: guard, Evidence Loop, chequeo de informes, medidor de tokens, continuidad y memoria, registro de eventos v1 y conjunto de regresión, cada una con la prueba de que corre." width="600">
 </p>
 
 Cada control no solo existe. Te muestra que está encendido.

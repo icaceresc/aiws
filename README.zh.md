@@ -8,11 +8,7 @@
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/hero-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-dark.svg" alt="AIWS 0.9.501，AI Work System：Human Driven, AI Powered, Evidence Verified。一个七盏指示灯都亮着的控制面板。" width="100%">
-  </picture>
+  <img src="docs/hero-dark.svg" alt="AIWS 0.9.501，AI Work System：Human Driven, AI Powered, Evidence Verified。一个七盏指示灯都亮着的控制面板。" width="100%">
 </p>
 
 <p align="center">
@@ -40,11 +36,7 @@ AIWS 不是一个新应用。它安装在你已经在用的智能体里：Claude
 ## 你的 AI 工程团队
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/hierarchy-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/hierarchy-dark.svg">
-    <img src="docs/hierarchy-dark.svg" alt="四个层级：Human（CEO）、Head of Engineering（Strategic Companion 配置，你在 Orca 中的别名）、每个任务一个 Project Orchestrator，以及运行在 Claude Code、Codex 或 Antigravity 上的 Workers。Job Packet 和 GO 向下传递；证据和报告向上传递。" width="600">
-  </picture>
+  <img src="docs/hierarchy-dark.svg" alt="四个层级：Human（CEO）、Head of Engineering（Strategic Companion 配置，你在 Orca 中的别名）、每个任务一个 Project Orchestrator，以及运行在 Claude Code、Codex 或 Antigravity 上的 Workers。Job Packet 和 GO 向下传递；证据和报告向上传递。" width="600">
 </p>
 
 - 👤 **Human** — CEO。设定目标，给出 GO，验收结果。
@@ -63,11 +55,7 @@ AIWS 不是一个新应用。它安装在你已经在用的智能体里：Claude
 ## 带指示灯的警报器：证明自己在工作的传感器
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/controls-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/controls-dark.svg">
-    <img src="docs/controls-dark.svg" alt="一个有七块亮着的面板的控制台：守卫、Evidence Loop、报告检查、令牌计量器、连续性与记忆、事件记录 v1 和回归集，每块都附有它在运行的证明。" width="600">
-  </picture>
+  <img src="docs/controls-dark.svg" alt="一个有七块亮着的面板的控制台：守卫、Evidence Loop、报告检查、令牌计量器、连续性与记忆、事件记录 v1 和回归集，每块都附有它在运行的证明。" width="600">
 </p>
 
 每个控制不只是存在。它会让你看到它是开着的。

@@ -8,11 +8,7 @@
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/hero-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-dark.svg" alt="AIWS 0.9.501、AI Work System：Human Driven, AI Powered, Evidence Verified。7 つの表示灯が点灯したコントロールパネル。" width="100%">
-  </picture>
+  <img src="docs/hero-dark.svg" alt="AIWS 0.9.501、AI Work System：Human Driven, AI Powered, Evidence Verified。7 つの表示灯が点灯したコントロールパネル。" width="100%">
 </p>
 
 <p align="center">
@@ -40,11 +36,7 @@ AIWS は新しいアプリではありません。すでに使っているエー
 ## あなたの AI エンジニアリングチーム
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/hierarchy-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/hierarchy-dark.svg">
-    <img src="docs/hierarchy-dark.svg" alt="4 つの階層：Human（CEO）、Head of Engineering（Strategic Companion プロファイル、Orca でのあなたの別名）、ミッションごとに 1 つの Project Orchestrator、そして Claude Code・Codex・Antigravity 上の Workers。Job Packet と GO は下へ、証拠と報告は上へ流れます。" width="600">
-  </picture>
+  <img src="docs/hierarchy-dark.svg" alt="4 つの階層：Human（CEO）、Head of Engineering（Strategic Companion プロファイル、Orca でのあなたの別名）、ミッションごとに 1 つの Project Orchestrator、そして Claude Code・Codex・Antigravity 上の Workers。Job Packet と GO は下へ、証拠と報告は上へ流れます。" width="600">
 </p>
 
 - 👤 **Human** — CEO。目標を決め、GO を出し、結果を受け入れます。
@@ -63,11 +55,7 @@ AIWS は新しいアプリではありません。すでに使っているエー
 ## 表示灯付きのアラーム：動いていることを証明するセンサー
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/controls-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/controls-dark.svg">
-    <img src="docs/controls-dark.svg" alt="7 枚のタイルが点灯したコントロールパネル：ガード、Evidence Loop、報告チェック、トークンメーター、継続性とメモリ、イベント記録 v1、回帰セット。それぞれに動いている証拠が付いています。" width="600">
-  </picture>
+  <img src="docs/controls-dark.svg" alt="7 枚のタイルが点灯したコントロールパネル：ガード、Evidence Loop、報告チェック、トークンメーター、継続性とメモリ、イベント記録 v1、回帰セット。それぞれに動いている証拠が付いています。" width="600">
 </p>
 
 各コントロールはただ存在するだけではありません。オンであることを見せてくれます。

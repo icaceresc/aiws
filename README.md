@@ -8,11 +8,7 @@
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/hero-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-dark.svg" alt="AIWS 0.9.501, the AI Work System: Human Driven, AI Powered, Evidence Verified. A control panel with seven pilot lights on." width="100%">
-  </picture>
+  <img src="docs/hero-dark.svg" alt="AIWS 0.9.501, the AI Work System: Human Driven, AI Powered, Evidence Verified. A control panel with seven pilot lights on." width="100%">
 </p>
 
 <p align="center">
@@ -42,11 +38,7 @@ Formerly AIEWS (0.9.300–0.9.500): the data folder `~/.aiews`, the plugin ids `
 ## Your AI engineering team
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/hierarchy-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/hierarchy-dark.svg">
-    <img src="docs/hierarchy-dark.svg" alt="Four levels: Human (CEO), Head of Engineering (Strategic Companion profile, your alias in Orca), one Project Orchestrator per mission, and Workers on Claude Code, Codex or Antigravity. The Job Packet and the GO flow down; evidence and reports flow up." width="600">
-  </picture>
+  <img src="docs/hierarchy-dark.svg" alt="Four levels: Human (CEO), Head of Engineering (Strategic Companion profile, your alias in Orca), one Project Orchestrator per mission, and Workers on Claude Code, Codex or Antigravity. The Job Packet and the GO flow down; evidence and reports flow up." width="600">
 </p>
 
 - 👤 **Human** — The CEO. Sets the goal, gives the GO, accepts the result.
@@ -68,11 +60,7 @@ Formerly AIEWS (0.9.300–0.9.500): the data folder `~/.aiews`, the plugin ids `
 ## Alarms with a pilot light: sensors that prove they work
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/controls-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/controls-dark.svg">
-    <img src="docs/controls-dark.svg" alt="A control panel with seven lit tiles: guard, Evidence Loop, report check, token meter, continuity and memory, event record v1 and regression set, each with the proof that it runs." width="600">
-  </picture>
+  <img src="docs/controls-dark.svg" alt="A control panel with seven lit tiles: guard, Evidence Loop, report check, token meter, continuity and memory, event record v1 and regression set, each with the proof that it runs." width="600">
 </p>
 
 Each control does not only exist. It shows you that it is on.

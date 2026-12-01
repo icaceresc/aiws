@@ -8,11 +8,7 @@
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/hero-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-dark.svg" alt="AIWS 0.9.501, das AI Work System: Human Driven, AI Powered, Evidence Verified. Ein Kontrollpult mit sieben leuchtenden Kontrollleuchten." width="100%">
-  </picture>
+  <img src="docs/hero-dark.svg" alt="AIWS 0.9.501, das AI Work System: Human Driven, AI Powered, Evidence Verified. Ein Kontrollpult mit sieben leuchtenden Kontrollleuchten." width="100%">
 </p>
 
 <p align="center">
@@ -42,11 +38,7 @@ Früher AIEWS (0.9.300–0.9.500): Der Datenordner `~/.aiews`, die Plugin-IDs `a
 ## Dein KI-Engineering-Team
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/hierarchy-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/hierarchy-dark.svg">
-    <img src="docs/hierarchy-dark.svg" alt="Vier Ebenen: Human (CEO), Head of Engineering (Profil Strategic Companion, dein Alias in Orca), ein Project Orchestrator pro Mission und Workers auf Claude Code, Codex oder Antigravity. Job Packet und GO gehen nach unten; Belege und Berichte gehen nach oben." width="600">
-  </picture>
+  <img src="docs/hierarchy-dark.svg" alt="Vier Ebenen: Human (CEO), Head of Engineering (Profil Strategic Companion, dein Alias in Orca), ein Project Orchestrator pro Mission und Workers auf Claude Code, Codex oder Antigravity. Job Packet und GO gehen nach unten; Belege und Berichte gehen nach oben." width="600">
 </p>
 
 - 👤 **Human** — Der CEO. Setzt das Ziel, gibt das GO, nimmt das Ergebnis ab.
@@ -68,11 +60,7 @@ Früher AIEWS (0.9.300–0.9.500): Der Datenordner `~/.aiews`, die Plugin-IDs `a
 ## Alarme mit Kontrollleuchte: Sensoren, die beweisen, dass sie arbeiten
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/controls-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/controls-dark.svg">
-    <img src="docs/controls-dark.svg" alt="Ein Kontrollpult mit sieben leuchtenden Kacheln: Guard, Evidence Loop, Berichtsprüfung, Token-Zähler, Kontinuität und Gedächtnis, Ereignisprotokoll v1 und Regressionssatz, jede mit dem Beweis, dass sie läuft." width="600">
-  </picture>
+  <img src="docs/controls-dark.svg" alt="Ein Kontrollpult mit sieben leuchtenden Kacheln: Guard, Evidence Loop, Berichtsprüfung, Token-Zähler, Kontinuität und Gedächtnis, Ereignisprotokoll v1 und Regressionssatz, jede mit dem Beweis, dass sie läuft." width="600">
 </p>
 
 Jede Kontrolle ist nicht nur da. Sie zeigt dir, dass sie eingeschaltet ist.
