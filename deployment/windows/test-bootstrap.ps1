@@ -93,6 +93,36 @@ try {
     $refused = $false
     try { Invoke-Bootstrap -Mode Install -Agents Claude | Out-Null } catch { $refused = $_.Exception.Message -match 'upgrade-from-0.9' }
     Assert $refused 'Install stops on the folder AIEWS_HOME names'
+    # Review finding: any entry at the AIEWS home counts, whatever it is: a file, a junction, or a junction whose
+    # target is gone; the refused install writes nothing and runs no installer, and nothing is written through it.
+    $linkTarget = Join-Path $FixturePaths.Profile 'old aiews'
+    function Test-RefusedInstall([string]$Label) {
+        $script:InstallCalls = @()
+        $refused = $false
+        try { Invoke-Bootstrap -Mode Install -Agents Claude | Out-Null } catch { $refused = $_.Exception.Message -match 'upgrade-from-0.9' }
+        Assert $refused "Install stops on an AIEWS home that is $Label"
+        Assert (-not (Test-Path $FixturePaths.Claude) -and $InstallCalls.Count -eq 0) "Install stopped on $Label writes and runs nothing"
+    }
+    function New-Junction([string]$Link, [string]$Target) {
+        New-Item -ItemType Directory -Force -Path $Target | Out-Null
+        cmd /c mklink /J "$Link" "$Target" | Out-Null
+        Assert ($LASTEXITCODE -eq 0) "Junction $Link created"
+    }
+    Remove-Item -LiteralPath $env:AIEWS_HOME -Recurse -Force
+    New-Item -ItemType File -Path $env:AIEWS_HOME | Out-Null
+    Test-RefusedInstall 'a file named by AIEWS_HOME'
+    Remove-Item -LiteralPath $env:AIEWS_HOME -Force
+    New-Junction $env:AIEWS_HOME $linkTarget
+    Test-RefusedInstall 'a junction named by AIEWS_HOME'
+    Remove-Item -LiteralPath $linkTarget -Recurse -Force
+    Test-RefusedInstall 'a junction named by AIEWS_HOME whose target is gone'
+    cmd /c rmdir "$env:AIEWS_HOME" | Out-Null
+    $env:AIEWS_HOME = $null
+    $defaultHome = Join-Path $FixturePaths.Profile '.aiews'
+    New-Junction $defaultHome $linkTarget
+    Test-RefusedInstall 'the default .aiews as a junction'
+    Assert (@(Get-ChildItem -LiteralPath $linkTarget -Force).Count -eq 0) 'Nothing was written through the junction'
+    cmd /c rmdir "$defaultHome" | Out-Null
     $env:AIEWS_HOME = $savedAiewsHome
 
     # Partially configured: only missing selected agents are installed; Git/Orca stay manual.

@@ -18,6 +18,8 @@ Usage (from the repository root; PowerShell or bash):
 Homes watched: every `--codex-home` given; with `install --root DIR` the redirected home `DIR/home/.codex` only; else the system home (`~/.codex`), `$CODEX_HOME` when set (a Codex or
 Orca session exports its own) and Orca's managed account homes (`%APPDATA%/orca/codex-accounts/*/home`), each once.
 Standard library only; the snapshot lives in a new scratch/tmp-retain-<random> folder removed at the end.
+On a 0.9 install, where setup stops (docs/upgrade-from-0.9.md), a wrapped setup command stops here first: nothing is
+staged, copied or run.
 """
 from __future__ import annotations
 
@@ -63,6 +65,27 @@ def redirected_root(command: list[str]) -> str:
             return command[i + 1]
         if word.startswith("--root="):
             return word.split("=", 1)[1]
+    return ""
+
+
+GUARDED = ("detect", "plan", "apply", "verify", "install")  # the setup commands that stop on a 0.9 install
+
+
+def setup_refusal(command: list[str]) -> str:
+    """When the command is a guarded `aiws_setup.py` command, setup's own clean-home check, run before this wrapper
+    writes its scratch or staging folders: on a 0.9 install the message setup would print, else ''."""
+    at = next((i for i, word in enumerate(command) if Path(word).name == "aiws_setup.py"), None)
+    verb = next((word for word in command[at + 1:] if word in GUARDED + ("rollback", "init", "check")), None) \
+        if at is not None else None
+    if verb not in GUARDED or not Path(command[at]).is_file():
+        return ""  # not a guarded setup command, or a path that fails on its own when run
+    sys.path.insert(0, str(Path(command[at]).resolve().parent))
+    import aiws_setup
+    root = redirected_root(command)
+    try:
+        aiws_setup.require_clean_homes(aiws_setup.Env(Path(root) if root else None, prepare=False))
+    except aiws_setup.SetupError as error:
+        return str(error)
     return ""
 
 
@@ -249,6 +272,10 @@ def main(argv: list[str]) -> int:
         homes = unique_homes([Path(redirected_root(command)) / "home" / ".codex"])
     else:
         homes = default_homes()
+    refusal = setup_refusal(command)
+    if refusal:
+        print(f"ERROR: {refusal}", file=sys.stderr)
+        return 1
     scratch = REPO / "scratch" / f"tmp-retain-{secrets.token_hex(4)}"
     scratch.mkdir(parents=True)
     retainer = None

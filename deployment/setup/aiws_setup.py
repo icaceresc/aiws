@@ -256,16 +256,19 @@ def sha(data: bytes) -> str:
 
 def walk(path: Path):
     """os.walk that never follows links and fails closed: an unreadable directory is an error,
-    not a silently skipped subtree."""
+    not a silently skipped subtree. A junction is no symlink to os.walk on Windows: linked folders are yielded, then
+    pruned, so the caller sees the link and nothing behind it."""
     def fail(error):
         raise SetupError(f"cannot inspect {getattr(error, 'filename', path)}: {error}")
-    return os.walk(path, followlinks=False, onerror=fail)
+    for folder, dirs, names in os.walk(path, followlinks=False, onerror=fail):
+        yield folder, dirs, names
+        dirs[:] = [name for name in dirs if not is_link(Path(folder) / name)]
 
 
 def tree(path: Path) -> dict[str, str] | None:
     """Every entry below path: file hashes, plus directories and links, so an added empty folder
     or link counts as a change. Links are recorded, never followed."""
-    if not path.is_dir() or path.is_symlink():
+    if not path.is_dir() or is_link(path):
         return None
     entries = {}
     for folder, dirs, names in walk(path):

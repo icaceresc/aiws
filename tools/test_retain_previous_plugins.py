@@ -4,6 +4,8 @@ Run: python -B tools/test_retain_previous_plugins.py
 """
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import re
 import shutil
@@ -220,6 +222,46 @@ class Retain(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn(str(root / "home" / ".codex"), done.stdout)  # the redirected home, not the machine's own
         self.assertIn("watching 1 AIWS plugin folder(s) in 1 Codex home(s)", done.stdout)
+
+    def test_a_0_9_install_stops_the_wrapper_before_its_scratch_or_staging(self):
+        """Review finding: setup stops on a 0.9 install before writing anything; the wrapper around it must too. Its
+        scratch and staging folders are normally removed at the end, so removal is held back here to see them."""
+        sys.path.insert(0, str(REPO / "tools"))
+        import retain_previous_plugins as tool
+        root = self.tmp / "profile"
+        old = root / "home" / ".codex" / "plugins" / "cache" / "aiws-local" / "aiws" / "0.9.301"
+        (old / "hooks").mkdir(parents=True)
+        (old / "hooks" / "aiws_continuity.py").write_text("old", encoding="utf-8")
+        setup_script = str(REPO / "deployment" / "setup" / "aiws_setup.py")
+
+        def snapshot():
+            return sorted(p.relative_to(root).as_posix() for p in root.rglob("*")), \
+                sorted(p.name for p in (REPO / "scratch").glob("tmp-retain-*"))
+        for kind in ("AIEWS home", "AIWS 0.9.2 home"):
+            for verb in (["install", "--orca-bot", "none"], ["apply", "--yes"]):
+                with self.subTest(home=kind, command=verb[0]):
+                    old_home = root / "home" / (".aiews" if kind == "AIEWS home" else ".aiws")
+                    old_home.mkdir(parents=True)
+                    if kind != "AIEWS home":
+                        (old_home / "state.json").write_text('{"version": "0.9.203", "files": {}}', encoding="utf-8")
+                    before, removed, ran = snapshot(), [], []
+                    run = lambda command, **kw: ran.append(command) or subprocess.CompletedProcess(command, 0)
+                    err = io.StringIO()
+                    try:
+                        with mock.patch.object(tool.shutil, "rmtree", lambda path, **kw: removed.append(Path(path))), \
+                                mock.patch.object(tool.subprocess, "run", run), contextlib.redirect_stderr(err), \
+                                contextlib.redirect_stdout(io.StringIO()):
+                            code = tool.main(["--", sys.executable, "-B", setup_script, *verb, "--root", str(root)])
+                    finally:
+                        for path in removed:  # what the wrapper would have removed itself
+                            shutil.rmtree(path, ignore_errors=True)
+                    after = snapshot()
+                    shutil.rmtree(old_home)
+                    self.assertEqual(code, 1)
+                    self.assertIn("docs/upgrade-from-0.9.md", err.getvalue())
+                    self.assertEqual(ran, [])  # the wrapped command was not run
+                    self.assertEqual(removed, [])  # no scratch and no staging folder was ever made
+                    self.assertEqual(after, before)
 
     BARE = re.compile(r"aiws_setup\.py\s+(install|apply)(?![A-Za-z0-9_-])")
 
