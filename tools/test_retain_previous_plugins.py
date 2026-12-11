@@ -263,6 +263,31 @@ class Retain(unittest.TestCase):
                     self.assertEqual(removed, [])  # no scratch and no staging folder was ever made
                     self.assertEqual(after, before)
 
+    def test_the_wrapper_reads_the_command_the_way_setup_does(self):
+        """Review finding: an option value that looks like a verb, or a repeated --root, must not change what is guarded."""
+        sys.path.insert(0, str(REPO / "tools"))
+        import retain_previous_plugins as tool
+        setup_script = str(REPO / "deployment" / "setup" / "aiws_setup.py")
+        old, clean = self.tmp / "old-root", self.tmp / "clean-root"
+        (old / "home" / ".aiews").mkdir(parents=True)
+        (clean / "home").mkdir(parents=True)
+        base = [sys.executable, "-B", setup_script]
+        refused = [
+            [*base, "--orca-bot", "rollback", "install", "--root", str(old)],   # `rollback` is the value of --orca-bot
+            [*base, "install", "--root", str(clean), "--root", str(old)],       # setup uses the last --root
+        ]
+        allowed = [
+            [*base, "--orca-bot", "install", "rollback", "--root", str(old)],   # the verb is rollback: never guarded
+            [*base, "install", "--root", str(old), "--root", str(clean)],       # the last --root is the clean one
+        ]
+        for command in refused:
+            with self.subTest(refused=command[3:]):
+                self.assertIn("docs/upgrade-from-0.9.md", tool.setup_refusal(command))
+        for command in allowed:
+            with self.subTest(allowed=command[3:]):
+                self.assertEqual(tool.setup_refusal(command), "")
+        self.assertEqual(tool.redirected_root(["x", "--root", "a", "--root=b"]), "b")
+
     BARE = re.compile(r"aiws_setup\.py\s+(install|apply)(?![A-Za-z0-9_-])")
 
     def bare_commands(self, text: str) -> list[str]:

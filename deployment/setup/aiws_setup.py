@@ -2476,7 +2476,8 @@ def save_report(env: Env, command: str, text: str):
     (reports / f"{stamp}-{command}.md").write_text(text, encoding="utf-8")
 
 
-def main(argv=None) -> int:
+def build_parser() -> argparse.ArgumentParser:
+    """The command line of setup: one definition, also used by tools/retain_previous_plugins.py to read a wrapped command."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=("detect", "plan", "apply", "verify", "rollback", "init", "check", "install"))
     parser.add_argument("--repo", type=Path, default=Path.cwd(), help="init/check: repository root (default: cwd)")
@@ -2489,6 +2490,11 @@ def main(argv=None) -> int:
     parser.add_argument("--orca-bot", help="the Orca bot that becomes your Head of Engineering (name, any case), "
                                            "or none; without it only bots that already have the block are checked")
     parser.add_argument("--json", action="store_true")
+    return parser
+
+
+def main(argv=None) -> int:
+    parser = build_parser()
     args = parser.parse_args(argv)
     agents = [a for a in args.agents.split(",") if a]
     if any(a not in AGENT_TOOLS for a in agents):

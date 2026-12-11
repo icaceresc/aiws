@@ -24,6 +24,8 @@ staged, copied or run.
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import os
 import secrets
 import shutil
@@ -59,13 +61,14 @@ def default_homes() -> list[Path]:
 
 
 def redirected_root(command: list[str]) -> str:
-    """The DIR of `--root DIR` or `--root=DIR` in the wrapped command, else ''."""
+    """The DIR of the last `--root DIR` or `--root=DIR` in the wrapped command (the one setup uses), else ''."""
+    found = ""
     for i, word in enumerate(command):
         if word == "--root" and i + 1 < len(command):
-            return command[i + 1]
-        if word.startswith("--root="):
-            return word.split("=", 1)[1]
-    return ""
+            found = command[i + 1]
+        elif word.startswith("--root="):
+            found = word.split("=", 1)[1]
+    return found
 
 
 GUARDED = ("detect", "plan", "apply", "verify", "install")  # the setup commands that stop on a 0.9 install
@@ -73,17 +76,22 @@ GUARDED = ("detect", "plan", "apply", "verify", "install")  # the setup commands
 
 def setup_refusal(command: list[str]) -> str:
     """When the command is a guarded `aiws_setup.py` command, setup's own clean-home check, run before this wrapper
-    writes its scratch or staging folders: on a 0.9 install the message setup would print, else ''."""
+    writes its scratch or staging folders: on a 0.9 install the message setup would print, else ''. The arguments are
+    read with setup's own parser, so the verb and the (last) `--root` are the ones setup will act on."""
     at = next((i for i, word in enumerate(command) if Path(word).name == "aiws_setup.py"), None)
-    verb = next((word for word in command[at + 1:] if word in GUARDED + ("rollback", "init", "check")), None) \
-        if at is not None else None
-    if verb not in GUARDED or not Path(command[at]).is_file():
-        return ""  # not a guarded setup command, or a path that fails on its own when run
+    if at is None or not Path(command[at]).is_file():
+        return ""  # not a setup command, or a path that fails on its own when run
     sys.path.insert(0, str(Path(command[at]).resolve().parent))
     import aiws_setup
-    root = redirected_root(command)
     try:
-        aiws_setup.require_clean_homes(aiws_setup.Env(Path(root) if root else None, prepare=False))
+        with contextlib.redirect_stderr(io.StringIO()):
+            args = aiws_setup.build_parser().parse_args(command[at + 1:])
+    except SystemExit:
+        return ""  # setup rejects these arguments by itself before it writes anything
+    if args.command not in GUARDED:
+        return ""
+    try:
+        aiws_setup.require_clean_homes(aiws_setup.Env(args.root, prepare=False))
     except aiws_setup.SetupError as error:
         return str(error)
     return ""
