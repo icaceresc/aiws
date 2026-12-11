@@ -15,7 +15,7 @@ that has `distribution/RELEASE-<version>.md` and a local tag `v<version>`, the r
 start with released or published and the first `Adopted version:` line of `project/context.md` must give that
 version. It reads local files and runs one local, read-only `git rev-parse` (no network, no `gh`); the session hooks
 do not run it. Without those files it is skipped.
-It never edits, closes, approves or marks a plan; the writer named by the mission does that (Worker Core section 7).
+It never edits, closes, approves or marks a plan; the writer named by the mission does that (AIWS instructions, section 7).
 AIWS_CONTINUITY=off disables it; AIWS_CONTINUITY_DEBUG=1 prints errors to stderr.
 
 Plan semantics mirror evals/four-pillars/check_fixtures.py. Ideas adapted, not copied, from Planning with Files

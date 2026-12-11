@@ -18,15 +18,15 @@ These mottos stay in every future AIWS version: README, release notes and this c
 
 ## Hierarchy and home
 
-Human (decides and is responsible) → Head of Engineering (an Orca bot: matures ideas with the Human, writes Job Packets, puts decisions on items with Needs-you buttons, delegates one Project Orchestrator per mission after GO, reviews reports with evidence, never executes) → Project Orchestrator (an Orca worker: plans in `project/plans/`, spawns Workers, gates via `ask`, reports with `worker_done`) → Workers. Reports flow back up. Orca is the official home and primary channel (`integrations/orca/`); the Companion is a profile any Orca bot adopts (`integrations/orca/companion/`). The Core stays portable: independent of Orca, models and providers.
+Human (decides and is responsible) → Head of Engineering (an Orca bot: matures ideas with the Human, writes task prompts (a short prompt with a done criterion), puts decisions on items with Needs-you buttons, delegates one coordinating agent per mission after GO, reviews reports with evidence, never executes) → coordinating agent (an Orca worker: plans in `project/plans/`, spawns Workers, gates via `ask`, reports with `worker_done`) → Workers. Reports flow back up. Orca is the official home and primary channel (`integrations/orca/`); the Companion is a profile any Orca bot adopts (`integrations/orca/companion/`). The Core stays portable: independent of Orca, models and providers.
 
 ## Owners and working method
 
-One owner per rule; everything else links to it. `worker/aiws-worker.md` owns Worker behavior; `skills/aiws-orchestration/` owns orchestration (`head-of-engineering.md`, `orca-loop.md`, `worker-routing.md`) with nine specialist Skills beside it; `integrations/orca/smart-routing.md` owns the concrete Orca routing table; `deployment/` owns native deployment (setup engine `deployment/setup/aiws_setup.py`, continuity plugin, Evidence Loop); `distribution/` and `tools/` own manifests and builders. Generated `dist/` is not source authority.
+One owner per rule; everything else links to it. `worker/aiws-worker.md` (the AIWS instructions, with the rule-to-control table `worker/rule-controls.md`) owns Worker behavior; `skills/aiws-orchestration/` owns orchestration (`head-of-engineering.md`, `orca-loop.md`, `worker-routing.md`) with nine specialist Skills beside it; `integrations/orca/smart-routing.md` owns the concrete Orca routing table; `deployment/` owns native deployment (setup engine `deployment/setup/aiws_setup.py`, continuity plugin, Evidence Loop); `distribution/` and `tools/` own manifests and builders. Generated `dist/` is not source authority.
 
 Before writing a rule as prose, ask whether a check can enforce it; keep prose for judgment. The checks CI runs are in `.github/workflows/aiws-checks.yml`. The idea of turning each recurring correction into a check comes from Lauren Tan's public work (brainmaxxing, MIT; no text or code copied), credited here at the Human's request.
 
-The Human retains strategic decisions and acceptance. Job Packets bound delegated work. Requested settings differ from observed settings; missing evidence is UNKNOWN. AIWS tracks `project/` in Git by Human decision; ephemeral work belongs in ignored `scratch/`. Native authentication, user settings and Orca Skills must be preserved.
+The Human retains strategic decisions and acceptance. A task prompt bounds delegated work. Requested settings differ from observed settings; missing evidence is UNKNOWN. AIWS tracks `project/` in Git by Human decision; ephemeral work belongs in ignored `scratch/`. Native authentication, user settings and Orca Skills must be preserved.
 
 ## Adopted limits
 

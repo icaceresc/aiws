@@ -11,4 +11,4 @@ checks. Finish by handing them the "Steps only you can do" and "How to check" li
 verify, run `verify` (never `install`), as INSTALL.md describes.
 
 This does not change how agents develop in this repository: development work follows `project/`,
-the [Worker Core](worker/aiws-worker.md) and the usual repository rules.
+the [AIWS instructions](worker/aiws-worker.md) and the usual repository rules.

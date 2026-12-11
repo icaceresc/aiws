@@ -2,7 +2,7 @@
 
 Procedimiento para preparar un usuario de Windows con AIWS y, opcionalmente, el [entorno de coordinación Orca](../../integrations/orca/README.md).
 Un único punto de entrada: `bootstrap.ps1`. Funciona desde PowerShell sin Orca instalado.
-No cambia las Skills, el Worker Core canónico, permisos, modelos ni licencias.
+No cambia las Skills, el archivo de instrucciones AIWS canónico, permisos, modelos ni licencias.
 
 ## Inicio mínimo
 
@@ -54,7 +54,7 @@ revisar/firmar/permitir el archivo. El script y los instaladores hijos no usan `
 | Codex | Instala solo si falta y fue seleccionado; instalador PowerShell oficial | Login y permisos manuales |
 | Claude Code | Igual, mediante instalador nativo oficial | Login; Git Bash es opcional según la documentación actual |
 | Antigravity | Usa `agy`; instalador oficial con `--skip-aliases --skip-path` | Configuración inicial y login manuales; el script encuentra la ruta por usuario sin editar PATH |
-| Worker Core | Crea la copia canónica si falta; acepta LF/CRLF/BOM equivalentes sin reescribir | Una diferencia desconocida se conserva; la actualización opcional solo admite versiones anteriores verificadas, como se explica abajo |
+| Instrucciones AIWS | Crea la copia canónica si falta; acepta LF/CRLF/BOM equivalentes sin reescribir | Una diferencia desconocida se conserva; la actualización opcional solo admite versiones anteriores verificadas, como se explica abajo |
 | Plugin AIWS para Codex | Opcional, con `-CodexPlugin`; builder existente y CLI oficial de Codex | Python 3.13 solo si necesita construir; conflictos de canal/marketplace/versión quedan para revisión |
 | Skills de Orca | Comprueba acceso a `orca skills get orchestration` y `orca skills get orca-cli` | Instalar descubrimiento de Skills es opcional; la guía incluida se puede consultar directamente |
 
@@ -78,17 +78,17 @@ Se usan las rutas del usuario efectivo, nunca un nombre fijo de workstation:
 - Claude: `CLAUDE_CONFIG_DIR/CLAUDE.md`, o `%USERPROFILE%\.claude\CLAUDE.md`.
 - Antigravity: `%USERPROFILE%\.gemini\config\AGENTS.md`.
 
-Los overrides de homes deben ser absolutos. La creación del Worker Core rechaza
+Los overrides de homes deben ser absolutos. La creación del archivo de instrucciones AIWS rechaza
 directorios enlazados y no reemplaza archivos existentes durante la instalación normal. En un conflicto se informan
 ruta y hashes, nunca contenido de instrucciones. Compare los archivos en un editor
 local; no pegue configuraciones privadas en un agente. El bootstrap no ofrece `-Force`
 ni fusión automática.
 
-### Actualización opcional del Worker Core
+### Actualización opcional del archivo de instrucciones AIWS
 
 `-Mode Install -Agents <agente> -UpdateCore` habilita explícitamente la sustitución
 solo cuando el contenido existente coincide con una huella normalizada de una
-distribución anterior oficial verificada. La lista reconoce el Worker Core de
+distribución anterior oficial verificada. La lista reconoce el archivo de instrucciones AIWS de
 **0.8.3**; cualquier archivo diferente que no coincida con esa huella permanece
 en `CONFLICT`. La ruta de actualización fue probada con fixtures, no con una
 instalación real anterior.
@@ -145,7 +145,7 @@ colores/textos. Una CLI sin esos comandos o con JSON desconocido queda `UNKNOWN`
 
 Inicie una conversación nueva después de instalar. La presencia de archivos y hashes
 no demuestra carga efectiva ni obediencia. Verifique la carga mediante las herramientas
-de diagnóstico del agente o, con consentimiento, una tarea A0 pequeña que cite las
+de diagnóstico del agente o, con consentimiento, una tarea pequeña de solo lectura que cite las
 instrucciones y el Skill realmente cargados. Eso puede consumir cuota y no se ejecuta
 automáticamente.
 
