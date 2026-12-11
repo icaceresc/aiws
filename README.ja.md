@@ -29,9 +29,9 @@ AI Work System (AIWS) はあなたを AI エンジニアリングチームの CE
 
 そのコントロールは表示灯付きのアラームのように働きます。ただ存在するだけでなく、オンであることを見せてくれます。
 
-AIWS は新しいアプリではありません。すでに使っているエージェント（Claude Code、Codex、Antigravity）にインストールされ、指示、Skills、いくつかの小さなフックを追加します。コマンドでは `aiews` と書きます。AIE の最初の製品です（AIE = Analytics, Intelligence and Engineering）。
+AIWS は新しいアプリではありません。すでに使っているエージェント（Claude Code、Codex、Antigravity）にインストールされ、指示、Skills、いくつかの小さなフックを追加します。コマンドでは `aiws` と書きます。AIE の最初の製品です（AIE = Analytics, Intelligence and Engineering）。
 
-旧称 AIEWS（0.9.300–0.9.500）：データフォルダ `~/.aiews`、プラグイン ID `aiews` と `aiews-continuity`、および Skill 名はその表記のまま維持されるため、既存のインストールはそのまま上書き更新されます。
+旧称 AIWS（0.9.300–0.9.500）：データフォルダ `~/.aiws`、プラグイン ID `aiws` と `aiws-continuity`、および Skill 名はその表記のまま維持されるため、既存のインストールはそのまま上書き更新されます。
 
 ## あなたの AI エンジニアリングチーム
 
@@ -61,18 +61,18 @@ AIWS は新しいアプリではありません。すでに使っているエー
 各コントロールはただ存在するだけではありません。オンであることを見せてくれます。
 
 - 🛡️ **ガード** — シェルコマンドの実行前に、環境の一覧表示、サンドボックスの無効化、Git フックの回避、名前によるプロセスの終了を拒否します。<br>
-  💡 *表示灯：* `aiews-guard-canary` はガードが動いているときだけ応答を受けます。3 つのエージェントすべてでライブ確認済み。
+  💡 *表示灯：* `aiws-guard-canary` はガードが動いているときだけ応答を受けます。3 つのエージェントすべてでライブ確認済み。
 - 🔁 **Evidence Loop** — 信頼済みのテストを別プロセスで実行し、すでに修正された不具合のために記録されたコントロールも実行します。実行されると、エージェントがテストを編集していても、対象の不具合が戻ってきたことを検出します。<br>
   💡 *表示灯：* 判定：PASS、REVIEW、FAIL。コントロールが登録されたリポジトリでは、FAIL がターンの終わりにエージェントへ警告します（時間のかかるチェックは後のターンで報告します）。任意の pre-commit ゲートは FAIL のコミットを拒否します（REVIEW は通過し、統合時にあなたが決めます）。
-- 🧾 **報告チェック** — `aiews_report.py check` は Worker の申告（ファイル、コミット、push、PR）を Git と GitHub と比べ、Orchestrator が指定したテストコマンドを実行します。<br>
+- 🧾 **報告チェック** — `aiws_report.py check` は Worker の申告（ファイル、コミット、push、PR）を Git と GitHub と比べ、Orchestrator が指定したテストコマンドを実行します。<br>
   💡 *表示灯：* 誰かが報告を読む前の判定：PASS、REVIEW、FAIL。
 - 🔢 **トークンメーター** — `tools/token_meter.py` はエージェント自身のトランスクリプトから、セッションごと・Orca タスクごとのトークンを測ります。<br>
   💡 *表示灯：* 読めるセッションについて、Orca タスクごとに 1 行（タスク ID のないセッションはセッションごと）。Antigravity はゼロではなく UNKNOWN として別に報告されます。
 - 🧠 **継続性とメモリ** — 計画は `project/` にディスク上で残り、学びは Agent Memory に残ります。AIWS のフックが動く場所では（Codex では `/hooks` の後だけ）、どのエージェントの新しいセッションも有効な計画とプロジェクトのメモリを持って始まります。開始時の予算に収まらない計画は、そのパスを示す警告に置き換えられます。<br>
-  💡 *表示灯：* 毎ターンの終わりに、計画とコンテキストが食い違えばフックがエージェントに警告します。さらに `aiews_continuity.py check` は、ローカルのタグがあるリリースがまだ候補版と書かれていると失敗します（先に `git fetch --tags` を実行）。
+  💡 *表示灯：* 毎ターンの終わりに、計画とコンテキストが食い違えばフックがエージェントに警告します。さらに `aiws_continuity.py check` は、ローカルのタグがあるリリースがまだ候補版と書かれていると失敗します（先に `git fetch --tags` を実行）。
 - 📼 **イベント記録 v1** — ブラックボックス。イベントごとに 1 行：拒否、カナリア、判定、セッション開始。内容、コマンド、値、パスは含みません。<br>
-  💡 *表示灯：* `~/.aiews/events/` の行。
-- 🧪 **回帰セット** — すでに経験した失敗から作った 15 のテストケース：11 の回帰と、もともと正しかった動作の 4 つのコントロール（`evals/aiews-09500/regressions/run.py`）。<br>
+  💡 *表示灯：* `~/.aiws/events/` の行。
+- 🧪 **回帰セット** — すでに経験した失敗から作った 15 のテストケース：11 の回帰と、もともと正しかった動作の 4 つのコントロール（`evals/aiws-09500/regressions/run.py`）。<br>
   💡 *表示灯：* 0.9.500 では 15 件中 15 件が合格。0.9.400 では 4 つのコントロールだけが合格します。
 
 ## ミッションの流れ：最初から最後まで
@@ -109,17 +109,17 @@ flowchart TD
 ```text
 git clone --branch v0.9.501 https://github.com/icaceresc/aiws.git
 cd aiws
-python -B deployment/setup/aiews_setup.py plan
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
+python -B deployment/setup/aiws_setup.py plan
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiws_setup.py install --orca-bot none
 ```
 
-`plan` は何も変更しません。`install` は検出したすべてのエージェントをバックアップ・適用・検証し（Codex はシステムのものと Orca のもの、すべての Codex ホームで）、あなたにしかできないことで終わります。`none` を Orca ボットの名前に置き換えると、そのボットが Head of Engineering になります。リポジトリを採用するには：`python -B deployment/setup/aiews_setup.py init --repo <path>`。
+`plan` は何も変更しません。`install` は検出したすべてのエージェントをバックアップ・適用・検証し（Codex はシステムのものと Orca のもの、すべての Codex ホームで）、あなたにしかできないことで終わります。`none` を Orca ボットの名前に置き換えると、そのボットが Head of Engineering になります。リポジトリを採用するには：`python -B deployment/setup/aiws_setup.py init --repo <path>`。
 </details>
 
 **Codex：アップデートのたびに `/hooks`。**
 
 1. Codex で `/hooks` と入力します。
-2. `aiews-continuity` のフックを信頼します。
+2. `aiws-continuity` のフックを信頼します。
 3. 使っているすべての Codex ホーム（システムのものと Orca のもの）で繰り返します。
 4. 開いているエージェントのセッションを再起動します。
 
@@ -130,7 +130,7 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 ```text
 git fetch --tags
 git checkout v0.9.501
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiws_setup.py install --orca-bot none
 ```
 
 **ロールバック。** `install` は最後に、それを取り消すコマンド（`To undo this install`）を、必要な場合は Codex ホーム付きで表示します。それを実行してください。0.9.400 に戻すには、アップグレードの各 apply について `rollback --backup <id>` を逆順に、それぞれ `install` が表示した `CODEX_HOME` で実行し、その後 `v0.9.400` のチェックアウトから `verify` を実行します。
@@ -138,8 +138,8 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 <details>
 <summary>Agent Memory：一時停止、取り消し、移動</summary>
 
-- 一時停止：`python -B deployment/continuity/aiews-continuity/hooks/aiews_memory.py disable`（`enable` で元に戻ります）。以下のコマンドも同じ接頭辞で実行します。
-- 忘れられたメモリや merge で吸収されたメモリを戻す：`history` の後 `restore <id>`（merge が残したメモリに加えた変更はそのまま残ります）。`~/.aiews/memory/backups/` の自動スナップショットを import すると、ストア全体が置き換わります。
+- 一時停止：`python -B deployment/continuity/aiws-continuity/hooks/aiws_memory.py disable`（`enable` で元に戻ります）。以下のコマンドも同じ接頭辞で実行します。
+- 忘れられたメモリや merge で吸収されたメモリを戻す：`history` の後 `restore <id>`（merge が残したメモリに加えた変更はそのまま残ります）。`~/.aiws/memory/backups/` の自動スナップショットを import すると、ストア全体が置き換わります。
 - 別のコンピューターへ移す：`export --out <file>`（`<file>.json` も書き出します）の後、両方のファイルをコピーし、移動先で `import --merge <file>` を実行します。`--merge` なしの `import` は（コピーを保存した後）ストアを置き換えます。
 
 詳しくは [deployment/continuity](deployment/continuity/README.md)。
@@ -159,11 +159,11 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 0.9.400 はコントロールを動かしました。0.9.500 はそれが動いていることを見せます。さらに誤った判定をなくします。
 
 - **本物の Codex 信頼。** `verify` は Codex が実際に信頼した内容を確認するため、変更されたプラグインは誤った PASS ではなく MANUAL と表示されます。
-- **ガードのカナリア。** `aiews-guard-canary` は、モデルに関係なく、あるチャネルでガードが動いていることを証明します。
+- **ガードのカナリア。** `aiws-guard-canary` は、モデルに関係なく、あるチャネルでガードが動いていることを証明します。
 - **より公正な報告チェック。** 報告の本文中の 16 進数が誤った FAIL を生まなくなりました。リモートにだけあるブランチは正確な ref で読みます。
 - **回帰セット。** すでに経験した失敗から作った 15 のテストケース（11 の回帰、4 つのコントロール）を、0.9.400 と候補版に対して実行します。
-- **クローズチェック。** ローカルのタグがあるリリースがまだ候補版と書かれていると `aiews_continuity.py check` が失敗します（先に `git fetch --tags` を実行）。
-- **イベント記録 v1。** `~/.aiews/events/events-v1.jsonl` にあるローカルのブラックボックス。
+- **クローズチェック。** ローカルのタグがあるリリースがまだ候補版と書かれていると `aiws_continuity.py check` が失敗します（先に `git fetch --tags` を実行）。
+- **イベント記録 v1。** `~/.aiws/events/events-v1.jsonl` にあるローカルのブラックボックス。
 - **レビュアー向けブリーフ。** すべての独立レビューは 1 つのテンプレートから始まります：読み取り専用、正確な SHA、まず報告チェック。
 
 詳細と測定値：[0.9.500 リリースノート](distribution/RELEASE-0.9.500.md)。以前のバージョン：[リリース](https://github.com/icaceresc/aiws/releases) と [distribution/](distribution/)。
@@ -182,14 +182,14 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 ## リンク
 
 - **はじめに：** [INSTALL.md](INSTALL.md) · [0.9.501 リリースノート](distribution/RELEASE-0.9.501.md)
-- **チームの働き方：** [Worker Core](worker/aiews-worker.md) · [オーケストレーション](skills/aiews-orchestration/SKILL.md) · [Head of Engineering のプロファイル](integrations/orca/companion/README.md) · [Job Packet テンプレート](integrations/orca/companion/job-packet-template.md) · [Smart Routing](integrations/orca/smart-routing.md) · [レビュアー向けブリーフ](integrations/orca/companion/reviewer-brief-template.md)
-- **コントロール：** [ガード、継続性、メモリ、イベント記録](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) · [回帰セット](evals/aiews-09500/regressions/README.md) · [トークンメーター](tools/token_meter.py)
+- **チームの働き方：** [Worker Core](worker/aiws-worker.md) · [オーケストレーション](skills/aiws-orchestration/SKILL.md) · [Head of Engineering のプロファイル](integrations/orca/companion/README.md) · [Job Packet テンプレート](integrations/orca/companion/job-packet-template.md) · [Smart Routing](integrations/orca/smart-routing.md) · [レビュアー向けブリーフ](integrations/orca/companion/reviewer-brief-template.md)
+- **コントロール：** [ガード、継続性、メモリ、イベント記録](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) · [回帰セット](evals/aiws-09500/regressions/README.md) · [トークンメーター](tools/token_meter.py)
 - **公式ホーム Orca：** [Orca](https://github.com/stablyai/orca) · [Orca での AIWS](integrations/orca/README.md) · [Orca への要望](integrations/orca/orca-requests.md)
 
 <details>
 <summary>2 つの Skills</summary>
 
-- [aiews-orchestration](skills/aiews-orchestration/SKILL.md) — アイデアを範囲のある、検証済みのミッションにする
+- [aiws-orchestration](skills/aiws-orchestration/SKILL.md) — アイデアを範囲のある、検証済みのミッションにする
 - [skill-engineering](skills/skill-engineering/SKILL.md) — Skills の作成と保守
 - 分野別の Skills（開発、インフラ、セキュリティ、データ、プレゼンテーション）は任意のパッケージにあります：[aiws-skills](https://github.com/icaceresc/aiws-skills)。
 </details>

@@ -1,4 +1,4 @@
-"""Run the ordered aiews-checks suite from the repository root with the current Python interpreter.
+"""Run the ordered aiws-checks suite from the repository root with the current Python interpreter.
 
 Use --list to see the sequence, --only to select checks by substring, and --fail-fast to stop on the first failure.
 Remove or archive dist/ before a second local run. The Antigravity builder raises FileExistsError if its archive
@@ -29,7 +29,7 @@ def python_check(*args: str, cwd: str = ".") -> Check:
     return Check(label, (sys.executable, "-B", *args), cwd)
 
 
-HASH_ARCHIVES = Check("sha256sum dist/*/aiews.zip dist/continuity/aiews-continuity.zip")
+HASH_ARCHIVES = Check("sha256sum dist/*/aiws.zip dist/continuity/aiws-continuity.zip")
 PLAN_CHECK = python_check("tools/check_plans.py")
 CHECKS = [
     python_check("evals/aiws-orchestration/validate.py"),
@@ -45,14 +45,14 @@ CHECKS = [
     python_check("tools/test_token_meter.py"),
     python_check("tools/test_check_private_terms.py"),
     python_check("tools/test_retain_previous_plugins.py"),
-    python_check("deployment/setup/test_aiews_setup.py"),
-    python_check("deployment/continuity/test_aiews_guard.py"),
-    python_check("deployment/continuity/test_aiews_report.py"),
-    python_check("deployment/continuity/test_aiews_events.py"),
+    python_check("deployment/setup/test_aiws_setup.py"),
+    python_check("deployment/continuity/test_aiws_guard.py"),
+    python_check("deployment/continuity/test_aiws_report.py"),
+    python_check("deployment/continuity/test_aiws_events.py"),
     python_check("deployment/continuity/test_no_real_home_writes.py"),
     python_check("evals/four-pillars/test_check_trace.py"),
-    python_check("deployment/continuity/test_aiews_continuity.py"),
-    python_check("deployment/continuity/test_aiews_memory.py"),
+    python_check("deployment/continuity/test_aiws_continuity.py"),
+    python_check("deployment/continuity/test_aiws_memory.py"),
     python_check("-m", "unittest", "discover", "-s", "tests", cwd="deployment/evidence-loop"),
     PLAN_CHECK,
     python_check("tools/test_check_plans.py"),
@@ -64,10 +64,10 @@ CHECKS = [
 
 
 def hash_archives() -> tuple[int, str]:
-    archives = sorted(path for path in ROOT.glob("dist/*/aiews.zip") if not path.parent.name.startswith("."))
+    archives = sorted(path for path in ROOT.glob("dist/*/aiws.zip") if not path.parent.name.startswith("."))
     failed = not archives
-    lines = ["No archives matched dist/*/aiews.zip"] if failed else []
-    for path in [*archives, ROOT / "dist/continuity/aiews-continuity.zip"]:
+    lines = ["No archives matched dist/*/aiws.zip"] if failed else []
+    for path in [*archives, ROOT / "dist/continuity/aiws-continuity.zip"]:
         relative = path.relative_to(ROOT).as_posix()
         try:
             with path.open("rb") as stream:

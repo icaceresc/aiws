@@ -19,5 +19,5 @@ Rules:
 
 - Run `python -B tools/check_private_terms.py --history --require` before publishing or pushing anything you are unsure of.
   It prints only file paths and commit ids, never the terms; exit 1 means something must be replaced first.
-- Write placeholders in versioned files: `C:\Users\<user>\...`, `~/.aiews`, `<bot>`, `ExampleCo`, `User A`.
+- Write placeholders in versioned files: `C:\Users\<user>\...`, `~/.aiws`, `<bot>`, `ExampleCo`, `User A`.
 - AIWS itself reads nothing from `local/`: installing, updating and verifying work the same with or without it.

@@ -12,18 +12,18 @@ import build_continuity_plugin
 ROOT = Path(__file__).resolve().parents[1]
 METADATA = ROOT / "distribution" / "plugin.json"
 DIST_ROOT = ROOT / "dist" / "claude"
-PACKAGE = DIST_ROOT / "aiews"
-ARCHIVE = DIST_ROOT / "aiews.zip"
+PACKAGE = DIST_ROOT / "aiws"
+ARCHIVE = DIST_ROOT / "aiws.zip"
 MANIFEST_PATH = Path(".claude-plugin/plugin.json")
 SKILLS = (
-    "aiews-orchestration",
+    "aiws-orchestration",
     "skill-engineering",
 )
 
 
 def load_metadata() -> dict:
     metadata = json.loads(METADATA.read_text(encoding="utf-8"))
-    if metadata.get("name") != "aiews" or not metadata.get("version"):
+    if metadata.get("name") != "aiws" or not metadata.get("version"):
         raise ValueError("Unexpected shared plugin identity")
     if metadata.get("author", {}).get("name") != "AI Work System (AIWS)":
         raise ValueError("Shared author/display branding must be AI Work System (AIWS)")
@@ -83,12 +83,12 @@ def expected_paths(planned: list[tuple[Path, Path]]) -> set[Path]:
 
 def marketplace(metadata: dict) -> bytes:
     catalog = {
-        "name": "aiews-local",
+        "name": "aiws-local",
         "description": metadata["description"],
         "owner": metadata["author"],
-        "plugins": [{"name": metadata["name"], "source": "./aiews",
+        "plugins": [{"name": metadata["name"], "source": "./aiws",
                      "displayName": metadata["author"]["name"]},
-                    {"name": "aiews-continuity", "source": "./aiews-continuity",
+                    {"name": "aiws-continuity", "source": "./aiws-continuity",
                      "displayName": "AIWS Project Persistence"}],
     }
     return (json.dumps(catalog, indent=2) + "\n").encode("utf-8")
@@ -109,9 +109,9 @@ def main() -> None:
     metadata = load_metadata()
     planned = source_files()
     expected = expected_paths(planned)
-    staging = DIST_ROOT / ".aiews.tmp"
+    staging = DIST_ROOT / ".aiws.tmp"
     for path in (PACKAGE, ARCHIVE, staging, DIST_ROOT / ".claude-plugin" / "marketplace.json",
-                 DIST_ROOT / "aiews-continuity"):
+                 DIST_ROOT / "aiws-continuity"):
         require_plain_output(path)
     if staging.exists():
         raise ValueError("Existing staging directory needs review before rebuilding")
@@ -133,19 +133,19 @@ def main() -> None:
         staging.replace(PACKAGE)
         with zipfile.ZipFile(ARCHIVE, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
             for relative in sorted(path.as_posix() for path in expected):
-                entry = zipfile.ZipInfo(f"aiews/{relative}", date_time=(1980, 1, 1, 0, 0, 0))
+                entry = zipfile.ZipInfo(f"aiws/{relative}", date_time=(1980, 1, 1, 0, 0, 0))
                 entry.compress_type = zipfile.ZIP_DEFLATED
                 entry.create_system = 3
                 entry.external_attr = 0o100644 << 16
                 archive.writestr(entry, (PACKAGE / relative).read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
-        build_continuity_plugin.copy_into(DIST_ROOT / "aiews-continuity")
+        build_continuity_plugin.copy_into(DIST_ROOT / "aiws-continuity")
         catalog = DIST_ROOT / ".claude-plugin" / "marketplace.json"
         catalog.parent.mkdir(parents=True, exist_ok=True)
         catalog.write_bytes(marketplace(metadata))
     finally:
         if staging.exists():
             shutil.rmtree(staging)
-    print(f"PASS: built {ARCHIVE.relative_to(ROOT)} with {len(expected)} files, aiews-continuity and native marketplace")
+    print(f"PASS: built {ARCHIVE.relative_to(ROOT)} with {len(expected)} files, aiws-continuity and native marketplace")
 
 
 if __name__ == "__main__":

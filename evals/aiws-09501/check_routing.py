@@ -16,7 +16,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 ROUTING = REPO / "integrations" / "orca" / "smart-routing.md"
-SKILL = REPO / "skills" / "aiews-orchestration" / "references" / "worker-routing.md"
+SKILL = REPO / "skills" / "aiws-orchestration" / "references" / "worker-routing.md"
 SOUL = REPO / "integrations" / "orca" / "companion" / "SOUL-block.md"
 CASES = {  # representative case -> text that must start a row of the task table (or a section that owns it)
     "mechanical": "| Mechanical edits", "configuration": "| Configuration, setup", "implementation": "| Implementation",

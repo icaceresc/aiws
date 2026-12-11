@@ -17,13 +17,13 @@ ROOT = Path(__file__).resolve().parents[1]
 PORTABLE_MANIFEST = ROOT / "distribution" / "plugin.json"
 LOGO_SOURCE = ROOT / "assets" / "logo.png"
 SKILL_NAMES = (
-    "aiews-orchestration",
+    "aiws-orchestration",
     "skill-engineering",
 )
 DIST_ROOT = ROOT / "dist" / "codex"
-PACKAGE = DIST_ROOT / "aiews"
-ARCHIVE = DIST_ROOT / "aiews.zip"
-PACKAGE_ROOT = "aiews"
+PACKAGE = DIST_ROOT / "aiws"
+ARCHIVE = DIST_ROOT / "aiws.zip"
+PACKAGE_ROOT = "aiws"
 
 MAX_LOGO_BYTES = 5 * 1024 * 1024
 MIN_DIMENSION = 48
@@ -277,7 +277,7 @@ def main() -> None:
     width, height, size, logo_hash = validate_png(LOGO_SOURCE)
     planned = source_files()
     expected = expected_paths(planned)
-    temporary = DIST_ROOT / ".aiews.tmp"
+    temporary = DIST_ROOT / ".aiws.tmp"
     if temporary.exists():
         shutil.rmtree(temporary)
     temporary.mkdir(parents=True)
@@ -297,7 +297,7 @@ def main() -> None:
         verify_package(PACKAGE, expected, portable_manifest, logo_hash)
         verify_archive(expected, portable_manifest, logo_hash)
         # Codex and Antigravity share the Project Persistence package.
-        build_continuity_plugin.copy_into(DIST_ROOT / "aiews-continuity")
+        build_continuity_plugin.copy_into(DIST_ROOT / "aiws-continuity")
     except Exception:
         if temporary.exists():
             shutil.rmtree(temporary)

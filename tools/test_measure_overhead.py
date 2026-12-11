@@ -21,14 +21,14 @@ class Counting(unittest.TestCase):
         self.assertEqual(m.tokens("ñ"), 1)  # two UTF-8 bytes
 
     def test_skill_listing_reads_name_and_description_of_every_skill(self):
-        listing = m.skill_listing(REPO / "skills", "aiews:")
+        listing = m.skill_listing(REPO / "skills", "aiws:")
         self.assertEqual(len(listing.splitlines()), len(list((REPO / "skills").glob("*/SKILL.md"))))
-        self.assertIn("- aiews:aiews-orchestration: ", listing)
+        self.assertIn("- aiws:aiws-orchestration: ", listing)
 
     def test_soul_block_is_only_the_managed_block(self):
         with tempfile.TemporaryDirectory() as tmp:
             soul = Path(tmp) / "SOUL.md"
-            for brand in ("AIEWS", "AIWS"):
+            for brand in ("AIWS", "AIWS"):
                 with self.subTest(brand=brand):
                     soul.write_text(f"mine\n<!-- BEGIN {brand} Strategic Companion 1 (x) -->\nblock\n"
                                     f"<!-- END {brand} Strategic Companion -->\nmore mine\n", encoding="utf-8")
@@ -39,7 +39,7 @@ class Counting(unittest.TestCase):
     def test_soul_block_starts_after_a_utf8_bom(self):
         with tempfile.TemporaryDirectory() as tmp:
             soul = Path(tmp) / "SOUL.md"
-            for brand in ("AIEWS", "AIWS"):
+            for brand in ("AIWS", "AIWS"):
                 with self.subTest(brand=brand):
                     block = (f"<!-- BEGIN {brand} Strategic Companion 1 (x) -->\nbody\n"
                              f"<!-- END {brand} Strategic Companion -->")
@@ -48,7 +48,7 @@ class Counting(unittest.TestCase):
 
     def test_percentile_and_hook_commands_of_the_source_plugin(self):
         self.assertEqual(m.percentile([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], .95), 10)
-        plugin = REPO / "deployment" / "continuity" / "aiews-continuity"
+        plugin = REPO / "deployment" / "continuity" / "aiws-continuity"
         for runtime in ("claude", "codex"):
             commands = m.hook_commands(plugin, runtime)
             self.assertEqual(set(commands), {"SessionStart", "Stop", "PreToolUse"})
@@ -56,7 +56,7 @@ class Counting(unittest.TestCase):
             self.assertEqual(set(commands) & set(m.TOOL_EVENTS), {"PreToolUse"})
             self.assertEqual(len(commands["PreToolUse"]), 1)
             line = " ".join(commands["PreToolUse"][0].get("argv") or [commands["PreToolUse"][0].get("command", "")])
-            self.assertIn("aiews_guard.py", line)
+            self.assertIn("aiws_guard.py", line)
 
 
 if __name__ == "__main__":

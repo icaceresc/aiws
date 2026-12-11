@@ -1,0 +1,45 @@
+{
+  "description": "AIWS Project Persistence and AIWS Agent Memory for Codex, in one hook process per event: complete an adopted repository's project/ control and read the active mission and recall memories at session start; verify project control (read-only) and remind once to save a learning at turn end; the AIWS guard denies the Worker Core's absolute command boundaries before a shell command runs and reports a credential printed into the session",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"${PLUGIN_ROOT}/hooks/aiws_hook.py\" session-start --runtime codex",
+            "commandWindows": "$ProgressPreference='SilentlyContinue'; & python -B (Join-Path $env:PLUGIN_ROOT 'hooks/aiws_hook.py') session-start --runtime codex",
+            "timeout": 15,
+            "statusMessage": "Loading AIWS context"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"${PLUGIN_ROOT}/hooks/aiws_hook.py\" stop --runtime codex",
+            "commandWindows": "$ProgressPreference='SilentlyContinue'; & python -B (Join-Path $env:PLUGIN_ROOT 'hooks/aiws_hook.py') stop --runtime codex",
+            "timeout": 15,
+            "statusMessage": "Checking AIWS project control"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|shell|local_shell|exec_command|unified_exec",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"${PLUGIN_ROOT}/hooks/aiws_guard.py\" pre-tool --runtime codex",
+            "commandWindows": "$ProgressPreference='SilentlyContinue'; & python -B (Join-Path $env:PLUGIN_ROOT 'hooks/aiws_guard.py') pre-tool --runtime codex",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
