@@ -950,6 +950,19 @@ class Migration(Base):
         self.check_copy()
         self.assertEqual(self.state_of_legacy(), before)
 
+    def test_a_save_queued_in_aiews_inbox_is_filed_by_the_next_hook(self):
+        """AIEWS acknowledged saves into .aiews-inbox while its store was not writable: AIWS must still file them."""
+        inbox = self.alpha / ".aiews-inbox"
+        inbox.mkdir()
+        (inbox / ".gitignore").write_text("*\n", encoding="utf-8")
+        scope = json.loads(self.mem("status"))["scope_here"]
+        (inbox / "0123456789abcdef.json").write_text(json.dumps({
+            "title": "Queued under AIEWS", "content": "Acknowledged by AIEWS, filed by AIWS.", "tags": "queued",
+            "scope": scope, "origin": "claude-code", "session": ""}), encoding="utf-8")
+        self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "q1"})
+        self.assertEqual(list(inbox.glob("*.json")), [])
+        self.assertIn("Queued under AIEWS", self.mem("search", "Queued", "AIEWS"))
+
     def test_aiews_memory_off_keeps_the_pause(self):
         self.seed_legacy()
         before = self.state_of_legacy()

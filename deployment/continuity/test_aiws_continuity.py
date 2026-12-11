@@ -113,6 +113,9 @@ class ContinuityHook(unittest.TestCase):
         self.context()
         self.write("project/plans/x.md", PLAN)
         self.assertEqual(self.run_hook(env={"AIWS_CONTINUITY": "off"}), "")
+        # a pause set under the AIEWS name stays in force, whatever the AIWS variable says
+        self.assertEqual(self.run_hook(env={"AIEWS_CONTINUITY": "off"}), "")
+        self.assertEqual(self.run_hook(env={"AIEWS_CONTINUITY": "off", "AIWS_CONTINUITY": "on"}), "")
         self.assertEqual(self.run_hook(event="other"), "")
 
     # ---- injection

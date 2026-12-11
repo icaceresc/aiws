@@ -1346,6 +1346,15 @@ class LegacyMigrationTest(TempEnvCase):
                     with self.assertRaises(setup.SetupError):
                         setup.require_outside_legacy(found)
 
+    def test_an_agent_home_inside_the_aiews_home_is_refused_before_any_write(self):
+        base = Path(self.temp.name)
+        with mock.patch.dict(os.environ, {"AIWS_HOME": str(base / "n"), "AIEWS_HOME": str(base / "o"),
+                                          "HOME": str(base / "h"), "USERPROFILE": str(base / "h"),
+                                          "CODEX_HOME": str(base / "o" / "codex")}):
+            os.environ.pop("AIEWS_MEMORY_DB", None), os.environ.pop("AIWS_MEMORY_DB", None)
+            with self.assertRaises(setup.SetupError):
+                setup.require_outside_legacy(setup.Env(None, prepare=False))
+
     def test_the_memory_module_sees_the_paths_of_the_run_not_those_of_the_host(self):
         base = Path(self.temp.name)
         with mock.patch.dict(os.environ, {"AIEWS_MEMORY_DB": str(base / "host" / "old.db"), "AIWS_HOME": str(base / "h")}):

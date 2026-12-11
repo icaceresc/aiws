@@ -300,6 +300,7 @@ def connect_ro(path: Path | None = None) -> sqlite3.Connection:
 # `.aiws-inbox/` (ignored by its own `.gitignore`), and the next hook, which runs outside the sandbox, files it with
 # the same checks. Files tracked by Git are never ingested, so a cloned repository cannot plant memories.
 INBOX = ".aiws-inbox"
+LEGACY_INBOX = ".aiews-inbox"  # where AIEWS queued saves it could not file yet; AIWS files them, never writes there
 
 
 def link_like(path: Path) -> bool:
@@ -371,22 +372,22 @@ def reject(item: Path, reason: str) -> None:
     note_skip("ingest", f"{item.name} rejected, kept as .rejected: {reason}")
 
 
-def ingest(conn, root: Path | None) -> list[str]:
-    inbox = root / INBOX if root else None
+def ingest_inbox(conn, root: Path | None, name: str) -> list[str]:
+    inbox = root / name if root else None
     if inbox is None or not inbox.is_dir() or link_like(inbox):
         return []
-    listing = git(root, "-c", "core.quotepath=off", "ls-files", "-z", "--", ":(icase)" + INBOX, strict=True)
+    listing = git(root, "-c", "core.quotepath=off", "ls-files", "-z", "--", ":(icase)" + name, strict=True)
     if listing is None:  # git did not answer: never ingest a file a clone could plant
-        note_skip("ingest", f"{INBOX}/ not read: git did not answer, queued saves stay where they are")
+        note_skip("ingest", f"{name}/ not read: git did not answer, queued saves stay where they are")
         return []
     tracked = {os.path.normcase(name.replace("\\", "/")) for name in listing.split("\0") if name}  # icase: any spelling
-    if os.path.normcase(INBOX) in tracked:  # the inbox root itself is indexed (a submodule, say): nothing under it is ours
-        note_skip("ingest", f"{INBOX} is itself tracked by Git; nothing was ingested")
+    if os.path.normcase(name) in tracked:  # the inbox root itself is indexed (a submodule, say): nothing under it is ours
+        note_skip("ingest", f"{name} is itself tracked by Git; nothing was ingested")
         return []
     filed = []
     candidates, noted = [], False
     for item in sorted(inbox.glob("*.json")):
-        if os.path.normcase(f"{INBOX}/{item.name}") in tracked:  # a tracked item could have been planted by a clone
+        if os.path.normcase(f"{name}/{item.name}") in tracked:  # a tracked item could have been planted by a clone
             if not noted:  # one line for the first, not one per item
                 note_skip("ingest", f"{item.name} is tracked by Git and was not ingested (and so on for others)")
                 noted = True
@@ -429,6 +430,12 @@ def ingest(conn, root: Path | None) -> list[str]:
         except OSError:
             pass  # another hook filed and removed it too; `save` is idempotent for an identical memory
     return filed
+
+
+def ingest(conn, root: Path | None) -> list[str]:
+    """File the queued saves of this repository: `.aiws-inbox/`, and the `.aiews-inbox/` of an AIEWS (0.9.300-0.9.501)
+    whose save was acknowledged while the store was not writable. Both get the same checks."""
+    return ingest_inbox(conn, root, INBOX) + ingest_inbox(conn, root, LEGACY_INBOX)
 
 
 def log(conn, action: str, uid: str, actor: str = "", detail: dict | None = None) -> None:

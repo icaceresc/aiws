@@ -174,7 +174,7 @@ def main(argv: list[str]) -> int:
         live = guarded("live loop", live_part)
         answer.guard = "\n\n".join(x for x in (answer.guard, live) if x)
 
-    if (os.environ.get("AIWS_CONTINUITY") or os.environ.get("AIEWS_CONTINUITY") or "").strip().lower() not in ("0", "off", "false", "disabled"):
+    if not any(os.environ.get(v, "").strip().lower() in ("0", "off", "false", "disabled") for v in ("AIWS_CONTINUITY", "AIEWS_CONTINUITY")):
         def continuity_root():
             import aiws_continuity as continuity
             return continuity, continuity.repo_root(continuity.payload_start(payload).resolve())
@@ -227,7 +227,7 @@ def main(argv: list[str]) -> int:
             raise
 
     answer.memory = guarded("memory", memory_part)
-    if ((os.environ.get("AIWS_CONTINUITY") or os.environ.get("AIEWS_CONTINUITY") or "").strip().lower() not in ("0", "off", "false", "disabled") and answer.memory
+    if (not any(os.environ.get(v, "").strip().lower() in ("0", "off", "false", "disabled") for v in ("AIWS_CONTINUITY", "AIEWS_CONTINUITY")) and answer.memory
             and event == "session-start" and units(answer.continuity) + units(answer.memory) + 2 > LIMIT):
         narrow["on"] = True  # memory speaks and the plan alone used its room: re-frame the plan to fit beside it
         narrowed = guarded("continuity (narrowed)", continuity_part)
@@ -237,7 +237,7 @@ def main(argv: list[str]) -> int:
     done.set()
     if answer.dropped:
         note(event, "merged answer would exceed the output cap; the memory part was dropped")
-    paused = (os.environ.get("AIWS_CONTINUITY") or os.environ.get("AIEWS_CONTINUITY") or "").strip().lower() in ("0", "off", "false", "disabled")
+    paused = any(os.environ.get(v, "").strip().lower() in ("0", "off", "false", "disabled") for v in ("AIWS_CONTINUITY", "AIEWS_CONTINUITY"))
     try:  # the local event record (schema v1), after the answer, loaded by path through the continuity core
         import aiws_continuity as continuity
         writer = continuity.events_writer()

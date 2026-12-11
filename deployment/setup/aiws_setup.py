@@ -281,6 +281,10 @@ def require_outside_legacy(env: "Env"):
     if any(inside(env.aiws, folder) for folder in legacy_protected(env)[0]) or inside(env.legacy, env.aiws):
         raise SetupError(f"the AIWS home {env.aiws} overlaps the AIEWS home {env.legacy}, which stays "
                          "read-only; set AIWS_HOME to another folder")
+    for root in (env.codex, env.claude, env.gemini, *([env.orca_accounts] if env.orca_accounts else [])):
+        if inside(root, env.legacy):  # a place setup writes (an agent home) lies inside the read-only AIEWS home
+            raise SetupError(f"{root}, where setup writes, lies inside the AIEWS home {env.legacy}, which stays read-only; "
+                             "nothing was written")
     if env.legacy_explicit:
         # The folder of an explicit AIEWS_MEMORY_DB is read-only, so it may not be (or hold, or sit inside) any place setup
         # writes: the agents' own homes and the AIWS home. Refused before any backup, marker or agent command.
