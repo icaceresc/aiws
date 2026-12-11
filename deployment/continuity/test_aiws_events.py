@@ -306,6 +306,14 @@ class Writer(unittest.TestCase):
                 continue
         self.assertEqual([e["kind"] for e in parsed if E.valid(e)], ["guard.canary"])
 
+    def test_nothing_is_written_beside_an_explicit_aiews_store(self):
+        os.environ["AIEWS_MEMORY_DB"] = str(self.home / "old.db")  # the AIWS home is the folder of the AIEWS store
+        self.addCleanup(os.environ.pop, "AIEWS_MEMORY_DB", None)
+        self.assertFalse(E.record("guard.canary", "codex"))
+        self.assertFalse((self.home / "events").exists())
+        os.environ["AIEWS_MEMORY_DB"] = str(self.tmp / "other" / "old.db")  # a folder of its own: events work
+        self.assertTrue(E.record("guard.canary", "codex"))
+
     def test_a_linked_events_folder_is_never_written_through(self):
         target = self.tmp / "elsewhere"
         target.mkdir()

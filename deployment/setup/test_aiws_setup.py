@@ -1328,6 +1328,24 @@ class LegacyMigrationTest(TempEnvCase):
                     with self.assertRaises(setup.SetupError):
                         setup.guard_write(found, aiws_home / "reports" / "r.md")
 
+    def test_an_explicit_aiews_store_may_not_share_a_folder_with_anything_setup_writes(self):
+        base = Path(self.temp.name)
+        env_vars = {"AIWS_HOME": str(base / "n"), "AIEWS_HOME": str(base / "o"), "HOME": str(base / "h"),
+                    "USERPROFILE": str(base / "h"), "CODEX_HOME": str(base / "h" / ".codex"),
+                    "CLAUDE_CONFIG_DIR": str(base / "h" / ".claude")}
+        for origin, ok in ((base / "h" / ".codex" / "old.db", False), (base / "n" / "channels" / "old.db", False),
+                           (base / "n" / "old.db", False), (base / "h" / "old.db", False),
+                           (base / "h" / "stores" / "old.db", True), (base / "elsewhere" / "old.db", True)):
+            with self.subTest(origin=str(origin.relative_to(base))), mock.patch.dict(
+                    os.environ, {**env_vars, "AIEWS_MEMORY_DB": str(origin)}):
+                os.environ.pop("AIWS_MEMORY_DB", None)
+                found = setup.Env(None, prepare=False)
+                if ok:
+                    setup.require_outside_legacy(found)
+                else:
+                    with self.assertRaises(setup.SetupError):
+                        setup.require_outside_legacy(found)
+
     def test_the_memory_module_sees_the_paths_of_the_run_not_those_of_the_host(self):
         base = Path(self.temp.name)
         with mock.patch.dict(os.environ, {"AIEWS_MEMORY_DB": str(base / "host" / "old.db"), "AIWS_HOME": str(base / "h")}):
