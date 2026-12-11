@@ -4,7 +4,7 @@ AIWS is a general-purpose, open-source system that makes agentic work more relia
 
 **Adopted version: AIWS 0.9.501 — AI Work System again, current Smart Routing** ([release note](../distribution/RELEASE-0.9.501.md)). Every release has its note and evidence in `distribution/RELEASE-<version>.md`; 0.9.500 added the visible controls (hook trust by content hash, guard liveness canary, report check, regression set, release-closure check, local event record), 0.9.400 the working sensors (command guard, exposure sensor, token meter, live Evidence Loop), and 0.9.30x the self-install and the Antigravity channel.
 
-**Done:** the repository is `icaceresc/aiws` ([plan](plans/archive/jp-aiws-rename.md)); its history was rewritten without private data and published ([plan](plans/archive/jp-aiws-public.md)); the owner's private terms and deployment notes live in the ignored `local/` overlay (template `local.example/`, check `tools/check_private_terms.py`). Completed plans: [`plans/archive/`](plans/archive/README.md). Closed evaluation campaigns: [`evals/archive/`](../evals/archive/README.md).
+**Done:** the repository is `icaceresc/aiws` ([plan](plans/archive/jp-aiws-rename.md)); its history was rewritten without private data and published ([plan](plans/archive/jp-aiws-public.md)); the owner's private terms and deployment notes live in the ignored `local/` overlay (template `local.example/`, check `tools/check_private_terms.py`); publication decisions (visibility, releases) are the Human's ([plan](plans/archive/jp-aiws-public.md)). Completed plans: [`plans/archive/`](plans/archive/README.md). Closed evaluation campaigns: [`evals/archive/`](../evals/archive/README.md).
 
 ## How we work (permanent, Human decision 2026-11-20)
 
@@ -24,13 +24,13 @@ Human (decides and is responsible) → Strategic Companion (an Orca bot: matures
 
 One owner per rule; everything else links to it. `worker/aiews-worker.md` owns Worker behavior; `skills/aiews-orchestration/` owns orchestration (`strategic-companion.md`, `orca-loop.md`, `worker-routing.md`) with nine specialist Skills beside it; `deployment/orca/smart-routing.md` owns the concrete Orca routing table; `deployment/` owns native deployment (setup engine `deployment/setup/aiews_setup.py`, continuity plugin, Evidence Loop); `distribution/` and `tools/` own manifests and builders. Generated `dist/` is not source authority.
 
-Before writing a rule as prose, ask whether a check can enforce it; keep prose for judgment. `python -B tools/check_all.py` runs the checks CI runs; the idea of turning each recurring correction into a check comes from Lauren Tan's public work (brainmaxxing, MIT; no text or code copied).
+Before writing a rule as prose, ask whether a check can enforce it; keep prose for judgment. The checks CI runs are in `.github/workflows/aiews-checks.yml`. The idea of turning each recurring correction into a check comes from Lauren Tan's public work (brainmaxxing, MIT; no text or code copied), credited here at the Human's request.
 
 The Human retains strategic decisions and acceptance. Job Packets bound delegated work. Requested settings differ from observed settings; missing evidence is UNKNOWN. AIWS tracks `project/` in Git by Human decision; ephemeral work belongs in ignored `scratch/`. Native authentication, user settings and Orca Skills must be preserved.
 
 ## Adopted limits
 
-The first integral fire test is **FAIL**, preserved in `evals/four-pillars/jp092-fire-evidence/REPORT.md`; 0.9.400 closes its credential exposure with a deterministic guard and sensor (`evals/aiews-09400/s1-guards/`, live evidence in `evals/aiews-09500/dogfooding.md`). Smart Routing remains heuristic; optimality and quota savings are unmeasured. Trace-detector false positives and negatives remain accepted with semantic review. Other accepted limits are in the release notes. These limits authorize no new optimization mission.
+The first integral fire test is **FAIL**, preserved in `evals/four-pillars/jp092-fire-evidence/REPORT.md`; 0.9.400 closes its credential exposure with a deterministic guard and sensor (`evals/aiews-09400/s1-guards/`, live evidence in `evals/aiews-09500/dogfooding.md`). Smart Routing remains heuristic; optimality and quota savings are unmeasured. Trace-detector false positives and negatives remain accepted with semantic review. Other accepted limits are in the release notes. Accepted 0.9.300 limits (multi-home reverse rollback, `migrate --merge` divergence detection) are in `distribution/RELEASE-0.9.300.md`. These limits authorize no new optimization mission.
 
 ## Runtime homes and recovery
 
