@@ -363,10 +363,12 @@ INBOX_MAX_BYTES = 64 * 1024  # an item is one memory: title <= 160 and content <
 INBOX_SETTLE = 5.0  # seconds: a younger unreadable file may still be being written (an agent's own file tool is not atomic)
 
 
-def reject(item: Path, reason: str) -> None:
-    """A queued save that can never be filed is set aside as .rejected and the reason is noted: never silent."""
+def reject(item: Path, reason: str, keep: bool = False) -> None:
+    """A queued save that can never be filed is set aside as .rejected and the reason is noted: never silent. `keep`
+    leaves the file where it is (a read-only AIEWS folder)."""
     try:
-        item.replace(item.with_suffix(".rejected"))
+        if not keep:
+            item.replace(item.with_suffix(".rejected"))
     except OSError:
         pass
     note_skip("ingest", f"{item.name} rejected, kept as .rejected: {reason}")
@@ -384,6 +386,11 @@ def ingest_inbox(conn, root: Path | None, name: str) -> list[str]:
     if os.path.normcase(name) in tracked:  # the inbox root itself is indexed (a submodule, say): nothing under it is ours
         note_skip("ingest", f"{name} is itself tracked by Git; nothing was ingested")
         return []
+    try:  # an inbox inside the AIEWS home (or the folder of AIEWS_MEMORY_DB) is read, never changed
+        writable(inbox / "x")
+        keep = False
+    except MemoryError_:
+        keep = True
     filed = []
     candidates, noted = [], False
     for item in sorted(inbox.glob("*.json")):
@@ -397,7 +404,7 @@ def ingest_inbox(conn, root: Path | None, name: str) -> list[str]:
         try:
             info = item.lstat()
             if link_like(item) or not stat.S_ISREG(info.st_mode) or info.st_nlink > 1 or info.st_size > INBOX_MAX_BYTES:
-                reject(item, "not a plain file of a sensible size (link, hard link, special file or too large)")
+                reject(item, "not a plain file of a sensible size (link, hard link, special file or too large)", keep)
                 continue
             raw = item.read_bytes()
         except OSError:
@@ -414,7 +421,7 @@ def ingest_inbox(conn, root: Path | None, name: str) -> list[str]:
             except OSError:
                 continue
             if not young:  # a young file may be half written: leave it for the next hook instead of rejecting it
-                reject(item, f"malformed ({type(error).__name__})")
+                reject(item, f"malformed ({type(error).__name__})", keep)
             continue
         lock_budget(conn)
         try:
@@ -422,11 +429,12 @@ def ingest_inbox(conn, root: Path | None, name: str) -> list[str]:
         except (MemoryError_, ValueError) as error:  # lock and I/O errors (sqlite3.OperationalError) stay retryable
             if conn.in_transaction:
                 conn.rollback()
-            reject(item, f"{type(error).__name__}: {error}")
+            reject(item, f"{type(error).__name__}: {error}", keep)
             continue
         filed.append(uid)
         try:
-            item.unlink()
+            if not keep:
+                item.unlink()
         except OSError:
             pass  # another hook filed and removed it too; `save` is idempotent for an identical memory
     return filed

@@ -146,7 +146,8 @@ class Env:
         if self.root:
             # Codex refuses a CODEX_HOME that does not exist; start these redirected paths empty.
             for path in (self.codex, self.claude):
-                path.mkdir(parents=True, exist_ok=True)
+                if not inside(path, self.legacy):  # never create anything inside the read-only AIEWS home
+                    path.mkdir(parents=True, exist_ok=True)
 
     def core_path(self, agent: str) -> Path:
         return {"codex": self.codex / "AGENTS.md", "claude": self.claude / "CLAUDE.md",

@@ -963,6 +963,24 @@ class Migration(Base):
         self.assertEqual(list(inbox.glob("*.json")), [])
         self.assertIn("Queued under AIEWS", self.mem("search", "Queued", "AIEWS"))
 
+    def test_a_queue_inside_the_aiews_home_is_read_but_never_changed(self):
+        (self.tmp / "legacy-home").mkdir()
+        repo = self.repo("legacy-home/inside")
+        inbox = repo / ".aiews-inbox"
+        inbox.mkdir()
+        (inbox / ".gitignore").write_text("*\n", encoding="utf-8")
+        scope = json.loads(self.mem("status", cwd=repo))["scope_here"]
+        good, bad = inbox / "0123456789abcdef.json", inbox / "bad.json"
+        good.write_text(json.dumps({"title": "Queued in place", "content": "Read from a read-only folder.",
+                                    "tags": "", "scope": scope, "origin": "claude-code", "session": ""}), encoding="utf-8")
+        bad.write_text("{not json", encoding="utf-8")
+        time.sleep(5.5)  # past the settle time: a malformed item would be rejected anywhere else
+        before = {p.name: p.read_bytes() for p in inbox.iterdir()}
+        self.mem("hook", "session-start", "--runtime", "claude", cwd=repo,
+                 stdin=json.dumps({"cwd": str(repo), "session_id": "r1"}))
+        self.assertEqual({p.name: p.read_bytes() for p in inbox.iterdir()}, before)
+        self.assertIn("Queued in place", self.mem("search", "Queued", "place", cwd=repo))
+
     def test_aiews_memory_off_keeps_the_pause(self):
         self.seed_legacy()
         before = self.state_of_legacy()
