@@ -1,8 +1,15 @@
 """Check relative links in Markdown files against the Git tree.
 
-Checks inline `[text](target)` and reference-style `[ref]: target` links in Markdown files,
-skipping external URLs (`http://`, `https://`, `mailto:`), `#anchor`-only links, and text inside
-fenced code blocks or inline code spans.
+Parses inline `[text](target)` links (supporting `<...>` destinations and balanced
+parentheses) and single-line reference definitions `[ref]: target` (the destination must
+appear on the definition's line). Skips `http://`, `https://`, `mailto:`, `#anchor`-only
+links, fenced code blocks (including inside blockquotes), and inline code spans.
+
+Paths and `--exclude` patterns use POSIX `/` separators with case-sensitive `fnmatchcase`
+matching on both Windows and Linux. Default mode checks only Markdown files changed
+relative to `--base REF` (default `origin/main`, falling back to all tracked Markdown files
+if missing). `--all` checks all tracked Markdown files except `HISTORICAL` exclusions
+(`evals/*/*`, `project/plans/*`, `distribution/RELEASE-*.md`).
 
 Run: python -B tools/check_links.py [--all] [--base REF] [--exclude GLOB ...]
 Exit codes: 0 no broken links; 1 one or more broken links found; 2 usage error.
@@ -32,11 +39,11 @@ HISTORICAL: tuple[str, ...] = (
 
 EXTERNAL_SCHEMES = ("http://", "https://", "mailto:")
 
+BLOCKQUOTE_PREFIX_RE = re.compile(r"^(?:[ \t]{0,3}>[ \t]?)+")
 FENCE_RE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})(.*)$")
 HEADING_RE = re.compile(r"^[ \t]{0,3}(#{1,6})[ \t]+(.+?)(?:[ \t]+#+[ \t]*)?$")
+SETEXT_RE = re.compile(r"^[ \t]{0,3}(=+|-+)[ \t]*$")
 REF_DEF_RE = re.compile(r"^[ \t]{0,3}\[([^\]]+)\]:[ \t]*(.+?)[ \t]*$")
-INLINE_LINK_RE = re.compile(r"\[(?:[^\[\]]|\[[^\]]*\])*\]\(([^)]+)\)")
-INLINE_CODE_RE = re.compile(r"(`+)([^`]|(?!(?<!`)\1(?!`)).)*?\1")
 
 
 def git_run(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
@@ -76,12 +83,30 @@ def changed_markdown_files(repo: Path, base: str) -> tuple[list[str], bool]:
 
 
 def matches_any(path: str, patterns: tuple[str, ...] | list[str]) -> bool:
-    return any(fnmatch.fnmatch(path, pat) for pat in patterns)
+    norm_path = path.replace("\\", "/")
+    return any(fnmatch.fnmatchcase(norm_path, pat.replace("\\", "/")) for pat in patterns)
+
+
+def update_fence_state(raw_line: str, fence_char: str | None, fence_len: int) -> tuple[bool, str | None, int]:
+    """Track fenced code blocks, including fences nested inside blockquotes.
+
+    Returns (is_fence_or_inside, new_fence_char, new_fence_len).
+    """
+    stripped = BLOCKQUOTE_PREFIX_RE.sub("", raw_line)
+    m_fence = FENCE_RE.match(stripped)
+    if m_fence:
+        marker = m_fence.group(1)
+        rest = m_fence.group(2)
+        if fence_char is None:
+            if not (marker[0] == "`" and "`" in rest):
+                return True, marker[0], len(marker)
+        elif marker[0] == fence_char and len(marker) >= fence_len and not rest.strip():
+            return True, None, 0
+    return fence_char is not None, fence_char, fence_len
 
 
 def strip_inline_code(line: str) -> str:
     """Replace inline code spans with spaces of equal length so links inside code are skipped."""
-    # Handle backtick spans of any length: `code`, ``code``, etc.
     out: list[str] = []
     i = 0
     n = len(line)
@@ -93,7 +118,6 @@ def strip_inline_code(line: str) -> str:
             tick_len = j - i
             close = line.find("`" * tick_len, j)
             if close != -1:
-                # Ensure closing run is exact length
                 end = close + tick_len
                 while end < n and line[end] == "`":
                     close = line.find("`" * tick_len, end)
@@ -121,9 +145,74 @@ def extract_target(raw: str) -> str:
         end = s.find(">")
         if end != -1:
             return s[1:end].strip()
-    # Otherwise take up to first whitespace (optional title follows)
-    parts = s.split(None, 1)
-    return parts[0]
+    return s.split(None, 1)[0]
+
+
+def iter_inline_targets(line: str) -> list[str]:
+    """Extract inline `[text](target)` destinations, supporting `<...>` and balanced `(...)`."""
+    targets: list[str] = []
+    i = 0
+    n = len(line)
+    while i < n:
+        if line[i] == "\\" and i + 1 < n:
+            i += 2
+            continue
+        if line[i] != "[":
+            i += 1
+            continue
+        # Find matching ']' (allowing nested '[...]')
+        j = i + 1
+        bracket_depth = 1
+        while j < n and bracket_depth > 0:
+            if line[j] == "\\" and j + 1 < n:
+                j += 2
+                continue
+            if line[j] == "[":
+                bracket_depth += 1
+            elif line[j] == "]":
+                bracket_depth -= 1
+            j += 1
+        if bracket_depth != 0 or j >= n or line[j] != "(":
+            i += 1
+            continue
+        # Scan '(...)' destination with '<...>' and balanced parentheses
+        k = j + 1
+        while k < n and line[k].isspace():
+            k += 1
+        if k < n and line[k] == "<":
+            gt = k + 1
+            while gt < n and line[gt] != ">":
+                if line[gt] == "\\" and gt + 1 < n:
+                    gt += 2
+                    continue
+                gt += 1
+            if gt < n:
+                close = line.find(")", gt + 1)
+                if close != -1:
+                    target = extract_target(line[j + 1:close])
+                    if target:
+                        targets.append(target)
+                    i = close + 1
+                    continue
+        paren_depth = 1
+        k = j + 1
+        while k < n and paren_depth > 0:
+            if line[k] == "\\" and k + 1 < n:
+                k += 2
+                continue
+            if line[k] == "(":
+                paren_depth += 1
+            elif line[k] == ")":
+                paren_depth -= 1
+            k += 1
+        if paren_depth == 0:
+            target = extract_target(line[j + 1:k - 1])
+            if target:
+                targets.append(target)
+            i = k
+        else:
+            i += 1
+    return targets
 
 
 def iter_markdown_links(text: str) -> list[tuple[int, str]]:
@@ -133,26 +222,11 @@ def iter_markdown_links(text: str) -> list[tuple[int, str]]:
     fence_len = 0
 
     for lineno, raw_line in enumerate(text.splitlines(), start=1):
-        m_fence = FENCE_RE.match(raw_line)
-        if m_fence:
-            marker = m_fence.group(1)
-            rest = m_fence.group(2)
-            if fence_char is None:
-                # Opening fence (backtick fences cannot have backticks in info string)
-                if not (marker[0] == "`" and "`" in rest):
-                    fence_char = marker[0]
-                    fence_len = len(marker)
-                    continue
-            elif marker[0] == fence_char and len(marker) >= fence_len and not rest.strip():
-                fence_char = None
-                fence_len = 0
-                continue
-
-        if fence_char is not None:
+        in_fence, fence_char, fence_len = update_fence_state(raw_line, fence_char, fence_len)
+        if in_fence:
             continue
 
         cleaned = strip_inline_code(raw_line)
-
         m_ref = REF_DEF_RE.match(cleaned)
         if m_ref:
             target = extract_target(m_ref.group(2))
@@ -160,21 +234,17 @@ def iter_markdown_links(text: str) -> list[tuple[int, str]]:
                 links.append((lineno, target))
             continue
 
-        for m_inline in INLINE_LINK_RE.finditer(cleaned):
-            target = extract_target(m_inline.group(1))
-            if target:
-                links.append((lineno, target))
+        for target in iter_inline_targets(cleaned):
+            links.append((lineno, target))
 
     return links
 
 
 def github_slug(heading_text: str) -> str:
     """Compute a GitHub-style heading slug: lowercase, spaces to '-', punctuation dropped."""
-    # Strip basic inline markdown formatting: links [text](url) -> text, code/emphasis markers
     text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", heading_text)
     text = text.replace("`", "")
     text = text.strip().lower()
-    # Keep word chars (\w includes unicode letters/digits/_), spaces, and hyphens
     cleaned = []
     for ch in text:
         if ch.isalnum() or ch in (" ", "-", "_"):
@@ -183,62 +253,61 @@ def github_slug(heading_text: str) -> str:
 
 
 def heading_slugs(text: str) -> set[str]:
-    """Return the set of GitHub-style heading slugs in a Markdown document."""
+    """Return the set of GitHub-style heading slugs (ATX and Setext) in a Markdown document."""
     slugs: set[str] = set()
     counts: dict[str, int] = {}
     fence_char: str | None = None
     fence_len = 0
+    prev_text: str | None = None
+
+    def add_heading(raw_heading: str) -> None:
+        base = github_slug(raw_heading)
+        if not base:
+            return
+        n = counts.get(base, 0)
+        counts[base] = n + 1
+        slugs.add(base if n == 0 else f"{base}-{n}")
 
     for raw_line in text.splitlines():
-        m_fence = FENCE_RE.match(raw_line)
-        if m_fence:
-            marker = m_fence.group(1)
-            rest = m_fence.group(2)
-            if fence_char is None:
-                if not (marker[0] == "`" and "`" in rest):
-                    fence_char = marker[0]
-                    fence_len = len(marker)
-                    continue
-            elif marker[0] == fence_char and len(marker) >= fence_len and not rest.strip():
-                fence_char = None
-                fence_len = 0
-                continue
-
-        if fence_char is not None:
+        in_fence, fence_char, fence_len = update_fence_state(raw_line, fence_char, fence_len)
+        if in_fence:
+            prev_text = None
             continue
 
-        m_head = HEADING_RE.match(raw_line)
+        stripped = BLOCKQUOTE_PREFIX_RE.sub("", raw_line)
+        m_head = HEADING_RE.match(stripped)
         if m_head:
-            base = github_slug(m_head.group(2))
-            if not base:
-                continue
-            n = counts.get(base, 0)
-            counts[base] = n + 1
-            slug = base if n == 0 else f"{base}-{n}"
-            slugs.add(slug)
+            add_heading(m_head.group(2))
+            prev_text = None
+            continue
+
+        if prev_text and SETEXT_RE.match(stripped):
+            add_heading(prev_text)
+            prev_text = None
+            continue
+
+        s = stripped.strip()
+        if not s or REF_DEF_RE.match(stripped) or s.startswith(("-", "*", "+")) and len(s) > 1 and s[1] == " ":
+            prev_text = None
+        else:
+            prev_text = s
 
     return slugs
 
 
 def is_external_or_anchor_only(target: str) -> bool:
     lower = target.lower()
-    if lower.startswith(EXTERNAL_SCHEMES):
-        return True
-    if target.startswith("#"):
-        return True
-    return False
+    return lower.startswith(EXTERNAL_SCHEMES) or target.startswith("#")
 
 
 def resolve_repo_path(source_rel_posix: str, link_path: str) -> str:
     """Resolve link_path relative to source_rel_posix's directory, returning a POSIX path."""
     unquoted = urllib.parse.unquote(link_path)
     if unquoted.startswith("/"):
-        norm = posixpath.normpath(unquoted.lstrip("/"))
-    else:
-        base_dir = posixpath.dirname(source_rel_posix)
-        joined = posixpath.join(base_dir, unquoted) if base_dir else unquoted
-        norm = posixpath.normpath(joined)
-    return norm
+        return posixpath.normpath(unquoted.lstrip("/"))
+    base_dir = posixpath.dirname(source_rel_posix)
+    joined = posixpath.join(base_dir, unquoted) if base_dir else unquoted
+    return posixpath.normpath(joined)
 
 
 def check_repo(
@@ -300,8 +369,11 @@ def check_repo(
             path_part = path_part.split("?", 1)[0]
             resolved = resolve_repo_path(rel_path, path_part)
 
-            if resolved == "." or resolved.startswith(".."):
+            if resolved == ".." or resolved.startswith("../"):
                 errors.append((rel_path, lineno, target, "path escapes repository root"))
+                continue
+
+            if resolved == ".":
                 continue
 
             resolved_no_slash = resolved.rstrip("/")
@@ -315,7 +387,11 @@ def check_repo(
             if has_hash and anchor_part and is_file and resolved_no_slash.lower().endswith(".md"):
                 anchor_unquoted = urllib.parse.unquote(anchor_part).lower()
                 if resolved_no_slash not in slug_cache:
-                    target_text = (repo / resolved_no_slash).read_text(encoding="utf-8", errors="replace")
+                    try:
+                        target_text = (repo / resolved_no_slash).read_text(encoding="utf-8", errors="replace")
+                    except OSError:
+                        errors.append((rel_path, lineno, target, f"missing in working tree ({resolved_no_slash})"))
+                        continue
                     slug_cache[resolved_no_slash] = heading_slugs(target_text)
                 if anchor_unquoted not in slug_cache[resolved_no_slash]:
                     errors.append((rel_path, lineno, target, f"missing anchor '#{anchor_part}' in {resolved_no_slash}"))

@@ -137,6 +137,50 @@ class CheckLinksTests(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("falling back", out)
 
+    def test_balanced_parens_and_angle_brackets_in_inline_links(self):
+        self.commit("docs/file_(1).md", "# One\n")
+        self.commit("docs/with (space).md", "# Two\n")
+        self.commit(
+            "README.md",
+            "See [one](docs/file_(1).md) and [two](<docs/with (space).md>) "
+            "and [broken](docs/missing_(1).md).\n",
+        )
+        code, out = self.run_check("--all")
+        self.assertEqual(code, 1, out)
+        self.assertNotIn("file_(1).md", out)
+        self.assertNotIn("with (space).md", out)
+        self.assertIn("missing_(1).md", out)
+
+    def test_fenced_code_inside_blockquote_is_skipped(self):
+        self.commit(
+            "README.md",
+            "> ```markdown\n"
+            "> [ignored](missing-in-quote.md)\n"
+            "> ```\n",
+        )
+        code, out = self.run_check("--all")
+        self.assertEqual(code, 0, out)
+
+    def test_setext_heading_anchor_and_root_relative_dot_dot_pass(self):
+        self.commit("docs/guide.md", "Setext Title\n============\n\nBack to [root](../).\n")
+        self.commit("README.md", "See [title](docs/guide.md#setext-title).\n")
+        code, out = self.run_check("--all")
+        self.assertEqual(code, 0, out)
+
+    def test_deleted_working_tree_target_with_anchor_reports_diagnostic(self):
+        self.commit("target.md", "# Heading\n")
+        self.commit("README.md", "See [h](target.md#heading).\n")
+        (self.repo / "target.md").unlink()
+        code, out = self.run_check("--all")
+        self.assertEqual(code, 1)
+        self.assertIn("README.md:1: target.md#heading ->", out)
+
+    def test_exclude_uses_case_sensitive_posix_matching(self):
+        self.commit("Docs/Keep.md", "See [broken](missing.md).\n")
+        code, out = self.run_check("--all", "--exclude", "docs/*")
+        self.assertEqual(code, 1, out)
+        self.assertIn("Docs/Keep.md:1: missing.md", out)
+
 
 if __name__ == "__main__":
     unittest.main()
