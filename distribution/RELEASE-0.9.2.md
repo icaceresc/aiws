@@ -29,7 +29,7 @@ The release attaches `ai-work-system-0.9.2-{openai,claude,antigravity,opencode}.
 
 - The first integral fire test remains **FAIL**. Subsequent CORE corrections were reviewed, but that behavioral test is not repeated or retrospectively converted to PASS. [Historical record](../evals/four-pillars/jp092-fire-evidence/REPORT.md).
 - Intelligent Routing is heuristic and context dependent. No mathematical optimum, statistical reliability improvement or economic/quota savings have been established.
-- The trace analyzer has known false positives and false negatives: [review 2](../evals/four-pillars/jp092-corrective/review-2.md). Semantic review remains necessary; a detector PASS is not proof of no exposure.
+- The trace analyzer has known false positives and false negatives: [review 2](../evals/archive/four-pillars/jp092-corrective/review-2.md). Semantic review remains necessary; a detector PASS is not proof of no exposure.
 - Effective agent effort, instruction provenance and consumption remain UNKNOWN where the runtime does not expose evidence. Fresh-session quotes alone do not prove internal instruction precedence.
 - ChatGPT account installation must be verified in ChatGPT. Local package preparation does not update the account.
 

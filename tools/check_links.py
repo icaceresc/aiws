@@ -11,6 +11,10 @@ relative to `--base REF` (default `origin/main`, falling back to all tracked Mar
 if missing). `--all` checks all tracked Markdown files except `HISTORICAL` exclusions
 (`evals/*/*`, `project/plans/*`, `distribution/RELEASE-*.md`).
 
+`KNOWN_MISSING` lists, per file, the exact link targets preserved evidence may keep although they do not exist
+(raw artifacts never bundled, frozen snapshot copies not kept); nothing else in those files is ignored, and the summary
+counts the ignored links among the files it checked (in `--all` mode the historical files are skipped before that).
+
 Run: python -B tools/check_links.py [--all] [--base REF] [--exclude GLOB ...]
 Exit codes: 0 no broken links; 1 one or more broken links found; 2 usage error.
 """
@@ -36,6 +40,23 @@ HISTORICAL: tuple[str, ...] = (
     "project/plans/**",
     "distribution/RELEASE-*.md",
 )
+
+# Links in preserved evidence whose target is known not to exist in the tree. Each entry is explicit: the file, and the
+# exact link targets it may keep. Any other broken link in these files still fails, and `--all` prints how many were
+# ignored in the files it selects. Reasons: the raw artifacts were never bundled (protected archive), or the frozen policy
+# snapshots in the archived adaptive-routing campaign link a sibling `development-and-model-work.md` that was not kept (the
+# campaign's version is `skills/aiws-orchestration/references/development-and-model-work.md` at commit 786bcdb). Links
+# that could be pinned were not listed: they point to that commit's permalink instead.
+KNOWN_MISSING: dict[str, tuple[str, ...]] = {
+    "evals/four-pillars/jp092-fire-evidence/REPORT.md": (
+        "B-question-state.json", "B-intervention.json", "final-workers.json", "B-final-transcript.json",
+        "B-repository.json", "A-repository.json", "B-review-show.json", "A-verify.json", "B-verify.json",
+        "final-preservation-checks.json",
+    ),
+    "evals/aiews-09400/s1-guards/README.md": ("live-events.log",),
+    "evals/archive/intelligent-routing/adaptive-routing/baseline-policy.md": ("development-and-model-work.md",),
+    "evals/archive/intelligent-routing/adaptive-routing/candidate-policy.md": ("development-and-model-work.md",),
+}
 
 EXTERNAL_SCHEMES = ("http://", "https://", "mailto:")
 
@@ -336,6 +357,7 @@ def check_repo(
 
     skipped_historical_files = 0
     skipped_historical_links = 0
+    known_ignored = 0
     checked_files = 0
     checked_links = 0
     errors: list[tuple[str, int, str, str]] = []
@@ -381,6 +403,9 @@ def check_repo(
             is_dir = resolved_no_slash in tracked_dirs
 
             if not is_file and not is_dir:
+                if target in KNOWN_MISSING.get(rel_path, ()):
+                    known_ignored += 1
+                    continue
                 errors.append((rel_path, lineno, target, f"missing in git tree ({resolved_no_slash})"))
                 continue
 
@@ -401,6 +426,7 @@ def check_repo(
         "checked_links": checked_links,
         "skipped_historical_files": skipped_historical_files,
         "skipped_historical_links": skipped_historical_links,
+        "known_ignored": known_ignored,
     }
     return errors, stats
 
@@ -429,6 +455,8 @@ def main(argv: list[str] | None = None) -> int:
             f"; skipped {stats['skipped_historical_links']} link(s) in "
             f"{stats['skipped_historical_files']} historical file(s)"
         )
+    if stats["known_ignored"]:
+        summary += f"; ignored {stats['known_ignored']} listed known-missing link(s)"
     print(f"{'FAIL' if errors else 'PASS'}: {summary} ({len(errors)} broken)")
     return 1 if errors else 0
 

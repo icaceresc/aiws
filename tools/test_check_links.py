@@ -47,6 +47,19 @@ class CheckLinksTests(unittest.TestCase):
             code = check_links.main(["--repo", str(self.repo), *extra])
         return code, out.getvalue()
 
+    def test_known_missing_list_is_explicit_and_exact(self):
+        self.commit("a.md", "See [raw](raw.json) and [other](other.json).\n")
+        self.commit("b.md", "See [raw](raw.json).\n")
+        original = check_links.KNOWN_MISSING
+        check_links.KNOWN_MISSING = {"a.md": ("raw.json",)}
+        self.addCleanup(setattr, check_links, "KNOWN_MISSING", original)
+        code, out = self.run_check("--all")
+        self.assertEqual(code, 1)
+        self.assertNotIn("a.md:1: raw.json", out)  # listed for that file and that target
+        self.assertIn("a.md:1: other.json", out)  # another target in the same file still fails
+        self.assertIn("b.md:1: raw.json", out)  # the same target in another file still fails
+        self.assertIn("ignored 1 listed known-missing", out)
+
     def test_missing_file_fails(self):
         self.commit("README.md", "See [guide](missing.md).\n")
         code, out = self.run_check("--all")
