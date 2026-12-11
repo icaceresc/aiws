@@ -536,7 +536,7 @@ def events_writer():
 
 
 def main(argv: list[str]) -> int:
-    if any(os.environ.get(v, "").strip().lower() in ("0", "off", "false", "disabled") for v in ("AIWS_CONTINUITY", "AIEWS_CONTINUITY")):
+    if os.environ.get("AIWS_CONTINUITY", "").strip().lower() in ("0", "off", "false", "disabled"):
         return 0
     args = argv[1:]
     event = args[0] if args else ""

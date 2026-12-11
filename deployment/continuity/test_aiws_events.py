@@ -16,15 +16,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest import mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-
-# Tests never see the AIEWS store or pauses of the machine they run on: AIEWS_HOME points at a folder that is never created.
-for _name in ("AIEWS_MEMORY_DB", "AIEWS_MEMORY", "AIEWS_CONTINUITY"):
-    os.environ.pop(_name, None)
-os.environ["AIEWS_HOME"] = str(Path(__file__).resolve().parents[2] / "scratch" / "tmp-no-aiews-home")
 PLUGIN = HERE / "aiws-continuity"
 HOOKS = PLUGIN / "hooks"
 LOOP = HERE.parent / "evidence-loop" / "aiws_verify"
@@ -306,42 +300,6 @@ class Writer(unittest.TestCase):
             except ValueError:
                 continue
         self.assertEqual([e["kind"] for e in parsed if E.valid(e)], ["guard.canary"])
-
-    def test_nothing_is_written_beside_an_explicit_aiews_store(self):
-        os.environ["AIEWS_MEMORY_DB"] = str(self.home / "old.db")  # the AIWS home is the folder of the AIEWS store
-        self.addCleanup(os.environ.pop, "AIEWS_MEMORY_DB", None)
-        self.assertFalse(E.record("guard.canary", "codex"))
-        self.assertFalse((self.home / "events").exists())
-        os.environ["AIEWS_MEMORY_DB"] = str(self.tmp / "other" / "old.db")  # a folder of its own: events work
-        self.assertTrue(E.record("guard.canary", "codex"))
-
-    def test_the_other_hook_writers_also_leave_the_aiews_home_alone(self):
-        import aiws_guard, aiws_project
-        aiews = self.tmp / "aiews-home"
-        (aiews / "inside").mkdir(parents=True)
-        self.addCleanup(os.environ.__setitem__, "AIEWS_HOME", os.environ["AIEWS_HOME"])
-        os.environ["AIEWS_HOME"] = str(aiews)
-        os.environ["AIWS_HOME"] = str(aiews)  # an AIWS home that is the AIEWS home itself
-        self.assertIsNone(aiws_guard.events_log())
-        (aiews / "inside" / ".git").mkdir()
-        (aiews / "inside" / "project").mkdir()
-        (aiews / "inside" / "project" / "context.md").write_text("active_plan: none\n", encoding="utf-8")
-        self.assertEqual(aiws_project.ensure(aiews / "inside"), [])
-        self.assertFalse((aiews / "inside" / "project" / "plans").exists())
-        store = self.tmp / "repo2"  # an explicit AIEWS store inside the project folder of a repository
-        (store / ".git").mkdir(parents=True)
-        (store / "project").mkdir()
-        (store / "project" / "context.md").write_text("active_plan: none\n", encoding="utf-8")
-        os.environ["AIEWS_MEMORY_DB"] = str(store / "project" / "old.db")
-        self.addCleanup(os.environ.pop, "AIEWS_MEMORY_DB", None)
-        self.assertEqual(aiws_project.ensure(store), [])
-        self.assertFalse((store / "project" / "plans").exists())
-        os.environ.pop("AIEWS_MEMORY_DB")
-        sys.path.insert(0, str(LOOP.parent))
-        from aiws_verify import execute
-        with mock.patch.object(execute, "PACKAGED", True), self.assertRaises(RuntimeError):
-            execute.live_root()
-        self.assertFalse((aiews / "live-loop").exists())
 
     def test_a_linked_events_folder_is_never_written_through(self):
         target = self.tmp / "elsewhere"

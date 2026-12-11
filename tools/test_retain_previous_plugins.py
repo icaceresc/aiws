@@ -12,7 +12,6 @@ import sys
 import tempfile
 import threading
 import time
-import json
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -49,45 +48,6 @@ class Retain(unittest.TestCase):
     def run_tool(self, *command: str) -> subprocess.CompletedProcess:
         return subprocess.run([sys.executable, "-B", str(TOOL), "--codex-home", str(self.home), "--poll-ms", "2",
                                *getattr(self, "extra", []), "--", *command], capture_output=True, text=True, timeout=60)
-
-    def test_aiews_folders_of_the_rename_upgrade_are_kept_even_at_the_target_version(self):
-        """The rename upgrade retires the AIEWS plugins; open sessions still run their hooks, whatever their version."""
-        version = json.loads((REPO / "distribution" / "plugin.json").read_text(encoding="utf-8"))["version"]
-        legacy = self.home / "plugins" / "cache" / "aiews-local" / "aiews-continuity" / version / "hooks"
-        legacy.mkdir(parents=True)
-        (legacy / "aiews_continuity.py").write_text("legacy hook", encoding="utf-8")
-        retire = ("import shutil, sys\n"
-                  "from pathlib import Path\n"
-                  "shutil.rmtree(Path(sys.argv[1]) / 'aiews-continuity')  # what the retirement does\n")
-        done = self.run_tool(sys.executable, "-c", retire, str(self.home / "plugins" / "cache" / "aiews-local"))
-        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        self.assertEqual((legacy / "aiews_continuity.py").read_text(encoding="utf-8"), "legacy hook")
-
-    def test_a_codex_home_inside_the_aiews_home_is_refused_before_anything_is_created(self):
-        aiews = self.home.parent / "aiews-home"
-        inside = aiews / "codex"
-        env = {**os.environ, "AIEWS_HOME": str(aiews)}
-        done = subprocess.run([sys.executable, "-B", str(TOOL), "--codex-home", str(inside), "--", sys.executable, "-c", "pass"],
-                              capture_output=True, text=True, timeout=60, env=env)
-        self.assertEqual(done.returncode, 6, done.stdout + done.stderr)
-        self.assertFalse(inside.exists())
-
-    def test_a_codex_home_that_holds_an_explicit_aiews_store_is_refused(self):
-        home = self.home.parent / "codex-with-store"
-        env = {**os.environ, "AIEWS_MEMORY_DB": str(home / "old.db"), "AIEWS_HOME": str(self.home.parent / "elsewhere")}
-        done = subprocess.run([sys.executable, "-B", str(TOOL), "--codex-home", str(home), "--", sys.executable, "-c", "pass"],
-                              capture_output=True, text=True, timeout=60, env=env)
-        self.assertEqual(done.returncode, 6, done.stdout + done.stderr)
-
-    def test_an_aiews_cache_the_command_never_touched_is_not_offered_for_deletion(self):
-        """`install --agents claude` leaves Codex on AIEWS: that cache is still an active install, not an old copy."""
-        legacy = self.home / "plugins" / "cache" / "aiews-local" / "aiews-continuity" / "0.9.501" / "hooks"
-        legacy.mkdir(parents=True)
-        (legacy / "aiews_continuity.py").write_text("still active", encoding="utf-8")
-        done = self.run_tool(sys.executable, "-c", "pass")
-        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        self.assertNotIn("aiews-local", done.stdout + done.stderr)
-        self.assertEqual((legacy / "aiews_continuity.py").read_text(encoding="utf-8"), "still active")
 
     def test_old_folders_are_back_and_never_missing_for_long(self):
         old = [self.cache / p / "0.9.301" / "hooks" / "aiws_continuity.py" for p in ("aiws", "aiws-continuity")]

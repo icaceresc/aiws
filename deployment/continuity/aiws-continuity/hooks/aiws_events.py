@@ -129,16 +129,6 @@ def unlinked_dir(path: Path, parents: bool = True) -> bool:
     return stat.S_ISDIR(info.st_mode)
 
 
-def refused(path: Path) -> bool:
-    """True when `path` lies in the AIEWS home or in the folder of an explicit AIEWS_MEMORY_DB: both stay read-only for
-    AIWS (Agent Memory applies the same rule). Self-contained: this file ships without aiws_memory in some layouts."""
-    real = lambda p: os.path.normcase(os.path.realpath(str(p)))
-    explicit = os.environ.get("AIEWS_MEMORY_DB")
-    folders = [os.environ.get("AIEWS_HOME") or Path.home() / ".aiews"] + ([Path(explicit).parent] if explicit else [])
-    target = real(path)
-    return any(target == real(f) or target.startswith(real(f).rstrip("\\/") + os.sep) for f in folders)
-
-
 def folder() -> Path | None:
     """`<AIWS_HOME>/events`, created only inside an existing AIWS home; None when the home is missing or any part of
     the path is a link or junction. Another writer creating the folder at the same time is not an error."""
@@ -147,8 +137,6 @@ def folder() -> Path | None:
         if not unlinked_dir(home):
             return None
         events = home / "events"
-        if refused(events):  # the AIEWS store and its folder stay read-only here too
-            return None
         events.mkdir(exist_ok=True)
         return events if unlinked_dir(events, parents=False) else None
     except OSError:

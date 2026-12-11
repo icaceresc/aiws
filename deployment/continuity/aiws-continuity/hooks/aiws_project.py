@@ -45,19 +45,8 @@ def repo_root(start: Path) -> Path | None:
     return None
 
 
-def in_aiews_home(path) -> bool:
-    """True when `path` lies in the AIEWS home or in the folder of an explicit AIEWS_MEMORY_DB: read-only for AIWS."""
-    real = lambda p: os.path.normcase(os.path.realpath(str(p)))
-    explicit = os.environ.get("AIEWS_MEMORY_DB")
-    folders = [os.environ.get("AIEWS_HOME") or Path.home() / ".aiews"] + ([Path(explicit).parent] if explicit else [])
-    target = real(path)
-    return any(target == real(f) or target.startswith(real(f).rstrip("\\/") + os.sep) for f in folders)
-
-
 def ensure(root: Path) -> list[str]:
     project, context, plans = root / "project", root / "project" / "context.md", root / "project" / "plans"
-    if in_aiews_home(root) or in_aiews_home(project):
-        return []  # nothing is initialised inside the read-only AIEWS home or the folder of its explicit store
     if kind(root / ".git") == "missing" or kind(project) != "dir":
         return []
     k_context, k_plans = kind(context), kind(plans)
@@ -78,7 +67,7 @@ def ensure(root: Path) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    if any(os.environ.get(v, "").strip().lower() in ("0", "off", "false", "disabled") for v in ("AIWS_CONTINUITY", "AIEWS_CONTINUITY")):
+    if os.environ.get("AIWS_CONTINUITY", "").strip().lower() in ("0", "off", "false", "disabled"):
         return 0
     args = argv[1:]
     if args[:1] == ["ensure"]:
