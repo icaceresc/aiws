@@ -14,7 +14,7 @@ Rules: a finished mission's plan is moved here by the pull request that closes i
 | [`jp-aiws-09202-13-simple-memory.md`](jp-aiws-09202-13-simple-memory.md) | JP-AIWS-09202-13 — Simple Agent Memory |
 | [`jp-aiws-09202-final.md`](jp-aiws-09202-final.md) | JP-AIWS-09202-FINAL — The Software Garden (official release of AIWS v0.9.202) |
 | [`jp-aiws-09203.md`](jp-aiws-09203.md) | JP-AIWS-09203 — Polish 0.9.202 (patch release v0.9.203) |
-| [`jp-aiws-09300.md`](jp-aiws-09300.md) | JP-AIWS-09300 — AIWS 0.9.300: AIE's first product, fully integrated with Orca |
+| [`jp-aiews-09300.md`](jp-aiews-09300.md) | JP-AIWS-09300 — AIWS 0.9.300: AIE's first product, fully integrated with Orca |
 | [`jp-aiws-09301.md`](jp-aiws-09301.md) | JP-AIWS-09301 — "Tell your agent to install it": AIWS self-install, including the Orca bot |
 | [`jp-aiws-09302.md`](jp-aiws-09302.md) | JP aiws-stable-2026-11-23 — AIWS 0.9.302: stable, lean and installable on the work workstation |
 | [`jp-aiws-09400.md`](jp-aiws-09400.md) | JP-AIWS-09400 — AIWS 0.9.303 → 0.9.400: from strong guides to working sensors |
