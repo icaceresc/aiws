@@ -1,5 +1,5 @@
 {
-  "label": "baseline 0.9.301 (installed)",
+  "label": "baseline 0.9.301, 6 agents at once",
   "method": "tokens = ceil(utf-8 bytes / 4); latency = wall time of the hook command as the harness launches it on this OS",
   "platform": "win32",
   "instructions": {
@@ -15,9 +15,9 @@
         "SessionStart": {
           "hooks": [
             {
-              "hook": "Loading AIEWS active plan",
-              "p50_ms": 76,
-              "p95_ms": 85,
+              "hook": "Loading AIWS active plan",
+              "p50_ms": 72,
+              "p95_ms": 76,
               "stdout_bytes": 0,
               "context_tokens": 0,
               "failed_runs": 0,
@@ -25,9 +25,9 @@
               "deadline_s": 10
             },
             {
-              "hook": "Completing AIEWS project control",
-              "p50_ms": 54,
-              "p95_ms": 225,
+              "hook": "Completing AIWS project control",
+              "p50_ms": 51,
+              "p95_ms": 54,
               "stdout_bytes": 0,
               "context_tokens": 0,
               "failed_runs": 0,
@@ -35,9 +35,9 @@
               "deadline_s": 10
             },
             {
-              "hook": "Recalling AIEWS memories",
-              "p50_ms": 176,
-              "p95_ms": 185,
+              "hook": "Recalling AIWS memories",
+              "p50_ms": 168,
+              "p95_ms": 178,
               "stdout_bytes": 5385,
               "context_tokens": 1311,
               "failed_runs": 0,
@@ -46,18 +46,18 @@
             }
           ],
           "processes_per_event": 3,
-          "sum_p50_ms": 306,
-          "wall_parallel_p50_ms": 183,
-          "wall_parallel_p95_ms": 198,
-          "concurrent_agents": 1,
+          "sum_p50_ms": 291,
+          "wall_parallel_p50_ms": 394,
+          "wall_parallel_p95_ms": 431,
+          "concurrent_agents": 6,
           "injected_tokens": 1311
         },
         "Stop": {
           "hooks": [
             {
-              "hook": "Verifying AIEWS project control",
-              "p50_ms": 92,
-              "p95_ms": 102,
+              "hook": "Verifying AIWS project control",
+              "p50_ms": 94,
+              "p95_ms": 96,
               "stdout_bytes": 0,
               "context_tokens": 0,
               "failed_runs": 0,
@@ -65,9 +65,9 @@
               "deadline_s": 15
             },
             {
-              "hook": "Checking AIEWS memory",
+              "hook": "Checking AIWS memory",
               "p50_ms": 163,
-              "p95_ms": 169,
+              "p95_ms": 358,
               "stdout_bytes": 0,
               "context_tokens": 0,
               "failed_runs": 0,
@@ -76,10 +76,10 @@
             }
           ],
           "processes_per_event": 2,
-          "sum_p50_ms": 255,
-          "wall_parallel_p50_ms": 166,
-          "wall_parallel_p95_ms": 184,
-          "concurrent_agents": 1,
+          "sum_p50_ms": 257,
+          "wall_parallel_p50_ms": 320,
+          "wall_parallel_p95_ms": 354,
+          "concurrent_agents": 6,
           "injected_tokens": 0
         }
       },
@@ -93,9 +93,9 @@
         "SessionStart": {
           "hooks": [
             {
-              "hook": "Loading AIEWS active plan",
-              "p50_ms": 1505,
-              "p95_ms": 1553,
+              "hook": "Loading AIWS active plan",
+              "p50_ms": 1491,
+              "p95_ms": 1525,
               "stdout_bytes": 0,
               "context_tokens": 0,
               "failed_runs": 0,
@@ -103,9 +103,9 @@
               "deadline_s": 10
             },
             {
-              "hook": "Completing AIEWS project control",
-              "p50_ms": 1488,
-              "p95_ms": 1526,
+              "hook": "Completing AIWS project control",
+              "p50_ms": 1456,
+              "p95_ms": 1628,
               "stdout_bytes": 0,
               "context_tokens": 0,
               "failed_runs": 0,
@@ -113,9 +113,9 @@
               "deadline_s": 10
             },
             {
-              "hook": "Recalling AIEWS memories",
-              "p50_ms": 1597,
-              "p95_ms": 1819,
+              "hook": "Recalling AIWS memories",
+              "p50_ms": 1596,
+              "p95_ms": 1751,
               "stdout_bytes": 5363,
               "context_tokens": 1305,
               "failed_runs": 0,
@@ -124,18 +124,18 @@
             }
           ],
           "processes_per_event": 3,
-          "sum_p50_ms": 4590,
-          "wall_parallel_p50_ms": 1821,
-          "wall_parallel_p95_ms": 1868,
-          "concurrent_agents": 1,
+          "sum_p50_ms": 4543,
+          "wall_parallel_p50_ms": 7592,
+          "wall_parallel_p95_ms": 7664,
+          "concurrent_agents": 6,
           "injected_tokens": 1306
         },
         "Stop": {
           "hooks": [
             {
-              "hook": "Verifying AIEWS project control",
-              "p50_ms": 1498,
-              "p95_ms": 1518,
+              "hook": "Verifying AIWS project control",
+              "p50_ms": 1523,
+              "p95_ms": 1538,
               "stdout_bytes": 0,
               "context_tokens": 0,
               "failed_runs": 0,
@@ -143,9 +143,9 @@
               "deadline_s": 15
             },
             {
-              "hook": "Checking AIEWS memory",
-              "p50_ms": 1591,
-              "p95_ms": 1706,
+              "hook": "Checking AIWS memory",
+              "p50_ms": 1606,
+              "p95_ms": 1798,
               "stdout_bytes": 0,
               "context_tokens": 0,
               "failed_runs": 0,
@@ -154,19 +154,15 @@
             }
           ],
           "processes_per_event": 2,
-          "sum_p50_ms": 3089,
-          "wall_parallel_p50_ms": 1680,
-          "wall_parallel_p95_ms": 1736,
-          "concurrent_agents": 1,
+          "sum_p50_ms": 3129,
+          "wall_parallel_p50_ms": 4408,
+          "wall_parallel_p95_ms": 4530,
+          "concurrent_agents": 6,
           "injected_tokens": 0
         }
       },
       "tool_call_events": {},
       "with_active_plan_injected_tokens": 2550
     }
-  },
-  "soul_block": {
-    "bytes": 1989,
-    "tokens": 498
   }
 }

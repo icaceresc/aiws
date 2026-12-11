@@ -3,7 +3,7 @@
   "method": "tokens = ceil(utf-8 bytes / 4); latency = wall time of the hook command as the harness launches it on this OS",
   "platform": "win32",
   "instructions": {
-    "file": "aiews-worker.md",
+    "file": "aiws-worker.md",
     "bytes": 12934,
     "tokens": 3234
   },
@@ -15,7 +15,7 @@
         "SessionStart": {
           "hooks": [
             {
-              "hook": "Loading AIEWS context",
+              "hook": "Loading AIWS context",
               "p50_ms": 173,
               "p95_ms": 177,
               "stdout_bytes": 2945,
@@ -35,7 +35,7 @@
         "Stop": {
           "hooks": [
             {
-              "hook": "Checking AIEWS project control",
+              "hook": "Checking AIWS project control",
               "p50_ms": 164,
               "p95_ms": 170,
               "stdout_bytes": 0,
@@ -63,7 +63,7 @@
         "SessionStart": {
           "hooks": [
             {
-              "hook": "Loading AIEWS context",
+              "hook": "Loading AIWS context",
               "p50_ms": 943,
               "p95_ms": 1106,
               "stdout_bytes": 2927,
@@ -83,7 +83,7 @@
         "Stop": {
           "hooks": [
             {
-              "hook": "Checking AIEWS project control",
+              "hook": "Checking AIWS project control",
               "p50_ms": 923,
               "p95_ms": 947,
               "stdout_bytes": 0,
