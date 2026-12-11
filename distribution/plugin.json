@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "aiws",
-  "version": "0.9.501",
+  "version": "0.10.0",
   "description": "AIWS workflows for bounded, evidence-backed technical work.",
   "author": {
     "name": "AI Work System (AIWS)"

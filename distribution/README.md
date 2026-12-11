@@ -38,7 +38,8 @@ the one-plugin ZIPs contain no hooks. See
 
 The display name is **AI Work System (AIWS)** and the technical identifier is `aiws` (through 0.9.203 the
 identifier was `ai-work-system`; 0.9.300 renamed it and the product to AIWS, see the [release notes](RELEASE-0.9.300.md);
-0.9.501 took back the name AIWS and kept the identifier, see the [release notes](RELEASE-0.9.501.md)).
+0.9.501 took back the name AIWS and kept the identifier, see the [release notes](RELEASE-0.9.501.md);
+0.10.0 renamed every identifier to AIWS, see the [release notes](RELEASE-0.10.0.md)).
 Claude commands use the plugin's technical namespace; `displayName` changes
 presentation, not lookup. Start a new conversation after an install/update.
 
