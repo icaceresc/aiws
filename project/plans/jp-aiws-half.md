@@ -10,7 +10,7 @@ Approved decisions: domain skills move to an optional package; READMEs only in E
 Stop and ask the coordinator when something breaks the install or when something outside this plan would have to be deleted.
 
 - [ ] 0 Hygiene: unused PNG and SVG, five unreferenced release notes replaced by `CHANGELOG.md` (the release-closure check needs the current note and INSTALL links three older ones, so those stay until the archive tag exists)
-- [ ] R1 Rename AIEWS to AIWS in the text that will leave the tree (archives, phase 2 material)
+- [x] R1 Rename AIEWS to AIWS in the archived text (`evals/archive`, `project/plans/archive`): 19 files, 143 lines, 19 paths renamed with `git mv`; four plans that narrate the renames themselves keep the old wording; both archive indexes say so; the phase 2 material is renamed where it lands (R2): `check_links --all` 0 broken, continuity, trace, routing, links, plans and private-term tests pass, JSON still parses (PR #7)
 - [ ] 1 Archive `evals/archive` and `project/plans/archive` to a tag pinned by SHA, with indexes
 - [ ] 2 Domain skills, their evals and Orca material to separate packages; builders, installer, parity checks and `check_all` edited
 - [ ] R2 Rename the rest, internal names included, with a reversible migration of this install and a backup first

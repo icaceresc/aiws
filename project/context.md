@@ -46,7 +46,7 @@ For corporate work, generate self-contained offline diagrams with no remote font
 
 ## Self-install, persistence and memory
 
-- **Self-install (0.9.301):** an agent installs AIWS from a plain request: root `AGENTS.md` sends install, update, repair or verify requests to `INSTALL.md`. Evidence: `evals/aiews-09301/autonomy-test.md` is archived in [`evals/archive/aiews-09301/`](../evals/archive/aiews-09301/autonomy-test.md).
+- **Self-install (0.9.301):** an agent installs AIWS from a plain request: root `AGENTS.md` sends install, update, repair or verify requests to `INSTALL.md`. Evidence: `evals/aiews-09301/autonomy-test.md` is archived in [`evals/archive/aiws-09301/`](../evals/archive/aiws-09301/autonomy-test.md).
 - **Project persistence (0.9.201):** every AIWS-managed repository has `project/context.md` and `project/plans/`; `aiews_setup.py init` creates them idempotently. The `aiews-continuity` plugin (`deployment/continuity/`) gives Claude Code, Codex and Antigravity one read-only core (READ at session start, VERIFY at turn end, `check` on demand); hooks never write, close or approve. Design evidence: [`evals/archive/aiws-09201/evidence/final-acceptance.md`](../evals/archive/aiws-09201/evidence/final-acceptance.md).
 - **Agent Memory (0.9.202, experimental):** one local SQLite + FTS5 store per workstation, `~/.aiews/memory/memory.db`, in the continuity plugin (`hooks/aiews_memory.py`); scopes per project (`git:<remote>`); only the Human purges. Details: `deployment/continuity/README.md`.
 - **Event record:** `aiews_events.py` is frozen: it does not grow until something reads its output (see `deployment/continuity/README.md`).

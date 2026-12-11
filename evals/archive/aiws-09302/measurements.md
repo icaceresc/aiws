@@ -1,7 +1,7 @@
-# AIEWS 0.9.302: what AIEWS adds to a session, before and after
+# AIWS 0.9.302: what AIWS adds to a session, before and after
 
 Measured on the reference Windows 11 workstation (Python 3.13, Claude Code 2.1.330, Codex 0.171.0) on 2026-11-23 with
-`tools/measure_overhead.py`. Baseline = the installed 0.9.301 (`~/.aiews/channels`, the live Worker Core); candidate =
+`tools/measure_overhead.py`. Baseline = the installed 0.9.301 (`~/.aiws/channels`, the live Worker Core); candidate =
 this branch's sources. Raw results: [raw/](raw/). Tokens are an estimate (UTF-8 bytes / 4), the same rule on both
 sides; latency is the wall time of the hook command as the harness launches it on this OS (Codex on Windows:
 `powershell.exe -NoProfile -Command <commandWindows>`, as observed in a real Codex run). Other agents were running on
@@ -10,8 +10,8 @@ the machine, so read latencies as orders of magnitude and compare like with like
 Reproduce (from the repository root; a few minutes per row set):
 
 ```text
-python -B tools/measure_overhead.py --label baseline --runs 9                      # the installed AIEWS
-python -B tools/measure_overhead.py --label candidate --runs 9 --continuity deployment/continuity/aiews-continuity --skills skills --worker-file worker/aiews-worker.md
+python -B tools/measure_overhead.py --label baseline --runs 9                      # the installed AIWS
+python -B tools/measure_overhead.py --label candidate --runs 9 --continuity deployment/continuity/aiws-continuity --skills skills --worker-file worker/aiws-worker.md
 python -B tools/measure_overhead.py --label baseline-6 --runs 5 --concurrent 6     # 6 agents starting at once
 ```
 
@@ -26,7 +26,7 @@ python -B tools/measure_overhead.py --label baseline-6 --runs 5 --concurrent 6  
 | Hook context when the repository has an active plan (this repository's `context.md`) | 2555 | 1953 | -602 |
 | Bot SOUL managed block (only the Companion bot's sessions) | ~498 | ~530 | +30 (one routing sentence) |
 
-AIEWS adds **no hook and no tokens per tool call**: its hooks run at SessionStart and Stop only (the per-tool hooks
+AIWS adds **no hook and no tokens per tool call**: its hooks run at SessionStart and Stop only (the per-tool hooks
 in the user's settings belong to Orca). A Stop that finds nothing to say adds no tokens; a reminder or a project
 control finding is the only Stop output.
 

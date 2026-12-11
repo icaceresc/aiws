@@ -11,17 +11,17 @@ Rules: a finished mission's plan is moved here by the pull request that closes i
 | [`consolidate-current-aiws-state.md`](consolidate-current-aiws-state.md) | Consolidate current AIWS state |
 | [`data-analysis-skill.md`](data-analysis-skill.md) | DA-001 — Data Analysis Skill v0 |
 | [`engineering-governance-stage1.md`](engineering-governance-stage1.md) | Engineering governance — stage 1 |
-| [`jp-aiews-09202-13-simple-memory.md`](jp-aiews-09202-13-simple-memory.md) | JP-AIEWS-09202-13 — Simple Agent Memory |
-| [`jp-aiews-09202-final.md`](jp-aiews-09202-final.md) | JP-AIEWS-09202-FINAL — The Software Garden (official release of AIEWS v0.9.202) |
-| [`jp-aiews-09203.md`](jp-aiews-09203.md) | JP-AIEWS-09203 — Polish 0.9.202 (patch release v0.9.203) |
-| [`jp-aiews-09300.md`](jp-aiews-09300.md) | JP-AIEWS-09300 — AIEWS 0.9.300: AIE's first product, fully integrated with Orca |
-| [`jp-aiews-09301.md`](jp-aiews-09301.md) | JP-AIEWS-09301 — "Tell your agent to install it": AIEWS self-install, including the Orca bot |
-| [`jp-aiews-09302.md`](jp-aiews-09302.md) | JP aiews-stable-2026-11-23 — AIEWS 0.9.302: stable, lean and installable on the work workstation |
-| [`jp-aiews-09400.md`](jp-aiews-09400.md) | JP-AIEWS-09400 — AIEWS 0.9.303 → 0.9.400: from strong guides to working sensors |
-| [`jp-aiews-09500-research.md`](jp-aiews-09500-research.md) | JP-AIEWS-09500-R — AIEWS 0.9.500: research, dogfooding of 0.9.400 and first changes |
-| [`jp-aiews-09500-steps456.md`](jp-aiews-09500-steps456.md) | JP-AIEWS-09500 steps 4 to 6 — closure and start checks, local event record, reviewer brief |
-| [`jp-aiews-09500-validation.md`](jp-aiews-09500-validation.md) | JP-AIEWS-09500 — Guard en Codex, informes y regresiones |
-| [`jp-aiews-antigravity-09303.md`](jp-aiews-antigravity-09303.md) | JP aiews-antigravity-2026-11-23 — AIEWS 0.9.303: Antigravity as a verified third channel |
+| [`jp-aiws-09202-13-simple-memory.md`](jp-aiws-09202-13-simple-memory.md) | JP-AIWS-09202-13 — Simple Agent Memory |
+| [`jp-aiws-09202-final.md`](jp-aiws-09202-final.md) | JP-AIWS-09202-FINAL — The Software Garden (official release of AIWS v0.9.202) |
+| [`jp-aiws-09203.md`](jp-aiws-09203.md) | JP-AIWS-09203 — Polish 0.9.202 (patch release v0.9.203) |
+| [`jp-aiews-09300.md`](jp-aiews-09300.md) | JP-AIWS-09300 — AIWS 0.9.300: AIE's first product, fully integrated with Orca |
+| [`jp-aiws-09301.md`](jp-aiws-09301.md) | JP-AIWS-09301 — "Tell your agent to install it": AIWS self-install, including the Orca bot |
+| [`jp-aiws-09302.md`](jp-aiws-09302.md) | JP aiws-stable-2026-11-23 — AIWS 0.9.302: stable, lean and installable on the work workstation |
+| [`jp-aiws-09400.md`](jp-aiws-09400.md) | JP-AIWS-09400 — AIWS 0.9.303 → 0.9.400: from strong guides to working sensors |
+| [`jp-aiws-09500-research.md`](jp-aiws-09500-research.md) | JP-AIWS-09500-R — AIWS 0.9.500: research, dogfooding of 0.9.400 and first changes |
+| [`jp-aiws-09500-steps456.md`](jp-aiws-09500-steps456.md) | JP-AIWS-09500 steps 4 to 6 — closure and start checks, local event record, reviewer brief |
+| [`jp-aiws-09500-validation.md`](jp-aiws-09500-validation.md) | JP-AIWS-09500 — Guard en Codex, informes y regresiones |
+| [`jp-aiws-antigravity-09303.md`](jp-aiws-antigravity-09303.md) | JP aiws-antigravity-2026-11-23 — AIWS 0.9.303: Antigravity as a verified third channel |
 | [`jp-aiws-092-final-release.md`](jp-aiws-092-final-release.md) | JP-AIWS-092 — Renaissance final release |
 | [`jp-aiws-092-fire-corrective.md`](jp-aiws-092-fire-corrective.md) | JP-AIWS-092 — fire test corrective mission |
 | [`jp-aiws-092-fire-test.md`](jp-aiws-092-fire-test.md) | JP-AIWS-092 — independent fire test |
@@ -48,3 +48,5 @@ Rules: a finished mission's plan is moved here by the pull request that closes i
 | [`semantic-data-dictionary-skill-revision.md`](semantic-data-dictionary-skill-revision.md) | Semantic Data Dictionary Skill Revision |
 | [`semantic-data-dictionary-skill.md`](semantic-data-dictionary-skill.md) | Semantic Data Dictionary Skill Candidate |
 | [`windows-workstation-bootstrap.md`](windows-workstation-bootstrap.md) | Workstation Bootstrap v1 |
+
+Names: on the AIEWS to AIWS rename (plan `jp-aiws-half`, step R1) the text and file names here were normalized to AIWS, except four plans whose subject is the names themselves and that keep the old wording: `jp-aiews-09300.md`, `jp-aiws-09501.md`, `jp-aiws-rename.md`, `jp-aiws-public.md`. The original wording of the others is in Git history before that commit.
