@@ -19,6 +19,11 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+
+# Tests never see the AIEWS store or pauses of the machine they run on: AIEWS_HOME points at a folder that is never created.
+for _name in ("AIEWS_MEMORY_DB", "AIEWS_MEMORY", "AIEWS_CONTINUITY"):
+    os.environ.pop(_name, None)
+os.environ["AIEWS_HOME"] = str(Path(__file__).resolve().parents[2] / "scratch" / "tmp-no-aiews-home")
 PLUGIN = HERE / "aiws-continuity"
 HOOKS = PLUGIN / "hooks"
 LOOP = HERE.parent / "evidence-loop" / "aiws_verify"

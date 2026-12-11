@@ -63,6 +63,16 @@ class Retain(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertEqual((legacy / "aiews_continuity.py").read_text(encoding="utf-8"), "legacy hook")
 
+    def test_an_aiews_cache_the_command_never_touched_is_not_offered_for_deletion(self):
+        """`install --agents claude` leaves Codex on AIEWS: that cache is still an active install, not an old copy."""
+        legacy = self.home / "plugins" / "cache" / "aiews-local" / "aiews-continuity" / "0.9.501" / "hooks"
+        legacy.mkdir(parents=True)
+        (legacy / "aiews_continuity.py").write_text("still active", encoding="utf-8")
+        done = self.run_tool(sys.executable, "-c", "pass")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertNotIn("aiews-local", done.stdout + done.stderr)
+        self.assertEqual((legacy / "aiews_continuity.py").read_text(encoding="utf-8"), "still active")
+
     def test_old_folders_are_back_and_never_missing_for_long(self):
         old = [self.cache / p / "0.9.301" / "hooks" / "aiws_continuity.py" for p in ("aiws", "aiws-continuity")]
         gaps, stop = [], threading.Event()

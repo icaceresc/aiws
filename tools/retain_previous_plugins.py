@@ -227,8 +227,11 @@ class Retainer:
         delete later (the caller lists them only after a successful command)."""
         kept = []
         for live, _, _ in self.entries:
-            if live.parent.parent.name != MARKET:  # a retired AIEWS plugin: whatever is still there is kept
-                if live.exists():
+            if live.parent.parent.name != MARKET:
+                # An AIEWS plugin the command retired: offered for deletion only if it was removed during the run and
+                # put back here. One the command never touched is still an active install (an `--agents claude` run
+                # leaves Codex on AIEWS), so it is never offered.
+                if live.exists() and str(live) in {r[0] for r in self.restored}:
                     kept.append(live)
                 continue
             appeared = [d for d in live.parent.iterdir() if d.is_dir() and d.name not in self.before[live.parent]]

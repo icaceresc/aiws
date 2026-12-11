@@ -118,15 +118,18 @@ class Env:
                              AIEWS_HOME=str(home / ".aiews"), CODEX_HOME=str(codex),
                              CLAUDE_CONFIG_DIR=str(home / ".claude"))
             self.vars.pop("AIWS_MEMORY_DB", None)
+            self.vars.pop("AIEWS_MEMORY_DB", None)
         home_var = self.vars.get("USERPROFILE") if os.name == "nt" else self.vars.get("HOME")
         self.home = Path(home_var) if home_var else Path.home()
         self.aiws = Path(self.vars.get("AIWS_HOME") or self.home / ".aiws")
         # The AIEWS home: read for legacy retirement and the one-time memory copy, never written.
         self.legacy = Path(self.vars.get("AIEWS_HOME") or self.home / ".aiews")
-        # The same store the hooks resolve; an explicit AIWS_MEMORY_DB was already the AIEWS store.
-        explicit = self.vars.get("AIWS_MEMORY_DB")
+        # The same two stores the hooks resolve, each from its own names: the destination from AIWS_MEMORY_DB or AIWS_HOME,
+        # the origin from AIEWS_MEMORY_DB or AIEWS_HOME. Nothing to copy only when both are the same file.
+        explicit, old = self.vars.get("AIWS_MEMORY_DB"), self.vars.get("AIEWS_MEMORY_DB")
         self.memory_db = Path(explicit) if explicit else self.aiws / "memory" / "memory.db"
-        self.legacy_db = None if explicit else self.legacy / "memory" / "memory.db"
+        legacy_db = Path(old) if old else self.legacy / "memory" / "memory.db"
+        self.legacy_db = None if same_path(legacy_db, self.memory_db) else legacy_db
         # Orca keeps one managed Codex home per account here (observed on Windows; elsewhere none is assumed).
         appdata = self.home / "AppData" / "Roaming" if self.root else \
             (Path(self.vars["APPDATA"]) if self.vars.get("APPDATA") else None)
@@ -231,20 +234,28 @@ def inside(path, folder, *files) -> bool:
     return bool(path and folder) and memory_module().within(path, folder, *files)
 
 
+def legacy_store_files(env: "Env") -> list:
+    """The AIEWS store files that stay read-only: the one under the AIEWS home and an explicit AIEWS_MEMORY_DB."""
+    files = [env.legacy / "memory" / "memory.db", env.legacy / "memory" / "DISABLED"]
+    if env.legacy_db:
+        files += [env.legacy_db, env.legacy_db.parent / "DISABLED"]
+    return files
+
+
 def guard_write(env: "Env", path: Path) -> Path:
     """Every setup write destination (and so its folder) passes here: nothing lands in the AIEWS home."""
-    if inside(path, env.legacy, env.legacy / "memory" / "memory.db"):
+    if inside(path, env.legacy, *legacy_store_files(env)):
         raise SetupError(f"{path} is inside the AIEWS home {env.legacy}, which stays read-only; nothing was written")
     return path
 
 
 def require_outside_legacy(env: "Env"):
     """The AIEWS home stays read-only: no AIWS write (home, backups, reports, Agent Memory) may land in it."""
-    store = env.legacy / "memory" / "memory.db"
+    store = legacy_store_files(env)
     if inside(env.aiws, env.legacy) or inside(env.legacy, env.aiws):
         raise SetupError(f"the AIWS home {env.aiws} overlaps the AIEWS home {env.legacy}, which stays "
                          "read-only; set AIWS_HOME to another folder")
-    if inside(env.memory_db, env.legacy, store):
+    if inside(env.memory_db, env.legacy, *store):
         raise SetupError(f"the Agent Memory store {env.memory_db} is inside the AIEWS home {env.legacy}, which "
                          "stays read-only; set AIWS_MEMORY_DB (or AIWS_HOME) to another folder")
     state = env.aiws / "state.json"
@@ -1034,7 +1045,7 @@ def detect_memory(env: Env) -> dict:
     except Exception as error:  # the module itself failed to load: report, never guess
         return component(cid, UNKNOWN, f"Agent Memory inspection failed: {type(error).__name__}: {error}")
     state, store, legacy = info["state"], info["store"], info.get("legacy_store")
-    if inside(env.memory_db, env.legacy, env.legacy / "memory" / "memory.db"):
+    if inside(env.memory_db, env.legacy, *legacy_store_files(env)):
         return component(cid, CONFLICT, f"{store} is inside the AIEWS home {env.legacy}, which stays read-only: "
                                         "the hooks refuse to write there; set AIWS_MEMORY_DB (or AIWS_HOME) elsewhere")
     if state == "conflicts":

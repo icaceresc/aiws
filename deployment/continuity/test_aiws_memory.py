@@ -21,6 +21,11 @@ from pathlib import Path
 from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
+
+# Tests never see the AIEWS store or pauses of the machine they run on: AIEWS_HOME points at a folder that is never created.
+for _name in ("AIEWS_MEMORY_DB", "AIEWS_MEMORY", "AIEWS_CONTINUITY"):
+    os.environ.pop(_name, None)
+os.environ["AIEWS_HOME"] = str(Path(__file__).resolve().parents[2] / "scratch" / "tmp-no-aiews-home")
 HOOKS = REPO / "deployment" / "continuity" / "aiws-continuity" / "hooks"
 MEMORY, PROJECT = HOOKS / "aiws_memory.py", HOOKS / "aiws_project.py"
 
@@ -197,6 +202,11 @@ class Memory(Base):
         self.assertEqual(manifest["memories"], 1)
         self.assertEqual(sqlite3.connect(backup).execute("SELECT COUNT(*) FROM sessions").fetchone()[0], 0)
         self.mem("export", "--out", str(backup), code=2)  # never overwrites
+        self.mem("verify-backup", str(backup))
+        earlier = Path(str(backup) + ".json")  # a backup AIEWS exported names its format the old way: still importable
+        record = json.loads(earlier.read_text(encoding="utf-8"))
+        record["format"] = "aiews-memory-backup/1"
+        earlier.write_text(json.dumps(record), encoding="utf-8")
         self.mem("verify-backup", str(backup))
         new_home = {**self.env, "AIWS_MEMORY_DB": str(self.tmp / "new-pc" / "memory.db")}
         self.env, old = new_home, self.env
@@ -904,6 +914,34 @@ class Migration(Base):
                 finally:
                     self.env = saved
                 self.assertEqual(self.state_of_legacy(), before)
+
+    def test_an_aiews_store_kept_through_aiews_memory_db_is_found_and_never_written(self):
+        """Review R2: AIEWS_MEMORY_DB is where AIEWS kept the memories; setting only the AIWS side must not hide them."""
+        self.legacy = self.tmp / "elsewhere" / "old.db"
+        self.env["AIEWS_MEMORY_DB"] = str(self.legacy)
+        before = self.seed_legacy()
+        status = json.loads(self.mem("status"))
+        self.assertEqual(status["migration_state"], "pending")
+        self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "e1"})
+        self.check_copy()
+        self.assertEqual(self.state_of_legacy(), before)
+        self.assertIn("refused", self.mem("export", "--out", str(self.legacy.parent / "out.db"), code=2))
+
+    def test_an_explicit_aiws_destination_still_finds_the_store_under_the_aiews_home(self):
+        self.seed_legacy()
+        self.target = self.tmp / "chosen" / "memory.db"
+        self.env["AIWS_MEMORY_DB"] = str(self.target)
+        self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "d1"})
+        self.check_copy()
+
+    def test_aiews_memory_off_keeps_the_pause(self):
+        self.seed_legacy()
+        before = self.state_of_legacy()
+        self.env["AIEWS_MEMORY"] = "off"
+        self.assertIsNone(self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "o1"}))
+        self.assertFalse(self.target.parent.exists())
+        self.assertFalse(json.loads(self.mem("status"))["enabled"])
+        self.assertEqual(self.state_of_legacy(), before)
 
     def test_a_paused_legacy_store_stays_paused_and_is_copied_paused(self):
         before = self.seed_legacy()

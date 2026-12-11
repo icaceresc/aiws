@@ -43,6 +43,7 @@ from pathlib import Path
 
 SCHEMA = 1
 BACKUP_FORMAT = "aiws-memory-backup/1"
+BACKUP_FORMATS = (BACKUP_FORMAT, "aiews-memory-backup/1")  # the second is what AIEWS 0.9.300-0.9.501 wrote (same schema)
 MAX_TITLE, MAX_CONTENT, MAX_TAGS = 160, 2000, 8
 CONTEXT_ITEMS, CONTEXT_BUDGET, EXCERPT = 5, 1800, 280
 RECALL_EXCERPT = 160  # the automatic session-start recall only: a few recent, short; `show <id>` has the rest
@@ -111,10 +112,11 @@ def legacy_home() -> Path:
 
 
 def legacy_db_path() -> Path | None:
-    """The AIEWS store (read-only for this version), or None when there is nothing to migrate from."""
-    if os.environ.get("AIWS_MEMORY_DB"):
-        return None  # AIEWS honoured the same variable: it already is the store
-    path = legacy_home() / "memory" / "memory.db"
+    """The AIEWS store (read-only for this version), or None when there is nothing to migrate from. It is where AIEWS
+    kept it: AIEWS_MEMORY_DB when set, else under AIEWS_HOME (default ~/.aiews). The AIWS store is resolved apart, so
+    setting only one of the two variables still finds the other store."""
+    explicit = os.environ.get("AIEWS_MEMORY_DB")
+    path = Path(explicit) if explicit else legacy_home() / "memory" / "memory.db"
     return None if same_file(path, db_path()) else path
 
 
@@ -128,7 +130,7 @@ def within(path, folder, *files) -> bool:
     identity (a hard link). The setup engine uses the same guard."""
     path, folder = Path(path), Path(folder)
     a, b = _real(path), _real(folder)
-    if a == b or a.startswith(b.rstrip("\\/") + os.sep):
+    if a == b or a.startswith(b.rstrip("\\/") + os.sep) or any(a == _real(Path(f)) for f in files):
         return True
     try:
         if folder.is_dir():
@@ -144,7 +146,12 @@ def writable(path: Path, legacy: Path | None = None) -> Path:
     """Every write of Agent Memory, and so its folder, passes here first: nothing is ever written into the AIEWS
     home, whatever link, junction or hard link leads there."""
     legacy = legacy or legacy_home()
-    if within(path, legacy, legacy / "memory" / "memory.db", legacy / "memory" / "DISABLED"):
+    store = legacy_db_path()  # an AIEWS store kept outside the AIEWS home (AIEWS_MEMORY_DB) is just as read-only
+    protected = [legacy / "memory" / "memory.db", legacy / "memory" / "DISABLED"]
+    folders = [legacy] + ([store.parent] if store and store.parent.name != "" else [])
+    if store:
+        protected += [store, store.parent / "DISABLED"]
+    if any(within(path, folder, *protected) for folder in folders):
         raise MemoryError_(f"refused: {path} is inside the AIEWS home {legacy}, which AIWS only reads; set "
                            "AIWS_HOME (or AIWS_MEMORY_DB) to another folder")
     return path
@@ -171,7 +178,8 @@ def ro_uri(path: Path) -> str:
 
 
 def disabled() -> bool:
-    if os.environ.get("AIWS_MEMORY", "").strip().lower() in OFF:
+    # AIEWS_MEMORY is the name AIEWS used for the same pause: a pause the user set there stays in force.
+    if any(os.environ.get(name, "").strip().lower() in OFF for name in ("AIWS_MEMORY", "AIEWS_MEMORY")):
         return True
     try:
         folder = db_path().parent
@@ -765,7 +773,7 @@ def verify_backup(path: Path) -> dict:
     if not path.is_file() or not manifest_path.is_file():
         raise MemoryError_(f"need both {path} and its manifest {manifest_path.name}")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if manifest.get("format") != BACKUP_FORMAT:
+    if manifest.get("format") not in BACKUP_FORMATS:
         raise MemoryError_("not an AIWS memory backup manifest")
     if file_sha256(path) != manifest.get("sha256") or path.stat().st_size != manifest.get("bytes"):
         raise MemoryError_("SHA-256 or size does not match the manifest; the backup is damaged or was modified")
@@ -999,7 +1007,8 @@ def migrate_store(target: Path, legacy: Path | None, wait: float | None = None) 
         return {"result": "already", **base}
     if not legacy.is_file():
         return {"result": "fresh", **base}
-    writable(target, legacy.parent.parent)  # whatever the environment says, never inside this AIEWS home
+    # whatever the environment says, never inside this AIEWS home (or, for a store kept elsewhere, its folder)
+    writable(target, legacy.parent.parent if legacy.parent.name == "memory" else legacy.parent)
     folder = store_folder(target, legacy)
     lock, token = acquire_lock(folder, wait)
     temp = writable(folder / f".{target.name}.migrate-{token}.tmp")

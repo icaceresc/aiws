@@ -67,7 +67,7 @@ def ensure(root: Path) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    if os.environ.get("AIWS_CONTINUITY", "").strip().lower() in ("0", "off", "false", "disabled"):
+    if (os.environ.get("AIWS_CONTINUITY") or os.environ.get("AIEWS_CONTINUITY") or "").strip().lower() in ("0", "off", "false", "disabled"):
         return 0
     args = argv[1:]
     if args[:1] == ["ensure"]:

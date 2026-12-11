@@ -1287,6 +1287,25 @@ class LegacyMigrationTest(TempEnvCase):
                 stack.enter_context(patch)
             return func(*args)
 
+    def test_each_memory_store_is_resolved_from_its_own_variables(self):
+        """Review R2: AIEWS_MEMORY_DB is the origin, AIWS_MEMORY_DB the destination; neither hides the other."""
+        base = Path(self.temp.name)
+        for extra, legacy_db, memory_db in (
+                ({}, base / "o" / "memory" / "memory.db", base / "n" / "memory" / "memory.db"),
+                ({"AIEWS_MEMORY_DB": str(base / "x" / "old.db")}, base / "x" / "old.db", base / "n" / "memory" / "memory.db"),
+                ({"AIWS_MEMORY_DB": str(base / "y" / "new.db")}, base / "o" / "memory" / "memory.db", base / "y" / "new.db"),
+                ({"AIWS_MEMORY_DB": str(base / "z.db"), "AIEWS_MEMORY_DB": str(base / "z.db")}, None, base / "z.db")):
+            with self.subTest(extra=extra), mock.patch.dict(os.environ, {"AIWS_HOME": str(base / "n"),
+                                                                        "AIEWS_HOME": str(base / "o"), **extra}):
+                for name in ("AIWS_MEMORY_DB", "AIEWS_MEMORY_DB"):
+                    if name not in extra:
+                        os.environ.pop(name, None)
+                found = setup.Env(None, prepare=False)
+                self.assertEqual((found.legacy_db, found.memory_db), (legacy_db, memory_db))
+                if legacy_db:  # an origin kept outside the AIEWS home is as read-only as the home itself
+                    with self.assertRaises(setup.SetupError):
+                        setup.guard_write(found, legacy_db)
+
     def legacy_home(self):
         """An AIEWS-shaped ~/.aiews: channels, memory store with a snapshot, and its state.json."""
         legacy, v = self.env.legacy, self.LEGACY_VERSION

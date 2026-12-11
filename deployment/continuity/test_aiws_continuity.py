@@ -29,6 +29,11 @@ def test_env() -> dict:
 PLUGIN = HERE / "aiws-continuity"
 SCRIPT = PLUGIN / "hooks" / "aiws_continuity.py"
 REPO = HERE.parents[1]
+
+# Tests never see the AIEWS store or pauses of the machine they run on: AIEWS_HOME points at a folder that is never created.
+for _name in ("AIEWS_MEMORY_DB", "AIEWS_MEMORY", "AIEWS_CONTINUITY"):
+    os.environ.pop(_name, None)
+os.environ["AIEWS_HOME"] = str(Path(__file__).resolve().parents[2] / "scratch" / "tmp-no-aiews-home")
 # Temporary files may live inside this checkout. Use the existing filesystem root, read-only, for the
 # two checks that require a path without any enclosing repository.
 OUTSIDE_REPOSITORY = Path(REPO.anchor)

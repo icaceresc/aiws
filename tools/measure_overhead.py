@@ -127,7 +127,7 @@ def measure_runtime(plugin: Path, runtime: str, cwd: Path, runs: int, concurrent
     if live.is_file():
         shutil.copyfile(live, db)  # the real size of the store, never the live file itself
     for spec in (s for specs in commands.values() for s in specs):
-        spec["env"] = dict(spec["env"], AIWS_MEMORY_DB=str(db))
+        spec["env"] = dict(spec["env"], AIWS_MEMORY_DB=str(db), AIEWS_HOME=str(tmp / "no-aiews-home"))  # nothing to migrate from
     result: dict = {"events": {}, "tool_call_events": {}}
     for event, specs in commands.items():
         if event in TOOL_EVENTS:
