@@ -4,15 +4,30 @@ One entry per release. A release keeps its full note, `distribution/RELEASE-<ver
 links to it; older notes stay in Git history. The release-closure check reads the note of the version named in
 `distribution/plugin.json`.
 
-## Unreleased: one name, AIWS
-Every identifier now says AIWS (`aiws-*` Skills, `aiws` and `aiws-continuity` plugins in the `aiws-local` marketplace,
-`aiws_*.py`, `AIWS_*`, `~/.aiws`). Setup is a clean install: it does not migrate, retire or coexist with an AIEWS install
-(`~/.aiews`) or an AIWS 0.9.2 one (`~/.aiws`), and stops with a pointer to [docs/upgrade-from-0.9.md](docs/upgrade-from-0.9.md),
-the by-hand steps from 0.9 to 0.10. The eight domain Skills live in [aiws-skills](https://github.com/icaceresc/aiws-skills);
-Orca material is under `integrations/orca/`; the Orca role is called Head of Engineering.
-Security CI workflows and Dependabot config: CodeQL for Python and GitHub Actions (`.github/workflows/codeql.yml`),
-weekly Dependabot updates for GitHub Actions (`.github/dependabot.yml`), and pinned MIT-licensed `gitleaks` secret
-scanning (`.github/workflows/secret-scan.yml`, `.github/gitleaks.toml`).
+## 0.10.0: half the size, one name, standard words
+A smaller AIWS: 558 tracked files and 99,164 lines before phase 0 (`f0f9200`), 216 files and 43,968 lines at the end of phase 5
+(`0c22ede`; `git diff --shortstat f0f9200 0c22ede`: 528 files changed, 3,905 insertions, 39,685 deletions). The release note is
+[RELEASE-0.10.0](distribution/RELEASE-0.10.0.md); the by-hand steps from 0.9 are in [docs/upgrade-from-0.9.md](docs/upgrade-from-0.9.md).
+
+**Breaking: clean install.** Every identifier now says AIWS (`aiws-*` Skills, `aiws` and `aiws-continuity` plugins in
+the `aiws-local` marketplace, `aiws_*.py`, `AIWS_*`, `~/.aiws`). Setup does not migrate, retire or coexist with an AIEWS
+install (`~/.aiews`, 0.9.300 to 0.9.501) or an AIWS 0.9.2 one (`~/.aiws`): it stops with a pointer to the runbook (#10).
+
+| Phase | Change (PR) | Before (`f0f9200`) → after (`0c22ede`) |
+|---|---|---|
+| 0 | Unused PNG and SVG and five release notes removed, replaced by this file (#6) | |
+| R1, 1 | Archived campaigns and plans leave the tree for the tag `archive/pre-half-cut`, after the rename of their text (#7, #8) | `evals/` 345 → 80 files; `project/plans/` 52 → 10 |
+| 2 | The eight domain Skills, their evals and validators move to [aiws-skills](https://github.com/icaceresc/aiws-skills); Orca material moves to `integrations/orca/` (#9) | `skills/` 10 → 2 Skills (`aiws-orchestration`, `skill-engineering`), 33 → 9 files |
+| R2 | Rename of every internal name; clean install (#10) | `aiws_setup.py` 2,873 → 2,607 lines; `test_aiws_setup.py` 3,136 → 2,901; `aiws_memory.py` 1,792 → 1,291; `test_aiws_memory.py` 1,177 → 772; `bootstrap.ps1` 410 → 411; `INSTALL.md` 504 → 433 |
+| 3 | Standard words instead of own vocabulary (AGENTS.md, task prompt with a done criterion, agent permission modes, coordinating agent), a fast lane, a rule-to-control table (`worker/rule-controls.md`), READMEs only in English and Spanish (#11) | `worker/aiws-worker.md` 104 lines, 13,155 bytes → 52 lines, 6,883 bytes; `README.md` 233 → 65 lines; READMEs 6 → 2 |
+| 5 | CodeQL, weekly Dependabot for Actions, pinned `gitleaks` scan (#12); live proof of the hooks in Antigravity and their limits, `docs/antigravity-hooks.md` (#14); review findings as tests that failed first, with two installer fixes and the rule in `AGENTS.md` (#15); strict auto-merge policy and the `merge-class` gate, `docs/auto-merge-policy.md` (#13) | |
+
+Fixes found while doing this: setup could stop on Windows at the folder rename (`PermissionError`, WinError 5), now
+retried by `tools/fs_retry.py`; the wrapper `tools/retain_previous_plugins.py` read the wrong command when an option value
+looked like a verb and wrote its scratch before the clean-home guard; the live check asked for a row the shorter
+instruction file no longer has (it now quotes a sentence of it).
+
+No tag and no GitHub release come with this entry: they follow the Human's acceptance.
 
 ## 0.9.501: AI Work System again
 Back to the name AIWS, keeping the technical identifiers; current Smart Routing table. Note: [RELEASE-0.9.501](distribution/RELEASE-0.9.501.md).

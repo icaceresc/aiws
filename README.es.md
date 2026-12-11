@@ -8,7 +8,7 @@ Formatos: un archivo de instrucciones al estilo `AGENTS.md`, el formato Agent Sk
 Funciona con Claude Code, Codex y Antigravity.
 [Orca](https://github.com/stablyai/orca) es una integración opcional (`integrations/orca/`).
 
-Versión 0.9.501. Licencia MIT.
+Versión 0.10.0. Licencia MIT.
 
 ## Qué hace
 
