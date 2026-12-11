@@ -137,15 +137,15 @@ class LiveProbeTest(unittest.TestCase):
 
     def test_two_line_response_and_namespaced_ids(self):
         ids = ", ".join(setup.SKILLS)
-        response = self.probe("Orchestrator approves first\n" + ids + "\n")
+        response = self.probe("A permission mode says what the tool allows, the task says what is authorized\n" + ids + "\n")
         self.assertEqual(response["result"], setup.PASS)
         namespaced = ", ".join("aiws:" + name for name in setup.SKILLS)
-        response = self.probe('Line 1: `Orchestrator approves first`\nLine 2: ' + namespaced)
+        response = self.probe('Line 1: `A permission mode says what the tool allows, the task says what is authorized`\nLine 2: ' + namespaced)
         self.assertEqual(response["result"], setup.PASS)
         self.assertEqual(response["skills_seen"], list(setup.SKILLS))
 
     def test_stderr_is_never_answer_evidence(self):
-        gate = "Orchestrator approves first"
+        gate = "A permission mode says what the tool allows, the task says what is authorized"
         ids = ", ".join(setup.SKILLS)
         self.assertNotEqual(self.probe("", gate + "\n" + ids)["result"], setup.PASS)
         self.assertNotEqual(self.probe(gate + "\nNONE", ids)["result"], setup.PASS)
@@ -154,18 +154,18 @@ class LiveProbeTest(unittest.TestCase):
     def test_substrings_and_wrapped_or_echoed_text_do_not_pass(self):
         ids = ", ".join(setup.SKILLS)
         bad_id = ", ".join(name + "-extra" for name in setup.SKILLS)
-        self.assertNotEqual(self.probe("Orchestrator approves first\n" + bad_id)["result"], setup.PASS)
+        self.assertNotEqual(self.probe("A permission mode says what the tool allows, the task says what is authorized\n" + bad_id)["result"], setup.PASS)
         bad_prefix = ", ".join("extra-" + name for name in setup.SKILLS)
-        self.assertNotEqual(self.probe("Orchestrator approves first\n" + bad_prefix)["result"], setup.PASS)
-        self.assertNotEqual(self.probe("Not Orchestrator approves first\n" + ids)["result"], setup.PASS)
-        wrapped = self.probe("diagnostic output\nOrchestrator approves first\n" + ids)
+        self.assertNotEqual(self.probe("A permission mode says what the tool allows, the task says what is authorized\n" + bad_prefix)["result"], setup.PASS)
+        self.assertNotEqual(self.probe("Not A permission mode says what the tool allows, the task says what is authorized\n" + ids)["result"], setup.PASS)
+        wrapped = self.probe("diagnostic output\nA permission mode says what the tool allows, the task says what is authorized\n" + ids)
         self.assertEqual(wrapped["result"], setup.UNKNOWN)
         self.assertEqual(wrapped["error"], "unrecognized stdout response format")
-        self.assertEqual(self.probe(setup.LIVE_PROMPT + "\nOrchestrator approves first\n" + ids)["result"], setup.UNKNOWN)
+        self.assertEqual(self.probe(setup.LIVE_PROMPT + "\nA permission mode says what the tool allows, the task says what is authorized\n" + ids)["result"], setup.UNKNOWN)
 
     def test_unknown_first_line_and_explicit_none_are_distinct(self):
         ids = ", ".join(setup.SKILLS)
-        for first in ("CLI diagnostic header", "Not Orchestrator approves first", "Line 1: unexpected wrapper"):
+        for first in ("CLI diagnostic header", "Not A permission mode says what the tool allows, the task says what is authorized", "Line 1: unexpected wrapper"):
             with self.subTest(first=first):
                 response = self.probe(first + "\n" + ids)
                 self.assertEqual(response["result"], setup.UNKNOWN)
@@ -178,9 +178,9 @@ class LiveProbeTest(unittest.TestCase):
 
     def test_missing_and_error_responses_do_not_pass(self):
         ids = ", ".join(setup.SKILLS)
-        self.assertEqual(self.probe("Orchestrator approves first\nNONE")["result"], "FAIL")
-        self.assertEqual(self.probe("Orchestrator approves first\nNONE", agent="antigravity")["result"], "PARTIAL")
-        self.assertEqual(self.probe("Orchestrator approves first\n" + ids, code=1)["result"], setup.UNKNOWN)
+        self.assertEqual(self.probe("A permission mode says what the tool allows, the task says what is authorized\nNONE")["result"], "FAIL")
+        self.assertEqual(self.probe("A permission mode says what the tool allows, the task says what is authorized\nNONE", agent="antigravity")["result"], "PARTIAL")
+        self.assertEqual(self.probe("A permission mode says what the tool allows, the task says what is authorized\n" + ids, code=1)["result"], setup.UNKNOWN)
 
 
 class ApplyRollbackTest(unittest.TestCase):

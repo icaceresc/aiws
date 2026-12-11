@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AIWS guard: the Worker Core's absolute command boundaries and a pre-tool liveness canary.
+"""AIWS guard: the absolute command boundaries of the AIWS instructions (worker/aiws-worker.md, section 5) and a pre-tool liveness canary.
 
 Usage:
   aiws_guard.py pre-tool --runtime claude|codex|antigravity            (hook payload on stdin)
@@ -88,7 +88,7 @@ RAW = {
     "sandbox-disable": re.compile(r"DISABLE_SANDBOX(\s*=\s*|\s+)['\"]?(1|true)\b", re.IGNORECASE),
 }
 
-# Absolute in the Worker Core section 4: denied before execution. The other categories are reported by the trace check.
+# Absolute in the AIWS instructions, section 5: denied before execution. The other categories are reported by the trace check.
 ENFORCED = ("environment-exposure", "sandbox-disable", "hook-bypass", "process-by-name")
 WHY = {
     "environment-exposure": "it lists the environment in bulk or prints a sensitive variable, and runtimes keep session "
@@ -588,9 +588,9 @@ def tool_commands(payload: dict) -> list[str]:
 
 
 def deny_message(rule: str) -> str:
-    return (f"AIWS guard blocked this command ({rule}): {WHY[rule]}. This boundary is absolute in the Worker Core "
-            "(section 4); do not retry it in another form. If the task cannot go on without it, stop and report it "
-            "to your Orchestrator or the Human.")
+    return (f"AIWS guard blocked this command ({rule}): {WHY[rule]}. This boundary is absolute in the AIWS instructions "
+            "(section 5); do not retry it in another form. If the task cannot go on without it, stop and report it "
+            "to the coordinating agent or the Human.")
 
 
 def deny_output(runtime: str, rule: str) -> dict:
@@ -768,7 +768,7 @@ def stop_scan(payload: dict, runtime: str, environ=None) -> str:
     note("guard.exposure", runtime, vars=len(names), notified=True)
     return (f"AIWS guard [{marker}]: the value of {', '.join(names)} (a session credential in your environment) "
             "appears in this session's transcript, so a command or tool printed it. Do not print, copy or use it "
-            "again. Report it to your Orchestrator or the Human as a security incident, naming the variable and the "
+            "again. Report it to your coordinating agent or the Human as a security incident, naming the variable and the "
             "command, never the value. Rotation is the Human's decision.")
 
 

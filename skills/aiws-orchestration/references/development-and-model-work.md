@@ -10,13 +10,13 @@ Use this reasoning sequence proportionally: Intent → Understand → Specify �
 
 Before implementation, determine the actual outcome rather than merely the proposed solution. Inspect only sufficient affected context: code, repository conventions, current configuration and tests, history when material, public interfaces, consumers, compatibility, data, execution environment, and unresolved decisions. Resolve what safe inspection can answer; ask only for information that materially changes the decision.
 
-For non-trivial work, establish the expected behavior, invariants, constraints, acceptance criteria, and verification method. The request itself may be enough for a trivial local change; a bounded Job Packet can be the specification for bounded work; a durable spec artifact is justified only when the work cannot fit that form or must survive multiple sessions. Never require a PRD or `spec.md` by ritual.
+For non-trivial work, establish the expected behavior, invariants, constraints, acceptance criteria, and verification method. The request itself may be enough for a trivial local change; a bounded task prompt can be the specification for bounded work; a durable spec artifact is justified only when the work cannot fit that form or must survive multiple sessions. Never require a PRD or `spec.md` by ritual.
 
 ## Repository-owned executable tooling
 
 Route executable tooling decisions, including `uv sync`, `uv run` and conditional Docker use, to the optional AIWS Development Skill (`aiws-development`, package `aiws-skills`) when installed. Honor the repository's existing toolchain and do not change it without the applicable authorization.
 
-Development Job Packets name the repository's real commands whenever they are known, rather than generic substitutes. If the toolchain is unknown, inspect the repository before choosing commands; do not invent one.
+Development task prompts name the repository's real commands whenever they are known, rather than generic substitutes. If the toolchain is unknown, inspect the repository before choosing commands; do not invent one.
 
 ## Baseline, isolation, and effects
 

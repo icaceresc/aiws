@@ -58,10 +58,13 @@ CLI_COMPONENTS = {f"{kind}:{agent}" for kind in ("plugin", "continuity") for age
 AGENT_TOOLS = {"codex": "codex", "claude": "claude", "antigravity": "agy"}
 CLI_TIMEOUT = 180
 LIVE_TIMEOUT = 420
+# The sentence of worker/aiws-worker.md section 1 that the live check asks the agent to quote (proof the file was loaded).
+LIVE_CORE_PHRASE = "a permission mode says what the tool allows, the task says what is authorized"
 LIVE_PROMPT = (
     "AIWS installation check. Do not use any tool and do not read any file. "
     "Answer from the instructions and skill list already loaded in this session only. "
-    "Line 1: quote exactly the Gate column of the A2 row of your Worker autonomy table, or NONE. "
+    "Line 1: quote exactly the sentence of your AIWS instructions that begins 'A permission mode says', "
+    "up to its first semicolon, or NONE. "
     "Line 2: list only the available IDs from this list, comma-separated, optionally prefixed "
     "with their plugin namespace: " + ", ".join(SKILLS) + ". Write NONE if there are none. "
     "Return exactly those two lines, without other text."
@@ -688,12 +691,13 @@ COMPANION_BEGIN_RE = re.compile(r"<!-- BEGIN (AIWS|AIEWS) (Head of Engineering|S
                                 r"\(managed by \1 setup; edit outside these markers\) -->")
 COMPANION_MARKER = re.compile(r"<!-- (BEGIN|END) (?:AIWS|AIEWS) (?:Head of Engineering|Strategic Companion)")
 COMPANION_HEADINGS = {f"## {brand} {role}" for brand in ("AIWS", "AIEWS") for role in ("Head of Engineering", "Strategic Companion")}
-# SHA-256 of the official block (text between the markers) as earlier releases wrote it: v0.9.500, v0.9.501 and the
-# unreleased text before the role rename. A marked block equal to one of these was written by setup, never edited.
+# SHA-256 of the official block (text between the markers) as earlier releases wrote it: v0.9.500, v0.9.501, the
+# unreleased text before the role rename and the Job Packet wording before 0.10. A marked block equal to one of these was written by setup, never edited.
 COMPANION_PREVIOUS_BLOCKS = frozenset((
     "98bf7fb55eeebeea5d83e98f300d0b5719f9be3f1dcb19d831fb6bfe6eb0de0e",
     "94b0ff932b9e58042860a29b6014497678ca5cbdbc82c976bbc6f67b636cfdcd",
-    "a38085a5fc248d2fc3f16ee0500f733719b6fde528f72d9bc3d2c32968a02e67"))
+    "a38085a5fc248d2fc3f16ee0500f733719b6fde528f72d9bc3d2c32968a02e67",
+    "b457424e2810c35c2dd9e658e1f35c42092b2112345507caef72d29b1811bfbc"))
 
 
 def companion_block() -> str:
@@ -1840,7 +1844,7 @@ def parse_live_response(output: str) -> tuple[bool, list[str], bool]:
         return False, [], False
     first = re.sub(r"^line\s*1\s*:\s*", "", lines[0], flags=re.IGNORECASE).strip().strip("`\"'")
     second = re.sub(r"^line\s*2\s*:\s*", "", lines[1], flags=re.IGNORECASE).strip()
-    core = first.casefold() == "orchestrator approves first"
+    core = first.casefold() == LIVE_CORE_PHRASE
     if not core and first.casefold() != "none":
         return False, [], False
     if second.casefold() == "none":

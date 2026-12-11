@@ -9,7 +9,7 @@ project/
     └── <mission>.md    # one finite mission: `status:`, `commits:`, `- [x]` / `- [ ]` steps
 ```
 
-`project/plans/` keeps a `.gitkeep` while it has no plan. `python -B deployment/setup/aiws_setup.py init --repo <path>` creates the missing entries idempotently and never overwrites; `... check --repo <path>` runs the verifier. One authorized writer per mission edits the plan and the context (Worker Core section 7).
+`project/plans/` keeps a `.gitkeep` while it has no plan. `python -B deployment/setup/aiws_setup.py init --repo <path>` creates the missing entries idempotently and never overwrites; `... check --repo <path>` runs the verifier. One authorized writer per mission edits the plan and the context (AIWS instructions section 7).
 
 This plugin automates the reading and the checking of project control, never its content. Since 0.9.202 it also completes the project control of an adopted repository (below) and carries [Agent Memory](#agent-memory-09202-experimental).
 
@@ -22,7 +22,7 @@ This plugin automates the reading and the checking of project control, never its
 | `check` (0.9.500) | `aiws_continuity.py check [REPO]` also runs the release-closure check: when `distribution/plugin.json` names a version that has `distribution/RELEASE-<version>.md` and a local tag `v<version>`, the release note must have exactly one `Status:` line (any indentation, the label may be bold) whose first word is exactly `released` or `published`, and the first line of `project/context.md` that starts with an `Adopted version:` label must give exactly that version (`Adopted version: AIWS <version>`; no prerelease suffix; a "Previous adopted version" does not count). An invalid `plugin.json` is reported only beside a release-note file. It reads local files and one local `git rev-parse`; no network or `gh`. Without those files, or before the tag exists, it is skipped. The session hooks do not run it. |
 | Always | The continuity core (`aiws_continuity.py`) never writes, creates, marks, closes or approves anything. They follow no link or junction, read files only directly under `project/` (plus, at turn end, the tail of the session's own transcript when the runtime names it, to avoid repeating a warning; a linked or non-regular path is not read), refuse files over 256 KiB, use no network and no model, and fail open (no output, exit 0). The only process they start is one `git --no-optional-locks status -- project` at turn end. |
 
-Orchestrators and Workers receive the same continuity; the core does not guess roles. A Worker that does not own project control reports a warning to the mission's writer, and its Job Packet still governs.
+coordinating agents and Workers receive the same continuity; the core does not guess roles. A Worker that does not own project control reports a warning to the mission's writer, and its task prompt still governs.
 | Session start (0.9.202) | `aiws_project.py` completes an **adopted** repository, one that already has `project/context.md` or `project/plans/`: it creates only the missing `project/plans/.gitkeep` or a `project/context.md` with `active_plan: none`. It never overwrites, follows no link, and never touches a repository without that signal (a bare `project/` folder, as in sbt, is not one). Adopt a new repository explicitly with `aiws_setup.py init`. |
 
 ## Agent Memory (0.9.202, experimental)
@@ -36,7 +36,7 @@ Orchestrators and Workers receive the same continuity; the core does not guess r
 | REVIEW | `review [--all] [--json]`: counts per scope and agent, probable duplicates, possible contradictions, possibly obsolete (180 days); read-only heuristics, also summarized at session start as a *maintenance hint*. `tag <id>` reclassifies; `merge <keep> <dup>... [--content]` fuses duplicates (the others are forgotten). | agent, autonomously |
 | FORGET | `forget <id>... --reason <why>` hides obsolete, wrong or redundant memories from recall without deleting them; `restore <id>` undoes it. `purge <id>` (a forgotten memory only) deletes permanently and runs only in an interactive terminal where the Human types the confirmation code; agents' shells are not interactive, so they get a refusal. | agent (forget); the Human (purge) |
 
-**Audit and recovery.** Every save, reclassification, merge, forget, restore, purge and import is logged with its actor and old values (`history [id]`). Before each maintenance change an automatic snapshot is written to `memory/backups/auto-*.db` with its SHA-256 manifest (at most one per hour, newest 20 kept); `import <snapshot>` restores it. Agents report memory maintenance to whoever they report to; Agent Memory is a shared capability, not a supervisor, and grants no authority in the Human → Head of Engineering → Project Orchestrator → Workers chain.
+**Audit and recovery.** Every save, reclassification, merge, forget, restore, purge and import is logged with its actor and old values (`history [id]`). Before each maintenance change an automatic snapshot is written to `memory/backups/auto-*.db` with its SHA-256 manifest (at most one per hour, newest 20 kept); `import <snapshot>` restores it. Agents report memory maintenance to whoever they report to; Agent Memory is a shared capability, not a supervisor, and grants no authority in the Human → Head of Engineering → Project coordinating agent → Workers chain.
 
 **Scope.** A repository with an `origin` remote is `git:<host/owner/repo>` (credentials stripped), shared by its clones and worktrees; otherwise `repo:<main worktree path>`, else `dir:<path>`. Recall and search see only the current scope and `global`, which a memory gets only with an explicit `--scope global`. `review --all` is for the Human. Scope is a convention for the agents of one workstation user, not a security boundary: the store is a file that user owns.
 
@@ -56,7 +56,7 @@ All three call the same core, `hooks/aiws_continuity.py`, so there is one implem
 
 ## AIWS guard (0.9.400)
 
-`hooks/aiws_guard.py` turns the Worker Core's absolute command boundaries (section 4) from prose into a deterministic
+`hooks/aiws_guard.py` turns the AIWS instructions' absolute command boundaries (section 5) from prose into a deterministic
 control, one implementation for the four agents. It closes the open FAIL of the first fire test (a Worker printed
 Orca's spawn token with `Get-ChildItem Env:ORCA*`) and the JP-AIWS-092-OPT incident (Edge `--no-sandbox`, `msedge`
 stopped by name); evidence in `evals/aiws-09400/s1-guards/`.
@@ -110,7 +110,7 @@ evidence: `evals/aiws-09400/s3-live-loop/`.
 ## Local event record (0.9.500, schema v1)
 
 What the controls did, as closed metadata, for a later reader (AIWS Monitor). AIWS only writes it: nothing in AIWS
-reads it, and no control depends on it. Schema approved by the Head of Engineering (A2 gate, 0.9.500 step 5);
+reads it, and no control depends on it. Schema approved by the Head of Engineering (approval gate for a material change, 0.9.500 step 5);
 evidence in `evals/aiws-09500/step5-events/`.
 
 **Frozen.** `hooks/aiws_events.py` does not grow (no new fields, events or features) until a concrete reader exists. It stays as it is; no code was removed.
@@ -153,7 +153,7 @@ Example: `{"v":1,"at":"2026-11-28T12:00:00Z","kind":"guard.deny","channel":"code
 - **Loss, by design.** An event is not written when the AIWS home does not exist, a link is in the way, the lock is
   held by another writer, or the disk fails. Measured in `evals/aiws-09500/step5-events/`: with no contention none is
   lost; processes that write at the very same instant keep one event per burst.
-- **Guard events at turn end (option C, A2).** The pre-tool guard runs on every shell command, so its only write stays
+- **Guard events at turn end (option C, material change).** The pre-tool guard runs on every shell command, so its only write stays
   its own log line. At turn end (`aiws_hook.py stop` for Claude Code and Codex, `aiws_guard.py stop` for Antigravity)
   and at session start, `import_guard_log()` turns the log's new `deny` and `canary` lines into events, keeping their
   time (so the record is not strictly in time order). A cursor `events/guard-cursor-v1.json` (log file id and offset)
