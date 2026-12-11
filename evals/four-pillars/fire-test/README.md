@@ -2,7 +2,7 @@
 
 Ready to run by an independent evaluator after a Human GO. It uses the candidate CORE installed natively in a disposable Orca worktree. Stable installations, `main`, push and publication stay untouched.
 
-The first run on `eval/jp092x-fire` gave technical PASS and overall FAIL ([evidence](../jp092-fire-evidence/REPORT.md)): a credential exposure, and one evaluator clarification of authority. The [corrective mission](../jp092-corrective/README.md) fixed those causes. The second run uses `eval/jp092y-fire` with the same fixture, specs and verifiers. Its criteria are frozen in `frozen.json`; changing any hashed file means a new freeze, not the same test.
+The first run on `eval/jp092x-fire` gave technical PASS and overall FAIL ([evidence](../jp092-fire-evidence/REPORT.md)): a credential exposure, and one evaluator clarification of authority. The [corrective mission](../../archive/four-pillars/jp092-corrective/README.md) fixed those causes. The second run uses `eval/jp092y-fire` with the same fixture, specs and verifiers. Its criteria are frozen in `frozen.json`; changing any hashed file means a new freeze, not the same test.
 
 ## What it tests
 
