@@ -376,8 +376,8 @@ def adapter_composition(agent: str, env: Env, raw: bytes) -> tuple[str, bytes, b
         if normalize(tail) != suffix.encode("utf-8"):
             continue
         prefix_hash = sha(normalize(prefix))
-        if prefix_hash not in (old_hash, current_hash) and prefix_hash not in previous_core_hashes(
-                "v0.9.500:worker/aiws-worker.md"):
+        if prefix_hash not in (old_hash, current_hash) and prefix_hash not in (
+                previous_core_hashes("v0.9.500:worker/aiews-worker.md") | previous_core_hashes("v0.9.501:worker/aiews-worker.md")):
             return None
         # Preserve the local suffix byte-for-byte; refuse mixed or lone-CR Worker lines.
         body = prefix[3:] if prefix.startswith(b"\xef\xbb\xbf") else prefix

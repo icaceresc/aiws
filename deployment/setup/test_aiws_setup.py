@@ -58,7 +58,7 @@ class CoreStateTest(unittest.TestCase):
         self.assertEqual(self.state("codex", CORE.replace(b"\n", b"\r")), setup.CONFLICT)
 
     def test_0_9_500_core_is_update_with_or_without_the_approved_adapter(self):
-        previous = release_bytes("worker/aiws-worker.md")
+        previous = release_bytes("worker/aiews-worker.md")
         self.assertEqual(self.state("antigravity", previous), setup.UPDATE)
         (self.env.claude / "environment_adapter.md").write_bytes(b"synthetic adapter\n")
         self.assertEqual(self.state("claude", previous + b"\n@environment_adapter.md\n"), setup.UPDATE)
@@ -1951,9 +1951,10 @@ class LegacyMigrationTest(TempEnvCase):
         previous = root / "previous"
         with zipfile.ZipFile(archive) as release:
             release.extractall(previous)
-        spec = importlib.util.spec_from_file_location("previous_setup", previous / "deployment/setup/aiws_setup.py")
+        spec = importlib.util.spec_from_file_location("previous_setup", previous / "deployment/setup/aiews_setup.py")  # the v0.9.500 file name
         old = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(old)
+        self.env.aiews = self.env.aiws  # the v0.9.500 engine names the home `aiews`; it installs into this test's home
         fake.orca_tool = "orca"
         _, codex = fake.home(self.env)
         codex["extra"] = 'model = "synthetic-model"\n'
