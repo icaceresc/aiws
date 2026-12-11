@@ -102,6 +102,27 @@ class ApprovalTests(unittest.TestCase):
         self.assertEqual(gate.author_family("AIWS-AUTHOR family=claude\r\n"), "claude")
         self.assertIsNone(gate.author_family("<!-- AIWS-AUTHOR family=claude -->"))
 
+    def test_hidden_markers_of_the_second_review_stay_hidden_and_real_ones_stay_visible(self):
+        marker = f"AIWS-APPROVE family=codex sha={SHA}"
+        hidden = [f"```\n{marker}", f"~~~\n{marker}", f"<!--\n{marker}", f"```\n```~\n{marker}\n```",
+                  f"````\n```\n{marker}", f"<!--\n{marker}\n-->", f"> q\n{marker}"]
+        for body in hidden:
+            with self.subTest(hidden=body):
+                self.assertEqual(gate.approving_families([body], SHA, "claude"), set())
+        shown = [f"```foo```\n\n{marker}", f"```\n<!--\n```\n{marker}\n<!-- note -->", f"{marker}\n> quote",
+                 f"> q\n\n{marker}", f"```\nx\n```\n{marker}"]
+        for body in shown:
+            with self.subTest(shown=body):
+                self.assertEqual(gate.approving_families([body], SHA, "claude"), {"codex"})
+
+    def test_hostile_text_is_scanned_in_linear_time(self):
+        import time
+        for text in (("`" * 1000 + "a\n") * 32 + "x" * 32000, "`" * 30000 + "\n" + "x" * 35000, "<!--" * 20000,
+                     ">\n" * 30000):
+            started = time.monotonic()
+            gate.visible_lines(text)
+            self.assertLess(time.monotonic() - started, 1.0)
+
     def test_evaluate(self):
         safe = ["README.md", "docs/a.md"]
         self.assertEqual(gate.evaluate(safe, author="claude", approvals={"codex"})[0], 0)

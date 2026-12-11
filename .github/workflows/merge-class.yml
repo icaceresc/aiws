@@ -28,6 +28,13 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
+      - name: Use the newest gate from main
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          git checkout --detach FETCH_HEAD
+          git rev-parse HEAD > "${RUNNER_TEMP}/main-sha.txt"
+
       - name: Read the live PR, and refuse a stale run
         env:
           GH_TOKEN: ${{ github.token }}
@@ -37,13 +44,17 @@ jobs:
         run: |
           set -euo pipefail
           gh api "repos/${REPO}/pulls/${PR_NUMBER}" > "${RUNNER_TEMP}/pr.json"
-          live_head="$(jq -r '.head.sha' "${RUNNER_TEMP}/pr.json")"
+          live_head="$(jq -er '.head.sha' "${RUNNER_TEMP}/pr.json")"
+          live_base="$(jq -er '.base.ref' "${RUNNER_TEMP}/pr.json")"
+          if [ "${live_base}" != "main" ]; then
+            echo "The PR now targets ${live_base}, not main." >&2
+            exit 1
+          fi
           if [ "${live_head}" != "${EVENT_HEAD_SHA}" ]; then
             echo "Stale run: the PR head moved to ${live_head}. Re-run on the latest push." >&2
             exit 1
           fi
           jq -r '.body // ""' "${RUNNER_TEMP}/pr.json" > "${RUNNER_TEMP}/pr-body.txt"
-          jq -r '.base.sha' "${RUNNER_TEMP}/pr.json" > "${RUNNER_TEMP}/base-sha.txt"
           gh api --paginate --slurp "repos/${REPO}/issues/${PR_NUMBER}/comments" > "${RUNNER_TEMP}/comments.json"
           git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
           test "$(git rev-parse FETCH_HEAD)" = "${live_head}"
@@ -52,5 +63,5 @@ jobs:
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          python -B tools/check_merge_class.py --base "$(cat "${RUNNER_TEMP}/base-sha.txt")" --head "${HEAD_SHA}" \
+          python -B tools/check_merge_class.py --base "$(cat "${RUNNER_TEMP}/main-sha.txt")" --head "${HEAD_SHA}" \
             --head-sha "${HEAD_SHA}" --pr-body-file "${RUNNER_TEMP}/pr-body.txt" --comments-file "${RUNNER_TEMP}/comments.json"

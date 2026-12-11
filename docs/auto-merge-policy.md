@@ -44,9 +44,9 @@ that `tools/check_all.py` runs is ever classified safe.
   (not in a code block, an HTML comment or a quote); the family must differ from the author's, and a new push changes the
   SHA, so an old approval stops counting. Only comments by the owner, a member or a collaborator count.
 - `.github/workflows/merge-class.yml` runs on `pull_request_target`: the workflow and the script come from the base
-  branch, so a PR cannot weaken its own gate; the PR head is fetched as data for `git diff` only. It reads the live PR
-  (body, base, comments) when it runs, fails when the head moved since the run started, and does not trust the event
-  payload; after the approval comment re-run the job (`gh run rerun <id>`); then auto-merge proceeds. Permissions:
+  branch, so a PR cannot weaken its own gate; the PR head is fetched as data for `git diff` only. It runs the newest gate
+  of `main`, reads the live PR (body, comments) when it runs, fails when the PR no longer targets `main` or its head moved
+  since the run started, diffs against the tip of `main`, and does not trust the event payload; after the approval comment re-run the job (`gh run rerun <id>`); then auto-merge proceeds. Permissions:
   `contents: read`, `pull-requests: read`; no secret except the automatic read-only token.
 
 **Accepted limit.** Author and reviewer agents share one GitHub account (no accounts per agent), so a marker proves

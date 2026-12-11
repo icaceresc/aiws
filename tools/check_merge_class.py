@@ -137,13 +137,51 @@ APPROVE = re.compile(r"^AIWS-APPROVE family=(claude|codex|gemini) sha=([0-9a-f]{
 TRUSTED = ("OWNER", "MEMBER", "COLLABORATOR")  # author_association values whose comments can approve
 
 
+MAX_TEXT = 200_000  # characters read from one body or comment; the scan is linear, this only bounds the work
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+QUOTE = re.compile(r"^ {0,3}>")
+
+
 def visible_lines(text: str) -> str:
-    """The text a reader sees as ordinary lines: no code fences, HTML comments or quoted paragraphs, LF line ends."""
-    text = (text or "").replace("\r\n", "\n").replace("\r", "\n")
-    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
-    text = re.sub(r"^[ ]{0,3}(`{3,}|~{3,}).*?^[ ]{0,3}\1[`~]*[ \t]*$", "", text, flags=re.S | re.M)
-    paragraphs = re.split(r"\n[ \t]*\n", text)
-    return "\n\n".join(p for p in paragraphs if not re.search(r"^[ ]{0,3}>", p, re.M))
+    """The lines a reader sees as ordinary text: no fenced code (an unclosed fence runs to the end), no HTML comment
+    (an unclosed one too), no quote or the lines that lazily continue it; LF line ends. One pass, linear in the text."""
+    lines = (text or "")[:MAX_TEXT].replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    kept, fence, in_comment, in_quote = [], None, False, False
+    for line in lines:
+        if fence:
+            closing = re.match(r"^ {0,3}(" + re.escape(fence[0]) + r"{" + str(len(fence)) + r",})[ \t]*$", line)
+            if closing:
+                fence = None
+            continue
+        out = ""
+        while line:
+            if in_comment:
+                end = line.find("-->")
+                if end < 0:
+                    line = ""
+                else:
+                    in_comment, line = False, line[end + 3:]
+            else:
+                start = line.find("<!--")
+                if start < 0:
+                    out, line = out + line, ""
+                else:
+                    out, in_comment, line = out + line[:start], True, line[start + 4:]
+        if not out.strip():
+            in_quote = False  # a blank line ends a quote
+            continue
+        opening = FENCE.match(out)
+        if opening and not (opening.group(1)[0] == "`" and "`" in opening.group(2)):
+            fence, in_quote = opening.group(1), False
+            continue
+        if QUOTE.match(out):
+            in_quote = True
+            continue
+        if in_quote and out.strip():
+            continue  # lazy continuation of the quote above
+        in_quote = False
+        kept.append(out)
+    return "\n".join(kept)
 
 
 def author_family(pr_body: str) -> str | None:
