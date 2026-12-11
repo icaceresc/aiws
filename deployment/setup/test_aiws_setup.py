@@ -1290,7 +1290,7 @@ class LegacyMigrationTest(TempEnvCase):
     def legacy_home(self):
         """An AIEWS-shaped ~/.aiews: channels, memory store with a snapshot, and its state.json."""
         legacy, v = self.env.legacy, self.LEGACY_VERSION
-        hooks = {"hooks": {"SessionStart": [{"hooks": [{"command": "python -B hooks/aiws_memory.py hook session-start"}]}]}}
+        hooks = {"hooks": {"SessionStart": [{"hooks": [{"command": "python -B hooks/aiews_memory.py hook session-start"}]}]}}
         write_files(legacy / "channels" / "claude", {
             ".claude-plugin/marketplace.json": {"name": setup.LEGACY_MARKETPLACE},
             "aiews/.claude-plugin/plugin.json": {"name": setup.LEGACY_PLUGIN, "version": v},
@@ -1943,7 +1943,8 @@ class LegacyMigrationTest(TempEnvCase):
                              [f"plugins.{setup.PLUGIN_ID}", f"plugins.{setup.CONTINUITY_ID}"])
 
     def previous_install(self, fake):
-        """Install actual packages and the SOUL block produced by the v0.9.500 setup engine."""
+        """Install actual packages and the SOUL block produced by the v0.9.500 setup engine (the AIEWS one): it writes
+        to ~/.aiews, which the current engine only reads."""
         root = Path(self.temp.name)
         archive = root / "release.zip"
         subprocess.run(["git", "-C", str(setup.REPO), "archive", "--format=zip", f"--output={archive}",
@@ -1954,24 +1955,25 @@ class LegacyMigrationTest(TempEnvCase):
         spec = importlib.util.spec_from_file_location("previous_setup", previous / "deployment/setup/aiews_setup.py")  # the v0.9.500 file name
         old = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(old)
-        self.env.aiews = self.env.aiws  # the v0.9.500 engine names the home `aiews`; it installs into this test's home
+        old_env = old.Env(root)
+        self.assertEqual(old_env.aiews, self.env.legacy)
         fake.orca_tool = "orca"
         _, codex = fake.home(self.env)
         codex["extra"] = 'model = "synthetic-model"\n'
         soul_root = self.env.home / ".orca" / "bots" / "atlas"
         original = b"\xef\xbb\xbfMy persona.\r\n\r\nMy notes stay as written."
         write_files(soul_root, {"bot.json": {"id": "p1", "name": "Atlas"}, "SOUL.md": original})
-        done = self.go(fake, old.install, self.env, self.EVERYONE, "atlas", False,
+        done = self.go(fake, old.install, old_env, self.EVERYONE, "atlas", False,
                        extra=[mock.patch.object(old, "find_tool", side_effect=lambda name: setup.find_tool(name)),
                               mock.patch.object(old, "run", side_effect=fake.run)])
         self.assertEqual(done["exit"], 0)
-        self.assertEqual(setup.load_state(self.env)["version"], "0.9.500")
+        self.assertEqual(json.loads((self.env.legacy / "state.json").read_text(encoding="utf-8"))["version"], "0.9.500")
         soul = soul_root / "SOUL.md"
         self.assertIn(OLD_COMPANION_BEGIN.encode(), soul.read_bytes())
         # A note written after the old install is outside the managed segment.
         with soul.open("ab") as out:
             out.write(b"\r\nMy later note.\n")
-        self.assert_one_hook_installation(fake)
+        self.assertEqual(set(fake.claude["plugins"]), set(setup.LEGACY_IDS))
         return soul, original + b"\r\nMy later note.\n", done["applies"][0]["backup"]
 
     def test_install_applies_each_home_in_order_and_ends_with_what_is_left(self):
@@ -2059,26 +2061,26 @@ class LegacyMigrationTest(TempEnvCase):
         self.assertEqual((bots / "atlas" / "SOUL.md").read_bytes(), atlas)
         self.assertFalse(setup.open_backups(self.env))
 
-    def test_install_upgrades_0_9_500_in_place_and_preserves_data(self):
+    def test_install_migrates_a_0_9_500_installation_and_leaves_its_home_untouched(self):
         fake = FakeAgents(self.env)
         soul, _, _ = self.previous_install(fake)
         before = soul.read_bytes()
         memory = setup.load_memory_module()
-        with contextlib.closing(memory.connect(self.env.memory_db)) as conn:
+        legacy_db = self.env.legacy / "memory" / "memory.db"
+        with contextlib.closing(memory.connect(legacy_db)) as conn:
             memory.save(conn, "Existing learning", "Saved under the old release.", "", "global", "codex", "")
-        preserved = {"memory/memory.db": self.env.memory_db.read_bytes(), "events/before.jsonl": b"old events\n",
-                     "evidence/local.txt": b"local evidence\n"}
-        write_files(self.env.aiws, {k: v for k, v in preserved.items() if not k.startswith("memory/")})
+        write_files(self.env.legacy, {"events/before.jsonl": b"old events\n", "evidence/local.txt": b"local evidence\n"})
+        legacy_before = setup.tree(self.env.legacy)
         result, _ = self.install(fake, self.env, "atlas")
         plan = self.states(result["plans"][0])
         for agent in self.EVERYONE:
-            self.assertEqual((plan[f"core:{agent}"], plan[f"plugin:{agent}"], plan[f"continuity:{agent}"]),
-                             (setup.UPDATE, setup.UPDATE, setup.UPDATE))
-        self.assertEqual(plan["orca-head-of-engineering:atlas"], setup.UPDATE)
-        self.assertEqual((result["exit"], setup.load_state(self.env)["version"]), (0, "0.9.501"))
-        for rel, data in preserved.items():
-            self.assertEqual((self.env.aiws / rel).read_bytes(), data)
-        self.assertFalse(self.env.legacy.exists())
+            self.assertEqual((plan[f"core:{agent}"], plan[f"plugin:{agent}"], plan[f"continuity:{agent}"],
+                              plan[f"legacy:{agent}"]), (setup.UPDATE, setup.MISSING, setup.MISSING, setup.UPDATE))
+        self.assertEqual((plan["memory"], plan["orca-head-of-engineering:atlas"]), (setup.MISSING, setup.UPDATE))
+        self.assertEqual(setup.load_state(self.env)["version"], "0.9.501")
+        self.assertEqual(setup.tree(self.env.legacy), legacy_before)  # the AIEWS home is only read
+        with contextlib.closing(memory.connect(self.env.memory_db)) as conn:
+            self.assertEqual([row["title"] for row in memory.search(conn, "learning", "global")], ["Existing learning"])
         self.assertEqual(json.loads((self.env.claude / "settings.json").read_text(encoding="utf-8"))["theme"], "dark")
         self.assertTrue((self.env.codex / "config.toml").read_text(encoding="utf-8").startswith('model = "synthetic-model"'))
         after = soul.read_bytes()
@@ -2086,20 +2088,21 @@ class LegacyMigrationTest(TempEnvCase):
         self.assertIn(begin, after)
         self.assertEqual(before.split(OLD_COMPANION_BEGIN.encode())[0], after.split(begin)[0])
         self.assertEqual(before.split(OLD_COMPANION_END.encode())[1], after.split(setup.COMPANION_END.encode())[1])
-        self.assert_one_hook_installation(fake)
+        self.assertEqual(set(fake.claude["plugins"]), {setup.PLUGIN_ID, setup.CONTINUITY_ID})  # AIEWS retired in Claude
         code, out, err = self.verify(fake, "--orca-bot", "atlas")
-        self.assertEqual(code, 0, err)
-        self.assertEqual({c["id"] for c in json.loads(out)["components"] if c["state"] != setup.PASS}, {"trust:codex"})
+        self.assertEqual({c["id"] for c in json.loads(out)["components"] if c["state"] != setup.PASS},
+                         {"trust:codex", "legacy:codex", "split-brain"})  # Codex keeps AIEWS until the Human trusts the new hooks
 
-    def test_failed_upgrade_rolls_back_0_9_500_plugins_core_and_both_soul_generations(self):
+    def test_failed_migration_rolls_back_the_0_9_500_plugins_core_and_both_soul_generations(self):
         fake = FakeAgents(self.env)
-        soul, original_with_later_note, old_backup = self.previous_install(fake)
+        soul, original_with_later_note, _ = self.previous_install(fake)
         old_soul = soul.read_bytes()
         paths = [self.env.core_path(agent) for agent in self.EVERYONE]
-        paths += [self.env.aiws / rel for rel in ("channels", "releases/0.9.500", "state.json")]
+        paths += [self.env.legacy / rel for rel in ("channels", "releases/0.9.500", "state.json")]
         paths += [self.env.claude / "settings.json", self.env.codex / "config.toml", self.env.gemini / "import_manifest.json"]
         snapshots = {p: setup.fingerprint(p) for p in paths}
-        records = {f"{kind}:{agent}" for kind in ("plugin", "continuity") for agent in self.EVERYONE}
+        records = {f"{kind}:{agent}" for kind in ("plugin", "continuity", "legacy-plugin", "legacy-continuity")
+                   for agent in self.EVERYONE}
         def snapshots_cli():
             return {cid: setup.cli_snapshot(cid, self.env, TOOLS) for cid in records}
 
@@ -2109,7 +2112,6 @@ class LegacyMigrationTest(TempEnvCase):
         def fail_after_soul_write(*args):
             write_companion(*args)
             self.assertIn(setup.COMPANION_BEGIN.format("0.9.501").encode(), soul.read_bytes())
-            self.assertTrue(all(s["plugin"] == "0.9.501" for s in snapshots_cli().values()))
             raise setup.SetupError("injected failure after the managed SOUL write")
 
         with mock.patch.object(setup, "write_companion", side_effect=fail_after_soul_write):
@@ -2124,12 +2126,18 @@ class LegacyMigrationTest(TempEnvCase):
         self.assertEqual(self.go(fake, snapshots_cli), before_cli)
         self.assertFalse(setup.tree(self.env.aiws / "releases" / "0.9.501"))
         self.assertFalse(setup.pending_path(self.env).exists())
-        self.assert_one_hook_installation(fake)
+        self.assertEqual(set(fake.claude["plugins"]), set(setup.LEGACY_IDS))  # AIEWS is back, AIWS is gone
+        # The 0.9.500 engine's own journal, in the AIEWS home, was never touched by the current engine.
+        self.assertEqual(soul.read_bytes(), old_soul)
+        self.assertNotEqual(old_soul, original_with_later_note)
 
-        # The remaining journal was written by the actual 0.9.500 engine, including its AIWS after_segment.
-        code, out, err = self.cli(fake, "rollback", "--root", self.temp.name, "--backup", old_backup, "--json")
-        self.assertEqual(code, 0, out + err)
-        self.assertEqual(soul.read_bytes(), original_with_later_note)
+    def test_a_home_that_still_holds_an_aiws_0_9_2_install_is_refused_before_any_write(self):
+        write_files(self.env.aiws, {"state.json": {"version": "0.9.203", "files": {}}})
+        with self.assertRaises(setup.SetupError) as raised:
+            setup.require_outside_legacy(self.env)
+        self.assertIn("rename the whole folder", str(raised.exception))
+        write_files(self.env.aiws, {"state.json": {"version": "0.9.501", "files": {}}})
+        setup.require_outside_legacy(self.env)  # a current home is fine
 
     def test_frozen_legacy_home_and_diverged_memory_are_read_only(self):
         self.legacy_home()
@@ -2780,6 +2788,17 @@ class CompanionTest(unittest.TestCase):
         self.assertEqual(self.state(), [setup.UPDATE])
         self.assertEqual(self.state(None), [setup.MANUAL])  # old marker is still found without --orca-bot
         self.roundtrip(original, prefix + self.marked(nl="\r\n").removesuffix(b"\r\n"))
+
+    def test_a_block_written_by_an_earlier_release_upgrades_without_any_record(self):
+        """The new home has no record of the old install: the hashes of the earlier official blocks stand for it."""
+        body = setup.normalize(release_bytes("deployment/orca/companion/SOUL-block.md")).rstrip(b"\n") + b"\n"
+        self.assertIn(setup.sha(body), setup.COMPANION_PREVIOUS_BLOCKS)
+        original = b"My notes.\n\n" + OLD_COMPANION_BEGIN.encode() + b"\n" + body + OLD_COMPANION_END.encode()
+        self.bot("Atlas", original)
+        self.assertEqual(self.state(), [setup.UPDATE])
+        edited = original.replace(body, body + b"Edited by the user.\n")
+        self.bot("Nova", edited)
+        self.assertEqual(self.state("nova"), [setup.CONFLICT])
 
     def test_mixed_marker_pairs_both_generations_and_edited_old_block_are_conflicts(self):
         body = setup.normalize(release_bytes("deployment/orca/companion/SOUL-block.md")).rstrip(b"\n") + b"\n"

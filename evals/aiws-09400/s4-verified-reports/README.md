@@ -34,7 +34,7 @@ Exit 0 PASS, 1 FAIL, 3 REVIEW, 2 usage error; `--json FILE` keeps the result.
   step 6): first the mechanical check; a FAIL goes back to the Worker with the finding and is never accepted; a
   REVIEW is asked about before accepting. Then diffs, acceptance checks and the trace, as before.
 - **Orchestrator, before its own `worker_done`** (step 9): no FAIL on its own report, and any REVIEW explained.
-- **Strategic Companion** ([strategic-companion.md](../../../skills/aiws-orchestration/references/strategic-companion.md)
+- **Strategic Companion** ([strategic-companion.md](../../../skills/aiws-orchestration/references/head-of-engineering.md)
   item 6): the same check first when it reviews an Orchestrator's report.
 - Documented for Orca delegation in [integrations/orca/README.md](../../../integrations/orca/README.md) step 4.
 

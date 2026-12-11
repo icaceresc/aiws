@@ -1039,7 +1039,7 @@ def detect_memory(env: Env) -> dict:
                                         "the hooks refuse to write there; set AIWS_MEMORY_DB (or AIWS_HOME) elsewhere")
     if state == "conflicts":
         # Not fully migrated, but a review step, not an installation failure: the AIEWS store keeps its versions.
-        return component(cid, MANUAL, f"{store}: {len(info['legacy_conflicts'])} copied memories were changed in AIWS "
+        return component(cid, MANUAL, f"{store}: {len(info['legacy_conflicts'])} copied memories were changed in "
                                       f"AIEWS afterwards ({', '.join(info['legacy_conflicts'][:10])}); compare with "
                                       "`aiws_memory.py show <id>`, correct here if needed, then `aiws_memory.py "
                                       "migrate --accept <id>... --reason <why>`")
