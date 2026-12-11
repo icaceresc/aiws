@@ -981,6 +981,29 @@ class Migration(Base):
         self.assertEqual({p.name: p.read_bytes() for p in inbox.iterdir()}, before)
         self.assertIn("Queued in place", self.mem("search", "Queued", "place", cwd=repo))
 
+    def test_a_read_only_queue_is_consumed_once_whatever_its_size_and_respects_forget(self):
+        (self.tmp / "legacy-home").mkdir()
+        repo = self.repo("legacy-home/many")
+        inbox = repo / ".aiews-inbox"
+        inbox.mkdir()
+        (inbox / ".gitignore").write_text("*\n", encoding="utf-8")
+        scope = json.loads(self.mem("status", cwd=repo))["scope_here"]
+        for n in range(51):
+            (inbox / f"{n:016x}.json").write_text(json.dumps({
+                "title": f"Queued {n:02d}", "content": f"Distinct queued learning number {n:02d}.", "tags": "",
+                "scope": scope, "origin": "claude-code", "session": ""}), encoding="utf-8")
+        before = {p.name: p.read_bytes() for p in inbox.iterdir()}
+        run = lambda: self.mem("hook", "session-start", "--runtime", "claude", cwd=repo,
+                               stdin=json.dumps({"cwd": str(repo), "session_id": "k1"}))
+        run(), run()  # 50 per pass: the second pass must reach the 51st, not repeat the first 50
+        listed = self.mem("list", "--limit", "200", cwd=repo)
+        self.assertEqual(sum(f"Queued {n:02d}" in listed for n in range(51)), 51)
+        uid = next(line.split("[")[1].split("]")[0] for line in listed.splitlines() if "Queued 07" in line)
+        self.mem("forget", uid, "--reason", "wrong", "--origin", "claude-code", cwd=repo)
+        run()
+        self.assertNotIn("Queued 07", self.mem("list", "--limit", "200", cwd=repo))  # a handled entry never comes back
+        self.assertEqual({p.name: p.read_bytes() for p in inbox.iterdir()}, before)
+
     def test_aiews_memory_off_keeps_the_pause(self):
         self.seed_legacy()
         before = self.state_of_legacy()

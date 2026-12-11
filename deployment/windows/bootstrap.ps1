@@ -31,6 +31,14 @@ function Get-UserPaths {
     foreach ($directory in @($codexDir, $claudeDir)) {
         if (-not [IO.Path]::IsPathRooted($directory)) { throw 'Instruction home overrides must be absolute paths.' }
     }
+    $aiewsHome = if ($env:AIEWS_HOME) { $env:AIEWS_HOME } else { Join-Path $env:USERPROFILE '.aiews' }
+    foreach ($directory in @($codexDir, $claudeDir)) {
+        $full = [IO.Path]::GetFullPath($directory).TrimEnd('\', '/')
+        $legacy = [IO.Path]::GetFullPath($aiewsHome).TrimEnd('\', '/')
+        if ($full.Equals($legacy, 'OrdinalIgnoreCase') -or $full.StartsWith($legacy + '\', 'OrdinalIgnoreCase')) {
+            throw "An agent home lies inside the AIEWS home ($legacy), which stays read-only. Nothing was written."
+        }
+    }
     @{
         Profile = $env:USERPROFILE
         Local = $env:LOCALAPPDATA

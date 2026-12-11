@@ -2849,6 +2849,7 @@ def main(argv=None) -> int:
     if args.command in ("init", "check"):
         try:
             if args.command == "init":
+                guard_write(Env(None, prepare=False), Path(args.repo).resolve())
                 print("\n".join(init_project(args.repo)))
         except (SetupError, OSError) as error:
             print(f"ERROR: {error}", file=sys.stderr)

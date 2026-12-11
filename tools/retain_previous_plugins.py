@@ -261,6 +261,11 @@ def main(argv: list[str]) -> int:
         homes = unique_homes([Path(redirected_root(command)) / "home" / ".codex"])
     else:
         homes = default_homes()
+    aiews = Path(os.environ.get("AIEWS_HOME") or Path.home() / ".aiews")
+    for home in [*map(Path, args.codex_home), *homes]:  # the AIEWS home stays read-only: a Codex home inside it is refused before anything is created
+        if os.path.normcase(os.path.realpath(home)).startswith(os.path.normcase(os.path.realpath(aiews)) + os.sep):
+            print(f"retain: {home} lies inside the AIEWS home {aiews}, which stays read-only. Nothing was run.", file=sys.stderr)
+            return 6
     scratch = REPO / "scratch" / f"tmp-retain-{secrets.token_hex(4)}"
     scratch.mkdir(parents=True)
     retainer = None

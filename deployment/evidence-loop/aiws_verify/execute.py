@@ -43,6 +43,11 @@ def live_root():
     """Folder of the live loop's cache, temporary indexes and (packaged) test exports."""
     if PACKAGED:
         base = Path(os.environ.get("AIWS_HOME") or Path.home() / ".aiws") / "live-loop"
+        real = lambda p: os.path.normcase(os.path.realpath(str(p)))
+        explicit = os.environ.get("AIEWS_MEMORY_DB")  # the AIEWS home and the folder of its explicit store stay read-only
+        for folder in [os.environ.get("AIEWS_HOME") or Path.home() / ".aiews"] + ([Path(explicit).parent] if explicit else []):
+            if real(base) == real(folder) or real(base).startswith(real(folder).rstrip("\\/") + os.sep):
+                raise RuntimeError(f"{base} lies inside the AIEWS home {folder}, which AIWS never writes; set AIWS_HOME elsewhere")
     else:
         base = WORKSPACE / "scratch" / "live-loop"
     base.mkdir(parents=True, exist_ok=True)

@@ -63,6 +63,15 @@ class Retain(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertEqual((legacy / "aiews_continuity.py").read_text(encoding="utf-8"), "legacy hook")
 
+    def test_a_codex_home_inside_the_aiews_home_is_refused_before_anything_is_created(self):
+        aiews = self.home.parent / "aiews-home"
+        inside = aiews / "codex"
+        env = {**os.environ, "AIEWS_HOME": str(aiews)}
+        done = subprocess.run([sys.executable, "-B", str(TOOL), "--codex-home", str(inside), "--", sys.executable, "-c", "pass"],
+                              capture_output=True, text=True, timeout=60, env=env)
+        self.assertEqual(done.returncode, 6, done.stdout + done.stderr)
+        self.assertFalse(inside.exists())
+
     def test_an_aiews_cache_the_command_never_touched_is_not_offered_for_deletion(self):
         """`install --agents claude` leaves Codex on AIEWS: that cache is still an active install, not an old copy."""
         legacy = self.home / "plugins" / "cache" / "aiews-local" / "aiews-continuity" / "0.9.501" / "hooks"

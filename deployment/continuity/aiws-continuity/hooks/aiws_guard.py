@@ -602,11 +602,21 @@ def deny_output(runtime: str, rule: str) -> dict:
                                    "permissionDecisionReason": reason}}
 
 
+def in_aiews_home(path) -> bool:
+    """True when `path` lies in the AIEWS home or in the folder of an explicit AIEWS_MEMORY_DB: read-only for AIWS."""
+    from pathlib import Path
+    real = lambda p: os.path.normcase(os.path.realpath(str(p)))
+    explicit = os.environ.get("AIEWS_MEMORY_DB")
+    folders = [os.environ.get("AIEWS_HOME") or Path.home() / ".aiews"] + ([Path(explicit).parent] if explicit else [])
+    target = real(path)
+    return any(target == real(f) or target.startswith(real(f).rstrip("\\/") + os.sep) for f in folders)
+
+
 def events_log() -> Path | None:
     """<AIWS_HOME>/guard/events.log, only when the AIWS home already exists (the setup engine owns it)."""
     from pathlib import Path
     home = Path(os.environ.get("AIWS_HOME") or Path.home() / ".aiws")
-    if not home.is_dir() or home.is_symlink():
+    if not home.is_dir() or home.is_symlink() or in_aiews_home(home):
         return None
     return home / "guard" / "events.log"
 

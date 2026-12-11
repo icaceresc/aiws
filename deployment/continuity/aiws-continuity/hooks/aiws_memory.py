@@ -374,6 +374,16 @@ def reject(item: Path, reason: str, keep: bool = False) -> None:
     note_skip("ingest", f"{item.name} rejected, kept as .rejected: {reason}")
 
 
+def inbox_key(item: Path) -> str:
+    """Identity of one queued entry (its name, size and time) in a read-only queue; no content is read for it."""
+    try:
+        info = item.stat()
+        text = f"{item.name}|{info.st_size}|{info.st_mtime_ns}"
+    except OSError:
+        text = item.name
+    return "inbox-seen:" + hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 def ingest_inbox(conn, root: Path | None, name: str) -> list[str]:
     inbox = root / name if root else None
     if inbox is None or not inbox.is_dir() or link_like(inbox):
@@ -400,11 +410,20 @@ def ingest_inbox(conn, root: Path | None, name: str) -> list[str]:
                 noted = True
             continue
         candidates.append(item)
+    if keep:  # a read-only queue cannot lose what was filed: the store itself remembers which entries it has handled
+        handled = {r[0] for r in conn.execute("SELECT key FROM meta WHERE key LIKE 'inbox-seen:%'")}
+        candidates = [c for c in candidates if inbox_key(c) not in handled]
+
+    def mark(item):
+        if keep:
+            conn.execute("INSERT OR IGNORE INTO meta(key, value) VALUES (?, ?)", (inbox_key(item), now()))
+            conn.commit()
     for item in candidates[:50]:  # the work limit applies to what can be ingested, not to what is skipped
         try:
             info = item.lstat()
             if link_like(item) or not stat.S_ISREG(info.st_mode) or info.st_nlink > 1 or info.st_size > INBOX_MAX_BYTES:
                 reject(item, "not a plain file of a sensible size (link, hard link, special file or too large)", keep)
+                mark(item)
                 continue
             raw = item.read_bytes()
         except OSError:
@@ -422,6 +441,7 @@ def ingest_inbox(conn, root: Path | None, name: str) -> list[str]:
                 continue
             if not young:  # a young file may be half written: leave it for the next hook instead of rejecting it
                 reject(item, f"malformed ({type(error).__name__})", keep)
+                mark(item)
             continue
         lock_budget(conn)
         try:
@@ -430,8 +450,10 @@ def ingest_inbox(conn, root: Path | None, name: str) -> list[str]:
             if conn.in_transaction:
                 conn.rollback()
             reject(item, f"{type(error).__name__}: {error}", keep)
+            mark(item)
             continue
         filed.append(uid)
+        mark(item)
         try:
             if not keep:
                 item.unlink()
