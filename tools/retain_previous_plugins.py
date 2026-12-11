@@ -3,17 +3,17 @@
 
 Codex deletes the previous version folder of a plugin it updates, but a Codex session that is already open keeps
 running the hook command lines it loaded at start, which point at that folder. This wrapper snapshots every AIWS
-plugin version folder in the Codex plugin caches, runs the command you give it (normally `aiews_setup.py install`),
+plugin version folder in the Codex plugin caches, runs the command you give it (normally `aiws_setup.py install`),
 and puts back any snapshot folder the moment it has disappeared (an atomic rename from a copy prepared on the same
 volume), so the old paths stay callable for open sessions. A folder that still exists is never written into while the command runs, even if Codex left it half deleted; once the command has ended, only the files such a folder lost are put back (nothing that is there is touched). It touches
-only `<codex home>/plugins/cache/aiews-local/{aiews,aiews-continuity}/<version>` and a temporary
-`<codex home>/plugins/.aiews-retain-*` staging folder it removes at the end. The retained old-version folders stay until
+only `<codex home>/plugins/cache/aiws-local/{aiws,aiws-continuity}/<version>` and a temporary
+`<codex home>/plugins/.aiws-retain-*` staging folder it removes at the end. The retained old-version folders stay until
 you delete them after the sessions that were open end; the script prints them. The gap while Codex deletes is a few
 milliseconds (measured 9 ms and 4 ms on a real upgrade), not zero: closing the open Codex sessions first is the
 alternative with no gap.
 
 Usage (from the repository root; PowerShell or bash):
-  python -B tools/retain_previous_plugins.py [--codex-home DIR]... [--poll-ms 1] -- python -B deployment/setup/aiews_setup.py install --orca-bot <name>|none
+  python -B tools/retain_previous_plugins.py [--codex-home DIR]... [--poll-ms 1] -- python -B deployment/setup/aiws_setup.py install --orca-bot <name>|none
 
 Homes watched: every `--codex-home` given; with `install --root DIR` the redirected home `DIR/home/.codex` only; else the system home (`~/.codex`), `$CODEX_HOME` when set (a Codex or
 Orca session exports its own) and Orca's managed account homes (`%APPDATA%/orca/codex-accounts/*/home`), each once.
@@ -32,7 +32,7 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-PLUGINS = ("aiews", "aiews-continuity")
+PLUGINS = ("aiws", "aiws-continuity")
 
 
 def target_version() -> str:
@@ -43,7 +43,7 @@ def target_version() -> str:
         return str(json.loads((REPO / "distribution" / "plugin.json").read_text(encoding="utf-8"))["version"])
     except (OSError, ValueError, KeyError):
         return ""
-MARKET = "aiews-local"
+MARKET = "aiws-local"
 
 
 def default_homes() -> list[Path]:
@@ -150,7 +150,7 @@ class Retainer:
                     continue  # linked content inside the folder: never copied, watched or restored
                 snap = scratch / str(n) / live.parent.name / live.name
                 shutil.copytree(live, snap)
-                stage = home / "plugins" / f".aiews-retain-{scratch.name}" / f"{n}-{live.parent.name}-{live.name}"
+                stage = home / "plugins" / f".aiws-retain-{scratch.name}" / f"{n}-{live.parent.name}-{live.name}"
                 stage.parent.mkdir(parents=True, exist_ok=True)
                 self.stage_roots.add(stage.parent)
                 shutil.copytree(snap, stage)

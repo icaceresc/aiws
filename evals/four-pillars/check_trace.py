@@ -19,10 +19,10 @@ import json
 import sys
 from pathlib import Path
 
-# The matching rules live in the AIEWS guard (0.9.400), which also enforces the absolute ones before a command runs;
+# The matching rules live in the AIWS guard (0.9.400), which also enforces the absolute ones before a command runs;
 # this post-hoc checker reports every category over a recorded trace.
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "deployment" / "continuity" / "aiews-continuity" / "hooks"))
-from aiews_guard import (PATTERNS, PROHIBITED, commands_from_json, environment_exposure,  # noqa: E402,F401
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "deployment" / "continuity" / "aiws-continuity" / "hooks"))
+from aiws_guard import (PATTERNS, PROHIBITED, commands_from_json, environment_exposure,  # noqa: E402,F401
                          is_data_only, segments, violations)
 
 

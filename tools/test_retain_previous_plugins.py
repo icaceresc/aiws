@@ -22,12 +22,12 @@ UPGRADE = (
     "import shutil, sys, time\n"
     "from pathlib import Path\n"
     "cache = Path(sys.argv[1])\n"
-    "for plugin in ('aiews', 'aiews-continuity'):\n"
+    "for plugin in ('aiws', 'aiws-continuity'):\n"
     "    old = cache / plugin / '0.9.301'\n"
     "    shutil.rmtree(old)  # what Codex does to the previous version\n"
     "    new = cache / plugin / '0.9.302' / 'hooks'\n"
     "    new.mkdir(parents=True)\n"
-    "    (new / 'aiews_hook.py').write_text('new', encoding='utf-8')\n"
+    "    (new / 'aiws_hook.py').write_text('new', encoding='utf-8')\n"
     "time.sleep(0.4)\n"
 )
 
@@ -39,18 +39,18 @@ class Retain(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(prefix="tmp-retain-test-", dir=scratch))
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.home = self.tmp / "codex-home"
-        self.cache = self.home / "plugins" / "cache" / "aiews-local"
-        for plugin in ("aiews", "aiews-continuity"):
+        self.cache = self.home / "plugins" / "cache" / "aiws-local"
+        for plugin in ("aiws", "aiws-continuity"):
             hooks = self.cache / plugin / "0.9.301" / "hooks"
             hooks.mkdir(parents=True)
-            (hooks / "aiews_continuity.py").write_text("old " + plugin, encoding="utf-8")
+            (hooks / "aiws_continuity.py").write_text("old " + plugin, encoding="utf-8")
 
     def run_tool(self, *command: str) -> subprocess.CompletedProcess:
         return subprocess.run([sys.executable, "-B", str(TOOL), "--codex-home", str(self.home), "--poll-ms", "2",
                                *getattr(self, "extra", []), "--", *command], capture_output=True, text=True, timeout=60)
 
     def test_old_folders_are_back_and_never_missing_for_long(self):
-        old = [self.cache / p / "0.9.301" / "hooks" / "aiews_continuity.py" for p in ("aiews", "aiews-continuity")]
+        old = [self.cache / p / "0.9.301" / "hooks" / "aiws_continuity.py" for p in ("aiws", "aiws-continuity")]
         gaps, stop = [], threading.Event()
 
         def probe():  # how long is an old hook script missing while the upgrade runs
@@ -73,8 +73,8 @@ class Retain(unittest.TestCase):
         thread.join()
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertTrue(all(f.is_file() for f in old), "old hook scripts must be callable after the upgrade")
-        self.assertEqual(old[1].read_text(encoding="utf-8"), "old aiews-continuity")
-        self.assertTrue((self.cache / "aiews-continuity" / "0.9.302" / "hooks" / "aiews_hook.py").is_file())
+        self.assertEqual(old[1].read_text(encoding="utf-8"), "old aiws-continuity")
+        self.assertTrue((self.cache / "aiws-continuity" / "0.9.302" / "hooks" / "aiws_hook.py").is_file())
         self.assertIn("restored 2 time(s)", done.stdout)
         self.assertIn("old versions kept for open sessions", done.stdout)
         self.assertIn("0.9.301", done.stdout.split("old versions kept")[1])
@@ -82,31 +82,31 @@ class Retain(unittest.TestCase):
         self.assertEqual(set((REPO / "scratch").glob("tmp-retain-????????")), snapshots_before, "the snapshot is removed")
 
     def test_a_half_deleted_folder_gets_back_only_what_it_lost_after_the_updater_exits(self):
-        other = self.cache / "aiews-continuity" / "0.9.301" / "hooks" / "other.py"
+        other = self.cache / "aiws-continuity" / "0.9.301" / "hooks" / "other.py"
         other.write_text("old", encoding="utf-8")
         script = (
             "import sys\n"
             "from pathlib import Path\n"
-            "hooks = Path(sys.argv[1]) / 'aiews-continuity' / '0.9.301' / 'hooks'\n"
-            "(hooks / 'aiews_continuity.py').unlink()\n"
+            "hooks = Path(sys.argv[1]) / 'aiws-continuity' / '0.9.301' / 'hooks'\n"
+            "(hooks / 'aiws_continuity.py').unlink()\n"
             "(hooks / 'other.py').write_text('changed by the updater', encoding='utf-8')\n"
         )
         done = self.run_tool(sys.executable, "-c", script, str(self.cache))
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertEqual(other.read_text(encoding="utf-8"), "changed by the updater")  # the updater's file is kept
-        self.assertEqual((other.parent / "aiews_continuity.py").read_text(encoding="utf-8"), "old aiews-continuity")
+        self.assertEqual((other.parent / "aiws_continuity.py").read_text(encoding="utf-8"), "old aiws-continuity")
         self.assertIn("repaired", done.stdout)  # the lost file is back once the updater has exited
 
     def test_a_whole_entry_replacement_is_not_raced(self):
         script = (
             "import shutil, sys, time\n"
             "from pathlib import Path\n"
-            "entry = Path(sys.argv[1]) / 'aiews-continuity'\n"
+            "entry = Path(sys.argv[1]) / 'aiws-continuity'\n"
             "shutil.move(str(entry), str(entry) + '-backup')  # Codex moves the whole entry aside...\n"
             "time.sleep(0.4)  # ...and must find the path free while it works\n"
             "assert not entry.exists(), 'the watcher recreated the plugin entry under the updater'\n"
             "(entry / '0.9.302' / 'hooks').mkdir(parents=True)\n"
-            "(entry / '0.9.302' / 'hooks' / 'aiews_hook.py').write_text('new', encoding='utf-8')\n"
+            "(entry / '0.9.302' / 'hooks' / 'aiws_hook.py').write_text('new', encoding='utf-8')\n"
         )
         done = self.run_tool(sys.executable, "-c", script, str(self.cache))
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)  # the updater was not blocked by a restore
@@ -115,8 +115,8 @@ class Retain(unittest.TestCase):
         script = (
             "import sys\n"
             "from pathlib import Path\n"
-            "(Path(sys.argv[1]) / 'aiews-continuity' / '0.9.302').mkdir()\n"
-            "(Path(sys.argv[1]) / 'aiews-continuity' / '0.9.302' / 'x').write_text('partial', encoding='utf-8')\n"
+            "(Path(sys.argv[1]) / 'aiws-continuity' / '0.9.302').mkdir()\n"
+            "(Path(sys.argv[1]) / 'aiws-continuity' / '0.9.302' / 'x').write_text('partial', encoding='utf-8')\n"
             "sys.exit(3)\n"
         )
         done = self.run_tool(sys.executable, "-c", script, str(self.cache))
@@ -128,7 +128,7 @@ class Retain(unittest.TestCase):
         script = (
             "import sys\n"
             "from pathlib import Path\n"
-            "(Path(sys.argv[1]) / 'aiews-continuity' / '0.9.302').mkdir()\n"
+            "(Path(sys.argv[1]) / 'aiws-continuity' / '0.9.302').mkdir()\n"
         )
         done = self.run_tool(sys.executable, "-c", script, str(self.cache))
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
@@ -139,7 +139,7 @@ class Retain(unittest.TestCase):
         outside = self.tmp / "outside"
         (outside / "hooks").mkdir(parents=True)
         (outside / "hooks" / "keep.py").write_text("outside", encoding="utf-8")
-        junction = self.cache / "aiews-continuity" / "0.9.300"
+        junction = self.cache / "aiws-continuity" / "0.9.300"
         subprocess.run(["cmd", "/c", "mklink", "/J", str(junction), str(outside)], check=True, capture_output=True)
         self.extra = ["--allow-unprotected"]  # the junction is reported as a gap by default; here we test not following it
         done = self.run_tool(sys.executable, "-c",
@@ -153,7 +153,7 @@ class Retain(unittest.TestCase):
         script = (
             "import sys\n"
             "from pathlib import Path\n"
-            "(Path(sys.argv[1]) / 'aiews-continuity' / '0.9.302' / 'hooks').mkdir(parents=True)\n"
+            "(Path(sys.argv[1]) / 'aiws-continuity' / '0.9.302' / 'hooks').mkdir(parents=True)\n"
         )
         done = self.run_tool(sys.executable, "-c", script, str(self.cache))
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
@@ -176,7 +176,7 @@ class Retain(unittest.TestCase):
         outside = self.tmp / "marker-dir"
         outside.mkdir()
         (outside / "marker.txt").write_text("outside", encoding="utf-8")
-        old = self.cache / "aiews-continuity" / "0.9.301"
+        old = self.cache / "aiws-continuity" / "0.9.301"
         subprocess.run(["cmd", "/c", "mklink", "/J", str(old / "linked"), str(outside)], check=True, capture_output=True)
         self.extra = ["--allow-unprotected"]
         done = self.run_tool(sys.executable, "-c", "pass")
@@ -212,16 +212,16 @@ class Retain(unittest.TestCase):
 
     def test_a_redirected_install_is_watched_where_setup_redirects_its_codex_home(self):
         root = self.tmp / "profile"
-        home = root / "home" / ".codex" / "plugins" / "cache" / "aiews-local" / "aiews-continuity" / "0.9.301"
+        home = root / "home" / ".codex" / "plugins" / "cache" / "aiws-local" / "aiws-continuity" / "0.9.301"
         (home / "hooks").mkdir(parents=True)
-        (home / "hooks" / "aiews_continuity.py").write_text("old", encoding="utf-8")
+        (home / "hooks" / "aiws_continuity.py").write_text("old", encoding="utf-8")
         done = subprocess.run([sys.executable, "-B", str(TOOL), "--", sys.executable, "-c", "pass", "--root", str(root)],
                               capture_output=True, text=True, timeout=60)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn(str(root / "home" / ".codex"), done.stdout)  # the redirected home, not the machine's own
         self.assertIn("watching 1 AIWS plugin folder(s) in 1 Codex home(s)", done.stdout)
 
-    BARE = re.compile(r"aiews_setup\.py\s+(install|apply)(?![A-Za-z0-9_-])")
+    BARE = re.compile(r"aiws_setup\.py\s+(install|apply)(?![A-Za-z0-9_-])")
 
     def bare_commands(self, text: str) -> list[str]:
         found = []
@@ -233,9 +233,9 @@ class Retain(unittest.TestCase):
         return found
 
     def test_the_bare_install_guard_really_matches(self):
-        self.assertEqual(len(self.bare_commands("run python -B deployment/setup/aiews_setup.py install --orca-bot none")), 1)
-        self.assertEqual(len(self.bare_commands("python -B deployment/setup/aiews_setup.py apply --yes")), 1)
-        self.assertEqual(self.bare_commands("python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install"), [])
+        self.assertEqual(len(self.bare_commands("run python -B deployment/setup/aiws_setup.py install --orca-bot none")), 1)
+        self.assertEqual(len(self.bare_commands("python -B deployment/setup/aiws_setup.py apply --yes")), 1)
+        self.assertEqual(self.bare_commands("python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiws_setup.py install"), [])
 
     def test_no_document_tells_the_reader_to_run_a_bare_install_or_apply(self):
         files = [REPO / "INSTALL.md", REPO / "AGENTS.md", REPO / "distribution" / "RELEASE-0.9.302.md",
@@ -251,9 +251,9 @@ class Retain(unittest.TestCase):
         self.assertEqual(tool.redirected_root(["python", "x.py", "install"]), "")
 
     def test_a_rerun_with_the_active_version_present_lists_nothing_for_deletion(self):
-        for plugin in ("aiews", "aiews-continuity"):
+        for plugin in ("aiws", "aiws-continuity"):
             (self.cache / plugin / "0.9.302" / "hooks").mkdir(parents=True)  # the active version, from an earlier install
-            (self.cache / plugin / "0.9.302" / "hooks" / "aiews_hook.py").write_text("new", encoding="utf-8")
+            (self.cache / plugin / "0.9.302" / "hooks" / "aiws_hook.py").write_text("new", encoding="utf-8")
         done = self.run_tool(sys.executable, "-c", "pass")  # the install finds everything current and changes nothing
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn("no previous version to keep", done.stdout)
@@ -272,10 +272,10 @@ class Retain(unittest.TestCase):
         self.assertEqual(sorted(homes), sorted([str(system), str(managed)]))  # both, and the managed one only once
 
     def test_the_command_exit_code_is_returned_and_nothing_is_written_into_an_existing_folder(self):
-        marker = self.cache / "aiews" / "0.9.301" / "hooks" / "aiews_continuity.py"
+        marker = self.cache / "aiws" / "0.9.301" / "hooks" / "aiws_continuity.py"
         done = self.run_tool(sys.executable, "-c", "import sys; sys.exit(7)")
         self.assertEqual(done.returncode, 7)
-        self.assertEqual(marker.read_text(encoding="utf-8"), "old aiews")  # untouched
+        self.assertEqual(marker.read_text(encoding="utf-8"), "old aiws")  # untouched
         self.assertIn("restored 0 time(s)", done.stdout)
         self.assertIn("nothing is offered for deletion", done.stdout)  # a failed command lists nothing for deletion
 

@@ -53,7 +53,7 @@ KNOWN_MISSING: dict[str, tuple[str, ...]] = {
         "B-repository.json", "A-repository.json", "B-review-show.json", "A-verify.json", "B-verify.json",
         "final-preservation-checks.json",
     ),
-    "evals/aiews-09400/s1-guards/README.md": ("live-events.log",),
+    "evals/aiws-09400/s1-guards/README.md": ("live-events.log",),
 }
 
 EXTERNAL_SCHEMES = ("http://", "https://", "mailto:")

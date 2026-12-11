@@ -4,11 +4,11 @@
 
 *Rigor, sin burocracia · Excelencia, sin perfección · Autonomía, sin irresponsabilidad.*
 
-Status: **released** as [v0.9.501](https://github.com/icaceresc/aie-ws/releases/tag/v0.9.501) (2026-11-30 UTC),
+Status: **released** as [v0.9.501](https://github.com/icaceresc/aiws/releases/tag/v0.9.501) (2026-11-30 UTC),
 integrated into `main` from PR #54 and tagged under the Human's GO (Orca item #113, JP AIWS 0.9.501). The
 release-closure check of this version requires this line to say released once the tag exists.
 
-A patch release on top of [v0.9.500](https://github.com/icaceresc/aie-ws/releases/tag/v0.9.500). The product takes back
+A patch release on top of [v0.9.500](https://github.com/icaceresc/aiws/releases/tag/v0.9.500). The product takes back
 its name, **AI Work System (AIWS)**, and Smart Routing follows the models each installed agent offers today. The
 controls of 0.9.500 are the same.
 

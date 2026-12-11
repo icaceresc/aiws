@@ -10,8 +10,8 @@ from unittest.mock import patch
 import test_verify
 from test_verify import CONTROL, CONTROL_PATH, PATCH, PROBE_PATH, Fixture
 
-from aiews_verify.runner import run_tests
-from aiews_verify.verify import check
+from aiws_verify.runner import run_tests
+from aiws_verify.verify import check
 
 
 class RunnerIntegrityTests(unittest.TestCase):

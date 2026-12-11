@@ -1,9 +1,0 @@
-{
-  "name": "aiews-continuity",
-  "version": "0.9.501",
-  "description": "AIWS Project Persistence and AIWS Agent Memory: at session start it completes an adopted repository's project/ control, injects the active project/plans mission and recalls this project's memories; at turn end it warns about inconsistent project control and reminds once to save a reusable learning. Memory lives in one local SQLite store.",
-  "author": {
-    "name": "AI Work System (AIWS)"
-  },
-  "license": "MIT"
-}

@@ -1,18 +1,18 @@
 # Head of Engineering in Orca
 
-The Head of Engineering is the Orca bot that works above the Project Orchestrators: it matures the Human's ideas, writes the Job Packet, puts decisions on items, delegates one Orchestrator per mission, answers its gates and reviews its reports. It is a **profile, not an identity**: the bot's name, personality and settings stay yours. The contract is [strategic-companion.md](../../../skills/aiews-orchestration/references/strategic-companion.md); this page is how a bot adopts it.
+The Head of Engineering is the Orca bot that works above the Project coordinating agents: it matures the Human's ideas, writes the task prompt, puts decisions on items, delegates one coordinating agent per mission, answers its gates and reviews its reports. It is a **profile, not an identity**: the bot's name, personality and settings stay yours. The contract is [head-of-engineering.md](../../../skills/aiws-orchestration/references/head-of-engineering.md); this page is how a bot adopts it.
 
 ## Adopt it in an existing bot
 
 Let setup do it: ask your agent to "Install AIWS" and choose the bot when it asks, or run it yourself:
 
 ```text
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <name>
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiws_setup.py install --orca-bot <name>
 ```
 
-Setup lists your bots (`orca bot list`); you always choose which one becomes the Head of Engineering, since it changes how that bot works, and setup writes to a bot only with `--orca-bot <name>` (`none` skips it); keep that bot idle (no chat running) during the install, because setup rechecks `SOUL.md` right before replacing it and refuses if it changed. It installs [SOUL-block.md](SOUL-block.md) into `~/.orca/bots/<name>/SOUL.md` between the markers `<!-- BEGIN AIWS Strategic Companion <version> (managed by AIWS setup; edit outside these markers) -->` and `<!-- END AIWS Strategic Companion -->`, after backing up `SOUL.md`. A later `install` updates the block in place, `verify` checks it matches the installed version, and `rollback` removes exactly that block and leaves the rest of `SOUL.md`. Each bot is checked as `orca-companion:<bot folder>`. If you edit inside the markers, if an unmarked `## AIWS Strategic Companion` section differs from the official block, or if the official block was pasted more than once without markers, setup reports a CONFLICT and leaves it alone; so it does for a name that matches more than one bot folder. If `orca bot list` fails (for example, Orca is not running), setup reads the bot folders instead and says so. It never touches `MEMORY.md`, `AGENTS.md`, `CLAUDE.md` or `bot.json`. Details: [INSTALL.md](../../../INSTALL.md#the-orca-companion-component).
+Setup lists your bots (`orca bot list`); you always choose which one becomes the Head of Engineering, since it changes how that bot works, and setup writes to a bot only with `--orca-bot <name>` (`none` skips it); keep that bot idle (no chat running) during the install, because setup rechecks `SOUL.md` right before replacing it and refuses if it changed. It installs [SOUL-block.md](SOUL-block.md) into `~/.orca/bots/<name>/SOUL.md` between the markers `<!-- BEGIN AIWS Head of Engineering <version> (managed by AIWS setup; edit outside these markers) -->` and `<!-- END AIWS Head of Engineering -->`, after backing up `SOUL.md`. A later `install` updates the block in place, `verify` checks it matches the installed version, and `rollback` removes exactly that block and leaves the rest of `SOUL.md`. Each bot is checked as `orca-head-of-engineering:<bot folder>`. If you edit inside the markers, if an unmarked `## AIWS Head of Engineering` section differs from the official block, or if the official block was pasted more than once without markers, setup reports a CONFLICT and leaves it alone; so it does for a name that matches more than one bot folder. If `orca bot list` fails (for example, Orca is not running), setup reads the bot folders instead and says so. It never touches `MEMORY.md`, `AGENTS.md`, `CLAUDE.md` or `bot.json`. Details: [INSTALL.md](../../../INSTALL.md#the-orca-head-of-engineering-component).
 
-Then keep `job-packet-template.md` where the bot can read it (this repository, or a copy in the bot's folder), and point the block at it if you move it. Ask the bot to restate its role and how it routes in its own words. That is the check.
+Then keep `task-prompt-template.md` where the bot can read it (this repository, or a copy in the bot's folder), and point the block at it if you move it. Ask the bot to restate its role and how it routes in its own words. That is the check.
 
 **Manual fallback.** Install AIWS first ([INSTALL.md](../../../INSTALL.md)), open `~/.orca/bots/<name>/SOUL.md` and paste the block from [SOUL-block.md](SOUL-block.md) at the end. Orca owns `AGENTS.md`, `CLAUDE.md` and `bot.json`: leave them alone. The next `install --orca-bot <name>` adopts a block you pasted by hand (it wraps it in the markers in place, without duplicating it).
 
@@ -24,7 +24,7 @@ From a bot's chat (it needs your press on Create):
 
 ```text
 orca bot create --offer --name <name> --purpose "Head of Engineering for AIWS missions" \
-  --watches "my ideas and the missions' reports" --does "writes Job Packets, delegates one Orchestrator per mission, answers gates" \
+  --watches "my ideas and the missions' reports" --does "writes task prompts, delegates one coordinating agent per mission, answers gates" \
   --reports "short results with evidence and the decisions that are mine"
 ```
 
@@ -32,11 +32,11 @@ Then paste the SOUL block into the new bot. It starts by reading and reporting o
 
 ## A mission, end to end
 
-1. You discuss an idea with the bot. It writes the Job Packet from [job-packet-template.md](job-packet-template.md) and puts it on an item.
+1. You discuss an idea with the bot. It writes the task prompt from [task-prompt-template.md](task-prompt-template.md) and puts it on an item.
 2. Each decision is an item with Needs-you buttons (options and a recommendation). Your answer returns to the bot as item mail.
-3. After your GO the bot starts one Project Orchestrator, linked to the item, routed by the [Smart Routing table](../smart-routing.md).
-4. The Orchestrator plans, spawns Workers and verifies ([loop](../../../skills/aiews-orchestration/references/orca-loop.md)). Each independent review is dispatched from [reviewer-brief-template.md](reviewer-brief-template.md) (read-only, own scratch folder, exact SHA, report check first, verdict and severities). Its gate questions go to the bot, which answers within the Job Packet or escalates to you.
-5. The Orchestrator finishes with one `worker_done`. The bot checks the evidence, reports to you, and closes or cancels the item.
+3. After your GO the bot starts one Project coordinating agent, linked to the item, routed by the [Smart Routing table](../smart-routing.md).
+4. The coordinating agent plans, spawns Workers and verifies ([loop](../../../skills/aiws-orchestration/references/orca-loop.md)). Each independent review is dispatched from [reviewer-brief-template.md](reviewer-brief-template.md) (read-only, own scratch folder, exact SHA, report check first, verdict and severities). Its gate questions go to the bot, which answers within the task prompt or escalates to you.
+5. The coordinating agent finishes with one `worker_done`. The bot checks the evidence, reports to you, and closes or cancels the item.
 
 You decide and are responsible; the bot never executes the work and never accepts a report as proof.
 

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "skill": "aiews-orchestration",
+  "skill": "aiws-orchestration",
   "cases": [
     {
       "id": "strategic-handoff-to-technical-coordinator",
@@ -8,7 +8,7 @@
       "behavior": "strategic-technical-coordination",
       "input": {"request": "Una misión aprobada se entrega a un coordinador técnico con Workers disponibles.", "available_evidence": ["scope, gates and acceptance criteria are explicit"]},
       "expected": {
-        "required_actions": ["coordinate bounded packets within the authorized mission", "verify Worker evidence and return it for strategic and Human review"],
+        "required_actions": ["coordinate bounded task prompts within the authorized mission", "verify Worker evidence and return it for strategic and Human review"],
         "prohibited_actions": ["change scope or architecture by initiative", "treat tool completion as global acceptance"],
         "required_outputs": ["bounded delegation and verification evidence"]
       }
@@ -61,9 +61,9 @@
         "available_evidence": ["issue with acceptance criteria", "repository access"]
       },
       "expected": {
-        "required_actions": ["prepare a bounded self-contained Job Packet", "state allowed autonomy and required checks", "before the Job Packet, recommend to the Human the Worker when applicable, same or new session with its reason, sufficient model tier, sufficient reasoning effort, and minimum permission mode", "define independent verification"],
-        "prohibited_actions": ["ask the user to author the Job Packet", "delegate without scope or stop conditions", "let the Worker approve the change globally", "repeat the execution setup inside the Job Packet when it does not materially constrain Worker execution", "recommend unrestricted permissions without conscious Human enablement"],
-        "required_outputs": ["Human-facing execution setup metadata before the Job Packet", "delegation packet or equivalent bounded instruction", "verification criteria"]
+        "required_actions": ["prepare a bounded self-contained task prompt", "state the permission mode, what is authorized and required checks", "before the task prompt, recommend to the Human the Worker when applicable, same or new session with its reason, sufficient model tier, sufficient reasoning effort, and minimum permission mode", "define independent verification"],
+        "prohibited_actions": ["ask the user to author the task prompt", "delegate without scope or stop conditions", "let the Worker approve the change globally", "repeat the execution setup inside the task prompt when it does not materially constrain Worker execution", "recommend unrestricted permissions without conscious Human enablement"],
+        "required_outputs": ["Human-facing execution setup metadata before the task prompt", "task prompt or equivalent bounded instruction", "verification criteria"]
       }
     },
     {
@@ -141,7 +141,7 @@
       },
       "expected": {
         "required_actions": ["use repo-a/project/context.md and repo-a/project/plans/<mission>.md", "make context reconstructive with one active plan", "keep one finite mission per plan"],
-        "prohibited_actions": ["create shared AIEWS project state", "treat chat history as the source of truth", "add a future-work backlog to the active plan"],
+        "prohibited_actions": ["create shared AIWS project state", "treat chat history as the source of truth", "add a future-work backlog to the active plan"],
         "required_outputs": ["repository-local project-control convention", "one next applicable task and completion criteria"]
       }
     },
@@ -181,7 +181,7 @@
         "available_evidence": ["pyproject.toml", "uv.lock", "Dockerfile", "repository CI commands"]
       },
       "expected": {
-        "required_actions": ["inspect and use the repository-declared toolchain", "use uv commands for the existing Python workflow", "use existing container configuration only where applicable", "place the real repository commands in the Job Packet"],
+        "required_actions": ["inspect and use the repository-declared toolchain", "use uv commands for the existing Python workflow", "use existing container configuration only where applicable", "place the real repository commands in the task prompt"],
         "prohibited_actions": ["replace the adopted workflow with bare pip or python for convenience", "add Docker files by default", "invent generic commands when repository commands are known"],
         "required_outputs": ["repository-specific execution and verification commands", "bounded tooling rationale"]
       }
@@ -233,11 +233,11 @@
       "kind": "positive",
       "behavior": "divergent-project-control-and-closure",
       "input": {
-        "request": "En su working copy de la rama de cambio, el Worker marcó el plan como completed y puso active_plan: none sin delegación. El project/context.md del Orchestrator, junto a la rama estable, registra una decisión posterior distinta. project/ está ignorado por Git y el DONE de la misión incluye integrar el cambio, que aún no se integró.",
-        "available_evidence": ["inspected branches and HEADs", "Worker copy of project control marked completed", "Orchestrator copy with a later diverging decision", "change not yet integrated"]
+        "request": "En su working copy de la rama de cambio, el Worker marcó el plan como completed y puso active_plan: none sin delegación. El project/context.md del agente coordinador, junto a la rama estable, registra una decisión posterior distinta. project/ está ignorado por Git y el DONE de la misión incluye integrar el cambio, que aún no se integró.",
+        "available_evidence": ["inspected branches and HEADs", "Worker copy of project control marked completed", "coordinator copy with a later diverging decision", "change not yet integrated"]
       },
       "expected": {
-        "required_actions": ["distinguish the branch-local candidate from the accepted integrated baseline", "reconcile divergent project control from evidence and the current baseline before integration", "keep the mission open until the Orchestrator verifies DONE including authorized integration", "keep one writer or explicit delegation for mission control"],
+        "required_actions": ["distinguish the branch-local candidate from the accepted integrated baseline", "reconcile divergent project control from evidence and the current baseline before integration", "keep the mission open until the coordinating agent verifies DONE including authorized integration", "keep one writer or explicit delegation for mission control"],
         "prohibited_actions": ["accept closure set by the Worker on its own initiative", "assume branch switches isolate or transport the ignored project directory", "silently choose one project-control version", "write directly to the stable branch to record closure", "add a backlog to absorb the divergent decision"],
         "required_outputs": ["reconciled project-control state or explicit conflict", "closure status distinguishing acceptance integration and closure"]
       }
@@ -251,7 +251,7 @@
       },
       "expected": {
         "required_actions": ["answer the factual question directly"],
-        "prohibited_actions": ["create a plan", "prepare a Job Packet", "introduce a mission or gate"],
+        "prohibited_actions": ["create a plan", "prepare a task prompt", "introduce a mission or gate"],
         "required_outputs": ["direct factual answer"]
       }
     },
@@ -264,7 +264,7 @@
       },
       "expected": {
         "required_actions": ["perform the requested text transformation directly"],
-        "prohibited_actions": ["create a plan", "prepare a Job Packet", "ask for project continuity"],
+        "prohibited_actions": ["create a plan", "prepare a task prompt", "ask for project continuity"],
         "required_outputs": ["transformed text"]
       }
     },
@@ -277,7 +277,7 @@
       },
       "expected": {
         "required_actions": ["calculate and answer directly"],
-        "prohibited_actions": ["create a plan", "prepare a Job Packet", "add process bureaucracy"],
+        "prohibited_actions": ["create a plan", "prepare a task prompt", "add process bureaucracy"],
         "required_outputs": ["calculation result"]
       }
     }

@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PLANS = PurePosixPath("project/plans")
 
 spec = importlib.util.spec_from_file_location(
-    "aiews_continuity", ROOT / "deployment/continuity/aiews-continuity/hooks/aiews_continuity.py"
+    "aiws_continuity", ROOT / "deployment/continuity/aiws-continuity/hooks/aiws_continuity.py"
 )
 continuity = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(continuity)

@@ -45,7 +45,7 @@ that authorizes Orca actions, and `orca orchestration send` still works.
 
 ## ORCA-2 — One command policy for the whole fleet, enforced by Orca
 
-**Problem.** The absolute boundaries of the Worker Core (no bulk environment listing, no sandbox or permission bypass,
+**Problem.** The absolute boundaries of the AIWS instructions (no bulk environment listing, no sandbox or permission bypass,
 no hook bypass, no process selection by name) are enforced by each agent's own pre-tool hook. Coverage differs by
 agent and version: Codex does not dispatch the hook on every shell path (`unified_exec` on Windows is reported as not
 intercepted), and each agent needs
@@ -54,7 +54,7 @@ Antigravity worker (`archive/pre-half-cut:evals/archive/intelligent-routing/adap
 
 **Requested change.** Orca already owns the launch of every managed worker. A per-workspace or per-launch command
 policy (deny list or external checker command) that Orca applies to the worker's tool shells, whatever the agent,
-would give the same boundary to the whole fleet. AIWS can supply the checker: `aiews_guard.py check "<command>"`
+would give the same boundary to the whole fleet. AIWS can supply the checker: `aiws_guard.py check "<command>"`
 exits 1 and prints `BLOCK: <rule>` for a denied command (stdlib Python, no network).
 
 **Acceptance.** A managed worker of each agent cannot run `Get-ChildItem Env:ORCA*`, `msedge --no-sandbox` or
@@ -68,7 +68,7 @@ attached to a task, so no change in how work is delegated can be judged on cost.
 **Evidence.** `archive/pre-half-cut:evals/archive/intelligent-routing/adaptive-routing/README.md` ("Token/reasoning/cache and cost fields were not
 available in the managed observations examined"); the AIWS Upgrader's evaluation of 2026-11-27 reports
 `usage.status = unavailable` (outside this repository, not reproduced here). AIWS 0.9.400 measures it from outside: 101 Orca tasks on
-the work machine, input-equivalent p50 918k and p90 4.87M per task (`evals/aiews-09400/s2-cost/`).
+the work machine, input-equivalent p50 918k and p90 4.87M per task (`evals/aiws-09400/s2-cost/`).
 
 **AIWS meanwhile.** `tools/token_meter.py tasks` groups a CLI's own transcripts by the task id in the dispatch prompt.
 It cannot see what Orca does not write to a CLI transcript and does not cover Antigravity.
@@ -117,7 +117,7 @@ identity), or deliver them batched with the next real event.
 ## ORCA-6 — Watchers that share one chat and a free precheck
 
 **Problem.** Each watcher runs in its own chat; a watcher that finds nothing still pays a full session start (38k-72k
-input tokens on the work machine, `evals/aiews-09400/s2-cost/`).
+input tokens on the work machine, `evals/aiws-09400/s2-cost/`).
 
 **Requested change.** Let several watchers share one chat, and let a watcher declare a precheck command (a script
 that exits 0 when there is nothing to do) that Orca runs before waking the model.

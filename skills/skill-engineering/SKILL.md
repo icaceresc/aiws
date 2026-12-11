@@ -5,7 +5,7 @@ description: Research, design, evaluate, improve and maintain portable agent Ski
 
 # Skill Engineering
 
-Turn relevant specialist knowledge into portable guidance that improves an agent's decisions. The Orchestrator owns mission scope, delegation and gates; this Skill owns the engineering of the specialist guidance itself. Existing authority, security and project constraints remain in force.
+Turn relevant specialist knowledge into portable guidance that improves an agent's decisions. The coordinating agent owns mission scope, delegation and gates; this Skill owns the engineering of the specialist guidance itself. Existing authority, security and project constraints remain in force.
 
 1. **Admit.** Specify the recurring decision, audience, expected benefit and boundary. Compare direct execution, improving an existing Skill, using an external capability and creating a new Skill. Do not create an owner for a one-off task or duplicate an existing one. A transversal methodology can be useful without winning one small behavioral trial, but must pass a concrete utility, ownership and practical-use review.
 2. **Investigate.** Map current coverage and tools before seeking external expertise. Select primary research, professional standards and practitioners appropriate to the decisions; search deliberately for contrary evidence and conditions where a recommendation fails. Stop when material decisions are covered and unresolved contradictions are recorded, not when every source has been read.

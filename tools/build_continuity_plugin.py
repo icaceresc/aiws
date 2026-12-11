@@ -1,11 +1,11 @@
-"""Build the AIWS Project Persistence plugin (`aiews-continuity`) from its single source folder.
+"""Build the AIWS Project Persistence plugin (`aiws-continuity`) from its single source folder.
 
 The same folder serves Claude Code, Codex and Antigravity through thin native adapters around one
-read-only core. The Claude and Codex builders place it beside `aiews` in their local marketplaces;
-this script also writes the standalone release archive `dist/continuity/aiews-continuity.zip`.
+read-only core. The Claude and Codex builders place it beside `aiws` in their local marketplaces;
+this script also writes the standalone release archive `dist/continuity/aiws-continuity.zip`.
 
-0.9.400: the Evidence Loop verifier (`deployment/evidence-loop/aiews_verify/`, its single source) ships inside the
-plugin as `hooks/aiews_verify/`, so the live loop (pre-commit gate and turn-end check) runs wherever AIWS is installed.
+0.9.400: the Evidence Loop verifier (`deployment/evidence-loop/aiws_verify/`, its single source) ships inside the
+plugin as `hooks/aiws_verify/`, so the live loop (pre-commit gate and turn-end check) runs wherever AIWS is installed.
 """
 
 from __future__ import annotations
@@ -16,8 +16,8 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "deployment" / "continuity" / "aiews-continuity"
-NAME = "aiews-continuity"
+SOURCE = ROOT / "deployment" / "continuity" / "aiws-continuity"
+NAME = "aiws-continuity"
 FILES = (
     ".claude-plugin/plugin.json",
     ".codex-plugin/plugin.json",
@@ -25,15 +25,15 @@ FILES = (
     "hooks.json",
     "hooks/hooks.json",
     "hooks/codex-hooks.json",
-    "hooks/aiews_hook.py",
-    "hooks/aiews_continuity.py",
-    "hooks/aiews_project.py",
-    "hooks/aiews_memory.py",
-    "hooks/aiews_guard.py",
-    "hooks/aiews_report.py",
-    "hooks/aiews_events.py",
+    "hooks/aiws_hook.py",
+    "hooks/aiws_continuity.py",
+    "hooks/aiws_project.py",
+    "hooks/aiws_memory.py",
+    "hooks/aiws_guard.py",
+    "hooks/aiws_report.py",
+    "hooks/aiws_events.py",
 )
-EVIDENCE = ROOT / "deployment" / "evidence-loop" / "aiews_verify"
+EVIDENCE = ROOT / "deployment" / "evidence-loop" / "aiws_verify"
 VERIFIER = ("__init__.py", "__main__.py", "contract.py", "execute.py", "gitio.py", "hook.py", "integrate.py", "live.py",
             "methods.py", "mutate.py", "registry.py", "rules.py", "runner.py", "verify.py")
 MANIFESTS = (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".antigravity-plugin/plugin.json")
@@ -62,7 +62,7 @@ def source_files() -> list[tuple[Path, Path]]:
         source = EVIDENCE / name
         if source.is_symlink() or b"\r" in source.read_bytes():
             raise ValueError(f"Linked or CRLF input: {source}")
-        planned.append((source, Path("hooks") / "aiews_verify" / name))
+        planned.append((source, Path("hooks") / "aiws_verify" / name))
     for rel in MANIFESTS:
         manifest = json.loads((SOURCE / rel).read_text(encoding="utf-8"))
         if manifest.get("name") != NAME or manifest.get("version") != version:
