@@ -113,6 +113,8 @@ What the controls did, as closed metadata, for a later reader (AIWS Monitor). AI
 reads it, and no control depends on it. Schema approved by the Strategic Companion (A2 gate, 0.9.500 step 5);
 evidence in `evals/aiews-09500/step5-events/`.
 
+**Frozen.** `hooks/aiews_events.py` does not grow (no new fields, events or features) until a concrete reader exists. It stays as it is; no code was removed.
+
 - **Where.** `<AIEWS_HOME>/events/events-v1.jsonl` (`AIEWS_HOME`, else `~/.aiews`), only when the AIWS home already
   exists; never when a link or junction is anywhere on its path, never through a file with more than one hard link
   (checked on the opened file itself). Writer: `hooks/aiews_events.py`.
