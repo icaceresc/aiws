@@ -259,16 +259,19 @@ def sha(data: bytes) -> str:
 
 def walk(path: Path):
     """os.walk that never follows links and fails closed: an unreadable directory is an error,
-    not a silently skipped subtree."""
+    not a silently skipped subtree. A junction is no symlink to os.walk on Windows: linked folders are yielded, then
+    pruned, so the caller sees the link and nothing behind it."""
     def fail(error):
         raise SetupError(f"cannot inspect {getattr(error, 'filename', path)}: {error}")
-    return os.walk(path, followlinks=False, onerror=fail)
+    for folder, dirs, names in os.walk(path, followlinks=False, onerror=fail):
+        yield folder, dirs, names
+        dirs[:] = [name for name in dirs if not is_link(Path(folder) / name)]
 
 
 def tree(path: Path) -> dict[str, str] | None:
     """Every entry below path: file hashes, plus directories and links, so an added empty folder
     or link counts as a change. Links are recorded, never followed."""
-    if not path.is_dir() or path.is_symlink():
+    if not path.is_dir() or is_link(path):
         return None
     entries = {}
     for folder, dirs, names in walk(path):
@@ -2477,7 +2480,12 @@ def save_report(env: Env, command: str, text: str):
     (reports / f"{stamp}-{command}.md").write_text(text, encoding="utf-8")
 
 
-def main(argv=None) -> int:
+# The commands that stop on a 0.9 install (`init` and `check` work on a repository, `rollback` on an existing backup).
+GUARDED_COMMANDS = ("detect", "plan", "apply", "verify", "install")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """The command line of setup: one definition, also used by tools/retain_previous_plugins.py to read a wrapped command."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=("detect", "plan", "apply", "verify", "rollback", "init", "check", "install"))
     parser.add_argument("--repo", type=Path, default=Path.cwd(), help="init/check: repository root (default: cwd)")
@@ -2490,6 +2498,11 @@ def main(argv=None) -> int:
     parser.add_argument("--orca-bot", help="the Orca bot that becomes your Head of Engineering (name, any case), "
                                            "or none; without it only bots that already have the block are checked")
     parser.add_argument("--json", action="store_true")
+    return parser
+
+
+def main(argv=None) -> int:
+    parser = build_parser()
     args = parser.parse_args(argv)
     agents = [a for a in args.agents.split(",") if a]
     if any(a not in AGENT_TOOLS for a in agents):
@@ -2507,7 +2520,7 @@ def main(argv=None) -> int:
     env = Env(args.root, prepare=False)
     partial: dict = {}  # install: the passes completed so far, for the recovery message
     try:
-        if args.command != "rollback":  # rolling back an existing backup stays possible with a 0.9 home present
+        if args.command in GUARDED_COMMANDS:  # rolling back an existing backup stays possible with a 0.9 home present
             require_clean_homes(env)
         if args.command in ("install", "apply"):
             require_managed_home(env)

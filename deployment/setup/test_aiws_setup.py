@@ -4,8 +4,10 @@ import hashlib
 import io
 import json
 import os
+import runpy
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -909,6 +911,22 @@ class ConvergenceTest(TempEnvCase):
         with self.assertRaisesRegex(setup.SetupError, "link"):  # writes never pass through a linked ancestor
             setup.Backup(self.env).save(link / "child")
 
+    def test_tree_records_a_junction_and_never_walks_through_it_even_when_it_dangles(self):
+        """Review finding (Windows): os.walk(followlinks=False) still descends into a junction, which is not a
+        symlink; tree and walk record the link and never read, or fail on, what is behind it."""
+        folder, target = self.env.home / "folder", self.env.home / "target"
+        (target / "inside").mkdir(parents=True)
+        (target / "inside" / "file.txt").write_text("behind the link", encoding="utf-8")
+        folder.mkdir()
+        link = folder / "link"
+        make_dir_link(self, link, target)
+        self.addCleanup(remove_dir_link, link)
+        self.assertEqual(list(setup.tree(folder)), ["link"])  # the link itself, nothing behind it
+        self.assertIsNone(setup.tree(link))  # a linked top is not walked either, like a symlink
+        shutil.rmtree(target)  # the link now dangles
+        self.assertEqual(list(setup.tree(folder)), ["link"])
+        self.assertEqual(len(setup.fingerprint(folder)), 64)
+
     def test_linked_aiws_home_or_metadata_is_refused_before_any_write(self):
         def junction(link, target):
             target.mkdir(parents=True, exist_ok=True)
@@ -1253,6 +1271,21 @@ class FakeAgents:
         tools = {"claude": "claude", "codex": "codex", "agy": "agy", "orca": self.orca_tool}
         return [mock.patch.object(setup, "find_tool", side_effect=lambda name: tools.get(name)),
                 mock.patch.object(setup, "run", side_effect=self.run), *extra]
+
+
+def make_dir_link(case: unittest.TestCase, link: Path, target: Path):
+    """A directory junction on Windows (the link os.walk does not recognize), a symlink elsewhere."""
+    target.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt":
+        if subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], capture_output=True).returncode != 0:
+            case.skipTest("cannot create a junction here")
+    else:
+        link.symlink_to(target, target_is_directory=True)
+
+
+def remove_dir_link(link: Path):
+    if setup.is_link(link):
+        link.unlink() if link.is_symlink() else os.rmdir(link)
 
 
 def write_files(root: Path, files: dict):
@@ -1821,6 +1854,53 @@ class InstallTest(TempEnvCase):
             with self.assertRaisesRegex(setup.SetupError, "Setup changed nothing"):
                 self.go(fake, call)
         self.assertEqual(setup.tree(root), before)
+
+    def unlink_dir(self, link: Path):
+        if setup.is_link(link):
+            link.unlink() if link.is_symlink() else os.rmdir(link)
+
+    GUARDED = (("plan", ()), ("install", ()), ("apply", ("--yes",)), ("verify", ()), ("detect", ()))
+
+    def test_an_aiews_home_behind_a_link_stops_every_guarded_command_even_when_the_link_dangles(self):
+        """Review finding: the AIEWS home counts by its own entry, a link included; nothing goes through it."""
+        fake = FakeAgents(self.env)
+        root, target = Path(self.temp.name), Path(self.temp.name) / "old-aiews"
+        self.addCleanup(self.unlink_dir, self.env.aiews)
+        self.link_dir(self.env.aiews, target)
+        for dangling in (False, True):
+            if dangling:
+                target.rmdir()  # the link stays, its target is gone
+            for command, flags in self.GUARDED:
+                with self.subTest(dangling=dangling, command=command):
+                    before, calls = setup.tree(root), len(fake.calls)
+                    code, out, err = self.cli(fake, command, "--root", str(root), "--orca-bot", "none", *flags)
+                    self.assertEqual(code, 1, out + err)
+                    self.assertIn(f"the AIEWS home {self.env.aiews}", err)
+                    self.assertEqual(setup.tree(root), before)  # links are recorded by target, never followed
+                    self.assertEqual(fake.calls[calls:], [])
+            self.assertEqual(list(target.iterdir()) if target.exists() else [], [])
+
+    def test_an_old_aiws_home_behind_a_link_stops_setup_as_a_0_9_install(self):
+        target = Path(self.temp.name) / "old-aiws"
+        self.addCleanup(self.unlink_dir, self.env.aiws)
+        self.link_dir(self.env.aiws, target)
+        write_files(target, {"state.json": {"version": "0.9.203", "files": {}}})
+        before = setup.tree(target)
+        self.assert_refused(self.env, "records AIWS 0.9.203")
+        self.assertEqual(setup.tree(target), before)
+
+    def test_verify_and_install_write_nothing_through_a_linked_aiws_home(self):
+        """Review finding: a report (save_report) or any other write must never pass through a linked AIWS home."""
+        fake = FakeAgents(self.env)
+        elsewhere = Path(self.temp.name) / "elsewhere"
+        self.addCleanup(self.unlink_dir, self.env.aiws)
+        self.link_dir(self.env.aiws, elsewhere)
+        for command in ("verify", "install"):
+            with self.subTest(command=command):
+                code, out, err = self.cli(fake, command, "--root", self.temp.name, "--orca-bot", "none")
+                self.assertNotEqual(code, 0, out + err)
+                self.assertIn("is a link; AIWS never writes through links", err)
+                self.assertEqual(list(elsewhere.iterdir()), [])
 
     def test_rollback_of_an_existing_backup_still_works_with_an_aiews_home_present(self):
         fake = FakeAgents(self.env)
@@ -2784,6 +2864,35 @@ class PackagesTest(unittest.TestCase):
                 self.assertEqual(pkgs.skill_tree(name), setup.tree(setup.REPO / "skills" / name))
             catalog = json.loads((pkgs.codex / ".agents" / "plugins" / "marketplace.json").read_text(encoding="utf-8"))
             self.assertEqual(catalog["plugins"][0]["source"]["path"], "./aiws")
+        finally:
+            pkgs.close()
+
+    def test_a_build_survives_a_transient_permission_error_on_the_package_rename(self):
+        """Review finding (Windows): a scanner can lock a just-built folder for a moment, and renaming it into place
+        then fails with PermissionError (WinError 5). Each builder runs here in-process, its first rename locked."""
+        real_replace, locked = Path.replace, []
+
+        def replace(path, target):
+            if Path(target).name == setup.PLUGIN and Path(target).parent.parent.name == "dist" and \
+                    Path(target).parent not in locked:
+                locked.append(Path(target).parent)
+                raise PermissionError(13, "Access is denied", str(path))
+            return real_replace(path, target)
+
+        def run_builder(command, cwd=None, **kw):
+            builder = Path(command[-1])
+            with mock.patch.object(sys, "path", [str(builder.parent), *sys.path]), \
+                    mock.patch.dict(sys.modules), contextlib.redirect_stdout(io.StringIO()):
+                for name in ("fs_retry", "build_continuity_plugin"):
+                    sys.modules.pop(name, None)  # the copies next to this builder, not ones imported earlier
+                runpy.run_path(str(builder), run_name="__main__")
+            return subprocess.CompletedProcess(command, 0, "", "")
+        with mock.patch.object(Path, "replace", replace), mock.patch.object(setup.subprocess, "run", run_builder):
+            pkgs = setup.Packages()
+        try:
+            self.assertEqual(sorted(p.name for p in locked), ["claude", "codex"])  # each build met the lock once
+            self.assertEqual(set(pkgs.zips), {"claude", "codex"})
+            self.assertEqual(pkgs.skill_tree(setup.SKILLS[0]), setup.tree(setup.REPO / "skills" / setup.SKILLS[0]))
         finally:
             pkgs.close()
 

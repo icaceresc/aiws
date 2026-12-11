@@ -12,3 +12,5 @@ verify, run `verify` (never `install`), as INSTALL.md describes.
 
 This does not change how agents develop in this repository: development work follows `project/`,
 the [AIWS instructions](worker/aiws-worker.md) and the usual repository rules.
+
+Every agent error becomes a failing test first, then the fix: for example `test_a_0_9_install_stops_the_wrapper_before_its_scratch_or_staging` in [tools/test_retain_previous_plugins.py](tools/test_retain_previous_plugins.py).
