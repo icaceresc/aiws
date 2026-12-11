@@ -1,0 +1,57 @@
+name: merge-class
+
+# Which pull requests may merge without the Human. See docs/auto-merge-policy.md.
+# pull_request_target: the workflow and tools/check_merge_class.py always come from the BASE branch, so a PR cannot
+# weaken its own gate. Nothing of the PR is checked out or run; its head is fetched as data for `git diff` only.
+# After an agent of another family comments `AIWS-APPROVE ...`, re-run this job (the approval is read at run time).
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+jobs:
+  merge-class:
+    name: merge-class
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out the base branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Fetch the PR head as data
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
+          test "$(git rev-parse FETCH_HEAD)" = "${HEAD_SHA}"
+
+      - name: Read the PR text
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          printf '%s' "${PR_BODY}" > "${RUNNER_TEMP}/pr-body.txt"
+          gh api --paginate --slurp "repos/${REPO}/issues/${PR_NUMBER}/comments" > "${RUNNER_TEMP}/comments.json"
+
+      - name: Classify the change and look for the approval
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python -B tools/check_merge_class.py --base "${BASE_SHA}" --head "${HEAD_SHA}" --head-sha "${HEAD_SHA}" \
+            --pr-body-file "${RUNNER_TEMP}/pr-body.txt" --comments-file "${RUNNER_TEMP}/comments.json"

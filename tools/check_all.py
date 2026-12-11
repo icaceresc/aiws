@@ -61,6 +61,7 @@ CHECKS = [
     python_check("tools/check_links.py"),
     python_check("tools/test_check_links.py"),
     python_check("tools/test_fs_retry.py"),
+    python_check("tools/test_check_merge_class.py"),
 ]
 
 
