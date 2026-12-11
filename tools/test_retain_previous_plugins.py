@@ -287,6 +287,11 @@ class Retain(unittest.TestCase):
             with self.subTest(allowed=command[3:]):
                 self.assertEqual(tool.setup_refusal(command), "")
         self.assertEqual(tool.redirected_root(["x", "--root", "a", "--root=b"]), "b")
+        # `init` and `check` work on a repository, not on a home: setup runs them with a 0.9 home present, so does the wrapper
+        before = list(sys.path)
+        for verb in ("init", "check", "rollback"):
+            self.assertEqual(tool.setup_refusal([*base, verb, "--root", str(old)]), "")
+        self.assertEqual(sys.path, before)  # the lookup leaves sys.path as it found it
 
     BARE = re.compile(r"aiws_setup\.py\s+(install|apply)(?![A-Za-z0-9_-])")
 

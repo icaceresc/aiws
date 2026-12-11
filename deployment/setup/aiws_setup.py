@@ -2476,6 +2476,10 @@ def save_report(env: Env, command: str, text: str):
     (reports / f"{stamp}-{command}.md").write_text(text, encoding="utf-8")
 
 
+# The commands that stop on a 0.9 install (`init` and `check` work on a repository, `rollback` on an existing backup).
+GUARDED_COMMANDS = ("detect", "plan", "apply", "verify", "install")
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The command line of setup: one definition, also used by tools/retain_previous_plugins.py to read a wrapped command."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -2512,7 +2516,7 @@ def main(argv=None) -> int:
     env = Env(args.root, prepare=False)
     partial: dict = {}  # install: the passes completed so far, for the recovery message
     try:
-        if args.command != "rollback":  # rolling back an existing backup stays possible with a 0.9 home present
+        if args.command in GUARDED_COMMANDS:  # rolling back an existing backup stays possible with a 0.9 home present
             require_clean_homes(env)
         if args.command in ("install", "apply"):
             require_managed_home(env)

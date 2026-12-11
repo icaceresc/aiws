@@ -71,9 +71,6 @@ def redirected_root(command: list[str]) -> str:
     return found
 
 
-GUARDED = ("detect", "plan", "apply", "verify", "install")  # the setup commands that stop on a 0.9 install
-
-
 def setup_refusal(command: list[str]) -> str:
     """When the command is a guarded `aiws_setup.py` command, setup's own clean-home check, run before this wrapper
     writes its scratch or staging folders: on a 0.9 install the message setup would print, else ''. The arguments are
@@ -81,20 +78,24 @@ def setup_refusal(command: list[str]) -> str:
     at = next((i for i, word in enumerate(command) if Path(word).name == "aiws_setup.py"), None)
     if at is None or not Path(command[at]).is_file():
         return ""  # not a setup command, or a path that fails on its own when run
-    sys.path.insert(0, str(Path(command[at]).resolve().parent))
-    import aiws_setup
+    folder = str(Path(command[at]).resolve().parent)
+    sys.path.insert(0, folder)
     try:
-        with contextlib.redirect_stderr(io.StringIO()):
-            args = aiws_setup.build_parser().parse_args(command[at + 1:])
-    except SystemExit:
-        return ""  # setup rejects these arguments by itself before it writes anything
-    if args.command not in GUARDED:
+        import aiws_setup
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                args = aiws_setup.build_parser().parse_args(command[at + 1:])
+        except SystemExit:
+            return ""  # setup rejects these arguments by itself before it writes anything
+        if args.command not in aiws_setup.GUARDED_COMMANDS:
+            return ""
+        try:
+            aiws_setup.require_clean_homes(aiws_setup.Env(args.root, prepare=False))
+        except aiws_setup.SetupError as error:
+            return str(error)
         return ""
-    try:
-        aiws_setup.require_clean_homes(aiws_setup.Env(args.root, prepare=False))
-    except aiws_setup.SetupError as error:
-        return str(error)
-    return ""
+    finally:
+        sys.path.remove(folder)
 
 
 def unique_homes(candidates: list[Path]) -> list[Path]:
