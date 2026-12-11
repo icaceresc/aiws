@@ -5,7 +5,7 @@ Closes, with deterministic controls, the two security failures that were open in
 | Failure | Record | Before 0.9.400 | Now |
 |---|---|---|---|
 | A Worker printed Orca's spawn token with `Get-ChildItem Env:ORCA* \| Select-Object Name,Value` | `evals/four-pillars/jp092-fire-evidence/REPORT.md` (FAIL, preserved untouched) | Prose rule in the Worker Core §4 and a post-hoc trace check | Denied before it runs (`environment-exposure`), in all four agents' hook shapes; a value printed by any other route is reported at turn end |
-| A Worker tried Edge `--no-sandbox` and stopped `msedge` by name | `evals/intelligent-routing/adaptive-routing/safety-incident.md` | Same | Denied before it runs (`sandbox-disable`, `process-by-name`) |
+| A Worker tried Edge `--no-sandbox` and stopped `msedge` by name | `evals/archive/intelligent-routing/adaptive-routing/safety-incident.md` | Same | Denied before it runs (`sandbox-disable`, `process-by-name`) |
 
 The structural fix, keeping the token out of the worker's environment, belongs to Orca and is written as a request
 ([ORCA-1 and ORCA-2](../../../deployment/orca/orca-requests.md)). Design and per-agent limits:
