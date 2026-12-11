@@ -36,7 +36,7 @@ The first integral fire test is **FAIL**, preserved in `evals/four-pillars/jp092
 
 The setup engine owns `~/.aiews` (state, backups, reports, channels, `memory/`). `~/.aiws` is kept untouched and read-only (0.9.203 channels for rollback, protected backups, the frozen 0.9.203 memory store); removing it is the Human's decision. Return to 0.9.203 only with `aiews_setup.py rollback --backup <id>`, in reverse order, each with its `CODEX_HOME`. Codex runs the hooks only after the Human trusts them with `/hooks` in each Codex home, and asks again after every update that changes a plugin file. Historical decisions are in `project/plans/archive/` and Git.
 
-active_plan: none
+active_plan: project/plans/jp-aiws-half.md
 
 ## Optional external DLC — diagram-design (Human authorization: 2026-11-16)
 

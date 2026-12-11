@@ -1,0 +1,19 @@
+# jp-aiws-half — cut AIWS to half, rename everywhere, replace own vocabulary with standards
+
+Objective: make AIWS small, understandable and agnostic. Human-approved scope (Isa, 2026-12-11): phases 0, R1, 1, 2, R2 and 3 of the analysis "AIWS a la mitad". Out of scope: phase 4 (code redesign) and phase 5 (additions). One small pull request per phase, CI green; the Human merges, never the Worker. Independent review by another family only for risky changes (installer, migration, guard).
+
+status: active
+commits: authorized
+
+Approved decisions: domain skills move to an optional package; READMEs only in English and Spanish; Orca becomes a separate integration; archives go to a tag pinned by SHA (the Worker may create and push that tag); the AIEWS to AIWS rename is complete, including internal names (`aiews_*.py`, `AIEWS_HOME`, `~/.aiews`), with a reversible migration of this workstation's install and a backup first. Phase 3 also replaces own vocabulary with standards (AGENTS.md for the Worker Core, the Agent Skills format, a short prompt with a done criterion instead of the Job Packet, agent permission modes instead of A0-A3, issues and PRs where they suffice) and adds the fast lane.
+
+Stop and ask the coordinator when something breaks the install or when something outside this plan would have to be deleted.
+
+- [ ] 0 Hygiene: unused PNG and SVG, five unreferenced release notes replaced by `CHANGELOG.md` (the release-closure check needs the current note and INSTALL links three older ones, so those stay until the archive tag exists)
+- [ ] R1 Rename AIEWS to AIWS in the text that will leave the tree (archives, phase 2 material)
+- [ ] 1 Archive `evals/archive` and `project/plans/archive` to a tag pinned by SHA, with indexes
+- [ ] 2 Domain skills, their evals and Orca material to separate packages; builders, installer, parity checks and `check_all` edited
+- [ ] R2 Rename the rest, internal names included, with a reversible migration of this install and a backup first
+- [ ] 3 Standards instead of own vocabulary, the fast lane, a shorter Worker instruction file with a rule-to-control matrix
+
+Evidence goes here as each step closes.
