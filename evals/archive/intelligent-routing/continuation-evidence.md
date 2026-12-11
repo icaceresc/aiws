@@ -4,7 +4,7 @@
 
 ## Implementation and ownership
 
-- [Canonical routing](../../skills/aiws-orchestration/references/worker-routing.md): decide directly versus delegation in the existing reasoning pass; select available authorized capabilities, minimum sufficient model/effort and session; assess coordination, time and quota; use proportional verification; classify effort/capability/context/environment failures before recovery; limit corrections and preserve requested/effective/UNKNOWN evidence. Human A0–A3 gates stay intact.
+- [Canonical routing](../../../skills/aiews-orchestration/references/worker-routing.md): decide directly versus delegation in the existing reasoning pass; select available authorized capabilities, minimum sufficient model/effort and session; assess coordination, time and quota; use proportional verification; classify effort/capability/context/environment failures before recovery; limit corrections and preserve requested/effective/UNKNOWN evidence. Human A0–A3 gates stay intact.
 - [Orca deployment](../../../deployment/orca/README.md): Codex/Claude primary automatic choices, other named providers Human-selected; actual launch controls/receipts, reuse incompatibilities, configured permissions and an allowed reporting/lifecycle fallback. Unknown native policy alone does not block authorized synthetic/personal-repository work without an isolation requirement; real denials remain binding.
 - No new Skill, router, model registry, API dependency or configuration/default change. Worker Core, principal Skill and manifest remain unchanged at 0.9.1; package version/adoption/release remain Human decisions. No branch/worktree, commit, push, global install or stable-agent update.
 
