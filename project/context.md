@@ -1,6 +1,6 @@
 # AI Work System (AIWS) — current context
 
-AIWS is a general-purpose, open-source system that makes agentic work more reliable and verifiable for anyone: one person, a small team, an existing company or a new one. It is not tied to one organization. Rules live in code where a check can enforce them and in short instructions where judgment is needed. Its name was AIWS (AIWS) from 0.9.300 to 0.9.500; identifiers keep the `aiws` spelling (plugins `aiws` and `aiws-continuity`, Skills `aiws-*`, scripts `aiws_*.py`, variables `AIWS_*`, data home `~/.aiws`); `~/.aiws` is the read-only home of AIWS 0.9.2.
+AIWS is a general-purpose, open-source system that makes agentic work more reliable and verifiable for anyone: one person, a small team, an existing company or a new one. It is not tied to one organization. Rules live in code where a check can enforce them and in short instructions where judgment is needed. Releases 0.9.300 to 0.9.501 spelled it AIEWS (Skills `aiews-*`, scripts `aiews_*.py`, variables `AIEWS_*`, data home `~/.aiews`); every identifier now says AIWS (plugins `aiws` and `aiws-continuity`, Skills `aiws-*`, scripts `aiws_*.py`, variables `AIWS_*`, data home `~/.aiws`). Setup is a clean install: it does not migrate an AIEWS install or an AIWS 0.9.2 one, see `docs/upgrade-from-0.9.md`.
 
 **Adopted version: AIWS 0.9.501 — AI Work System again, current Smart Routing** ([release note](../distribution/RELEASE-0.9.501.md)). Every release has its note and evidence in `distribution/RELEASE-<version>.md`; 0.9.500 added the visible controls (hook trust by content hash, guard liveness canary, report check, regression set, release-closure check, local event record), 0.9.400 the working sensors (command guard, exposure sensor, token meter, live Evidence Loop), and 0.9.30x the self-install and the Antigravity channel.
 
@@ -34,7 +34,7 @@ The first integral fire test is **FAIL**, preserved in `evals/four-pillars/jp092
 
 ## Runtime homes and recovery
 
-The setup engine owns `~/.aiws` (state, backups, reports, channels, `memory/`). `~/.aiws` is kept untouched and read-only (0.9.203 channels for rollback, protected backups, the frozen 0.9.203 memory store); removing it is the Human's decision. Return to 0.9.203 only with `aiws_setup.py rollback --backup <id>`, in reverse order, each with its `CODEX_HOME`. Codex runs the hooks only after the Human trusts them with `/hooks` in each Codex home, and asks again after every update that changes a plugin file. Historical decisions are in `archive/pre-half-cut:project/plans/archive/` and Git.
+The setup engine owns `~/.aiws` (state, backups, reports, channels, `memory/`). It stops on an earlier install (`~/.aiews`, or a `~/.aiws` that records a version older than 0.9.300) and points to `docs/upgrade-from-0.9.md`; the by-hand upgrade is not run on this workstation yet, and the old homes are never deleted by AIWS (removing them is the Human's decision). Undo an install only with `aiws_setup.py rollback --backup <id>`, in reverse order, each with its `CODEX_HOME`. Codex runs the hooks only after the Human trusts them with `/hooks` in each Codex home, and asks again after every update that changes a plugin file. Historical decisions are in `archive/pre-half-cut:project/plans/archive/` and Git.
 
 active_plan: project/plans/jp-aiws-half.md
 
