@@ -1,0 +1,361 @@
+"""Check relative links in Markdown files against the Git tree.
+
+Checks inline `[text](target)` and reference-style `[ref]: target` links in Markdown files,
+skipping external URLs (`http://`, `https://`, `mailto:`), `#anchor`-only links, and text inside
+fenced code blocks or inline code spans.
+
+Run: python -B tools/check_links.py [--all] [--base REF] [--exclude GLOB ...]
+Exit codes: 0 no broken links; 1 one or more broken links found; 2 usage error.
+"""
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import posixpath
+import re
+import subprocess
+import sys
+import urllib.parse
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+
+# Historical evidence paths skipped by --all so past campaigns, closed plans, and release notes
+# are not rewritten. Listed explicitly here rather than silently ignored.
+HISTORICAL: tuple[str, ...] = (
+    "evals/*/*",
+    "evals/*/**",
+    "project/plans/*",
+    "project/plans/**",
+    "distribution/RELEASE-*.md",
+)
+
+EXTERNAL_SCHEMES = ("http://", "https://", "mailto:")
+
+FENCE_RE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})(.*)$")
+HEADING_RE = re.compile(r"^[ \t]{0,3}(#{1,6})[ \t]+(.+?)(?:[ \t]+#+[ \t]*)?$")
+REF_DEF_RE = re.compile(r"^[ \t]{0,3}\[([^\]]+)\]:[ \t]*(.+?)[ \t]*$")
+INLINE_LINK_RE = re.compile(r"\[(?:[^\[\]]|\[[^\]]*\])*\]\(([^)]+)\)")
+INLINE_CODE_RE = re.compile(r"(`+)([^`]|(?!(?<!`)\1(?!`)).)*?\1")
+
+
+def git_run(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", "-C", str(repo), *args],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=check,
+    )
+
+
+def tracked_tree(repo: Path) -> tuple[set[str], set[str]]:
+    """Return (tracked_files, tracked_dirs) as POSIX paths relative to repo root."""
+    res = git_run(repo, "ls-files", "-z")
+    files = {p for p in res.stdout.split("\0") if p}
+    dirs: set[str] = set()
+    for path in files:
+        parts = path.split("/")
+        for i in range(1, len(parts)):
+            dirs.add("/".join(parts[:i]))
+    return files, dirs
+
+
+def changed_markdown_files(repo: Path, base: str) -> tuple[list[str], bool]:
+    """Return (changed_md_files, base_exists). Compares base against the working tree."""
+    verify = git_run(repo, "rev-parse", "--verify", "--quiet", base, check=False)
+    if verify.returncode != 0:
+        return [], False
+    diff = git_run(repo, "diff", "--name-only", "--diff-filter=d", "-z", base, "--")
+    files = [
+        p for p in diff.stdout.split("\0")
+        if p and p.lower().endswith(".md")
+    ]
+    return sorted(files), True
+
+
+def matches_any(path: str, patterns: tuple[str, ...] | list[str]) -> bool:
+    return any(fnmatch.fnmatch(path, pat) for pat in patterns)
+
+
+def strip_inline_code(line: str) -> str:
+    """Replace inline code spans with spaces of equal length so links inside code are skipped."""
+    # Handle backtick spans of any length: `code`, ``code``, etc.
+    out: list[str] = []
+    i = 0
+    n = len(line)
+    while i < n:
+        if line[i] == "`":
+            j = i
+            while j < n and line[j] == "`":
+                j += 1
+            tick_len = j - i
+            close = line.find("`" * tick_len, j)
+            if close != -1:
+                # Ensure closing run is exact length
+                end = close + tick_len
+                while end < n and line[end] == "`":
+                    close = line.find("`" * tick_len, end)
+                    if close == -1:
+                        break
+                    end = close + tick_len
+                if close != -1:
+                    out.append(" " * (end - i))
+                    i = end
+                    continue
+            out.append(line[i:j])
+            i = j
+        else:
+            out.append(line[i])
+            i += 1
+    return "".join(out)
+
+
+def extract_target(raw: str) -> str:
+    """Extract the URL/path target from an inline (...) or reference definition tail."""
+    s = raw.strip()
+    if not s:
+        return ""
+    if s.startswith("<"):
+        end = s.find(">")
+        if end != -1:
+            return s[1:end].strip()
+    # Otherwise take up to first whitespace (optional title follows)
+    parts = s.split(None, 1)
+    return parts[0]
+
+
+def iter_markdown_links(text: str) -> list[tuple[int, str]]:
+    """Return [(line_number, target), ...] outside fenced code blocks and inline code."""
+    links: list[tuple[int, str]] = []
+    fence_char: str | None = None
+    fence_len = 0
+
+    for lineno, raw_line in enumerate(text.splitlines(), start=1):
+        m_fence = FENCE_RE.match(raw_line)
+        if m_fence:
+            marker = m_fence.group(1)
+            rest = m_fence.group(2)
+            if fence_char is None:
+                # Opening fence (backtick fences cannot have backticks in info string)
+                if not (marker[0] == "`" and "`" in rest):
+                    fence_char = marker[0]
+                    fence_len = len(marker)
+                    continue
+            elif marker[0] == fence_char and len(marker) >= fence_len and not rest.strip():
+                fence_char = None
+                fence_len = 0
+                continue
+
+        if fence_char is not None:
+            continue
+
+        cleaned = strip_inline_code(raw_line)
+
+        m_ref = REF_DEF_RE.match(cleaned)
+        if m_ref:
+            target = extract_target(m_ref.group(2))
+            if target:
+                links.append((lineno, target))
+            continue
+
+        for m_inline in INLINE_LINK_RE.finditer(cleaned):
+            target = extract_target(m_inline.group(1))
+            if target:
+                links.append((lineno, target))
+
+    return links
+
+
+def github_slug(heading_text: str) -> str:
+    """Compute a GitHub-style heading slug: lowercase, spaces to '-', punctuation dropped."""
+    # Strip basic inline markdown formatting: links [text](url) -> text, code/emphasis markers
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", heading_text)
+    text = text.replace("`", "")
+    text = text.strip().lower()
+    # Keep word chars (\w includes unicode letters/digits/_), spaces, and hyphens
+    cleaned = []
+    for ch in text:
+        if ch.isalnum() or ch in (" ", "-", "_"):
+            cleaned.append("-" if ch == " " else ch)
+    return "".join(cleaned)
+
+
+def heading_slugs(text: str) -> set[str]:
+    """Return the set of GitHub-style heading slugs in a Markdown document."""
+    slugs: set[str] = set()
+    counts: dict[str, int] = {}
+    fence_char: str | None = None
+    fence_len = 0
+
+    for raw_line in text.splitlines():
+        m_fence = FENCE_RE.match(raw_line)
+        if m_fence:
+            marker = m_fence.group(1)
+            rest = m_fence.group(2)
+            if fence_char is None:
+                if not (marker[0] == "`" and "`" in rest):
+                    fence_char = marker[0]
+                    fence_len = len(marker)
+                    continue
+            elif marker[0] == fence_char and len(marker) >= fence_len and not rest.strip():
+                fence_char = None
+                fence_len = 0
+                continue
+
+        if fence_char is not None:
+            continue
+
+        m_head = HEADING_RE.match(raw_line)
+        if m_head:
+            base = github_slug(m_head.group(2))
+            if not base:
+                continue
+            n = counts.get(base, 0)
+            counts[base] = n + 1
+            slug = base if n == 0 else f"{base}-{n}"
+            slugs.add(slug)
+
+    return slugs
+
+
+def is_external_or_anchor_only(target: str) -> bool:
+    lower = target.lower()
+    if lower.startswith(EXTERNAL_SCHEMES):
+        return True
+    if target.startswith("#"):
+        return True
+    return False
+
+
+def resolve_repo_path(source_rel_posix: str, link_path: str) -> str:
+    """Resolve link_path relative to source_rel_posix's directory, returning a POSIX path."""
+    unquoted = urllib.parse.unquote(link_path)
+    if unquoted.startswith("/"):
+        norm = posixpath.normpath(unquoted.lstrip("/"))
+    else:
+        base_dir = posixpath.dirname(source_rel_posix)
+        joined = posixpath.join(base_dir, unquoted) if base_dir else unquoted
+        norm = posixpath.normpath(joined)
+    return norm
+
+
+def check_repo(
+    repo: Path,
+    *,
+    all_files: bool = False,
+    base: str = "origin/main",
+    excludes: list[str] | None = None,
+    include_historical: bool = False,
+) -> tuple[list[tuple[str, int, str, str]], dict[str, int]]:
+    """Check links and return (errors, stats).
+
+    Each error is (file, line, target, reason).
+    """
+    tracked_files, tracked_dirs = tracked_tree(repo)
+    excludes = excludes or []
+
+    if all_files:
+        candidates = sorted(p for p in tracked_files if p.lower().endswith(".md"))
+    else:
+        candidates, base_exists = changed_markdown_files(repo, base)
+        if not base_exists:
+            print(f"NOTE: base '{base}' not found; falling back to checking all tracked Markdown files.")
+            candidates = sorted(p for p in tracked_files if p.lower().endswith(".md"))
+            all_files = True
+
+    skipped_historical_files = 0
+    skipped_historical_links = 0
+    checked_files = 0
+    checked_links = 0
+    errors: list[tuple[str, int, str, str]] = []
+    slug_cache: dict[str, set[str]] = {}
+
+    for rel_path in candidates:
+        if matches_any(rel_path, excludes):
+            continue
+        if all_files and not include_historical and matches_any(rel_path, HISTORICAL):
+            skipped_historical_files += 1
+            file_path = repo / rel_path
+            if file_path.is_file():
+                text = file_path.read_text(encoding="utf-8", errors="replace")
+                skipped_historical_links += sum(
+                    1 for _, t in iter_markdown_links(text) if not is_external_or_anchor_only(t)
+                )
+            continue
+
+        file_path = repo / rel_path
+        if not file_path.is_file():
+            continue
+
+        checked_files += 1
+        text = file_path.read_text(encoding="utf-8", errors="replace")
+        for lineno, target in iter_markdown_links(text):
+            if is_external_or_anchor_only(target):
+                continue
+
+            checked_links += 1
+            path_part, has_hash, anchor_part = target.partition("#")
+            path_part = path_part.split("?", 1)[0]
+            resolved = resolve_repo_path(rel_path, path_part)
+
+            if resolved == "." or resolved.startswith(".."):
+                errors.append((rel_path, lineno, target, "path escapes repository root"))
+                continue
+
+            resolved_no_slash = resolved.rstrip("/")
+            is_file = resolved_no_slash in tracked_files
+            is_dir = resolved_no_slash in tracked_dirs
+
+            if not is_file and not is_dir:
+                errors.append((rel_path, lineno, target, f"missing in git tree ({resolved_no_slash})"))
+                continue
+
+            if has_hash and anchor_part and is_file and resolved_no_slash.lower().endswith(".md"):
+                anchor_unquoted = urllib.parse.unquote(anchor_part).lower()
+                if resolved_no_slash not in slug_cache:
+                    target_text = (repo / resolved_no_slash).read_text(encoding="utf-8", errors="replace")
+                    slug_cache[resolved_no_slash] = heading_slugs(target_text)
+                if anchor_unquoted not in slug_cache[resolved_no_slash]:
+                    errors.append((rel_path, lineno, target, f"missing anchor '#{anchor_part}' in {resolved_no_slash}"))
+
+    stats = {
+        "checked_files": checked_files,
+        "checked_links": checked_links,
+        "skipped_historical_files": skipped_historical_files,
+        "skipped_historical_links": skipped_historical_links,
+    }
+    return errors, stats
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--all", action="store_true", help="check all tracked Markdown files")
+    parser.add_argument("--base", default="origin/main", help="Git ref to diff against in default mode (default: origin/main)")
+    parser.add_argument("--exclude", action="append", default=[], metavar="GLOB", help="exclude files matching GLOB (repeatable)")
+    parser.add_argument("--repo", type=Path, default=REPO, help="repository root (default: auto-detected)")
+    args = parser.parse_args(argv)
+
+    errors, stats = check_repo(
+        args.repo,
+        all_files=args.all,
+        base=args.base,
+        excludes=args.exclude,
+    )
+
+    for rel_path, lineno, target, reason in errors:
+        print(f"{rel_path}:{lineno}: {target} -> {reason}")
+
+    summary = f"Checked {stats['checked_links']} link(s) in {stats['checked_files']} file(s)"
+    if stats["skipped_historical_files"]:
+        summary += (
+            f"; skipped {stats['skipped_historical_links']} link(s) in "
+            f"{stats['skipped_historical_files']} historical file(s)"
+        )
+    print(f"{'FAIL' if errors else 'PASS'}: {summary} ({len(errors)} broken)")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
