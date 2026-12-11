@@ -39,7 +39,7 @@ A first image attempt with `agy --dangerously-skip-permissions` was blocked by t
 | Code rebrand and tests (Worker A) | `codex` · `gpt-6.2-sol` · `high` | started and reporting through `ask` |
 | README rebrand (Worker B) | `antigravity` · `gemini-4-hydrogen-medium` (level in the id, no `--effort`) | started |
 
-The independent reviews of this mission (Claude Opus 5.5 · high on the Codex-authored setup code, Codex `gpt-6.2-sol` · high on the rest) are recorded in the PR and in the [plan](../../project/plans/archive/jp-aiws-09501.md).
+The independent reviews of this mission (Claude Opus 5.5 · high on the Codex-authored setup code, Codex `gpt-6.2-sol` · high on the rest) are recorded in the PR and in the [plan](https://github.com/icaceresc/aiws/blob/archive/pre-half-cut/project/plans/archive/jp-aiws-09501.md).
 
 ## Headroom: where to read it
 

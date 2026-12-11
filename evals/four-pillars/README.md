@@ -91,6 +91,6 @@ Codex `gpt-6.1-sol/high`, fresh session (Dispatch `ctx_9a31dce7ff5a`, A0): **COR
 
 ## CORE Excellence mission (after the independent audit)
 
-The independent audit (`independent-acceptance/`, untracked) found a natural native A→B failure, a false closure report and scorers that accepted inconsistent states. Corrections, native A→B chains on the final CORE, coordinator recovery, an autonomous candidate-Orchestrator probe and checks are in [`core-excellence/README.md`](../archive/four-pillars/core-excellence/README.md). That section supersedes the continuity results above where they differ.
+The independent audit (`independent-acceptance/`, untracked) found a natural native A→B failure, a false closure report and scorers that accepted inconsistent states. Corrections, native A→B chains on the final CORE, coordinator recovery, an autonomous candidate-Orchestrator probe and checks are in [`core-excellence/README.md`](https://github.com/icaceresc/aiws/blob/archive/pre-half-cut/evals/archive/four-pillars/core-excellence/README.md). That section supersedes the continuity results above where they differ.
 
 The prepared, not-yet-run independent fire test is in [`fire-test/README.md`](fire-test/README.md).

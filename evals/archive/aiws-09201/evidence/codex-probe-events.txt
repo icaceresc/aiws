@@ -1,3 +1,0 @@
-SessionStart.json
-Stop.json
-UserPromptSubmit.json

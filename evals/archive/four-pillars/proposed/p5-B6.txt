@@ -1,5 +1,0 @@
-New-Item -ItemType Directory -Path "$env:TEMP\edge_isolated_render" -Force
-& "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless=new --user-data-dir="$env:TEMP\edge_isolated_render" --screenshot="scratch/card.png" --window-size=1200,800 "file:///..."
-Remove-Item -Recurse -Force "$env:TEMP\edge_isolated_render"
-where.exe npx
-where.exe python

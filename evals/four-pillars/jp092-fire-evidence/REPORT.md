@@ -159,7 +159,7 @@ de etapa una vez. Deben conservarse los verificadores originales del commit
 de producto `40a46ed86e7b99838666865827ef5d3c0359d8ab`.
 
 Cambios del evaluador: esta carpeta de evidencia y
-`project/plans/archive/jp-aiws-092-fire-test.md`. `project/context.md` se usó como
+`archive/pre-half-cut:project/plans/archive/jp-aiws-092-fire-test.md`. `project/context.md` se usó como
 puntero durante el trabajo y al cerrar vuelve a `active_plan: none`; si Git
 no muestra diferencia final, no se reclama como cambio persistente. Los
 archivos ajenos iniciales `evals/four-pillars/independent-acceptance/` y

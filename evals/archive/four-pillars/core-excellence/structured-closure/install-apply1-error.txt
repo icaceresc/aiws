@@ -1,2 +1,0 @@
-ERROR: [WinError 5] Access is denied: 'C:\\Dev\\ai-work-system\\scratch\\jp092-install-a97a95f2\\home\\.config\\opencode\\skills\\.data-dictionary.new-8flf6oy4\\x' -> 'C:\\Dev\\ai-work-system\\scratch\\jp092-install-a97a95f2\\home\\.config\\opencode\\skills\\data-dictionary'
-Recovery: run `python -B deployment/setup/aiws_setup.py rollback` with the same --root, if used; review any skipped paths and backup copies.

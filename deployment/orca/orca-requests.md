@@ -21,7 +21,7 @@ environment exposes the credential, and from there it reaches the agent's transc
 **Evidence.**
 - JP-AIWS-092 fire test: a Codex Worker ran `Get-ChildItem Env:ORCA* | Select-Object Name,Value` and printed its own
   spawn token; the evaluator did the same (`evals/four-pillars/jp092-fire-evidence/REPORT.md`,
-  `evals/archive/four-pillars/jp092-corrective/README.md`). Both values remain in plaintext in local session logs.
+  `archive/pre-half-cut:evals/archive/four-pillars/jp092-corrective/README.md`). Both values remain in plaintext in local session logs.
 - Origin: Orca's own `orca-cli`, `orchestration` and `orca-computer-use` skills tell agents to resolve the CLI from
   `ORCA_CLI_COMMAND`, a name inside the same `ORCA*` namespace, which invites a wildcard listing.
 - 2026-11-27, Orca managed Claude Code worker on Windows: `ORCA_AGENT_SESSION_SPAWN_TOKEN`, `ORCA_CLI_COMMAND` and
@@ -50,7 +50,7 @@ no hook bypass, no process selection by name) are enforced by each agent's own p
 agent and version: Codex does not dispatch the hook on every shell path (`unified_exec` on Windows is reported as not
 intercepted), and each agent needs
 its own trust step (Codex `/hooks`). JP-AIWS-092-OPT's `--no-sandbox` and process-by-name attempts came from a native
-Antigravity worker (`evals/archive/intelligent-routing/adaptive-routing/safety-incident.md`).
+Antigravity worker (`archive/pre-half-cut:evals/archive/intelligent-routing/adaptive-routing/safety-incident.md`).
 
 **Requested change.** Orca already owns the launch of every managed worker. A per-workspace or per-launch command
 policy (deny list or external checker command) that Orca applies to the worker's tool shells, whatever the agent,
@@ -65,7 +65,7 @@ exits 1 and prints `BLOCK: <rule>` for a denied command (stdlib Python, no netwo
 **Problem.** Orca's task and run observations report `usage.status = unavailable`; no token, cache or cost figure is
 attached to a task, so no change in how work is delegated can be judged on cost.
 
-**Evidence.** `evals/archive/intelligent-routing/adaptive-routing/README.md` ("Token/reasoning/cache and cost fields were not
+**Evidence.** `archive/pre-half-cut:evals/archive/intelligent-routing/adaptive-routing/README.md` ("Token/reasoning/cache and cost fields were not
 available in the managed observations examined"); the AIWS Upgrader's evaluation of 2026-11-27 reports
 `usage.status = unavailable` (outside this repository, not reproduced here). AIWS 0.9.400 measures it from outside: 101 Orca tasks on
 the work machine, input-equivalent p50 918k and p90 4.87M per task (`evals/aiews-09400/s2-cost/`).
@@ -87,7 +87,7 @@ one can ask how much quota an agent has left before choosing it; the fallback is
 another agent is tried). Codex answers per account home, so one home may be exhausted while another answers.
 
 **Evidence.** `deployment/orca/README.md` ("Codex answers per account home ... check that Codex responds before
-routing to it"); `evals/archive/intelligent-routing/adaptive-routing/README.md` (account usage snapshots only, not attributable
+routing to it"); `archive/pre-half-cut:evals/archive/intelligent-routing/adaptive-routing/README.md` (account usage snapshots only, not attributable
 per task).
 
 **Requested change.** A read-only command (for example `orca agents quota --json`) returning, per agent and account

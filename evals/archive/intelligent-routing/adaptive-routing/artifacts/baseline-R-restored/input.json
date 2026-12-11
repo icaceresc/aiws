@@ -1,4 +1,0 @@
-{
-  "code": "def withdraw(key, amount):\n    if key in seen: return \"done\"\n    balance = read_balance()\n    if balance < amount: return \"insufficient\"\n    gateway_charge(amount)\n    write_balance(balance - amount)\n    seen.add(key)\n    return \"done\"\n",
-  "semantics": "seen is process-local set; balance read/write and gateway calls are separate operations, no locks/transactions; gateway idempotency not specified"
-}

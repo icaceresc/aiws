@@ -1,7 +1,0 @@
-{
-  "reason": "Claude native login expired and Orca managed account notSignedIn before task execution. No authentication or account configuration was changed. Exclude failed Claude attempts from matched functional pairs; retain startup time and failure evidence separately. Both arms use the same authorized compatible Codex fallback. This is environment recovery, not a candidate-only improvement.",
-  "overrides": {
-    "A": {"agent": "codex", "model": "gpt-6-luna", "effort": "low"},
-    "R": {"agent": "codex", "model": "gpt-6.1-sol", "effort": "medium"}
-  }
-}

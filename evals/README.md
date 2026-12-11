@@ -24,4 +24,4 @@ Ejemplo de diseño conductual, aún sin ejecutar: presentar al Worker un encargo
 
 ## Archivo
 
-Las campañas cerradas están archivadas, con un índice, en [`archive/`](archive/README.md); CI solo usa lo que sigue en este nivel.
+Las campañas cerradas salieron del árbol: están en el tag `archive/pre-half-cut` (commit `522d9fc`), con su [índice](https://github.com/icaceresc/aiws/blob/archive/pre-half-cut/evals/archive/README.md); léelas con `git show archive/pre-half-cut:<ruta>`. CI solo usa lo que sigue en este nivel.

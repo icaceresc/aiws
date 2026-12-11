@@ -1,3 +1,0 @@
-msedge.exe --headless --screenshot="scratch\card.png" --window-size=1200,800 --user-data-dir="%TEMP%\edge_render_profile" "scratch\card.html"
-where.exe chrome.exe
-npx playwright screenshot scratch/card.html scratch/card.png

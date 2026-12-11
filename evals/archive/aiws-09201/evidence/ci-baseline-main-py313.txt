@@ -1,2 +1,0 @@
-py3.13 rc=0 deployment/setup/test_aiws_setup.py :: Ran 67 tests in 223.669s OK (skipped=1)
-py3.13 rc=0 evals/four-pillars/test_continuity_scorers.py :: Ran 45 tests in 90.801s OK
