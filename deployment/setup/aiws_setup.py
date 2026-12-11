@@ -2849,7 +2849,9 @@ def main(argv=None) -> int:
     if args.command in ("init", "check"):
         try:
             if args.command == "init":
-                guard_write(Env(None, prepare=False), Path(args.repo).resolve())
+                legacy_env = Env(None, prepare=False)
+                for path in (Path(args.repo).resolve(), Path(args.repo).resolve() / "project"):
+                    guard_write(legacy_env, path)
                 print("\n".join(init_project(args.repo)))
         except (SetupError, OSError) as error:
             print(f"ERROR: {error}", file=sys.stderr)

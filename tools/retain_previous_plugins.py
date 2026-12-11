@@ -262,10 +262,16 @@ def main(argv: list[str]) -> int:
     else:
         homes = default_homes()
     aiews = Path(os.environ.get("AIEWS_HOME") or Path.home() / ".aiews")
-    for home in [*map(Path, args.codex_home), *homes]:  # the AIEWS home stays read-only: a Codex home inside it is refused before anything is created
-        if os.path.normcase(os.path.realpath(home)).startswith(os.path.normcase(os.path.realpath(aiews)) + os.sep):
-            print(f"retain: {home} lies inside the AIEWS home {aiews}, which stays read-only. Nothing was run.", file=sys.stderr)
-            return 6
+    explicit = os.environ.get("AIEWS_MEMORY_DB")  # the folder of an explicit AIEWS store is read-only as well
+    real = lambda p: os.path.normcase(os.path.realpath(str(p)))
+    for home in [*map(Path, args.codex_home), *homes]:  # a Codex home that overlaps them is refused before anything is created
+        for folder, is_store in [(aiews, False)] + ([(Path(explicit).parent, True)] if explicit else []):
+            inside = real(home) == real(folder) or real(home).startswith(real(folder) + os.sep)
+            holds = is_store and real(folder).startswith(real(home) + os.sep)
+            if inside or holds:
+                print(f"retain: {home} overlaps {folder} (the AIEWS home or the folder of AIEWS_MEMORY_DB), which stays "
+                      "read-only. Nothing was run.", file=sys.stderr)
+                return 6
     scratch = REPO / "scratch" / f"tmp-retain-{secrets.token_hex(4)}"
     scratch.mkdir(parents=True)
     retainer = None

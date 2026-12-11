@@ -32,11 +32,17 @@ function Get-UserPaths {
         if (-not [IO.Path]::IsPathRooted($directory)) { throw 'Instruction home overrides must be absolute paths.' }
     }
     $aiewsHome = if ($env:AIEWS_HOME) { $env:AIEWS_HOME } else { Join-Path $env:USERPROFILE '.aiews' }
+    $protected = @(@{ Path = $aiewsHome; Store = $false })
+    if ($env:AIEWS_MEMORY_DB) { $protected += @{ Path = (Split-Path -Parent $env:AIEWS_MEMORY_DB); Store = $true } }
     foreach ($directory in @($codexDir, $claudeDir)) {
         $full = [IO.Path]::GetFullPath($directory).TrimEnd('\', '/')
-        $legacy = [IO.Path]::GetFullPath($aiewsHome).TrimEnd('\', '/')
-        if ($full.Equals($legacy, 'OrdinalIgnoreCase') -or $full.StartsWith($legacy + '\', 'OrdinalIgnoreCase')) {
-            throw "An agent home lies inside the AIEWS home ($legacy), which stays read-only. Nothing was written."
+        foreach ($item in $protected) {
+            $legacy = [IO.Path]::GetFullPath($item.Path).TrimEnd('\', '/')
+            $inside = $full.Equals($legacy, 'OrdinalIgnoreCase') -or $full.StartsWith($legacy + '\', 'OrdinalIgnoreCase')
+            $holds = $item.Store -and $legacy.StartsWith($full + '\', 'OrdinalIgnoreCase')
+            if ($inside -or $holds) {
+                throw "An agent home overlaps $legacy (the AIEWS home or the folder of AIEWS_MEMORY_DB), which stays read-only. Nothing was written."
+            }
         }
     }
     @{

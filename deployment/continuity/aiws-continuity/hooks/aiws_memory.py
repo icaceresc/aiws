@@ -445,7 +445,11 @@ def ingest_inbox(conn, root: Path | None, name: str) -> list[str]:
             continue
         lock_budget(conn)
         try:
-            uid, _ = save(conn, *args)
+            if keep:  # the memory and the note that this entry was handled are one commit: a retry can never refile it
+                if not conn.in_transaction:
+                    conn.execute("BEGIN IMMEDIATE")
+                conn.execute("INSERT OR IGNORE INTO meta(key, value) VALUES (?, ?)", (inbox_key(item), now()))
+            uid, created = save(conn, *args)
         except (MemoryError_, ValueError) as error:  # lock and I/O errors (sqlite3.OperationalError) stay retryable
             if conn.in_transaction:
                 conn.rollback()
@@ -453,7 +457,8 @@ def ingest_inbox(conn, root: Path | None, name: str) -> list[str]:
             mark(item)
             continue
         filed.append(uid)
-        mark(item)
+        if not created:  # an identical active memory already exists: nothing was inserted, so only the note remains
+            mark(item)
         try:
             if not keep:
                 item.unlink()

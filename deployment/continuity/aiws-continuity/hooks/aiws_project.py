@@ -55,9 +55,9 @@ def in_aiews_home(path) -> bool:
 
 
 def ensure(root: Path) -> list[str]:
-    if in_aiews_home(root):
-        return []  # a repository inside the read-only AIEWS home is never initialised by a hook
     project, context, plans = root / "project", root / "project" / "context.md", root / "project" / "plans"
+    if in_aiews_home(root) or in_aiews_home(project):
+        return []  # nothing is initialised inside the read-only AIEWS home or the folder of its explicit store
     if kind(root / ".git") == "missing" or kind(project) != "dir":
         return []
     k_context, k_plans = kind(context), kind(plans)

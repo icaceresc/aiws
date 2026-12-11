@@ -328,6 +328,15 @@ class Writer(unittest.TestCase):
         (aiews / "inside" / "project" / "context.md").write_text("active_plan: none\n", encoding="utf-8")
         self.assertEqual(aiws_project.ensure(aiews / "inside"), [])
         self.assertFalse((aiews / "inside" / "project" / "plans").exists())
+        store = self.tmp / "repo2"  # an explicit AIEWS store inside the project folder of a repository
+        (store / ".git").mkdir(parents=True)
+        (store / "project").mkdir()
+        (store / "project" / "context.md").write_text("active_plan: none\n", encoding="utf-8")
+        os.environ["AIEWS_MEMORY_DB"] = str(store / "project" / "old.db")
+        self.addCleanup(os.environ.pop, "AIEWS_MEMORY_DB", None)
+        self.assertEqual(aiws_project.ensure(store), [])
+        self.assertFalse((store / "project" / "plans").exists())
+        os.environ.pop("AIEWS_MEMORY_DB")
         sys.path.insert(0, str(LOOP.parent))
         from aiws_verify import execute
         with mock.patch.object(execute, "PACKAGED", True), self.assertRaises(RuntimeError):

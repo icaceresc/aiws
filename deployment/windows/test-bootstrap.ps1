@@ -70,6 +70,22 @@ try {
     $actualPaths = & $productionPaths
     Assert ([IO.Path]::IsPathRooted($actualPaths.Codex)) 'Actual Codex home resolves to an absolute path'
     Assert ($actualPaths.Antigravity -eq (Join-Path $env:USERPROFILE '.gemini/config')) 'Actual Antigravity path belongs to the current user'
+    $savedCodex, $savedStore = $env:CODEX_HOME, $env:AIEWS_MEMORY_DB
+    try {
+        $legacyHome = if ($env:AIEWS_HOME) { $env:AIEWS_HOME } else { Join-Path $env:USERPROFILE '.aiews' }
+        $env:CODEX_HOME = Join-Path $legacyHome 'codex'
+        $refused = $false
+        try { & $productionPaths | Out-Null } catch { $refused = $true }
+        Assert $refused 'An agent home inside the AIEWS home is refused'
+        $env:CODEX_HOME = Join-Path $env:USERPROFILE '.codex'
+        $env:AIEWS_MEMORY_DB = Join-Path $env:CODEX_HOME 'old.db'
+        $refused = $false
+        try { & $productionPaths | Out-Null } catch { $refused = $true }
+        Assert $refused 'An agent home that holds the AIEWS_MEMORY_DB file is refused'
+    } finally {
+        if ($null -eq $savedCodex) { Remove-Item Env:CODEX_HOME -ErrorAction SilentlyContinue } else { $env:CODEX_HOME = $savedCodex }
+        if ($null -eq $savedStore) { Remove-Item Env:AIEWS_MEMORY_DB -ErrorAction SilentlyContinue } else { $env:AIEWS_MEMORY_DB = $savedStore }
+    }
 
     Reset-Scenario
     $rows = @(Invoke-Bootstrap -Agents Codex)
