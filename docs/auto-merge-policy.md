@@ -18,15 +18,18 @@ Everything else the Human merges (admin bypass of the ruleset stays). A path no 
 
 ## 2. Which paths are safe
 
-Only documentation and material no check reads. Code, configuration, tests, Skills and what a CI validator reads are
-Human-only wherever they are (`**/*.py`, `**/*.ps1`, `**/*.sh`, `**/*.yml`, `**/*.yaml`, `**/*.toml`).
+Only documentation and material no check reads, and only of an allowed file type (`.md`, `.txt`, `.json`, `.jsonl`,
+`.svg`, `.png`). Code, configuration, tests, Skills and what a CI validator reads are Human-only wherever they are
+(`**/*.py`, `**/*.ps1`, `**/*.sh`, `**/*.yml`, `**/*.yaml`, `**/*.toml`). Human-only rules match case-insensitively; a
+symlink, a submodule or an executable file is Human-only even under a safe folder; a path a file system could read as
+another file (backslash, control character, a space or a dot at the end of a name) is Human-only.
 
 | Safe | Human-only |
 |---|---|
 | `README.md`, `README.*.md`, `CHANGELOG.md` | `.github/**`, this file, `AGENTS.md`, `CLAUDE.md`, `INSTALL.md`, `LICENSE`, `.gitignore`, `.gitattributes`, `local.example/**` |
 | `docs/**` (except this file), `assets/**` | `deployment/**` (installer, bootstrap, guard, hooks, verifier), `tools/**` (builders, checks, their tests) |
 | `evals/**` except the three folders at right | `worker/**`, `skills/**`, `distribution/**` |
-| `integrations/**/*.md` | `evals/aiws-orchestration/**`, `evals/aiws-09501/**`, `evals/four-pillars/**` (inputs of validators CI runs), `integrations/**/*.json` |
+| `integrations/**/*.md` (not `integrations/orca/companion/**`, which the installer writes into a bot's instructions) | `evals/aiws-orchestration/**`, `evals/aiws-09501/**`, `evals/four-pillars/**` (inputs of validators CI runs), `integrations/**/*.json` |
 | `project/**` | any file of any other path |
 
 `tools/check_merge_class.py --audit` (and a test) fail when a tracked file matches no rule; a test also fails if a script
@@ -37,11 +40,14 @@ that `tools/check_all.py` runs is ever classified safe.
 `tools/check_merge_class.py` reads text and git only and never runs code of the PR.
 
 - The PR body carries one line `AIWS-AUTHOR family=<claude|codex|gemini>`.
-- The reviewing agent comments on the PR `AIWS-APPROVE family=<family> sha=<the 40-hex head SHA>`; the family must differ
-  from the author's, and a new push changes the SHA, so an old approval stops counting.
+- The reviewing agent comments on the PR `AIWS-APPROVE family=<family> sha=<the 40-hex head SHA>` on a line of its own
+  (not in a code block, an HTML comment or a quote); the family must differ from the author's, and a new push changes the
+  SHA, so an old approval stops counting. Only comments by the owner, a member or a collaborator count.
 - `.github/workflows/merge-class.yml` runs on `pull_request_target`: the workflow and the script come from the base
-  branch, so a PR cannot weaken its own gate; the PR head is fetched as data for `git diff` only. It reads the comments
-  when it runs, so after the approval comment re-run the job (`gh run rerun <id>`); then auto-merge proceeds.
+  branch, so a PR cannot weaken its own gate; the PR head is fetched as data for `git diff` only. It reads the live PR
+  (body, base, comments) when it runs, fails when the head moved since the run started, and does not trust the event
+  payload; after the approval comment re-run the job (`gh run rerun <id>`); then auto-merge proceeds. Permissions:
+  `contents: read`, `pull-requests: read`; no secret except the automatic read-only token.
 
 **Accepted limit.** Author and reviewer agents share one GitHub account (no accounts per agent), so a marker proves
 what an agent claimed, not who it is. The control is procedural plus the path table, not identity.

@@ -27,20 +27,24 @@ class ClassifyTests(unittest.TestCase):
                      "evals/aiws-09501/check_routing.py", "evals/four-pillars/check_trace.py",
                      "evals/aiws-09500/regressions/run.py",  # code anywhere
                      "docs/helper.py", "README.yml", "integrations/orca/data.json", "LICENSE", ".gitignore",
-                     "brand-new-top-level-file.txt", "new_folder/notes.md"):
+                     "brand-new-top-level-file.txt", "new_folder/notes.md",
+                     "integrations/orca/companion/SOUL-block.md",       # the installer writes it into a bot's instructions
+                     "docs/AUTO-MERGE-POLICY.md", "docs/evil.PY", "docs/evil.YML", "evals/AIWS-ORCHESTRATION/cases.json",  # case variants
+                     "docs/evil.bat", "docs/evil.js", "docs/evil.exe", "docs/evil.psm1", "project/run.cmd"):  # not an allowed type
             with self.subTest(path=path):
                 self.assertEqual(gate.classify_path(path)[0], "human-only")
 
     def test_safe(self):
         for path in ("README.md", "README.es.md", "CHANGELOG.md", "docs/hero-dark.svg", "docs/upgrade-from-0.9.md",
                      "assets/logo.png", "evals/README.md", "evals/aiws-09400/s2-cost/baseline.json",
-                     "integrations/orca/README.md", "integrations/orca/companion/SOUL-block.md",
+                     "integrations/orca/README.md", "integrations/orca/smart-routing.md",
                      "project/context.md", "project/plans/jp-aiws-half.md"):
             with self.subTest(path=path):
                 self.assertEqual(gate.classify_path(path), ("safe", gate.classify_path(path)[1], True))
 
     def test_invalid_paths_fail_closed(self):
-        for path in ("", "/etc/passwd", "../x", "a/../b", "a//b"):
+        for path in ("", "/etc/passwd", "../x", "a/../b", "a//b", "docs\\evil.txt", "docs/auto-merge-policy.md.",
+                     "docs/evil.py.", " docs/x.md", "docs/x.md ", "docs/ x.md", "docs/a\x01b.md", "docs/\ufffd.md"):
             with self.subTest(path=path):
                 self.assertEqual(gate.classify_path(path)[0], "human-only")
 
@@ -86,6 +90,18 @@ class ApprovalTests(unittest.TestCase):
         self.assertEqual(gate.approving_families([f"> AIWS-APPROVE family=codex sha={SHA}"], SHA, "claude"), set())
         self.assertEqual(gate.approving_families([f"AIWS-APPROVE family=codex sha={SHA} extra"], SHA, "claude"), set())
 
+    def test_markers_a_reader_cannot_see_do_not_count(self):
+        marker = f"AIWS-APPROVE family=codex sha={SHA}"
+        hidden = [f"```\n{marker}\n```", f"~~~\n{marker}\n~~~", f"<!--\n{marker}\n-->", f"> quoted\n{marker}",
+                  f"> {marker}", f"text <!-- {marker} -->"]
+        for body in hidden:
+            with self.subTest(body=body):
+                self.assertEqual(gate.approving_families([body], SHA, "claude"), set())
+        self.assertEqual(gate.approving_families([f"fine\r\n{marker}\r\n"], SHA, "claude"), {"codex"})  # web UI line ends
+        self.assertEqual(gate.approving_families([f"```\ncode\n```\n\n{marker}"], SHA, "claude"), {"codex"})
+        self.assertEqual(gate.author_family("AIWS-AUTHOR family=claude\r\n"), "claude")
+        self.assertIsNone(gate.author_family("<!-- AIWS-AUTHOR family=claude -->"))
+
     def test_evaluate(self):
         safe = ["README.md", "docs/a.md"]
         self.assertEqual(gate.evaluate(safe, author="claude", approvals={"codex"})[0], 0)
@@ -123,12 +139,44 @@ class CommandLineTests(unittest.TestCase):
             head = run("rev-parse", "HEAD").stdout.strip()
             body, comments = repo / "body.txt", repo / "comments.json"
             body.write_text("AIWS-AUTHOR family=claude\n", encoding="utf-8")
-            comments.write_text(json.dumps([[{"body": f"AIWS-APPROVE family=codex sha={head}"}]]), encoding="utf-8")
+            comments.write_text(json.dumps([[{"body": f"AIWS-APPROVE family=codex sha={head}", "author_association": "OWNER"}]]), encoding="utf-8")
             args = ("--repo", raw, "--base", base, "--head", head, "--pr-body-file", str(body), "--comments-file", str(comments))
             self.assertEqual(self.run_main(*args)[0], 0)
-            comments.write_text(json.dumps([{"body": f"AIWS-APPROVE family=codex sha={base}"}]), encoding="utf-8")
+            comments.write_text(json.dumps([{"body": f"AIWS-APPROVE family=codex sha={base}", "author_association": "OWNER"}]), encoding="utf-8")
             self.assertEqual(self.run_main(*args)[0], 1)  # approval of another commit
             self.assertEqual(self.run_main("--repo", raw, "--base", "nope", "--head", head)[0], 2)
+            # a stranger's approval does not count, however well formed
+            comments.write_text(json.dumps([[{"body": f"AIWS-APPROVE family=codex sha={head}", "author_association": "NONE"}]]),
+                                encoding="utf-8")
+            self.assertEqual(self.run_main(*args)[0], 1)
+
+    def test_a_symlink_or_an_executable_under_a_safe_folder_is_human_only(self):
+        scratch = REPO / "scratch"
+        scratch.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch, prefix="tmp-mergeclass-") as raw:
+            repo = Path(raw)
+            run = lambda *a: subprocess.run(["git", "-C", raw, "-c", "user.name=t", "-c", "user.email=t@t", *a],
+                                            check=True, capture_output=True, text=True)
+            run("init", "-q", "-b", "main")
+            (repo / "README.md").write_text("one\n", encoding="utf-8")
+            run("add", "."); run("commit", "-q", "-m", "base")
+            base = run("rev-parse", "HEAD").stdout.strip()
+            blob = subprocess.run(["git", "-C", raw, "hash-object", "-w", "--stdin"], input="target", check=True,
+                                  capture_output=True, text=True).stdout.strip()
+            for name, mode in (("project/link.md", "120000"), ("project/run.md", "100755"), ("project/sub.md", "160000")):
+                run("update-index", "--add", "--cacheinfo", f"{mode},{blob if mode != '160000' else base},{name}")
+                run("commit", "-q", "-m", name)
+                head = run("rev-parse", "HEAD").stdout.strip()
+                body, comments = repo / "body.txt", repo / "comments.json"
+                body.write_text("AIWS-AUTHOR family=claude\n", encoding="utf-8")
+                comments.write_text(json.dumps([{"body": f"AIWS-APPROVE family=codex sha={head}", "author_association": "OWNER"}]),
+                                    encoding="utf-8")
+                code, text = self.run_main("--repo", raw, "--base", base, "--head", head, "--pr-body-file", str(body),
+                                           "--comments-file", str(comments))
+                with self.subTest(name=name):
+                    self.assertEqual(code, 1, text)
+                    self.assertIn("not a plain file", text)
+                run("reset", "-q", "--hard", base)
 
 
 class WorkflowTests(unittest.TestCase):

@@ -10,7 +10,7 @@ account, so a marker proves what an agent claimed, not who it is: that limit is 
 docs/auto-merge-policy.md.
 
   PR body:     AIWS-AUTHOR family=claude            (exactly one; family: claude, codex or gemini)
-  PR comment:  AIWS-APPROVE family=codex sha=<40 hex of the PR head>
+  PR comment:  AIWS-APPROVE family=codex sha=<40 hex of the PR head>   (by the owner, a member or a collaborator)
 
 Run:
   python -B tools/check_merge_class.py --base BASE --head HEAD_SHA --pr-body-file F --comments-file F
@@ -30,7 +30,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 FAMILIES = ("claude", "codex", "gemini")
 
-# Evaluated first. `**/` matches any depth (also none); `*` stays inside one folder.
+# Human-only rules are evaluated first, and case-insensitively (a case-insensitive file system folds two spellings into
+# one file). `**/` matches any depth (also none); `*` stays inside one folder.
 HUMAN_ONLY_RULES: tuple[tuple[str, str], ...] = (
     (".github/**", "CI workflows and permissions: no agent merges a change to its own CI"),
     ("docs/auto-merge-policy.md", "this policy"),
@@ -48,6 +49,7 @@ HUMAN_ONLY_RULES: tuple[tuple[str, str], ...] = (
     ("evals/aiws-orchestration/**", "inputs of a validator that CI runs"),
     ("evals/aiws-09501/**", "inputs of a validator that CI runs"),
     ("evals/four-pillars/**", "inputs of a validator that CI runs"),
+    ("integrations/orca/companion/**", "the installer writes SOUL-block.md into a bot's instructions"),
     ("integrations/**/*.json", "integration data, not documentation"),
     ("AGENTS.md", "root agent instructions and install trigger"),
     ("CLAUDE.md", "root agent instructions"),
@@ -58,31 +60,39 @@ HUMAN_ONLY_RULES: tuple[tuple[str, str], ...] = (
     ("local.example/**", "private-term overlay template"),
 )
 
+# An allowlist of folders AND file types: a script or an executable type in a safe folder is not safe.
 SAFE_RULES: tuple[tuple[str, str], ...] = (
     ("README.md", "top-level documentation"),
     ("README.*.md", "localized top-level documentation"),
     ("CHANGELOG.md", "changelog"),
-    ("docs/**", "documentation and diagrams"),
-    ("assets/**", "static media"),
-    ("evals/**", "the rest of the evaluation material (fixtures, notes), not read by CI"),
+    ("docs/**/*.md", "documentation"),
+    ("docs/**/*.svg", "diagrams"),
+    ("docs/**/*.png", "images"),
+    ("docs/flags/LICENSE", "licence of the flag images"),
+    ("assets/**/*.png", "static media"),
+    ("assets/**/*.svg", "static media"),
+    ("evals/**/*.md", "evaluation notes, not read by CI"),
+    ("evals/**/*.txt", "evaluation records, not read by CI"),
+    ("evals/**/*.json", "evaluation records, not read by CI"),
+    ("evals/**/*.jsonl", "evaluation records, not read by CI"),
     ("integrations/**/*.md", "integration documentation and templates"),
-    ("project/**", "project context and plans"),
+    ("project/**/*.md", "project context and plans"),
 )
 
 UNLISTED_REASON = "unlisted path (fail-closed default)"
 
 
 def normalize_path(raw: str) -> str | None:
-    """A repo-relative path in POSIX form, or None when it is empty or escapes the repository."""
-    path = raw.strip().replace("\\", "/")
-    while path.startswith("./"):
-        path = path[2:]
-    if not path or path.startswith("/"):
+    """The path as git reports it (POSIX form), or None when it is empty, escapes the repository, or is one that a
+    file system could read as another file (backslash, control character, a space or a dot at the end of a name)."""
+    path = raw[2:] if raw.startswith("./") else raw
+    if not path or path.startswith("/") or "\\" in path or "\ufffd" in path or any(ord(c) < 32 for c in path):
         return None
     parts = path.split("/")
-    if any(part in ("", ".", "..") for part in parts):
-        return None
-    return "/".join(parts)
+    for part in parts:
+        if part in ("", ".", "..") or part != part.strip(" ") or part.endswith(".") or part.endswith(" "):
+            return None
+    return path
 
 
 def glob_match(path: str, pattern: str) -> bool:
@@ -112,8 +122,9 @@ def classify_path(raw: str) -> tuple[str, str, bool]:
     path = normalize_path(raw)
     if path is None:
         return "human-only", "invalid or escaping path (fail-closed)", False
+    folded = path.lower()
     for pattern, reason in HUMAN_ONLY_RULES:
-        if glob_match(path, pattern):
+        if glob_match(folded, pattern.lower()):
             return "human-only", reason, True
     for pattern, reason in SAFE_RULES:
         if glob_match(path, pattern):
@@ -123,24 +134,37 @@ def classify_path(raw: str) -> tuple[str, str, bool]:
 
 AUTHOR = re.compile(r"^AIWS-AUTHOR family=(claude|codex|gemini)[ \t]*$", re.M)
 APPROVE = re.compile(r"^AIWS-APPROVE family=(claude|codex|gemini) sha=([0-9a-f]{40})[ \t]*$", re.M)
+TRUSTED = ("OWNER", "MEMBER", "COLLABORATOR")  # author_association values whose comments can approve
+
+
+def visible_lines(text: str) -> str:
+    """The text a reader sees as ordinary lines: no code fences, HTML comments or quoted paragraphs, LF line ends."""
+    text = (text or "").replace("\r\n", "\n").replace("\r", "\n")
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    text = re.sub(r"^[ ]{0,3}(`{3,}|~{3,}).*?^[ ]{0,3}\1[`~]*[ \t]*$", "", text, flags=re.S | re.M)
+    paragraphs = re.split(r"\n[ \t]*\n", text)
+    return "\n\n".join(p for p in paragraphs if not re.search(r"^[ ]{0,3}>", p, re.M))
 
 
 def author_family(pr_body: str) -> str | None:
-    found = set(AUTHOR.findall(pr_body or ""))
+    found = set(AUTHOR.findall(visible_lines(pr_body)))
     return found.pop() if len(found) == 1 else None  # none, or two different claims: no author
 
 
 def approving_families(comment_bodies: list[str], head_sha: str, author: str | None) -> set[str]:
     """Families other than the author's that approved exactly this head SHA."""
-    families = {family for body in comment_bodies for family, sha in APPROVE.findall(body or "")
+    families = {family for body in comment_bodies for family, sha in APPROVE.findall(visible_lines(body))
                 if sha == head_sha.lower()}
     return families - {author} if author else set()
 
 
-def evaluate(paths: list[str], *, author: str | None, approvals: set[str]) -> tuple[int, str, list[tuple[str, str, str]]]:
+def evaluate(paths: list[str], *, author: str | None, approvals: set[str],
+             irregular: frozenset[str] = frozenset()) -> tuple[int, str, list[tuple[str, str, str]]]:
+    """`irregular`: paths whose git mode is not a plain file (symlink, submodule, executable): always Human-only."""
     if not paths:
         return 1, "FAIL: no changed files (fail closed)", []
-    details = [(p, *classify_path(p)[:2]) for p in paths]
+    details = [(p, "human-only", "not a plain file (symlink, submodule or executable)") if p in irregular
+               else (p, *classify_path(p)[:2]) for p in paths]
     human = [d for d in details if d[1] == "human-only"]
     if human:
         return 1, f"FAIL: {len(human)} human-only path(s): the Human merges this PR", details
@@ -156,14 +180,24 @@ def git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
-def changed_files(repo: Path, base: str, head: str) -> list[str]:
+def changed_files(repo: Path, base: str, head: str) -> tuple[list[str], frozenset[str]]:
+    """(changed paths, those whose old or new git mode is not a plain 100644 file) for BASE...HEAD."""
     for ref in (base, head):
         if git(repo, "rev-parse", "-q", "--verify", f"{ref}^{{commit}}").returncode != 0:
             raise ValueError(f"ref not found: {ref}")
-    diff = git(repo, "diff", "--name-only", "-z", "--no-renames", f"{base}...{head}", "--")
+    diff = git(repo, "diff", "--raw", "-z", "--no-renames", f"{base}...{head}", "--")
     if diff.returncode != 0:
         raise ValueError(f"git diff failed for {base}...{head}")
-    return sorted(p for p in diff.stdout.split("\0") if p)
+    fields = [f for f in diff.stdout.split("\0") if f]
+    if len(fields) % 2:
+        raise ValueError("unreadable git diff output")
+    paths, irregular = [], set()
+    for meta, path in zip(fields[0::2], fields[1::2]):
+        old, new = meta.split()[0].lstrip(":"), meta.split()[1]
+        paths.append(path)
+        if {old, new} - {"000000", "100644"}:
+            irregular.add(path)
+    return sorted(paths), frozenset(irregular)
 
 
 def tracked_files(repo: Path) -> list[str]:
@@ -174,9 +208,10 @@ def tracked_files(repo: Path) -> list[str]:
 
 
 def read_comments(path: Path) -> list[str]:
+    """Bodies of the comments written by the owner, a member or a collaborator; anyone else's cannot approve."""
     data = json.loads(path.read_text(encoding="utf-8"))
     pages = data if data and isinstance(data[0], list) else [data]  # `gh api --paginate --slurp` or a flat list
-    return [str(item.get("body") or "") for page in pages for item in page]
+    return [str(item.get("body") or "") for page in pages for item in page if item.get("author_association") in TRUSTED]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -202,11 +237,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{'FAIL' if unlisted else 'PASS'}: audited {len(files)} file(s), {len(unlisted)} unlisted")
             return 1 if unlisted else 0
         if args.files is not None:
-            paths, author, approvals = args.files, args.author_family, set(args.approve) - {args.author_family}
+            paths, author, approvals, irregular = args.files, args.author_family, set(args.approve) - {args.author_family}, frozenset()
         else:
             if not args.base:
                 parser.error("give --base, --files or --audit")
-            paths = changed_files(args.repo, args.base, args.head)
+            paths, irregular = changed_files(args.repo, args.base, args.head)
             head_sha = (args.head_sha or git(args.repo, "rev-parse", args.head).stdout.strip()).lower()
             body = args.pr_body_file.read_text(encoding="utf-8") if args.pr_body_file else ""
             comments = read_comments(args.comments_file) if args.comments_file else []
@@ -215,7 +250,7 @@ def main(argv: list[str] | None = None) -> int:
     except (ValueError, OSError) as error:
         print(f"ERROR: {error}")
         return 2
-    code, summary, details = evaluate(paths, author=author, approvals=approvals)
+    code, summary, details = evaluate(paths, author=author, approvals=approvals, irregular=irregular)
     for path, cls, reason in details:
         print(f"  [{cls}] {path} ({reason})")
     print(summary)

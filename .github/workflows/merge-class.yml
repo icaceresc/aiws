@@ -6,12 +6,12 @@ name: merge-class
 # After an agent of another family comments `AIWS-APPROVE ...`, re-run this job (the approval is read at run time).
 on:
   pull_request_target:
+    branches: [main]
     types: [opened, reopened, synchronize, edited]
 
 permissions:
   contents: read
   pull-requests: read
-  issues: read
 
 jobs:
   merge-class:
@@ -28,30 +28,29 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Fetch the PR head as data
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
-          test "$(git rev-parse FETCH_HEAD)" = "${HEAD_SHA}"
-
-      - name: Read the PR text
+      - name: Read the live PR, and refuse a stale run
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_BODY: ${{ github.event.pull_request.body }}
+          EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          printf '%s' "${PR_BODY}" > "${RUNNER_TEMP}/pr-body.txt"
+          gh api "repos/${REPO}/pulls/${PR_NUMBER}" > "${RUNNER_TEMP}/pr.json"
+          live_head="$(jq -r '.head.sha' "${RUNNER_TEMP}/pr.json")"
+          if [ "${live_head}" != "${EVENT_HEAD_SHA}" ]; then
+            echo "Stale run: the PR head moved to ${live_head}. Re-run on the latest push." >&2
+            exit 1
+          fi
+          jq -r '.body // ""' "${RUNNER_TEMP}/pr.json" > "${RUNNER_TEMP}/pr-body.txt"
+          jq -r '.base.sha' "${RUNNER_TEMP}/pr.json" > "${RUNNER_TEMP}/base-sha.txt"
           gh api --paginate --slurp "repos/${REPO}/issues/${PR_NUMBER}/comments" > "${RUNNER_TEMP}/comments.json"
+          git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
+          test "$(git rev-parse FETCH_HEAD)" = "${live_head}"
 
       - name: Classify the change and look for the approval
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          python -B tools/check_merge_class.py --base "${BASE_SHA}" --head "${HEAD_SHA}" --head-sha "${HEAD_SHA}" \
-            --pr-body-file "${RUNNER_TEMP}/pr-body.txt" --comments-file "${RUNNER_TEMP}/comments.json"
+          python -B tools/check_merge_class.py --base "$(cat "${RUNNER_TEMP}/base-sha.txt")" --head "${HEAD_SHA}" \
+            --head-sha "${HEAD_SHA}" --pr-body-file "${RUNNER_TEMP}/pr-body.txt" --comments-file "${RUNNER_TEMP}/comments.json"
