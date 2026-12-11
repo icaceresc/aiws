@@ -14,7 +14,8 @@ You do this by hand, once. Nothing here is deleted: the old folders are renamed 
 
 - Close the agent sessions that use AIWS (Claude Code, Codex, Antigravity) so nothing writes to the old homes.
 - Have the 0.10 repository cloned, as [INSTALL.md](../INSTALL.md) describes.
-- Write down the folders to move. On Windows `~` is `%USERPROFILE%`.
+- Write down the folders to move. On Windows `~` is `%USERPROFILE%`. The commands use the default homes `~/.aiews` and
+  `~/.aiws`; if `AIEWS_HOME` or `AIWS_HOME` is set, use the folder it names instead, in every step (also in 1 and 2).
 
 ## 1. Back up the old homes
 
@@ -91,17 +92,25 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiws_se
 ## 6. Import the memories
 
 ```text
-python -B ~/.aiws/channels/claude/aiws-continuity/hooks/aiws_memory.py import ~/aiws-backup-0.9/aiews-memory.db --merge
+python -B deployment/continuity/aiws-continuity/hooks/aiws_memory.py import ~/aiws-backup-0.9/aiews-memory.db --merge
 ```
+
+Run it from the clone: the script there writes to the new store (`AIWS_HOME`, default `~/.aiws`).
 
 `import` reads both the AIWS and the AIEWS backup format and refuses a file whose SHA-256 does not match its manifest.
 `--merge` adds missing memories; run it once per exported file. Then trust the new hooks with `/hooks` in each Codex home.
 
 ## Going back
 
-Until step 3 nothing has changed. After it, to return to the old install: remove 0.10 (`aiws_setup.py rollback` per
-home, in reverse order), rename `~/.aiews-0.9` back to `~/.aiews` (and `~/.aiws-0.9.2` to `~/.aiws`), then re-add what
-setup 0.9 added:
+Until step 3 nothing has changed. Afterwards, return to the old install by the step you reached:
+
+- **After step 3, before step 5** (no 0.10 yet): rename the old folders back as step 4 renamed them (if you did that
+  step), then re-add what setup 0.9 added.
+- **After step 5** (0.10 installed): remove it first with `aiws_setup.py rollback` per home, in reverse order, then
+  move the new `~/.aiws` aside (for example to `~/.aiws-0.10`; its memory store is kept there), rename `~/.aiews-0.9`
+  back to `~/.aiews` (and `~/.aiws-0.9.2` back to `~/.aiws`), then re-add what setup 0.9 added.
+
+What setup 0.9 added:
 
 ```text
 claude plugin marketplace add ~/.aiews/channels/claude --scope user
@@ -112,4 +121,4 @@ codex plugin add aiews@aiews-local
 codex plugin add aiews-continuity@aiews-local
 ```
 
-The memories you exported stay in the backup folder; the 0.10 store is kept by `rollback`.
+The memories you exported stay in the backup folder.

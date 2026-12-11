@@ -79,12 +79,21 @@ try {
     # A 0.9 install (an AIEWS home) stops Install before anything is written; Check still reports.
     Reset-Scenario
     $Tools.Claude = 'fake-Claude'
+    $savedAiewsHome = $env:AIEWS_HOME; $env:AIEWS_HOME = $null
     New-Item -ItemType Directory -Force -Path (Join-Path $FixturePaths.Profile '.aiews') | Out-Null
     $refused = $false
     try { Invoke-Bootstrap -Mode Install -Agents Claude | Out-Null } catch { $refused = $_.Exception.Message -match 'upgrade-from-0.9' }
     Assert $refused 'Install stops on an AIEWS home and names the upgrade runbook'
     Assert (-not (Test-Path $FixturePaths.Claude)) 'The refused install wrote nothing'
     Assert (@(Invoke-Bootstrap -Agents Claude).Count -gt 0) 'Check still reports with an AIEWS home present'
+    # The variable names the home: a folder there stops Install, the default folder no longer matters.
+    Remove-Item -LiteralPath (Join-Path $FixturePaths.Profile '.aiews') -Recurse -Force
+    $env:AIEWS_HOME = Join-Path $FixturePaths.Profile 'elsewhere'
+    New-Item -ItemType Directory -Force -Path $env:AIEWS_HOME | Out-Null
+    $refused = $false
+    try { Invoke-Bootstrap -Mode Install -Agents Claude | Out-Null } catch { $refused = $_.Exception.Message -match 'upgrade-from-0.9' }
+    Assert $refused 'Install stops on the folder AIEWS_HOME names'
+    $env:AIEWS_HOME = $savedAiewsHome
 
     # Partially configured: only missing selected agents are installed; Git/Orca stay manual.
     Reset-Scenario
