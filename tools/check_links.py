@@ -12,7 +12,8 @@ if missing). `--all` checks all tracked Markdown files except `HISTORICAL` exclu
 (`evals/*/*`, `project/plans/*`, `distribution/RELEASE-*.md`).
 
 `KNOWN_MISSING` lists, per file, the exact link targets preserved evidence may keep although they do not exist
-(raw artifacts never bundled); nothing else in those files is ignored, and the summary counts what was ignored.
+(raw artifacts never bundled, frozen snapshot copies not kept); nothing else in those files is ignored, and the summary
+counts the ignored links among the files it checked (in `--all` mode the historical files are skipped before that).
 
 Run: python -B tools/check_links.py [--all] [--base REF] [--exclude GLOB ...]
 Exit codes: 0 no broken links; 1 one or more broken links found; 2 usage error.
@@ -42,8 +43,10 @@ HISTORICAL: tuple[str, ...] = (
 
 # Links in preserved evidence whose target is known not to exist in the tree. Each entry is explicit: the file, and the
 # exact link targets it may keep. Any other broken link in these files still fails, and `--all` prints how many were
-# ignored. Reasons: the raw artifacts were never bundled (protected archive), or the frozen policy snapshots linked a
-# sibling copy that was not kept. Retargetable links were fixed instead of listed.
+# ignored in the files it selects. Reasons: the raw artifacts were never bundled (protected archive), or the frozen policy
+# snapshots in the archived adaptive-routing campaign link a sibling `development-and-model-work.md` that was not kept (the
+# campaign's version is `skills/aiws-orchestration/references/development-and-model-work.md` at commit 786bcdb). Links
+# that could be pinned were not listed: they point to that commit's permalink instead.
 KNOWN_MISSING: dict[str, tuple[str, ...]] = {
     "evals/four-pillars/jp092-fire-evidence/REPORT.md": (
         "B-question-state.json", "B-intervention.json", "final-workers.json", "B-final-transcript.json",
