@@ -4,6 +4,11 @@ One entry per release. A release keeps its full note, `distribution/RELEASE-<ver
 links to it; older notes stay in Git history. The release-closure check reads the note of the version named in
 `distribution/plugin.json`.
 
+## Unreleased
+Security CI workflows and Dependabot config: CodeQL for Python and GitHub Actions (`.github/workflows/codeql.yml`),
+weekly Dependabot updates for GitHub Actions (`.github/dependabot.yml`), and pinned MIT-licensed `gitleaks` secret
+scanning (`.github/workflows/secret-scan.yml`, `.github/gitleaks.toml`).
+
 ## 0.9.501: AI Work System again
 Back to the name AIWS, keeping the technical identifiers; current Smart Routing table. Note: [RELEASE-0.9.501](distribution/RELEASE-0.9.501.md).
 
