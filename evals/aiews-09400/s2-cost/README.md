@@ -80,7 +80,7 @@ lookups; in the Upgrader session: its own research agents).
    again on every model call, so long sessions with many calls dominate (Opus sessions: p50 64 calls, p90 10.6 M
    in_eq). What is in the context, and for how many calls it stays there, matters more than its first load.
 2. **AIEWS's fixed part is small in long sessions, not in short ones.** The first call of a session reads 38k-72k
-   tokens. AIEWS's own fixed share was 4,772 tokens when measured in 0.9.302 (`evals/aiews-09302/measurements.md`:
+   tokens. AIEWS's own fixed share was 4,772 tokens when measured in 0.9.302 (`evals/archive/aiews-09302/measurements.md`:
    Worker Core, Skill listing, memory recall; 0.9.400 adds no session-start text, only the guard's per-command hook),
    so about 7-12% of the first load; the rest is the harness (system prompt, tools, other plugins). Those tokens are
    written to the cache once per session (×1.25 or ×2) and read at ×0.1 on every later call. Per call that is about

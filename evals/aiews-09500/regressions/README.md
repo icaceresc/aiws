@@ -50,7 +50,7 @@ Notes on what a baseline result does and does not show:
 - [a] On 0.9.400 the test stops with `AttributeError: ... codex_plugin_content_hash` while preparing its fixture,
   before the trust check runs: the published version lacks the content hash altogether, which is the defect, but
   the row does not exercise 0.9.400's trust verdict. That verdict was observed separately on a fixture with stale
-  content: PASS on 0.9.400, MANUAL 3 of 3 with C1 (`project/plans/jp-aiews-09500-research.md`, step C1).
+  content: PASS on 0.9.400, MANUAL 3 of 3 with C1 (`project/plans/archive/jp-aiews-09500-research.md`, step C1).
 - [b] On 0.9.400 both tests stop at the first `check --branch` of a branch that exists only as a remote-tracking ref
   (exit 2, `Needed a single revision`, the failure of row 4), so the moved-remote and decoy halves are not reached
   there. The decoy false PASS of `--pushed` was observed at the C2 review on `ce6c8f1`, a revision that already
