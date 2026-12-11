@@ -4,6 +4,13 @@ One entry per release. A release keeps its full note, `distribution/RELEASE-<ver
 links to it; older notes stay in Git history. The release-closure check reads the note of the version named in
 `distribution/plugin.json`.
 
+## Unreleased: one name, AIWS
+Every identifier now says AIWS (`aiws-*` Skills, `aiws` and `aiws-continuity` plugins in the `aiws-local` marketplace,
+`aiws_*.py`, `AIWS_*`, `~/.aiws`). Setup is a clean install: it does not migrate, retire or coexist with an AIEWS install
+(`~/.aiews`) or an AIWS 0.9.2 one (`~/.aiws`), and stops with a pointer to [docs/upgrade-from-0.9.md](docs/upgrade-from-0.9.md),
+the by-hand steps from 0.9 to 0.10. The eight domain Skills live in [aiws-skills](https://github.com/icaceresc/aiws-skills);
+Orca material is under `integrations/orca/`; the Orca role is called Head of Engineering.
+
 ## 0.9.501: AI Work System again
 Back to the name AIWS, keeping the technical identifiers; current Smart Routing table. Note: [RELEASE-0.9.501](distribution/RELEASE-0.9.501.md).
 

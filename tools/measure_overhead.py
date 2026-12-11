@@ -14,9 +14,9 @@ Hook cost: latency (p50/p95 over --runs, each hook alone and the whole event run
 optionally with --concurrent agents starting at once) and output size; events with a hook per tool call.
 
 Examples (from the repository root)
-  python -B tools/measure_overhead.py --label candidate --continuity deployment/continuity/aiews-continuity \
-      --skills skills --worker-file worker/aiews-worker.md --json scratch/candidate.json
-  python -B tools/measure_overhead.py --label installed            # the live ~/.aiews install, as it is today
+  python -B tools/measure_overhead.py --label candidate --continuity deployment/continuity/aiws-continuity \
+      --skills skills --worker-file worker/aiws-worker.md --json scratch/candidate.json
+  python -B tools/measure_overhead.py --label installed            # the live ~/.aiws install, as it is today
 """
 from __future__ import annotations
 
@@ -63,8 +63,8 @@ def skill_listing(skills: Path, prefix: str) -> str:
 
 def soul_block(path: Path) -> str:
     text = path.read_text(encoding="utf-8-sig")
-    match = re.search(r"^<!-- BEGIN (AIWS|AIEWS) Strategic Companion [^\n]* -->\n"
-                      r".*?^<!-- END \1 Strategic Companion -->$", text, re.M | re.S)
+    match = re.search(r"^<!-- BEGIN (AIWS|AIEWS) (Head of Engineering|Strategic Companion) [^\n]* -->\n"
+                      r".*?^<!-- END \1 \2 -->$", text, re.M | re.S)
     return match.group(0) if match else ""
 
 
@@ -123,11 +123,11 @@ def injected(stdout: str) -> str:
 def measure_runtime(plugin: Path, runtime: str, cwd: Path, runs: int, concurrent_agents: int, tmp: Path) -> dict:
     commands = hook_commands(plugin, runtime)
     db = tmp / f"memory-{runtime}.db"
-    live = Path(os.environ.get("AIEWS_MEMORY_DB") or Path.home() / ".aiews" / "memory" / "memory.db")
+    live = Path(os.environ.get("AIWS_MEMORY_DB") or Path.home() / ".aiws" / "memory" / "memory.db")
     if live.is_file():
         shutil.copyfile(live, db)  # the real size of the store, never the live file itself
     for spec in (s for specs in commands.values() for s in specs):
-        spec["env"] = dict(spec["env"], AIEWS_MEMORY_DB=str(db))
+        spec["env"] = dict(spec["env"], AIWS_MEMORY_DB=str(db))
     result: dict = {"events": {}, "tool_call_events": {}}
     for event, specs in commands.items():
         if event in TOOL_EVENTS:
@@ -218,10 +218,10 @@ def main() -> int:
     ap.add_argument("--label", default="run")
     ap.add_argument("--home", default=str(Path.home()), help="home whose CLAUDE.md / AGENTS.md hold the Worker contract")
     ap.add_argument("--plugins", default=None,
-                    help="root with claude/ and codex/ channels (the live ~/.aiews/channels by default; a build output "
+                    help="root with claude/ and codex/ channels (the live ~/.aiws/channels by default; a build output "
                          "folder otherwise)")
     ap.add_argument("--continuity", default=None,
-                    help="a source aiews-continuity folder used for both agents (candidate: deployment/continuity/aiews-continuity)")
+                    help="a source aiws-continuity folder used for both agents (candidate: deployment/continuity/aiws-continuity)")
     ap.add_argument("--skills", default=None, help="a Skills folder used for both agents (candidate: skills)")
     ap.add_argument("--worker-file", default=None, help="Worker contract to count (default: <home>/.claude/CLAUDE.md)")
     ap.add_argument("--soul", default=None, help="a bot SOUL.md whose managed AIWS block is counted")
@@ -233,7 +233,7 @@ def main() -> int:
     args = ap.parse_args()
 
     home = Path(args.home)
-    channels = Path(args.plugins) if args.plugins else Path.home() / ".aiews" / "channels"
+    channels = Path(args.plugins) if args.plugins else Path.home() / ".aiws" / "channels"
     worker = Path(args.worker_file) if args.worker_file else home / ".claude" / "CLAUDE.md"
     tmp = REPO / "scratch" / f"tmp-{secrets.token_hex(4)}"
     tmp.mkdir(parents=True)
@@ -245,12 +245,12 @@ def main() -> int:
         agents: dict = {}
         for runtime in ("claude", "codex"):
             channel = channels / runtime
-            plugin = Path(args.continuity) if args.continuity else channel / "aiews-continuity"
-            skills = Path(args.skills) if args.skills else channel / "aiews" / "skills"
+            plugin = Path(args.continuity) if args.continuity else channel / "aiws-continuity"
+            skills = Path(args.skills) if args.skills else channel / "aiws" / "skills"
             if not (plugin / "hooks").is_dir() or not skills.is_dir():
                 agents[runtime] = {"missing": str(plugin)}
                 continue
-            listing = skill_listing(skills, "aiews:")
+            listing = skill_listing(skills, "aiws:")
             entry = {"skill_listing_tokens": tokens(listing), "skills": len(listing.splitlines())}
             entry.update(measure_runtime(plugin, runtime, scenario(tmp, False, args.remote), args.runs, args.concurrent, tmp))
             plan = measure_runtime(plugin, runtime, scenario(tmp, True, args.remote), max(3, args.runs // 2), 1, tmp)

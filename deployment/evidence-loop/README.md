@@ -3,13 +3,13 @@
 Run the verifier from this directory with Python 3.13 and Git. Use it only with disposable synthetic repositories.
 
 ```powershell
-py -3.13 -B -m aiews_verify --version
-py -3.13 -B -m aiews_verify check --repo R --base trusted --candidate proposed --out result.json
-py -3.13 -B -m aiews_verify integrate --repo R --target protected --candidate proposed --receipts receipts
-py -3.13 -B -m aiews_verify install-hook --bare R.git --protect protected
-py -3.13 -B -m aiews_verify control-check --repo R --commit trusted --control refund
-py -3.13 -B -m aiews_verify control-check --repo R --commit trusted --control refund --methods test_tenant,test_envelope
-py -3.13 -B -m aiews_verify control-check --repo R --commit trusted --control refund --methods test_tenant --mutations '["oak-corner", "/v2/refunds"]'
+py -3.13 -B -m aiws_verify --version
+py -3.13 -B -m aiws_verify check --repo R --base trusted --candidate proposed --out result.json
+py -3.13 -B -m aiws_verify integrate --repo R --target protected --candidate proposed --receipts receipts
+py -3.13 -B -m aiws_verify install-hook --bare R.git --protect protected
+py -3.13 -B -m aiws_verify control-check --repo R --commit trusted --control refund
+py -3.13 -B -m aiws_verify control-check --repo R --commit trusted --control refund --methods test_tenant,test_envelope
+py -3.13 -B -m aiws_verify control-check --repo R --commit trusted --control refund --methods test_tenant --mutations '["oak-corner", "/v2/refunds"]'
 ```
 
 ### Live loop (0.9.400): controls act while agents work
@@ -18,9 +18,9 @@ Before 0.9.400 the verifier ran in CI and at the pre-receive gate: a fixed error
 push. The live loop runs the same `check` on work that is not committed yet:
 
 ```powershell
-py -3.13 -B -m aiews_verify live-check --repo R --worktree    # registered controls on the working tree
-py -3.13 -B -m aiews_verify live-check --repo R --staged      # ... on the index (what a commit would record)
-py -3.13 -B -m aiews_verify install-precommit --repo R        # opt R into the pre-commit gate
+py -3.13 -B -m aiws_verify live-check --repo R --worktree    # registered controls on the working tree
+py -3.13 -B -m aiws_verify live-check --repo R --staged      # ... on the index (what a commit would record)
+py -3.13 -B -m aiws_verify install-precommit --repo R        # opt R into the pre-commit gate
 ```
 
 - **Candidate without side effects.** HEAD is the trusted base; the candidate is a commit object built from the index
@@ -34,27 +34,27 @@ py -3.13 -B -m aiews_verify install-precommit --repo R        # opt R into the p
   write, never under `core.hooksPath`). FAIL refuses the commit; REVIEW passes (the Human decides at integration); a
   missing verifier or a verifier error lets the commit through with a warning (CI and pre-receive still check). The
   AIWS guard denies `--no-verify` and deleting `.git/hooks/*`, so an agent cannot skip it with a flag.
-- **Turn end (agent hooks).** The `aiews-continuity` plugin ships this package as `hooks/aiews_verify/`. In a
-  repository with `evidence/controls/`, Claude Code and Codex (`aiews_hook.py stop`) and Antigravity (`live-stop`)
+- **Turn end (agent hooks).** The `aiws-continuity` plugin ships this package as `hooks/aiws_verify/`. In a
+  repository with `evidence/controls/`, Claude Code and Codex (`aiws_hook.py stop`) and Antigravity (`live-stop`)
   run `live-check --worktree` and give the agent a FAIL once per tree (`AIWS-LIVE <tree>` marker), before it
   commits. The turn end waits at most 6 s; a longer check goes on in the background and fills the cache, and the
-  next turn end reports it. Elsewhere it costs one directory test. `AIEWS_LIVE_LOOP=off` pauses it.
+  next turn end reports it. Elsewhere it costs one directory test. `AIWS_LIVE_LOOP=off` pauses it.
 - **Where it writes.** From a source checkout: `scratch/live-loop/` (cache, temporary indexes). Installed in the
-  plugin: `<AIEWS_HOME>/live-loop/` (default `~/.aiews/live-loop/`; also its test exports). A FAIL that may come from
+  plugin: `<AIWS_HOME>/live-loop/` (default `~/.aiws/live-loop/`; also its test exports). A FAIL that may come from
   the machine (a timeout, a child without a result) is not cached; one check per tree runs at a time.
 - **`commit -a` and `commit <path>`.** Git hands the pre-commit hook a temporary index for these; the gate checks
   that index (`GIT_INDEX_FILE`), the state actually being committed.
 
 Version `0.9.400` adds the live loop (`live.py`); `check`, `integrate` and the pre-receive gate are unchanged.
 
-Exit codes are 0 for PASS, 1 for FAIL, 3 for REVIEW, and 2 for usage or verifier errors. Each verification result identifies the resolved commits, verifier version, package digest, and per-file hashes. The package digest is SHA-256 of the UTF-8 JSON map of source filenames to SHA-256 hashes, with sorted keys. Use `--timeout SECONDS` to set the child timeout for `check`, `control-check`, and `integrate`. The default is 60 seconds per child. Scratch directories are disposable and created under `scratch/` in the verifier workspace. `AIEWS_TEST_WORK` can select a subdirectory there.
+Exit codes are 0 for PASS, 1 for FAIL, 3 for REVIEW, and 2 for usage or verifier errors. Each verification result identifies the resolved commits, verifier version, package digest, and per-file hashes. The package digest is SHA-256 of the UTF-8 JSON map of source filenames to SHA-256 hashes, with sorted keys. Use `--timeout SECONDS` to set the child timeout for `check`, `control-check`, and `integrate`. The default is 60 seconds per child. Scratch directories are disposable and created under `scratch/` in the verifier workspace. `AIWS_TEST_WORK` can select a subdirectory there.
 
-Version `0.9.203` (JP-AIEWS-09203) changes only scratch cleanup: on Windows a just-exited child can hold its run
+Version `0.9.203` (JP-AIWS-09203) changes only scratch cleanup: on Windows a just-exited child can hold its run
 directory for a moment (`WinError 32`), so the verifier retries removal for about three seconds before reporting a
 verifier error. Verdict rules, receipts and the JP-12 results are unchanged.
 
-Version `0.9.202rc2` (JP-AIEWS-09202-11) adds `--mutations`, a JSON list of at most 64 distinct claim literals
-(rule `aiews-mutation-v1`). For each literal the verifier inserts a mark inside every occurrence in the `src/` sources
+Version `0.9.202rc2` (JP-AIWS-09202-11) adds `--mutations`, a JSON list of at most 64 distinct claim literals
+(rule `aiws-mutation-v1`). For each literal the verifier inserts a mark inside every occurrence in the `src/` sources
 (string tokens and f-string parts, equal integers; docstrings and identifiers are never changed) and re-runs the
 control or the selected method. These runs use runner mode `tests-lines`: a PEP 578 audit hook denies writes, reads of
 the exported tree, directory changes, processes, sockets, native code and object-graph introspection while the tests
@@ -71,7 +71,7 @@ Async tests require `unittest.IsolatedAsyncioTestCase`; plain `TestCase` corouti
 
 Control trees and trusted-test reset exclude interpreter caches: any path component named `__pycache__` or `.pytest_cache`, or a filename ending in `.pyc` or `.pyo` (case-insensitive). Caches the candidate still contains or adds under `tests/` are a FAIL finding. A candidate removing legacy base caches can pass; exports and trusted reset ignore base caches, allowing repair through the gate. Defect snapshot comparisons and replay ignore caches; a patch containing only cache changes fails with `non_specific`. In a mixed patch, cache entries are excluded from application and only production source changes establish specificity. Regular-source restrictions and the complete recorded-defect comparison remain enforced.
 
-For an isolated call from a source checkout, invoke the **absolute path** of `deployment/evidence-loop/aiews_verify/__main__.py` with `py -3.13 -I -S -B`, followed by the command and arguments. This works without installation because the entry point locates its package. Python's `-I` omits the working directory and ignores `PYTHONPATH`, so `-I -m aiews_verify` requires the package to be importable in that interpreter's isolated environment.
+For an isolated call from a source checkout, invoke the **absolute path** of `deployment/evidence-loop/aiws_verify/__main__.py` with `py -3.13 -I -S -B`, followed by the command and arguments. This works without installation because the entry point locates its package. Python's `-I` omits the working directory and ignores `PYTHONPATH`, so `-I -m aiws_verify` requires the package to be importable in that interpreter's isolated environment.
 
 ### Verification and integration
 
@@ -143,7 +143,7 @@ The verification suite passed 46 tests on Python 3.13.9 and Git 2.53.0 for Windo
 Reproduce from the repository root.
 
 ```powershell
-py -3.13 -B -m unittest discover -s experimental/aiews/tests -p "test_verify*.py"
+py -3.13 -B -m unittest discover -s experimental/aiws/tests -p "test_verify*.py"
 ```
 
 
@@ -155,7 +155,7 @@ Vacuous-test detection is partial. The runner refuses the async forms listed abo
 
 The unittest stages, including `candidate_tests`, remain tamper-evident rather than tamper-proof. Candidate Python can forge the child result file using its runner arguments and exit, or inspect interpreter frames and reset counters. The RV-S9 attack 4d demonstrates both PASS forgeries; this correction does not claim they are prevented. Process separation and `-I -S -B` are not a security sandbox. Only the separately executing parent contract judge provides an independent behavioral decision, limited by its probe coverage. Malicious same-account code requires an isolation boundary outside this experimental release.
 
-### Writing controls that can prove claims (claim proof `aiews-proof-v2`, JP-12)
+### Writing controls that can prove claims (claim proof `aiws-proof-v2`, JP-12)
 
 A memory's prose never carries checker authority; what an agent receives as a checker-verified fact is the verbatim
 excerpt of the bound control method plus the module definitions it uses. A literal is *pinned* only when the verifier

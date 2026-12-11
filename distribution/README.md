@@ -13,8 +13,8 @@ python -B tools/build_antigravity_distribution.py
 python -B tools/test_antigravity_distribution.py
 ```
 
-Codex output: `dist/codex/aiews.zip`; the local Codex marketplace uses `dist/codex/aiews`.
-Claude output: `dist/claude/aiews.zip`, with a native manifest at
+Codex output: `dist/codex/aiws.zip`; the local Codex marketplace uses `dist/codex/aiws`.
+Claude output: `dist/claude/aiws.zip`, with a native manifest at
 `.claude-plugin/plugin.json`, plus a local marketplace under `dist/claude/`.
 Catalogs stay outside the one-plugin ZIPs.
 
@@ -30,14 +30,14 @@ The [Antigravity distribution](../deployment/antigravity/README.md) uses the nat
 
 ## Project Persistence plugin
 
-`python -B tools/build_continuity_plugin.py` builds `dist/continuity/aiews-continuity.zip` from
-`deployment/continuity/aiews-continuity/`. The Claude and Codex builders place the same folder beside
-`aiews` in their local marketplaces (`dist/claude/aiews-continuity`, `dist/codex/aiews-continuity`);
+`python -B tools/build_continuity_plugin.py` builds `dist/continuity/aiws-continuity.zip` from
+`deployment/continuity/aiws-continuity/`. The Claude and Codex builders place the same folder beside
+`aiws` in their local marketplaces (`dist/claude/aiws-continuity`, `dist/codex/aiws-continuity`);
 the one-plugin ZIPs contain no hooks. See
 [deployment/continuity/README.md](../deployment/continuity/README.md).
 
-The display name is **AI Work System (AIWS)** and the technical identifier is `aiews` (through 0.9.203 the
-identifier was `ai-work-system`; 0.9.300 renamed it and the product to AIEWS, see the [release notes](RELEASE-0.9.300.md);
+The display name is **AI Work System (AIWS)** and the technical identifier is `aiws` (through 0.9.203 the
+identifier was `ai-work-system`; 0.9.300 renamed it and the product to AIWS, see the [release notes](RELEASE-0.9.300.md);
 0.9.501 took back the name AIWS and kept the identifier, see the [release notes](RELEASE-0.9.501.md)).
 Claude commands use the plugin's technical namespace; `displayName` changes
 presentation, not lookup. Start a new conversation after an install/update.
@@ -47,17 +47,17 @@ presentation, not lookup. Start a new conversation after an install/update.
 After building and validating the package:
 
 ```powershell
-claude plugin validate --strict --json .\dist\claude\aiews
+claude plugin validate --strict --json .\dist\claude\aiws
 claude plugin validate --strict --json .\dist\claude
 claude plugin marketplace add .\dist\claude --scope user --json
-claude plugin install aiews@aiews-local --scope user --json
+claude plugin install aiws@aiws-local --scope user --json
 claude plugin list --json
-claude plugin details aiews
+claude plugin details aiws
 ```
 
 Use the absolute marketplace path when running outside this checkout. Do not move
 the checkout while the local marketplace uses it. A differently configured existing
-`aiews-local` marketplace must be reviewed rather than overwritten. Use the client's
+`aiws-local` marketplace must be reviewed rather than overwritten. Use the client's
 supported update flow for later releases; never edit an installed cache manually.
 No models, account credentials, hooks or MCP servers are bundled or required.
 Structural validation and component discovery do not prove actual model behavior.

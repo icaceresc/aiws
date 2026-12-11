@@ -3,8 +3,8 @@
 ## Global channel (0.9.303, installed by the setup engine)
 
 The setup `install` (run through `tools/retain_previous_plugins.py`; see [INSTALL.md](../../INSTALL.md#antigravity-agy)) installs, when
-`agy` is present: the Worker Core as `~/.gemini/config/AGENTS.md`, the plugin `aiews` (two Skills) and the plugin
-`aiews-continuity` (root `hooks.json`: `SessionStart`, `Stop`; Agent Memory shared with Claude Code and Codex) with
+`agy` is present: the Worker Core as `~/.gemini/config/AGENTS.md`, the plugin `aiws` (two Skills) and the plugin
+`aiws-continuity` (root `hooks.json`: `SessionStart`, `Stop`; Agent Memory shared with Claude Code and Codex) with
 `agy plugin install`. Verified on `agy` 1.5.14 and 1.5.15 (Windows): fresh isolated `--root` install, idempotent
 rerun and rollback PASS; `verify --live` PASS (the session quoted the Core's A2 gate and listed the two Skills); a
 real session received the Agent Memory block from the hook with no approval step; with `agy` absent the install
@@ -28,12 +28,12 @@ python -B tools/build_antigravity_distribution.py
 python -B tools/test_antigravity_distribution.py
 ```
 
-The archive `dist/antigravity/aiews.zip` contains only the two canonical
-Skill directories (`aiews-orchestration`, `skill-engineering`) and their
+The archive `dist/antigravity/aiws.zip` contains only the two canonical
+Skill directories (`aiws-orchestration`, `skill-engineering`) and their
 `SKILL.md` and any `references/*.md` files under `.agents/skills/`.
 It includes no plugin manifest, executable code, hooks, MCP servers, Worker Core or
 credentials. The builder refuses to overwrite an existing archive or follow redirected
-paths; review and remove any prior `dist/antigravity/aiews.zip` before
+paths; review and remove any prior `dist/antigravity/aiws.zip` before
 rebuilding. Verified locally with Python `3.9.13` (repository CI uses Python `3.13.11`).
 
 ## Project-local Skill installation, update and removal
@@ -52,18 +52,18 @@ Skill directories. For a 0.8.3 upgrade, verify and remove the old `ai-work-syste
 local edits; leave other `.agents/` files and global configuration untouched.
 
 An earlier 0.9 candidate used `development`, `infrastructure` and `cybersecurity`.
-Before switching to the corresponding `aiews-*` IDs, inspect ownership and preserve local changes;
+Before switching to the corresponding `aiws-*` IDs, inspect ownership and preserve local changes;
 unknown or modified directories need manual review.
 
 ## Canonical Worker Core
 
-[`worker/aiews-worker.md`](../../worker/aiews-worker.md) is the single canonical owner of
+[`worker/aiws-worker.md`](../../worker/aiws-worker.md) is the single canonical owner of
 Worker behavior; do not duplicate its methodology. Antigravity loads hierarchical rules
 from `AGENTS.md`, `GEMINI.md`, and `.agents/rules/*.md` up to the repository root, plus
 global `~/.gemini/config/AGENTS.md` (managed on Windows by
 [`deployment/windows/bootstrap.ps1`](../windows/bootstrap.ps1) without overwriting
 existing files; each rule file is capped at 24,000 bytes with a 20,000-token aggregate
-rules budget). A project may reference or supply the canonical `worker/aiews-worker.md`
+rules budget). A project may reference or supply the canonical `worker/aiws-worker.md`
 alongside a separately owned [Environment Adapter](../../worker/environment_adapter.example.md)
 without replacing existing `AGENTS.md` files. Native Antigravity permission controls
 (`--mode`, `--sandbox`, file/network policies) are separate from AIWS `A0`–`A3`
@@ -73,7 +73,7 @@ autonomy gates.
 
 Tested with `agy` version `1.4.12` in an
 isolated Git-initialized disposable project (`scratch/antigravity-probe/project`) with
-`dist/antigravity/aiews.zip` extracted and a local `AGENTS.md` overriding
+`dist/antigravity/aiws.zip` extracted and a local `AGENTS.md` overriding
 external adapter reads:
 
 - **A0 native discovery and load** (`--model gemini-3.8-flash-low --effort low --mode plan --sandbox --output-format stream-json`, conversation `8ecf3455-e564-4765-bee5-df70fb15fef5`): the agent reported five project-local Skills; observed tool events read the Orchestrator `SKILL.md`, its `references/planning-and-continuity.md`, and `fixture.txt` (`A0-A1-antigravity-fixture`). The other four Skills were not observed being loaded.

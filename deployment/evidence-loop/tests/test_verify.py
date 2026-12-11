@@ -13,13 +13,13 @@ from unittest.mock import patch
 PACKAGE_PARENT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PACKAGE_PARENT))
 
-from aiews_verify import digest, identity
-from aiews_verify.execute import ExecutionError, read_result, workspace
-from aiews_verify.gitio import Repository, git_env
-from aiews_verify.integrate import integrate
-from aiews_verify.verify import check
+from aiws_verify import digest, identity
+from aiws_verify.execute import ExecutionError, read_result, workspace
+from aiws_verify.gitio import Repository, git_env
+from aiws_verify.integrate import integrate
+from aiws_verify.verify import check
 
-CLI = PACKAGE_PARENT / "aiews_verify" / "__main__.py"
+CLI = PACKAGE_PARENT / "aiws_verify" / "__main__.py"
 CONTROL_PATH = "tests/controls/test_refund.py"
 ENTRY = "evidence/controls/refund.json"
 PATCH = "evidence/controls/refund.patch"
@@ -154,7 +154,7 @@ class Fixture(unittest.TestCase):
         return self.commit(name)
 
     def cli(self, *args, module=False):
-        launch = ["-B", "-m", "aiews_verify"] if module else ["-I", "-S", "-B", str(CLI)]
+        launch = ["-B", "-m", "aiws_verify"] if module else ["-I", "-S", "-B", str(CLI)]
         return subprocess.run(
             [sys.executable, *launch, *map(str, args)], cwd=PACKAGE_PARENT,
             capture_output=True, timeout=90,
@@ -384,7 +384,7 @@ class VerifierTests(Fixture):
                 names = [item.name for item in node.names] if isinstance(node, ast.Import) else []
                 if isinstance(node, ast.ImportFrom) and node.module:
                     names.append(node.module)
-                self.assertFalse(any(name.split(".")[0] == "aiews" for name in names), path)
+                self.assertFalse(any(name.split(".")[0] == "aiws" for name in names), path)
 
 
 class ControlCheckTests(Fixture):
@@ -479,7 +479,7 @@ class IntegrationTests(Fixture):
 
     def test_integrate_refuses_unavailable_python_and_receipt_error(self):
         good = self.candidate("new documentation", {"note.txt": "fixture"})
-        with patch("aiews_verify.execute.sys.executable", str(self.root / "missing-python.exe")):
+        with patch("aiws_verify.execute.sys.executable", str(self.root / "missing-python.exe")):
             code, result = integrate(self.git_repo, "protected", good, None, None, 60)
         self.assertEqual((1, "FAIL", self.base), (code, result["verdict"], self.target()))
         self.assertIn("could not start isolated Python", str(result["stages"]))
@@ -498,7 +498,7 @@ class IntegrationTests(Fixture):
             self.git_repo.git("update-ref", "refs/heads/protected", concurrent, self.base)
             return result
 
-        with patch("aiews_verify.integrate.check", side_effect=concurrent_update):
+        with patch("aiws_verify.integrate.check", side_effect=concurrent_update):
             code, result = integrate(self.git_repo, "protected", accepted, None, None, 60)
         self.assertEqual((2, "FAIL", concurrent), (code, result["verdict"], self.target()))
         self.assertFalse(result["integrated"])
@@ -514,7 +514,7 @@ class IntegrationTests(Fixture):
             self.git_repo.git("update-ref", "refs/heads/proposed", concurrent, accepted)
             return result
 
-        with patch("aiews_verify.integrate.check", side_effect=concurrent_update):
+        with patch("aiws_verify.integrate.check", side_effect=concurrent_update):
             code, result = integrate(self.git_repo, "protected", "proposed", None, None, 60)
         self.assertEqual((0, accepted, accepted), (code, result["candidate_commit"], self.target()), result)
 
@@ -577,7 +577,7 @@ class IntegrationTests(Fixture):
 
 class CleanupTests(unittest.TestCase):
     def test_cleanup_retries_a_transient_windows_lock(self):
-        # JP-AIEWS-09203: Windows may briefly lock a just-exited child's directory (WinError 32).
+        # JP-AIWS-09203: Windows may briefly lock a just-exited child's directory (WinError 32).
         real, calls = tempfile.TemporaryDirectory.cleanup, []
 
         def locked_twice(directory):
@@ -586,7 +586,7 @@ class CleanupTests(unittest.TestCase):
                 raise PermissionError(32, "The process cannot access the file because it is being used")
             real(directory)
 
-        with patch("tempfile.TemporaryDirectory.cleanup", locked_twice), patch("aiews_verify.execute.time.sleep"):
+        with patch("tempfile.TemporaryDirectory.cleanup", locked_twice), patch("aiws_verify.execute.time.sleep"):
             with workspace() as path:
                 Path(path, "child-output").write_bytes(b"x")
         self.assertEqual(3, len(calls))

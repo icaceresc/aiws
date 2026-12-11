@@ -94,7 +94,7 @@ en `CONFLICT`. La ruta de actualización fue probada con fixtures, no con una
 instalación real anterior.
 
 Al usar `-UpdateCore` para una huella reconocida, el script conserva un respaldo
-`<archivo>.aiews-backup`, verifica el resultado y no sobrescribe un
+`<archivo>.aiws-backup`, verifica el resultado y no sobrescribe un
 respaldo existente. Ante `UNKNOWN` o una interrupción, revise el destino y el
 respaldo antes de reintentar; la recuperación es manual. No elimina ni modifica
 Environment Adapters o configuraciones personales.
@@ -131,13 +131,13 @@ La instalación usa únicamente:
 ```text
 codex plugin marketplace list --json
 codex plugin marketplace add <checkout>/dist/codex --json
-codex plugin add aiews@aiews-local --json
+codex plugin add aiws@aiws-local --json
 codex plugin list --json
 ```
 
 Antes de instalar, verifica el inventario. Un plugin existente deshabilitado, desincronizado
 o presente únicamente en otro canal requiere decisión del dueño; no se habilita,
-reemplaza ni duplica automáticamente. Un `aiews-local` que apunta a otro checkout se
+reemplaza ni duplica automáticamente. Un `aiws-local` que apunta a otro checkout se
 conserva. La verificación exige estado habilitado, versión canónica, campos portables
 del manifiesto, membresía de archivos y hashes de las Skills/logo instalados. Solo
 admite la extensión OpenAI de presentación; no atribuye identidad byte por byte a sus

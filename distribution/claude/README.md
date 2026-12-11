@@ -7,12 +7,12 @@ technical work and verifies evidence. Invoke the orchestration Skill for a finit
 task and consult specialist Skills when appropriate. Install Worker Core separately
 through each agent's native instruction mechanism. This package needs no credentials,
 external services, executable hooks or MCP servers. Its technical plugin identifier
-is `aiews`; its visible name is AIWS.
+is `aiws`; its visible name is AIWS.
 
 After registering the reviewed local marketplace, install for your own user:
 
 ```text
-claude plugin install aiews@aiews-local --scope user
+claude plugin install aiws@aiws-local --scope user
 ```
 
 Start a new conversation after installation and select the plugin's orchestration

@@ -30,15 +30,15 @@ AI Work System (AIWS) makes you the CEO of an AI engineering team: every mission
 Its controls work like alarms with a pilot light: they do not only exist, they show you that they are on.
 
 AIWS is not a new app. It installs into the agents you already use: Claude Code, Codex and Antigravity. It adds
-instructions, Skills and a few small hooks. In commands it is written `aiews`. It is AIE's first product (AIE =
+instructions, Skills and a few small hooks. It is AIE's first product (AIE =
 Analytics, Intelligence and Engineering).
 
-Formerly AIEWS (0.9.300–0.9.500): the data folder `~/.aiews`, the plugin ids `aiews` and `aiews-continuity` and the Skill names keep that spelling, so existing installations update in place.
+Formerly spelled AIEWS (0.9.300–0.9.501: data folder `~/.aiews`, plugins `aiews` and `aiews-continuity`, Skills `aiews-*`). Setup does not migrate such an installation: it stops and points to [docs/upgrade-from-0.9.md](docs/upgrade-from-0.9.md), the by-hand steps from 0.9 to 0.10.
 
 ## Your AI engineering team
 
 <p align="center">
-  <img src="docs/hierarchy-dark.svg" alt="Four levels: Human (CEO), Head of Engineering (Strategic Companion profile, your alias in Orca), one Project Orchestrator per mission, and Workers on Claude Code, Codex or Antigravity. The Job Packet and the GO flow down; evidence and reports flow up." width="600">
+  <img src="docs/hierarchy-dark.svg" alt="Four levels: Human (CEO), Head of Engineering (Head of Engineering profile, your alias in Orca), one Project Orchestrator per mission, and Workers on Claude Code, Codex or Antigravity. The Job Packet and the GO flow down; evidence and reports flow up." width="600">
 </p>
 
 - 👤 **Human** — The CEO. Sets the goal, gives the GO, accepts the result.
@@ -66,18 +66,18 @@ Formerly AIEWS (0.9.300–0.9.500): the data folder `~/.aiews`, the plugin ids `
 Each control does not only exist. It shows you that it is on.
 
 - 🛡️ **Guard** — Before a shell command runs, it denies listing the environment, disabling a sandbox, skipping Git hooks or killing processes by name.<br>
-  💡 *Pilot light:* `aiews-guard-canary` gets an answer only when the guard is running. Seen live on all three agents.
+  💡 *Pilot light:* `aiws-guard-canary` gets an answer only when the guard is running. Seen live on all three agents.
 - 🔁 **Evidence Loop** — Runs the trusted tests in a separate process, plus the controls recorded for defects already fixed. When it runs, a covered defect that comes back is caught, even if the agent edits the tests.<br>
   💡 *Pilot light:* A verdict: PASS, REVIEW or FAIL. In a repository with registered controls, a FAIL warns the agent at turn end (a slow check reports at a later turn); the opt-in pre-commit gate refuses a commit that FAILs (REVIEW passes: you decide at integration).
-- 🧾 **Report check** — `aiews_report.py check` compares what a Worker declares (files, commits, push, PR) with Git and GitHub, and runs the test commands the Orchestrator supplies.<br>
+- 🧾 **Report check** — `aiws_report.py check` compares what a Worker declares (files, commits, push, PR) with Git and GitHub, and runs the test commands the Orchestrator supplies.<br>
   💡 *Pilot light:* A verdict before anyone reads the report: PASS, REVIEW or FAIL.
 - 🔢 **Token meter** — `tools/token_meter.py` measures tokens per session and per Orca task from the agents' own transcripts.<br>
   💡 *Pilot light:* One row per Orca task (or per session without a task id) among the sessions it can read. Antigravity is reported apart as UNKNOWN, never as zero.
 - 🧠 **Continuity and memory** — The plan stays on disk in `project/`, learnings in Agent Memory. Where the AIWS hooks run (in Codex only after `/hooks`), a new session of any agent starts with the active plan and the project's memories; a plan too large for the start budget is replaced by a warning with its path.<br>
-  💡 *Pilot light:* At every turn end the hooks warn the agent when plan and context disagree; `aiews_continuity.py check` also fails when a release with a local tag still reads as a candidate (run `git fetch --tags` first).
+  💡 *Pilot light:* At every turn end the hooks warn the agent when plan and context disagree; `aiws_continuity.py check` also fails when a release with a local tag still reads as a candidate (run `git fetch --tags` first).
 - 📼 **Event record v1** — The black box. One line per event: denials, canaries, verdicts and session starts. No content, commands, values or paths.<br>
-  💡 *Pilot light:* The lines in `~/.aiews/events/`.
-- 🧪 **Regression set** — 15 test cases from failures already met: 11 regressions and 4 controls of behavior that was already right (`evals/aiews-09500/regressions/run.py`).<br>
+  💡 *Pilot light:* The lines in `~/.aiws/events/`.
+- 🧪 **Regression set** — 15 test cases from failures already met: 11 regressions and 4 controls of behavior that was already right (`evals/aiws-09500/regressions/run.py`).<br>
   💡 *Pilot light:* 15 of 15 pass on 0.9.500; on 0.9.400 only the 4 controls pass.
 
 ## A mission, end to end
@@ -117,19 +117,19 @@ You need Git, Python 3.9 or later (3.13 for the Evidence Loop) and at least one 
 ```text
 git clone --branch v0.9.501 https://github.com/icaceresc/aiws.git
 cd aiws
-python -B deployment/setup/aiews_setup.py plan
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
+python -B deployment/setup/aiws_setup.py plan
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiws_setup.py install --orca-bot none
 ```
 
 `plan` changes nothing. `install` backs up, applies and verifies every detected agent (Codex in every Codex home, the
 system one and Orca's) and ends with what only you can do. Replace `none` with your Orca bot's name to make it your
-Head of Engineering. To adopt a repository: `python -B deployment/setup/aiews_setup.py init --repo <path>`.
+Head of Engineering. To adopt a repository: `python -B deployment/setup/aiws_setup.py init --repo <path>`.
 </details>
 
 **Codex: `/hooks` after every update.**
 
 1. In Codex, type `/hooks`.
-2. Trust the `aiews-continuity` hooks.
+2. Trust the `aiws-continuity` hooks.
 3. Repeat in every Codex home you use (the system one and Orca's).
 4. Restart open agent sessions.
 
@@ -141,7 +141,7 @@ and `verify` shows `trust:codex` as MANUAL.
 ```text
 git fetch --tags
 git checkout v0.9.501
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiws_setup.py install --orca-bot none
 ```
 
 **Roll back.** `install` ends by printing the commands that undo it (`To undo this install`), with the Codex home where one
@@ -152,8 +152,8 @@ from a checkout of `v0.9.400`.
 <details>
 <summary>Agent Memory: pause, undo, move</summary>
 
-- Pause: `python -B deployment/continuity/aiews-continuity/hooks/aiews_memory.py disable` (`enable` undoes it). The commands below take the same prefix.
-- Bring back a forgotten or merged-away memory: `history`, then `restore <id>` (what a merge changed in the kept memory stays). Importing an automatic snapshot from `~/.aiews/memory/backups/` replaces the whole store.
+- Pause: `python -B deployment/continuity/aiws-continuity/hooks/aiws_memory.py disable` (`enable` undoes it). The commands below take the same prefix.
+- Bring back a forgotten or merged-away memory: `history`, then `restore <id>` (what a merge changed in the kept memory stays). Importing an automatic snapshot from `~/.aiws/memory/backups/` replaces the whole store.
 - Move to another computer: `export --out <file>` (it also writes `<file>.json`), copy both files, then run `import --merge <file>` there. Without `--merge`, `import` replaces the store (after saving a copy).
 
 More in [deployment/continuity](deployment/continuity/README.md).
@@ -163,7 +163,7 @@ More in [deployment/continuity](deployment/continuity/README.md).
 
 A small patch release on top of 0.9.500; the controls are the same.
 
-- **AI Work System (AIWS).** The product takes back its name; identifiers and the data folder stay, so updating needs no migration.
+- **AI Work System (AIWS).** The product takes back its name; identifiers and the data folder stay.
 - **Smart Routing from the real catalogs.** The routing table follows the models each installed agent offers today (Claude Code, Codex, Antigravity), reads the 5-hour and weekly headroom where an agent reports it (`orca account list`, `agy -p /usage`), and marks the rest UNKNOWN.
 
 Details: [release notes 0.9.501](distribution/RELEASE-0.9.501.md).
@@ -173,11 +173,11 @@ Details: [release notes 0.9.501](distribution/RELEASE-0.9.501.md).
 0.9.400 made the controls act. 0.9.500 shows that they are running. It also removes false verdicts.
 
 - **Real Codex trust.** `verify` checks the content Codex actually trusted, so a changed plugin shows MANUAL instead of a false PASS.
-- **Guard canary.** `aiews-guard-canary` proves the guard is running on a channel, independent of the model.
+- **Guard canary.** `aiws-guard-canary` proves the guard is running on a channel, independent of the model.
 - **Fairer report check.** A hex number in a report's prose no longer gives a false FAIL; remote-only branches are read by exact ref.
 - **Regression set.** 15 test cases from failures already met (11 regressions, 4 controls), run against 0.9.400 and the candidate.
-- **Closure checks.** `aiews_continuity.py check` fails when a release with a local tag still reads as a candidate (run `git fetch --tags` first).
-- **Event record v1.** The local black box in `~/.aiews/events/events-v1.jsonl`.
+- **Closure checks.** `aiws_continuity.py check` fails when a release with a local tag still reads as a candidate (run `git fetch --tags` first).
+- **Event record v1.** The local black box in `~/.aiws/events/events-v1.jsonl`.
 - **Reviewer brief.** Every independent review starts from one template: read-only, exact SHA, report check first.
 
 Details and measurements: [release notes 0.9.500](distribution/RELEASE-0.9.500.md). Earlier versions: [releases](https://github.com/icaceresc/aiws/releases) and [distribution/](distribution/).
@@ -200,17 +200,17 @@ Details and measurements: [release notes 0.9.500](distribution/RELEASE-0.9.500.m
 ## Links
 
 - **Start here:** [INSTALL.md](INSTALL.md) · [Release notes 0.9.501](distribution/RELEASE-0.9.501.md)
-- **How the team works:** [Worker Core](worker/aiews-worker.md) · [Orchestration](skills/aiews-orchestration/SKILL.md) ·
+- **How the team works:** [Worker Core](worker/aiws-worker.md) · [Orchestration](skills/aiws-orchestration/SKILL.md) ·
   [Head of Engineering profile](integrations/orca/companion/README.md) · [Job Packet template](integrations/orca/companion/job-packet-template.md) ·
   [Smart Routing](integrations/orca/smart-routing.md) · [Reviewer brief](integrations/orca/companion/reviewer-brief-template.md)
 - **The controls:** [Guard, continuity, memory and event record](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) ·
-  [Regression set](evals/aiews-09500/regressions/README.md) · [Token meter](tools/token_meter.py)
+  [Regression set](evals/aiws-09500/regressions/README.md) · [Token meter](tools/token_meter.py)
 - **Orca, the official home:** [Orca](https://github.com/stablyai/orca) · [AIWS in Orca](integrations/orca/README.md) · [Requests to Orca](integrations/orca/orca-requests.md)
 
 <details>
 <summary>The two Skills</summary>
 
-- [aiews-orchestration](skills/aiews-orchestration/SKILL.md) — Turning an idea into bounded, verified missions
+- [aiws-orchestration](skills/aiws-orchestration/SKILL.md) — Turning an idea into bounded, verified missions
 - [skill-engineering](skills/skill-engineering/SKILL.md) — Creating and maintaining Skills
 - Domain Skills (development, infrastructure, security, data, presentation) live in the optional package [aiws-skills](https://github.com/icaceresc/aiws-skills).
 </details>
