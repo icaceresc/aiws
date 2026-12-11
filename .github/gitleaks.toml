@@ -1,0 +1,15 @@
+title = "AIWS gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Synthetic secret literal used to verify that aiews_memory rejects credential-like text before queueing"
+condition = "AND"
+paths = [
+  '''^deployment/continuity/test_aie?ws_memory\.py$''',
+]
+regexTarget = "match"
+regexes = [
+  '''token=abcdef123456''',
+]

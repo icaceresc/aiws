@@ -10,6 +10,9 @@ Every identifier now says AIWS (`aiws-*` Skills, `aiws` and `aiws-continuity` pl
 (`~/.aiews`) or an AIWS 0.9.2 one (`~/.aiws`), and stops with a pointer to [docs/upgrade-from-0.9.md](docs/upgrade-from-0.9.md),
 the by-hand steps from 0.9 to 0.10. The eight domain Skills live in [aiws-skills](https://github.com/icaceresc/aiws-skills);
 Orca material is under `integrations/orca/`; the Orca role is called Head of Engineering.
+Security CI workflows and Dependabot config: CodeQL for Python and GitHub Actions (`.github/workflows/codeql.yml`),
+weekly Dependabot updates for GitHub Actions (`.github/dependabot.yml`), and pinned MIT-licensed `gitleaks` secret
+scanning (`.github/workflows/secret-scan.yml`, `.github/gitleaks.toml`).
 
 ## 0.9.501: AI Work System again
 Back to the name AIWS, keeping the technical identifiers; current Smart Routing table. Note: [RELEASE-0.9.501](distribution/RELEASE-0.9.501.md).
