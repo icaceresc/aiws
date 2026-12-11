@@ -85,6 +85,12 @@ class CheckPlans(unittest.TestCase):
                 self.pointer(pointer)
                 self.assert_rejected("active_plan must name a file inside project/plans/")
 
+    def test_absolute_pointer(self):
+        for pointer in (f"/{PLAN}", r"\\server\share\project\plans\current.md"):
+            with self.subTest(pointer=pointer):
+                self.pointer(pointer)
+                self.assert_rejected("active_plan must name a file inside project/plans/")
+
     def test_pointer_target_cannot_be_a_directory(self):
         (self.repo / PLAN).mkdir()
         self.pointer(PLAN)

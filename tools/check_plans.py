@@ -44,7 +44,7 @@ def plan_pointer(root: Path) -> PurePosixPath | None:
     if pointers[0].lower() == "none":
         return None
     path = PurePosixPath(pointers[0].replace("\\", "/"))
-    if PLANS not in path.parents or ".." in path.parts or ":" in path.as_posix():
+    if path.is_absolute() or PLANS not in path.parents or ".." in path.parts or ":" in path.as_posix():
         raise ValueError("active_plan must name a file inside project/plans/")
     return path
 
