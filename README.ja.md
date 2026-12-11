@@ -31,7 +31,7 @@ AI Work System (AIWS) はあなたを AI エンジニアリングチームの CE
 
 AIWS は新しいアプリではありません。すでに使っているエージェント（Claude Code、Codex、Antigravity）にインストールされ、指示、Skills、いくつかの小さなフックを追加します。AIE の最初の製品です（AIE = Analytics, Intelligence and Engineering）。
 
-以前は AIEWS と綴っていました（0.9.300–0.9.501：データフォルダ `~/.aiews`、プラグイン `aiews` と `aiews-continuity`、Skills `aiews-*`）。`install` はそのようなインストールを AIWS の名前に移し、古いフォルダには手を付けません。[INSTALL.md](INSTALL.md) を参照してください。
+以前は AIEWS と綴っていました（0.9.300–0.9.501：データフォルダ `~/.aiews`、プラグイン `aiews` と `aiews-continuity`、Skills `aiews-*`）。セットアップはそのようなインストールを移行しません。停止して [docs/upgrade-from-0.9.md](docs/upgrade-from-0.9.md)（0.9 から 0.10 への手動手順）を案内します。
 
 ## あなたの AI エンジニアリングチーム
 

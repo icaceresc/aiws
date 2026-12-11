@@ -94,8 +94,7 @@ them: clone into a new folder instead.
 ### Step 1. Plan, then ask once
 
 Run `python -B deployment/setup/aiws_setup.py plan` (add `--json` for a structured result). It changes
-nothing: it reports the OS, the agents found, Orca, the existing AIWS installation (including an AIEWS one in `~/.aiews`, which is
-upgraded, and an AIWS 0.9.2 one in `~/.aiws`, which must be renamed first) and one state per component (see [Plan states](#plan-states)).
+nothing: it reports the OS, the agents found, Orca, the existing AIWS installation and one state per component (see [Plan states](#plan-states)).
 `plan` exits 2 whenever something is to be installed (`MISSING`, `UPDATE`, …): on a fresh machine that is
 normal, not an error, so read the table instead of the exit code. Under `--root` (see
 [Test profiles with `--root`](#test-profiles-with---root)) it creates the redirected home folders inside the
@@ -271,12 +270,12 @@ that pair and replaces it in place with the new markers and block (a mixed pair 
 
 ## What install does (manual fallback)
 
-`install` runs steps 1, 2 and 6 of the sequence below for you (and applies Codex in the system home once
-more, only when another Codex home exists); steps 3 to 5 are the member's, after which `install` runs again.
+`install` runs steps 1, 2 and 5 of the sequence below for you (and applies Codex in the system home once
+more, only when another Codex home exists); steps 3 and 4 are the member's, after which `install` runs again.
 Use the separate commands only to do it step by step. Codex
 keeps one home per account: the system `~/.codex` and, on a workstation with Orca, Orca's managed Codex
-account home (under Orca's app data). The AIEWS Codex plugin is retired only after the user trusts the
-renamed hooks with `/hooks` in each Codex home, so the order is:
+account home (under Orca's app data). The hooks run only after the user trusts them with `/hooks` in each Codex
+home, so the order is:
 
 1. `python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiws_setup.py apply --yes [--allow-repoint] [--agents codex,claude,antigravity] --json` (system homes). It prints the backup id and the exact rollback command.
 2. The same for Orca's Codex home, with `CODEX_HOME` set for this command only. PowerShell (the Windows
@@ -296,19 +295,12 @@ renamed hooks with `/hooks` in each Codex home, so the order is:
    `CODEX_HOME` explicitly for the system home (`~/.codex`) too. The report prints `Acting on CODEX_HOME`
    with the home it used.
 3. The Human types `/hooks` in a Codex session of **each** Codex home and trusts the renamed
-   `aiws-continuity` hooks. Codex trust counts as effective only when the recorded hashes match the hooks' current content, the `aiws-continuity` files are present in that home's plugin cache, and `codex features list` shows `hooks` and `plugins` true there; AIEWS is retired in a home only then.
+   `aiws-continuity` hooks. Codex trust counts as effective only when the recorded hashes match the hooks' current content, the `aiws-continuity` files are present in that home's plugin cache, and `codex features list` shows `hooks` and `plugins` true there.
 4. Run the step 2 command again in each home (with `CODEX_HOME` set explicitly, through the same retention wrapper).
-   This retires the AIEWS Codex plugin in each home whose trust is effective.
-5. Memory migrated automatically in step 1, but sessions of AIEWS that were still open may have saved
-   memories since. After restarting them, run `python -B ~/.aiws/channels/claude/aiws-continuity/hooks/aiws_memory.py migrate --merge`.
-   It adds the new memories. Changes that AIEWS made afterwards to memories already copied are never merged:
-   they become conflicts (`status` shows `conflicts`; setup reports the `memory` component as `MANUAL`). Review
-   each with `show`, then close it with `migrate --accept <id>... --reason <why>`.
-6. `python -B deployment/setup/aiws_setup.py verify`.
+5. `python -B deployment/setup/aiws_setup.py verify`.
 
 Until step 4, `verify` reports `trust:codex` as `MANUAL` (it checks the hook declaration and plugin
-bundle hashes against Codex's approval in each home) and `split-brain` as `FAIL` for Codex
-only: expected. Without Orca (one Codex home) the same order applies with only the system home.
+bundle hashes against Codex's approval in each home): expected. Without Orca (one Codex home) the same order applies with only the system home.
 
 ## Verify for real
 
@@ -341,15 +333,14 @@ the Codex `/hooks` trust), and how to undo:
 python -B deployment/setup/aiws_setup.py rollback [--backup <id>]
 ```
 
-To return to AIEWS, roll back **every** apply, one `rollback --backup <id>` each, in reverse order,
+To undo an install, roll back **every** apply, one `rollback --backup <id>` each, in reverse order,
 all of them (all-or-nothing), then run `verify`. A backup records the `CODEX_HOME` of its apply and
-refuses another: roll back the Orca-home apply with the same `CODEX_HOME`. Rolling back an install over
-AIEWS first reinstalls AIEWS from the untouched `~/.aiews` channels, then removes AIWS; the new
-`~/.aiws` memory store is kept. After a full rollback, `verify` reports the AIEWS installation again. Setup refuses an out-of-order rollback and prints a `NEXT` line with the
-next backup and its `CODEX_HOME`. Reinstalling from a v0.9.501 checkout does not revert the rename: that
-installer manages only `aiews-local`, so both plugin sets would stay active.
+refuses another: roll back the Orca-home apply with the same `CODEX_HOME`. The `~/.aiws` memory store is kept.
+Setup refuses an out-of-order rollback and prints a `NEXT` line with the next backup and its `CODEX_HOME`. Setup
+refuses a backup that records a 0.9 plugin as installed (a backup written by an earlier release): restore that
+by hand as [docs/upgrade-from-0.9.md](docs/upgrade-from-0.9.md) describes.
 
-Known limits of the rollback and migration: During the multi-home reverse rollback sequence, an intermediate step leaves the other Codex home listing AIWS without its cache until the full sequence ends: run every step. `migrate --merge` divergence detection does not cover a store that was not created by migration, nor an import-replace of the legacy store from an older snapshot.
+Known limit of the rollback: during the multi-home reverse rollback sequence, an intermediate step leaves the other Codex home listing AIWS without its cache until the full sequence ends: run every step.
 
 Rollback first checks everything and changes nothing if an agent or AIWS file differs from what
 the install left (reported as `SKIPPED`). Otherwise it returns each agent to its recorded pre-install
@@ -402,24 +393,14 @@ which you copy into your agent's skills directory if you want them. A reinstall 
 **The rename from AIEWS to AIWS.** Releases 0.9.300 to 0.9.501 spelled the system AIEWS: Skills `aiews-*`, plugins
 `aiews` and `aiews-continuity` in the `aiews-local` marketplace, scripts `aiews_*.py`, variables `AIEWS_*` and the data
 home `~/.aiews`. Everything now uses AIWS (`aiws-*`, `aiws`, `aiws-continuity`, `aiws-local`, `aiws_*.py`, `AIWS_*`,
-`~/.aiws`). `install` on a machine with AIEWS copies the Agent Memory store once (automatic, verified by integrity,
-counts and hash, safe against concurrent sessions), installs the AIWS plugins and only then retires the AIEWS ones, so
-no agent is left without hooks; `~/.aiews` is left untouched as the rollback source. `verify` reports a `split-brain`
-component that fails while any configuration still points an AIEWS hook at `~/.aiews/memory`; an AIEWS Claude plugin the
-user disabled is noted separately (it runs nothing). Nothing AIWS does ever writes to `~/.aiews`, including through
-links or junctions inside it. Have the user trust the renamed Codex hooks with `/hooks` in each Codex home, as after any
+`~/.aiws`). Setup does not migrate, retire or coexist with an earlier install: if `~/.aiews` (or `AIEWS_HOME`) exists,
+or `~/.aiws` holds a 0.9.2 install (its `state.json` records a version older than 0.9.300), every command except
+`rollback` stops before any write and points to [docs/upgrade-from-0.9.md](docs/upgrade-from-0.9.md), the steps to
+move from 0.9 to 0.10 by hand. Have the user trust the Codex hooks with `/hooks` in each Codex home, as after any
 update. The data home is `AIWS_HOME` or `~/.aiws`; a home with setup's `state.json` is accepted, and one without it
 only when every top-level entry is one setup or the hooks write (`backups`, `reports`, `releases`, `channels`, `memory`,
 `events`, `guard`, `live-loop`…): otherwise `install` and `apply` stop before any write, and `verify` prints its results
-but saves no report there. The agents' configuration shows which plugins and hooks run (`legacy:*` and `split-brain`
-rows); the Agent Memory store records whether and when it copied the AIEWS store, and an AIEWS memory changed after
-that copy stops as `MANUAL` without writing either store. Rollback stays `aiws_setup.py rollback --backup <id>` per
-apply, in reverse order.
-
-**The folder `~/.aiws` of AIWS 0.9.2.** The name `~/.aiws` was used before 0.9.300 by AIWS 0.9.2, which setup no longer
-upgrades. If `~/.aiws` still holds that install (its `state.json` says 0.9.2xx), `install` and `apply` stop before any
-write: rename the whole folder (for example to `~/.aiws-0.9.2`; nothing is deleted, its backups stay intact) and run
-setup again.
+but saves no report there. Rollback is `aiws_setup.py rollback --backup <id>` per apply, in reverse order.
 
 The Windows bootstrap and Python setup are distinct installation paths. For Worker comparison,
 the Windows bootstrap normalizes lone CR and trailing newlines as well as CRLF and leading BOMs;
@@ -465,20 +446,13 @@ It also completes `project/context.md` or `project/plans/` in a repository that 
 - Codex: trust the hooks with `/hooks` in every Codex home in use after install and after every release
   that changes the plugin bundle. Orca-launched Codex uses Orca's
   managed account home, so open a Codex terminal in Orca and run `/hooks` there too.
-- Upgrade from AIEWS: the first run copies `~/.aiews/memory` to `~/.aiws/memory` once; the legacy store
-  is never modified, and a store already published is never replaced. Sessions of AIEWS that were still open
-  may save memories afterwards: after restarting them, run `aiws_memory.py migrate --merge`. It adds the new memories. Changes that AIEWS made afterwards to memories already copied are never merged: they become conflicts (`status` shows `conflicts`; setup reports the `memory` component as `MANUAL`). Review each with `show`, then close it with `migrate --accept <id>... --reason <why>` (what the new store holds stands).
-  `AIWS_HOME` or `AIWS_MEMORY_DB` pointing inside `~/.aiews` (also through a junction or link) is refused: that
-  home is only read.
 - Repository rename: `aiws_memory.py rescope --from git:github.com/<owner>/<old> --to git:github.com/<owner>/<new> --reason <why> --origin <agent> [--dry-run]`
   moves a scope; `--dry-run` is read-only and needs an existing store. `rescope --undo <batch> --reason <why>`
   moves back only the memories whose batch is still the latest move: undo later batches first.
-- Pause: `aiws_memory.py disable` (persistent; `enable` undoes it) or `AIWS_MEMORY=off`. A `DISABLED` marker
-  left by AIEWS keeps AIWS paused too, even when `~/.aiws/memory` already exists, until an explicit
-  `enable` (which writes an `ENABLED` marker); `disable` pauses it again. Memories are kept.
+- Pause: `aiws_memory.py disable` (persistent; `enable` undoes it) or `AIWS_MEMORY=off`. Memories are kept.
 - Move to another computer: `export --out <file>` there, copy the file and its `.json` manifest, then
   `import <file>` (or `import <file> --merge`, which adds the missing memories by UID; a plain import replaces the store). Never sync the live `memory.db` through Git, OneDrive or a share.
-- Back to an earlier release: see `distribution/RELEASE-0.9.300.md` (0.9.203), `distribution/RELEASE-0.9.203.md` (0.9.202) and `distribution/RELEASE-0.9.202.md` (0.9.201).
+- From 0.9: [docs/upgrade-from-0.9.md](docs/upgrade-from-0.9.md) exports the old store and imports it here.
 
 ## Never
 
@@ -486,12 +460,12 @@ It also completes `project/context.md` or `project/plans/` in a repository that 
 - Install agent products or Orca unless the user asked; log in for the user; change permission modes.
 - Choose the Orca bot for the user, or edit any bot file other than the marked block in its `SOUL.md`.
 - Read credential stores, or print instruction files' contents into chat.
-- Delete the legacy `~/.aiews` folder (or a renamed `~/.aiws-0.9.2`): setup keeps it untouched, and removing it is the user's decision.
+- Delete an old `~/.aiews-0.9` or `~/.aiws-0.9.2` folder (see [docs/upgrade-from-0.9.md](docs/upgrade-from-0.9.md)): removing it is the user's decision.
 
 ## Test profiles with `--root`
 
-`--root <dir>` redirects the setup engine's own home paths and sets HOME, USERPROFILE, AIWS_HOME, AIEWS_HOME
-(the legacy AIEWS home, empty under the root), CODEX_HOME and CLAUDE_CONFIG_DIR for child processes; setup's own
+`--root <dir>` redirects the setup engine's own home paths and sets HOME, USERPROFILE, AIWS_HOME,
+CODEX_HOME and CLAUDE_CONFIG_DIR for child processes; setup's own
 files, backups and reports then live under the root. It is **not a sandbox**: other variables, including
 APPDATA, LOCALAPPDATA and XDG paths, remain inherited; executable discovery uses the real environment, and
 native CLIs may access other locations, caches or credentials. The JSON field `isolated_root` identifies the

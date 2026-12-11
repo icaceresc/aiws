@@ -33,7 +33,7 @@ AIWS is not a new app. It installs into the agents you already use: Claude Code,
 instructions, Skills and a few small hooks. It is AIE's first product (AIE =
 Analytics, Intelligence and Engineering).
 
-Formerly spelled AIEWS (0.9.300–0.9.501: data folder `~/.aiews`, plugins `aiews` and `aiews-continuity`, Skills `aiews-*`). `install` moves such an installation to the AIWS names and keeps the old folder untouched; see [INSTALL.md](INSTALL.md).
+Formerly spelled AIEWS (0.9.300–0.9.501: data folder `~/.aiews`, plugins `aiews` and `aiews-continuity`, Skills `aiews-*`). Setup does not migrate such an installation: it stops and points to [docs/upgrade-from-0.9.md](docs/upgrade-from-0.9.md), the by-hand steps from 0.9 to 0.10.
 
 ## Your AI engineering team
 
@@ -163,7 +163,7 @@ More in [deployment/continuity](deployment/continuity/README.md).
 
 A small patch release on top of 0.9.500; the controls are the same.
 
-- **AI Work System (AIWS).** The product takes back its name; identifiers and the data folder stay, so updating needs no migration.
+- **AI Work System (AIWS).** The product takes back its name; identifiers and the data folder stay.
 - **Smart Routing from the real catalogs.** The routing table follows the models each installed agent offers today (Claude Code, Codex, Antigravity), reads the 5-hour and weekly headroom where an agent reports it (`orca account list`, `agy -p /usage`), and marks the rest UNKNOWN.
 
 Details: [release notes 0.9.501](distribution/RELEASE-0.9.501.md).

@@ -33,7 +33,7 @@ AIWS — не новое приложение. Он устанавливаетс
 Он добавляет инструкции, Skills и несколько небольших хуков. Это первый продукт AIE (AIE =
 Analytics, Intelligence and Engineering).
 
-Ранее писалось AIEWS (0.9.300–0.9.501: папка данных `~/.aiews`, плагины `aiews` и `aiews-continuity`, Skills `aiews-*`). `install` переводит такую установку на имена AIWS и не трогает старую папку; см. [INSTALL.md](INSTALL.md).
+Ранее писалось AIEWS (0.9.300–0.9.501: папка данных `~/.aiews`, плагины `aiews` и `aiews-continuity`, Skills `aiews-*`). Setup не переносит такую установку: он останавливается и указывает на [docs/upgrade-from-0.9.md](docs/upgrade-from-0.9.md) — ручные шаги с 0.9 на 0.10.
 
 ## Ваша команда ИИ-инженеров
 

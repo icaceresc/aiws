@@ -33,7 +33,7 @@ AIWS ist keine neue App. Es wird in die Agenten installiert, die du schon nutzt:
 bringt Anweisungen, Skills und ein paar kleine Hooks mit. Es ist AIEs erstes Produkt
 (AIE = Analytics, Intelligence and Engineering).
 
-Früher als AIEWS geschrieben (0.9.300–0.9.501: Datenordner `~/.aiews`, Plugins `aiews` und `aiews-continuity`, Skills `aiews-*`). `install` stellt eine solche Installation auf die AIWS-Namen um und lässt den alten Ordner unangetastet; siehe [INSTALL.md](INSTALL.md).
+Früher als AIEWS geschrieben (0.9.300–0.9.501: Datenordner `~/.aiews`, Plugins `aiews` und `aiews-continuity`, Skills `aiews-*`). Setup migriert eine solche Installation nicht: es hält an und verweist auf [docs/upgrade-from-0.9.md](docs/upgrade-from-0.9.md), die manuellen Schritte von 0.9 zu 0.10.
 
 ## Dein KI-Engineering-Team
 

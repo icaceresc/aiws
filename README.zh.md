@@ -31,7 +31,7 @@ AI Work System (AIWS) 让你成为一支 AI 工程团队的 CEO：每个任务�
 
 AIWS 不是一个新应用。它安装在你已经在用的智能体里：Claude Code、Codex 和 Antigravity。它加入指令、Skills 和几个小钩子。它是 AIE 的第一个产品（AIE = Analytics, Intelligence and Engineering）。
 
-以前写作 AIEWS（0.9.300–0.9.501：数据文件夹 `~/.aiews`、插件 `aiews` 和 `aiews-continuity`、Skills `aiews-*`）。`install` 会把这样的安装迁移到 AIWS 名称，并保持旧文件夹不变；见 [INSTALL.md](INSTALL.md)。
+以前写作 AIEWS（0.9.300–0.9.501：数据文件夹 `~/.aiews`、插件 `aiews` 和 `aiews-continuity`、Skills `aiews-*`）。Setup 不会迁移这样的安装：它会停止并指向 [docs/upgrade-from-0.9.md](docs/upgrade-from-0.9.md)（从 0.9 到 0.10 的手动步骤）。
 
 ## 你的 AI 工程团队
 
