@@ -66,6 +66,8 @@ CHECKS = [
     python_check("tools/test_check_plans.py"),
     python_check("evals/aiws-09501/check_routing.py"),
     python_check("evals/aiws-09501/test_check_routing.py"),
+    python_check("tools/check_links.py"),
+    python_check("tools/test_check_links.py"),
 ]
 
 

@@ -71,7 +71,7 @@ Async tests require `unittest.IsolatedAsyncioTestCase`; plain `TestCase` corouti
 
 Control trees and trusted-test reset exclude interpreter caches: any path component named `__pycache__` or `.pytest_cache`, or a filename ending in `.pyc` or `.pyo` (case-insensitive). Caches the candidate still contains or adds under `tests/` are a FAIL finding. A candidate removing legacy base caches can pass; exports and trusted reset ignore base caches, allowing repair through the gate. Defect snapshot comparisons and replay ignore caches; a patch containing only cache changes fails with `non_specific`. In a mixed patch, cache entries are excluded from application and only production source changes establish specificity. Regular-source restrictions and the complete recorded-defect comparison remain enforced.
 
-For an isolated call from a source checkout, invoke the **absolute path** of `experimental/aiews/aiews_verify/__main__.py` with `py -3.13 -I -S -B`, followed by the command and arguments. This works without installation because the entry point locates its package. Python's `-I` omits the working directory and ignores `PYTHONPATH`, so `-I -m aiews_verify` requires the package to be importable in that interpreter's isolated environment.
+For an isolated call from a source checkout, invoke the **absolute path** of `deployment/evidence-loop/aiews_verify/__main__.py` with `py -3.13 -I -S -B`, followed by the command and arguments. This works without installation because the entry point locates its package. Python's `-I` omits the working directory and ignores `PYTHONPATH`, so `-I -m aiews_verify` requires the package to be importable in that interpreter's isolated environment.
 
 ### Verification and integration
 
