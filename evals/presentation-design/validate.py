@@ -107,7 +107,7 @@ FORBIDDEN_TERMS = (
     "taste-skill", "awesome-claude-design", "voltagent", "leonxlnx", "latent-spaces",
 )
 # Organization and environment specifics must not appear in the Skill or its fixtures.
-FORBIDDEN_ENVIRONMENT = (r"[A-Za-z]:\\", r"/mnt/", r"/home/", r"icaceresc", r"icaceresc")
+FORBIDDEN_ENVIRONMENT = (r"[A-Za-z]:\\", r"/mnt/", r"/home/", r"icaceresc")
 # Peer Skills run about 630-690 words for SKILL.md and 460-900 per reference. The total
 # was raised from 3000 to 3060 for the authorized-retrieval and default-editability fixes,
 # after the remaining duplication had already been trimmed.

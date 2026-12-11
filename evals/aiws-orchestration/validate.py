@@ -24,7 +24,7 @@ REQUIRED_REFERENCES = (
     "references/worker-routing.md",
     "references/development-and-model-work.md",
 )
-FORBIDDEN_DEPENDENCY_TERMS = ("chatgpt", "codex", "claude", "mcp", "exampleco")
+FORBIDDEN_DEPENDENCY_TERMS = ("chatgpt", "codex", "claude", "mcp")
 REQUIRED_WORKFLOW_TERMS = ("trigger", "workflow", "gates", "evidence", "done")
 REQUIRED_POSITIVE_BEHAVIORS = {
     "strategic-technical-coordination",

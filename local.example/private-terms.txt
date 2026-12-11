@@ -1,0 +1,6 @@
+# One private term per line; case does not matter; lines starting with # are comments.
+# Copy this file to local/private-terms.txt and replace the examples with your own terms.
+example-person-name
+example-company
+example-windows-user
+example-hostname

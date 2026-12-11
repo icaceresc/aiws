@@ -83,7 +83,7 @@ REQUIRED_BEHAVIORS = {
 }
 # Agent and provider names must not leak into the portable Skill; data tools may appear as examples.
 FORBIDDEN_TERMS = ("openai", "anthropic", "chatgpt", "claude", "gpt", "codex", "gemini", "mcp")
-FORBIDDEN_ENVIRONMENT = (r"[A-Za-z]:\\", r"/mnt/", r"/home/", r"icaceresc", r"icaceresc", r"exampleco")
+FORBIDDEN_ENVIRONMENT = (r"[A-Za-z]:\\", r"/mnt/", r"/home/", r"icaceresc")
 SKILL_WORDS = (400, 1000)
 REFERENCE_WORDS = (500, 1500)
 MIN_SOURCES = 3

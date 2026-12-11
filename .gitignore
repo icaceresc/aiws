@@ -25,6 +25,9 @@ desktop.ini
 tmp/
 scratch/
 
+# Local overlay: the owner's private terms and deployment notes (template: local.example/)
+/local/
+
 # Deterministic local package output
 /dist/
 

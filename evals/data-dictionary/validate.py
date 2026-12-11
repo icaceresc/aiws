@@ -30,7 +30,6 @@ FORBIDDEN_DEPLOYMENT_TERMS = (
     "trino",
     "tableau",
     "genexus",
-    "exampleco",
     "codex",
     "claude",
     "chatgpt",

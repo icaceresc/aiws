@@ -96,6 +96,7 @@ jobs:
           python -B tools/test_antigravity_distribution.py
           python -B tools/test_measure_overhead.py
           python -B tools/test_token_meter.py
+          python -B tools/test_check_private_terms.py
           python -B tools/test_retain_previous_plugins.py
           python -B deployment/setup/test_aiews_setup.py
           python -B deployment/continuity/test_aiews_guard.py

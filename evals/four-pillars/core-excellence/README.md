@@ -1,5 +1,7 @@
 # JP-AIWS-092 — CORE Excellence: corrections and behavioral evidence
 
+> The raw Orca transcripts and receipts this report cites (`transcripts/`, `receipts/`) are raw runtime records and were removed from the public history on 2026-12-10; they remain in the private archive repository.
+
 Local candidate on `feat/aiws-092-four-pillars`, starting from `e8a5fa8` and the independent audit in `../independent-acceptance/README.md` (untracked, preserved byte for byte). Not accepted, integrated, published or installed. `main` stays at `2eb8f4f`. Orca Run `run_fe36bcc27194`.
 
 ## Corrections (commits after `e8a5fa8`)

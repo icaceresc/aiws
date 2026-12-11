@@ -58,9 +58,16 @@ locally advanced `main` cannot pass for the latest version, and it also works in
 branch. It is meant for a clean clone: do not use it where `main` holds local work. The last line prints the version
 you will install.
 
-The repository was renamed from `icaceresc/aie-ws` to `icaceresc/aiws` (2026-12-01). A clone made before that keeps
-working, because GitHub redirects the old name; an installed AIWS does not depend on the clone's URL or folder. To
-point an old clone at the new name, run `git remote set-url origin https://github.com/icaceresc/aiws.git`. Agent
+**History rewritten (2026-12-10).** To remove private data before the repository can go public, its history was
+rewritten: commit ids and tags changed, and the previous repository is kept privately as `icaceresc/aiws-archivo`.
+A clone made before that date cannot follow (`git fetch --tags` refuses to replace the old tags), so make a new clone
+into a new folder with `git clone https://github.com/icaceresc/aiws.git <folder>` and install from it; leave the old
+clone as it is. An installed AIWS does not depend on the clone's URL or folder, and Agent Memory keeps its scope
+`git:github.com/icaceresc/aiws`.
+
+The repository was renamed from `icaceresc/aie-ws` to `icaceresc/aiws` (2026-12-01). The old names now lead to the
+archive, not to this repository, so use `https://github.com/icaceresc/aiws.git` (for an old clone, make a new clone
+as above). Agent
 Memory files memories under the remote, so move them once on that computer with
 `python -B deployment/continuity/aiews-continuity/hooks/aiews_memory.py rescope --from git:github.com/icaceresc/aie-ws --to git:github.com/icaceresc/aiws --reason "repository renamed"`
 (add `--dry-run` first to see the count; `rescope --undo <batch>` moves them back).

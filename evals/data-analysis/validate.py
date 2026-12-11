@@ -62,7 +62,7 @@ FORBIDDEN_TERMS = (
     "openai", "anthropic", "chatgpt", "claude", "gpt", "codex", "gemini", "mcp",
     "tableau", "power bi", "superset", "looker", "qlik",
 )
-FORBIDDEN_ENVIRONMENT = (r"[A-Za-z]:\\", r"/mnt/", r"/home/", r"icaceresc", r"icaceresc", r"exampleco")
+FORBIDDEN_ENVIRONMENT = (r"[A-Za-z]:\\", r"/mnt/", r"/home/", r"icaceresc")
 # Peer specialist Skills run about 600-900 words for SKILL.md and 300-900 per reference.
 SKILL_WORDS = (400, 1000)
 REFERENCE_WORDS = (250, 900)
