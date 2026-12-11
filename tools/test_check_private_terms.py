@@ -89,9 +89,17 @@ class CheckPrivateTerms(unittest.TestCase):
         code, out = self.run_check("--history")
         self.assertEqual(code, 1)
         self.assertNotIn(TERM.lower(), out.lower())
-        # and from a tag only
+        # a remote-tracking ref only
         git(self.repo, "branch", "-q", "-D", "publishable")
+        git(self.repo, "update-ref", "refs/remotes/origin/publishable", leaked)
+        self.assertEqual(self.run_check("--history")[0], 1)
+        # a lightweight tag only
+        git(self.repo, "update-ref", "-d", "refs/remotes/origin/publishable")
         git(self.repo, "tag", "leaked-tag", leaked)
+        self.assertEqual(self.run_check("--history")[0], 1)
+        # an annotated tag whose message is the only hit, on a clean commit
+        git(self.repo, "tag", "-d", "leaked-tag")
+        git(self.repo, "tag", "-a", "-m", "met " + TERM, "annotated-tag", base)
         self.assertEqual(self.run_check("--history")[0], 1)
 
     def test_term_only_in_a_file_name_is_found_and_redacted(self):
