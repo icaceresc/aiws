@@ -31,20 +31,6 @@ function Get-UserPaths {
     foreach ($directory in @($codexDir, $claudeDir)) {
         if (-not [IO.Path]::IsPathRooted($directory)) { throw 'Instruction home overrides must be absolute paths.' }
     }
-    $aiewsHome = if ($env:AIEWS_HOME) { $env:AIEWS_HOME } else { Join-Path $env:USERPROFILE '.aiews' }
-    $protected = @(@{ Path = $aiewsHome; Store = $false })
-    if ($env:AIEWS_MEMORY_DB) { $protected += @{ Path = (Split-Path -Parent $env:AIEWS_MEMORY_DB); Store = $true } }
-    foreach ($directory in @($codexDir, $claudeDir)) {
-        $full = [IO.Path]::GetFullPath($directory).TrimEnd('\', '/')
-        foreach ($item in $protected) {
-            $legacy = [IO.Path]::GetFullPath($item.Path).TrimEnd('\', '/')
-            $inside = $full.Equals($legacy, 'OrdinalIgnoreCase') -or $full.StartsWith($legacy + '\', 'OrdinalIgnoreCase')
-            $holds = $item.Store -and $legacy.StartsWith($full + '\', 'OrdinalIgnoreCase')
-            if ($inside -or $holds) {
-                throw "An agent home overlaps $legacy (the AIEWS home or the folder of AIEWS_MEMORY_DB), which stays read-only. Nothing was written."
-            }
-        }
-    }
     @{
         Profile = $env:USERPROFILE
         Local = $env:LOCALAPPDATA
@@ -225,9 +211,6 @@ function Get-PluginState([string]$Codex) {
     if ($reply.Code -ne 0) { throw [InvalidOperationException]::new('Codex plugin inventory failed or is unsupported.') }
     $inventory = $reply.Text | ConvertFrom-Json
     if ($null -eq $inventory.PSObject.Properties['installed']) { throw [InvalidOperationException]::new('Unrecognized Codex plugin inventory.') }
-    # AIEWS still installed: only the setup engine upgrades it (memory copy, retirement, rollback).
-    $legacy = @($inventory.installed | Where-Object { $_.pluginId -in @('aiews@aiews-local', 'aiews-continuity@aiews-local') -and $_.installed })
-    if ($legacy.Count) { return 'LEGACY' }
     $entries = @($inventory.installed | Where-Object { $_.pluginId -eq 'aiws@aiws-local' -and $_.installed })
     if ($entries.Count -eq 0) {
         if (@($inventory.installed | Where-Object { $_.name -eq 'aiws' -and $_.installed }).Count) { return 'CONFLICT' }
@@ -393,10 +376,9 @@ function Invoke-Bootstrap {
             }
             $action = switch ($state) {
                 'PASS' { '' }
-                'LEGACY' { 'AIEWS is installed: upgrade with python -B deployment/setup/aiws_setup.py plan, then apply --yes (copies Agent Memory once, retires AIEWS, keeps rollback). Bootstrap never installs AIWS beside it.' }
                 default { 'Review disabled/stale plugin or marketplace; use supported Codex UI/CLI with owner consent.' }
             }
-            $rows.Add([pscustomobject]@{ Component = 'AIWS Codex plugin'; Status = $(if ($state -eq 'LEGACY') { 'MANUAL' } else { $state }); Evidence = 'CLI enabled state and canonical Skill/logo bytes in installed cache'; Action = $action })
+            $rows.Add([pscustomobject]@{ Component = 'AIWS Codex plugin'; Status = $state; Evidence = 'CLI enabled state and canonical Skill/logo bytes in installed cache'; Action = $action })
         } catch {
             $detail = if ($_.Exception -is [InvalidOperationException]) { $_.Exception.Message } else { 'Plugin check/install could not complete' }
             $rows.Add([pscustomobject]@{ Component = 'AIWS Codex plugin'; Status = 'UNKNOWN'; Evidence = $detail; Action = 'Check CLI compatibility, Python 3.13 and marketplace ownership using README.md. No automatic retry.' })

@@ -28,11 +28,11 @@ REPORT = "deployment/continuity/test_aiws_report.py"
 OVERLAY = [SETUP, GUARD, REPORT, "evals/aiws-09500/report-check-fixtures"]
 CASES = [  # (failure met, suite, test id)
     ("Codex approval with stale plugin content reads as trusted", SETUP,
-     "LegacyMigrationTest.test_codex_trust_checks_bundle_approval_and_legacy_baseline"),
+     "CodexTrustTest.test_codex_trust_checks_bundle_approval_and_baseline"),
     ("Codex trust needs every recorded hash to match", SETUP,
-     "LegacyMigrationTest.test_codex_trust_is_manual_until_the_recorded_hashes_match"),
+     "CodexTrustTest.test_codex_trust_is_manual_until_the_recorded_hashes_match"),
     ("Codex trust read through a home alias or another drive-letter case", SETUP,
-     "LegacyMigrationTest.test_codex_legacy_trust_checks_canonical_and_lexical_home"),
+     "CodexTrustTest.test_codex_trust_baseline_checks_canonical_and_lexical_home"),
     ("Branch only on the remote: report check exits 2", REPORT, "Report.test_remote_only_branch_passes"),
     ("Remote branch moved after the fetch: stale push", REPORT,
      "Report.test_remote_only_branch_moved_after_fetch_fails_pushed"),

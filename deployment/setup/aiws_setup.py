@@ -4,16 +4,15 @@ Python 3.9+ standard library only. Changes go through official agent CLIs or AIW
 files, are backed up before they happen and are recorded for rollback. Unknown user content
 is reported, never overwritten. `--root DIR` redirects setup-owned paths, not all CLI state.
 
-Upgrading from AIEWS (~/.aiews, or AIEWS_HOME): that home is only read. `apply` copies its
-Agent Memory once (verified), installs the AIWS plugins, and only then retires the AIEWS
-plugins (`legacy:*`), so no agent is ever left without hooks; `rollback` reinstalls them from
-the untouched AIEWS channels. Codex keeps one home per account: run `apply --agents codex`
-once per home with CODEX_HOME set (system ~/.codex and Orca's managed account home
-%APPDATA%/orca/codex-accounts/<id>/home). Approve the hooks with /hooks in each Codex home
-after install and again after every release that changes the plugin bundle.
-Homes that share one plugin cache (Orca junctions plugins/ to ~/.codex) retire AIEWS only
-once all of them have AIWS: apply the system home, then Orca's, then the system home again.
-Roll back in reverse order, each with the CODEX_HOME of its apply.
+Setup installs on a clean machine only: an AIEWS home (~/.aiews, or AIEWS_HOME) or an AIWS
+home of 0.9.2 stops every command but `rollback` before anything is written; a 0.9 install is
+moved to 0.10 by hand (docs/upgrade-from-0.9.md). Codex keeps one home per account: run
+`apply --agents codex` once per home with CODEX_HOME set (system ~/.codex and Orca's managed
+account home %APPDATA%/orca/codex-accounts/<id>/home). Approve the hooks with /hooks in each
+Codex home after install and again after every release that changes the plugin bundle.
+Homes that share one plugin cache (Orca junctions plugins/ to ~/.codex) are applied in turn:
+the system home, then Orca's, then the system home again. Roll back in reverse order, each
+with the CODEX_HOME of its apply.
 
 `install` does all of that in one run: plan, apply for every detected agent in the system Codex home (CODEX_HOME
 explicit, never inherited), `--agents codex` in every other Codex home, the system home again, a structural verify of
@@ -23,18 +22,15 @@ exactly that block and leaves the rest of the file as it is.
 """
 from __future__ import annotations
 
-import contextlib
 import argparse
 import copy
 import datetime
 import hashlib
-import importlib.util
 import json
 import os
 import platform
 import re
 import shutil
-import sqlite3
 import stat
 import subprocess
 import sys
@@ -53,15 +49,12 @@ PLUGIN_ID = f"{PLUGIN}@{MARKETPLACE}"
 CONTINUITY = "aiws-continuity"
 CONTINUITY_ID = f"{CONTINUITY}@{MARKETPLACE}"
 CONTINUITY_SOURCE = REPO / "deployment" / "continuity" / CONTINUITY
-MEMORY_MODULE = CONTINUITY_SOURCE / "hooks" / "aiws_memory.py"
-# AIEWS (0.9.300-0.9.501, before the rename to AIWS), retired by the `legacy:*` components. Its home stays read-only:
-# rollback reinstalls the AIEWS plugins from its untouched channels.
-LEGACY_MARKETPLACE, LEGACY_PLUGIN, LEGACY_CONTINUITY = "aiews-local", "aiews", "aiews-continuity"
-LEGACY_IDS = (f"{LEGACY_PLUGIN}@{LEGACY_MARKETPLACE}", f"{LEGACY_CONTINUITY}@{LEGACY_MARKETPLACE}")
+# A 0.9 install is not migrated: its homes stop setup (require_clean_homes) and this runbook moves it by hand.
+UPGRADE_DOC = "docs/upgrade-from-0.9.md"
+FIRST_AIEWS_VERSION = (0, 9, 300)  # an AIWS home whose state.json records an older version is a 0.9.2 install
 CLI_AGENTS = ("claude", "codex", "antigravity")
-# Agent CLI state recorded for rollback: the AIWS plugins and, per agent, the two AIEWS plugins they replace.
-CLI_COMPONENTS = {f"{kind}:{agent}" for kind in ("plugin", "continuity", "legacy-plugin", "legacy-continuity")
-                  for agent in CLI_AGENTS}
+# Agent CLI state recorded for rollback: the two AIWS plugins of each agent.
+CLI_COMPONENTS = {f"{kind}:{agent}" for kind in ("plugin", "continuity") for agent in CLI_AGENTS}
 AGENT_TOOLS = {"codex": "codex", "claude": "claude", "antigravity": "agy"}
 CLI_TIMEOUT = 180
 LIVE_TIMEOUT = 420
@@ -116,22 +109,14 @@ class Env:
             inherited = Path(os.environ["CODEX_HOME"]).resolve() if os.environ.get("CODEX_HOME") else None
             codex = inherited if inherited and inherited.is_relative_to(self.root) else home / ".codex"
             self.vars.update(HOME=str(home), USERPROFILE=str(home), AIWS_HOME=str(home / ".aiws"),
-                             AIEWS_HOME=str(home / ".aiews"), CODEX_HOME=str(codex),
-                             CLAUDE_CONFIG_DIR=str(home / ".claude"))
+                             CODEX_HOME=str(codex), CLAUDE_CONFIG_DIR=str(home / ".claude"))
             self.vars.pop("AIWS_MEMORY_DB", None)
-            self.vars.pop("AIEWS_MEMORY_DB", None)
         home_var = self.vars.get("USERPROFILE") if os.name == "nt" else self.vars.get("HOME")
         self.home = Path(home_var) if home_var else Path.home()
         self.aiws = Path(self.vars.get("AIWS_HOME") or self.home / ".aiws")
-        # The AIEWS home: read for legacy retirement and the one-time memory copy, never written.
-        self.legacy = Path(self.vars.get("AIEWS_HOME") or self.home / ".aiews")
-        # The same two stores the hooks resolve, each from its own names: the destination from AIWS_MEMORY_DB or AIWS_HOME,
-        # the origin from AIEWS_MEMORY_DB or AIEWS_HOME. Nothing to copy only when both are the same file.
-        explicit, old = self.vars.get("AIWS_MEMORY_DB"), self.vars.get("AIEWS_MEMORY_DB")
-        self.memory_db = Path(explicit) if explicit else self.aiws / "memory" / "memory.db"
-        self.legacy_store = Path(old) if old else self.legacy / "memory" / "memory.db"  # the origin, always read-only
-        self.legacy_explicit = bool(old)
-        self.legacy_db = None if same_path(self.legacy_store, self.memory_db) else self.legacy_store
+        # The home of an AIEWS 0.9 install, only looked at by require_clean_homes: the root's own under --root.
+        old = None if self.root else os.environ.get("AIEWS_HOME")
+        self.aiews = Path(old) if old else self.home / ".aiews"
         # Orca keeps one managed Codex home per account here (observed on Windows; elsewhere none is assumed).
         appdata = self.home / "AppData" / "Roaming" if self.root else \
             (Path(self.vars["APPDATA"]) if self.vars.get("APPDATA") else None)
@@ -146,8 +131,7 @@ class Env:
         if self.root:
             # Codex refuses a CODEX_HOME that does not exist; start these redirected paths empty.
             for path in (self.codex, self.claude):
-                if not inside(path, self.legacy):  # never create anything inside the read-only AIEWS home
-                    path.mkdir(parents=True, exist_ok=True)
+                path.mkdir(parents=True, exist_ok=True)
 
     def core_path(self, agent: str) -> Path:
         return {"codex": self.codex / "AGENTS.md", "claude": self.claude / "CLAUDE.md",
@@ -205,26 +189,21 @@ def kind_of(cid: str) -> str:
 
 
 def plugin_of(cid: str) -> str:
-    return {"continuity": CONTINUITY, "legacy-plugin": LEGACY_PLUGIN,
-            "legacy-continuity": LEGACY_CONTINUITY}.get(kind_of(cid), PLUGIN)
-
-
-def market_of(cid: str) -> str:
-    return LEGACY_MARKETPLACE if kind_of(cid).startswith("legacy-") else MARKETPLACE
+    return CONTINUITY if kind_of(cid) == "continuity" else PLUGIN
 
 
 def plugin_id(cid: str) -> str:
-    return f"{plugin_of(cid)}@{market_of(cid)}"
+    return f"{plugin_of(cid)}@{MARKETPLACE}"
 
 
 def is_main(cid: str) -> bool:
     """The main plugin owns its marketplace registration; the Project Persistence plugin follows it."""
-    return kind_of(cid) in ("plugin", "legacy-plugin")
+    return kind_of(cid) == "plugin"
 
 
 def records_of(comp: dict) -> list[str]:
     """The agent CLI state records a component changes (rollback converges each one back)."""
-    return comp.get("records") or ([comp["id"]] if comp["id"] in CLI_COMPONENTS else [])
+    return [comp["id"]] if comp["id"] in CLI_COMPONENTS else []
 
 
 def same_path(a, b) -> bool:
@@ -232,86 +211,35 @@ def same_path(a, b) -> bool:
     return norm(a) == norm(b)
 
 
-def inside(path, folder, *files) -> bool:
-    """`path` is `folder` or below it, links, junctions and file identity included: the Agent Memory guard."""
-    return bool(path and folder) and memory_module().within(path, folder, *files)
+def version_tuple(text) -> tuple[int, ...] | None:
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", str(text))
+    return tuple(int(part) for part in match.groups()) if match else None
 
 
-def legacy_protected(env: "Env") -> tuple[list, list]:
-    """What stays read-only: the AIEWS home, the folder of an explicit AIEWS_MEMORY_DB, and the AIEWS store files."""
-    files = [env.legacy / "memory" / "memory.db", env.legacy / "memory" / "DISABLED",
-             env.legacy_store, env.legacy_store.parent / "DISABLED"]
-    return [env.legacy] + ([env.legacy_store.parent] if env.legacy_explicit else []), files
-
-
-def inside_legacy(env: "Env", path) -> bool:
-    folders, files = legacy_protected(env)
-    return any(inside(path, folder, *files) for folder in folders)
-
-
-@contextlib.contextmanager
-def memory_environ(env: "Env"):
-    """The memory module resolves its paths from the process environment: give it the ones this run resolved (a --root
-    redirection included) and put the process back afterwards."""
-    names = ("AIWS_HOME", "AIEWS_HOME", "AIWS_MEMORY_DB", "AIEWS_MEMORY_DB")
-    saved = {n: os.environ.get(n) for n in names}
-    try:
-        for n in names:
-            if env.vars.get(n):
-                os.environ[n] = env.vars[n]
-            else:
-                os.environ.pop(n, None)
-        yield
-    finally:
-        for n, v in saved.items():
-            if v is None:
-                os.environ.pop(n, None)
-            else:
-                os.environ[n] = v
-
-
-def guard_write(env: "Env", path: Path) -> Path:
-    """Every setup write destination (and so its folder) passes here: nothing lands in the AIEWS home."""
-    if inside_legacy(env, path):
-        raise SetupError(f"{path} is inside the AIEWS home {env.legacy}, which stays read-only; nothing was written")
-    return path
-
-
-def require_outside_legacy(env: "Env"):
-    """The AIEWS home stays read-only: no AIWS write (home, backups, reports, Agent Memory) may land in it."""
-    if any(inside(env.aiws, folder) for folder in legacy_protected(env)[0]) or inside(env.legacy, env.aiws):
-        raise SetupError(f"the AIWS home {env.aiws} overlaps the AIEWS home {env.legacy}, which stays "
-                         "read-only; set AIWS_HOME to another folder")
-    for root in (env.codex, env.claude, env.gemini, *([env.orca_accounts] if env.orca_accounts else [])):
-        if inside(root, env.legacy):  # a place setup writes (an agent home) lies inside the read-only AIEWS home
-            raise SetupError(f"{root}, where setup writes, lies inside the AIEWS home {env.legacy}, which stays read-only; "
-                             "nothing was written")
-    if env.legacy_explicit:
-        # The folder of an explicit AIEWS_MEMORY_DB is read-only, so it may not be (or hold, or sit inside) any place setup
-        # writes: the agents' own homes and the AIWS home. Refused before any backup, marker or agent command.
-        folder = env.legacy_store.parent
-        roots = [env.aiws, env.codex, env.claude, env.gemini, *([env.orca_accounts] if env.orca_accounts else [])]
-        if any(inside(root, folder) or inside(folder, root) for root in roots) or inside(env.home, folder):
-            raise SetupError(f"AIEWS_MEMORY_DB lies in {folder}, a folder that holds or sits inside a place setup writes "
-                             "(the AIWS home or an agent home); keep the AIEWS store in a folder of its own, or copy it "
-                             "away first; nothing was written")
-    if inside_legacy(env, env.memory_db):
-        raise SetupError(f"the Agent Memory store {env.memory_db} is inside the AIEWS home {env.legacy}, which "
-                         "stays read-only; set AIWS_MEMORY_DB (or AIWS_HOME) to another folder")
+def require_clean_homes(env: "Env"):
+    """Setup does not migrate a 0.9 install: an AIEWS home (AIEWS 0.9.300 and later), or an AIWS home whose state.json
+    records a version older than 0.9.300 (AIWS 0.9.2) or cannot be read, stops it before anything is written or run."""
+    found = []
+    if os.path.lexists(env.aiews):
+        found.append(f"the AIEWS home {env.aiews}")
     state = env.aiws / "state.json"
-    if state.is_file():  # AIWS 0.9.2 used this very folder: it is a different install, kept whole, never written
+    if os.path.lexists(state):
         try:
-            version = str(json.loads(state.read_text(encoding="utf-8")).get("version", ""))
-        except (OSError, ValueError, AttributeError):
-            version = ""
-        if re.match(r"0\.9\.2\d*$", version):
-            raise SetupError(f"{env.aiws} holds an AIWS {version} install (the name AIWS was used before 0.9.300): "
-                             f"rename the whole folder (for example to {env.aiws}-0.9.2) and run setup again; nothing was written")
-
-
-def plain_path(value) -> str | None:
-    """A CLI-reported location without the Windows extended-length prefix, in its original spelling."""
-    return str(value).replace("\\\\?\\", "") if value else None
+            data = json.loads(state.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError("not a JSON object")
+        except (OSError, ValueError) as error:
+            found.append(f"{state}, which cannot be read ({type(error).__name__})")
+        else:
+            version = data.get("version")
+            parsed = None if version is None else version_tuple(version)
+            if version is not None and parsed is None:
+                found.append(f"{state}, which records an unreadable version {version!r}")
+            elif parsed and parsed < FIRST_AIEWS_VERSION:
+                found.append(f"{state}, which records AIWS {version} (a 0.9.2 install)")
+    if found:
+        raise SetupError(f"found {' and '.join(found)}: a 0.9 install, which setup does not migrate. Setup changed "
+                         f"nothing. Follow {UPGRADE_DOC}, the steps to move from 0.9 to 0.10, then run setup again.")
 
 
 # ---------------------------------------------------------------- content
@@ -1023,7 +951,7 @@ def companion_components(env: Env, state: dict, choice: str | None, bots: list[d
 def write_companion(env: Env, comp: dict, backup: "Backup", files: dict):
     """Write one bot's block in place. The whole SOUL.md is kept as a reference copy (never restored wholesale); the
     exact segments replaced and written are recorded, so rollback undoes only them."""
-    path = guard_write(env, Path(comp["path"]))
+    path = Path(comp["path"])
     key = f"orca-head-of-engineering:{path}"
     if linked_ancestor(path, env.home) or fingerprint(path) != comp["expected"]:
         raise SetupError(f"{path} changed since diagnosis; preserve and review it before installing")
@@ -1051,144 +979,7 @@ def write_companion(env: Env, comp: dict, backup: "Backup", files: dict):
     files[key] = sha(companion_block().encode("utf-8"))
 
 
-# ---------------------------------------------------------------- AIEWS retirement and Agent Memory
-
-def load_memory_module():
-    """The Agent Memory core shipped in the Project Persistence plugin: the same migration code as the hooks."""
-    spec = importlib.util.spec_from_file_location("aiws_memory_setup", MEMORY_MODULE)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-_MEMORY = None
-
-
-def memory_module():
-    global _MEMORY
-    if _MEMORY is None:
-        _MEMORY = load_memory_module()
-    return _MEMORY
-
-
-def memory_brief(data: dict | None) -> str:
-    if not data:
-        return "no memories"
-    text = f"{data.get('memories', 0)} memories ({data.get('active', 0)} active, {data.get('forgotten', 0)} forgotten)"
-    return text + (f", content sha256 {data['sha256'][:16]}" if data.get("sha256") else "")
-
-
-def detect_memory(env: Env) -> dict:
-    cid = "memory"
-    try:
-        info = load_memory_module().migration_status(env.memory_db, env.legacy_db)
-    except Exception as error:  # the module itself failed to load: report, never guess
-        return component(cid, UNKNOWN, f"Agent Memory inspection failed: {type(error).__name__}: {error}")
-    state, store, legacy = info["state"], info["store"], info.get("legacy_store")
-    if inside_legacy(env, env.memory_db):
-        return component(cid, CONFLICT, f"{store} is inside the AIEWS home {env.legacy}, which stays read-only: "
-                                        "the hooks refuse to write there; set AIWS_MEMORY_DB (or AIWS_HOME) elsewhere")
-    if state == "conflicts":
-        # Not fully migrated, but a review step, not an installation failure: the AIEWS store keeps its versions.
-        return component(cid, MANUAL, f"{store}: {len(info['legacy_conflicts'])} copied memories were changed in "
-                                      f"AIEWS afterwards ({', '.join(info['legacy_conflicts'][:10])}); compare with "
-                                      "`aiws_memory.py show <id>`, correct here if needed, then `aiws_memory.py "
-                                      "migrate --accept <id>... --reason <why>`")
-    if state == "error":
-        return component(cid, UNKNOWN, f"cannot read the Agent Memory stores ({info['error']}); nothing is copied and "
-                                       "the AIEWS hooks are kept")
-    if state == "pending":
-        return component(cid, MISSING, f"AIEWS store {legacy}: {memory_brief(info['legacy'])}; to copy once into "
-                                       f"{store} (verified copy, published without ever replacing a store); the AIEWS store stays unchanged",
-                         ["memory_migrate"], legacy=info["legacy"])
-    if state == "unmerged":
-        return component(cid, UPDATE, f"{len(info['legacy_unmerged'])} AIEWS memories saved after the copy are "
-                                      f"not in {store} yet; to add by id", ["memory_migrate"])
-    if state == "migrated":
-        done = info.get("migration")
-        origin = f"copied from {legacy} at {done['migrated']} ({memory_brief(done)})" if done else \
-            f"holds every memory of {legacy}"
-        return component(cid, PASS, f"{store}: {memory_brief(info['store_counts'])}; {origin}")
-    if state == "native":
-        return component(cid, PASS, f"{store}: {memory_brief(info['store_counts'])}")
-    return component(cid, PASS, f"no memory store yet; {store} is created at first use")
-
-
-def migrate_memory(env: Env) -> dict:
-    """Copy (or complete) the AIEWS Agent Memory with the hooks' own function; report before and after."""
-    with memory_environ(env):
-        return _migrate_memory(env)
-
-
-def _migrate_memory(env: Env) -> dict:
-    memory = load_memory_module()
-    try:
-        before = memory.migration_status(env.memory_db, env.legacy_db)
-        if before["state"] == "error":
-            raise SetupError(f"cannot read the Agent Memory stores: {before['error']}")
-        if not env.memory_db.exists():
-            result = memory.migrate_store(env.memory_db, env.legacy_db)
-        elif before["state"] == "unmerged":
-            result = memory.merge_legacy(env.memory_db, env.legacy_db, "aiws-setup")
-        else:
-            result = {"result": "already"}
-        after = memory.migration_status(env.memory_db, env.legacy_db)
-    except (memory.MemoryError_, sqlite3.Error, OSError) as error:
-        raise SetupError(f"Agent Memory migration failed; the AIEWS store is unchanged: {error}") from error
-    if after["state"] not in ("migrated", "native", "none", "conflicts"):
-        raise SetupError(f"Agent Memory migration did not complete ({after['state']}: {after.get('error', '')})")
-    copy = after.get("migration") or {}
-    return {"result": result["result"], "store": str(env.memory_db), "legacy_store": after.get("legacy_store"),
-            "before": {k: (before.get("legacy") or {}).get(k) for k in ("memories", "active", "forgotten", "sha256")},
-            "after": {**after.get("store_counts", {}), "copy_sha256": copy.get("sha256")},
-            "added": result.get("added", []), "conflicts": after.get("legacy_conflicts", [])}
-
-
-def detect_legacy_cli(agent: str, env: Env, tools: dict) -> dict:
-    """The AIEWS plugins (main and Project Persistence/memory hooks) and the aiews-local marketplace of one agent."""
-    cid = f"legacy:{agent}"
-    if not tools.get(agent):
-        return component(cid, UNAVAILABLE, f"{AGENT_TOOLS[agent]} not found")
-    records = [f"legacy-continuity:{agent}", f"legacy-plugin:{agent}"]
-    snaps = {rec: cli_snapshot(rec, env, tools) for rec in records}
-    errors = [f"{rec}: {snap['error']}" for rec, snap in snaps.items() if "error" in snap]
-    if errors:
-        return component(cid, UNKNOWN, f"AIEWS inventory failed: {errors}")
-    present = [plugin_id(rec) for rec in records if snaps[rec].get("plugin")]
-    market = snaps[records[1]].get("market")
-    if not present and not market:
-        return component(cid, PASS, "no AIEWS plugin" + (f" or {LEGACY_MARKETPLACE} marketplace" if agent != "antigravity"
-                                                             else "") + " installed")
-    disabled = [plugin_id(rec) for rec in records if snaps[rec].get("plugin") and snaps[rec].get("enabled") is False]
-    if disabled:
-        return component(cid, CONFLICT, f"AIEWS plugins disabled by the user are left untouched: {disabled}; "
-                                        "uninstall them with the agent's CLI when convenient")
-    raw = None
-    if market and agent in ("claude", "codex"):
-        # Its original spelling, so a rollback re-adds the marketplace exactly where it was.
-        try:
-            listing = run_json([tools[agent], "plugin", "marketplace", "list", "--json"], env)
-            listing = listing if agent == "claude" else listing.get("marketplaces", [])
-            found = next((m for m in listing if m.get("name") == LEGACY_MARKETPLACE), {})
-        except (SetupError, ValueError, AttributeError) as error:
-            return component(cid, UNKNOWN, f"AIEWS marketplace inventory failed: {error}")
-        raw = plain_path(found.get("path") or found.get("installLocation") or found.get("root"))
-    what = present + ([f"the {LEGACY_MARKETPLACE} marketplace"] if market else [])
-    after = [f"plugin:{agent}", f"continuity:{agent}", "memory"]
-    evidence = f"AIEWS to retire once AIWS is in place: {', '.join(what)}"
-    if agent == "codex":
-        # Codex runs the renamed hooks only once the Human trusts them with /hooks, and removing an AIEWS plugin
-        # deletes the cache every home sharing it runs the AIEWS hooks from. So retire only when the AIWS hooks are
-        # effectively trusted (recorded hash = their content) in this home and every home sharing its cache: no
-        # session is ever left without hooks; both run meanwhile and late memories are merged.
-        waiting = [(home, note) for home in (env.codex, *cache_partners(env))
-                   for ok, note in [codex_home_trust(home, env, tools.get("codex"))] if not ok]
-        if waiting:
-            after += [f"codex-trust:{home}" for home, _ in waiting]
-            evidence += ("; waits until the AIWS hooks are trusted in every Codex home sharing this plugin cache, "
-                         f"then run `{setup_command(env)}` again: " + "; ".join(note for _, note in waiting))
-    return component(cid, UPDATE, evidence, ["retire_legacy"], records=records, after=after, current=raw)
-
+# ---------------------------------------------------------------- Codex homes and hook trust
 
 def codex_homes(env: Env) -> list[Path]:
     """Every Codex home of this user: CODEX_HOME, the system ~/.codex and Orca's managed account homes."""
@@ -1350,8 +1141,9 @@ def codex_plugin_content_hash(root: Path) -> str:
     return "sha256:" + digest.hexdigest()
 
 
-def codex_legacy_trust_path(config: Path, plugin: str) -> Path:
-    """The baseline file Codex pins for a plugin in this user config."""
+def codex_trust_baseline_path(config: Path, plugin: str) -> Path:
+    """The baseline file Codex pins for a plugin in this user config (checked for approvals in Codex's older format,
+    without a trusted_content_hash, and for matching modern ones)."""
     config = config.absolute()
     identity = hashlib.sha256()
     for part in (codex_path_bytes(str(config)), plugin.encode("utf-8")):
@@ -1360,7 +1152,7 @@ def codex_legacy_trust_path(config: Path, plugin: str) -> Path:
     return config.parent / ".hook-trust" / identity.hexdigest()
 
 
-def read_codex_legacy_baseline(path: Path) -> str | None:
+def read_codex_trust_baseline(path: Path) -> str | None:
     """Read the baseline or return None when Codex can attempt to pin it on first execution."""
     try:
         return path.read_bytes().decode("utf-8")
@@ -1400,8 +1192,8 @@ CONTINUITY_FILES = ("hooks/codex-hooks.json", "hooks/aiws_hook.py", "hooks/aiws_
 
 def codex_home_trust(home: Path, env: Env, tool: str | None) -> tuple[bool, str]:
     """Whether Codex in `home` will really run the AIWS hooks: plugin registered, its files in the cache this home
-    reads, the hook features on, and every hook trusted for its current content (a /hooks approval of other content,
-    or of the AIEWS hooks, does not count). AIWS never writes trust itself."""
+    reads, the hook features on, and every hook trusted for its current content (a /hooks approval of other content
+    does not count). AIWS never writes trust itself."""
     config = home / "config.toml"
     sections = toml_sections(read_text(config))
     if not codex_registered(home, CONTINUITY_ID):
@@ -1439,11 +1231,11 @@ def codex_home_trust(home: Path, env: Env, tool: str | None) -> tuple[bool, str]
         except OSError as error:
             return False, f"{home}: the Codex home path could not be resolved: {error}"
         # CODEX_HOME is canonicalized. Without it Codex uses the lexical default path.
-        paths = dict.fromkeys(codex_legacy_trust_path(candidate, CONTINUITY_ID)
+        paths = dict.fromkeys(codex_trust_baseline_path(candidate, CONTINUITY_ID)
                               for candidate in (canonical_config, config))
         for path in paths:
             try:
-                baselines.append(read_codex_legacy_baseline(path))
+                baselines.append(read_codex_trust_baseline(path))
             except (OSError, UnicodeError) as error:
                 return False, f"{home}: the {CONTINUITY} trust baseline could not be read ({path}): {error}"
     baseline_changed = any(saved not in (None, content_hash) for saved in baselines)
@@ -1514,88 +1306,6 @@ def detect_trust_codex(env: Env, tools: dict) -> dict:
                      homes=[{"home": str(home), "trusted": ok, "note": note} for home, (ok, note) in zip(homes, results)])
 
 
-def norm_text(value) -> str:
-    return str(value).lower().replace("\\\\", "\\").replace("\\", "/")
-
-
-def legacy_references(env: Env, agents: list[str]) -> tuple[list[str], list[str], list[str]]:
-    """Installed hook or plugin configuration that still runs AIEWS (which writes to its memory store).
-
-    Returns (hits, inert notes, scanned locations). A Codex trust entry for a plugin that is no longer installed
-    runs nothing and is only noted."""
-    memory_dirs = {norm_text(env.legacy / "memory"), "/.aiews/memory"}
-    patterns = (LEGACY_CONTINUITY, LEGACY_IDS[0], *memory_dirs)
-    found = lambda text: sorted({p for p in patterns if p in norm_text(text)})
-    hits, notes, scanned = [], [], []
-
-    def as_json(path: Path) -> dict:
-        try:
-            data = json.loads(read_text(path) or "{}")
-        except ValueError as error:
-            raise SetupError(f"{path} is not valid JSON: {error}") from error
-        return data if isinstance(data, dict) else {}
-    if "claude" in agents:
-        settings = env.claude / "settings.json"
-        data = as_json(settings)
-        switches = data.get("enabledPlugins") or {}
-        installed = env.claude / "plugins" / "installed_plugins.json"
-        listed = [k for k in (as_json(installed).get("plugins") or {}) if k in LEGACY_IDS]
-        # Installed or switched on runs its hooks, unless the user switched it off (then it is only noted).
-        active = sorted({k for k in listed if switches.get(k, True) is not False} |
-                        {k for k, v in switches.items() if k in LEGACY_IDS and v})
-        if active:
-            hits.append(f"{settings} / {installed}: enabled AIEWS plugins {active}")
-        notes += [f"{settings}: AIEWS plugin {k} installed but disabled by the user (runs nothing)"
-                  for k in listed if switches.get(k) is False]
-        if found(json.dumps(data.get("hooks") or {})) or (set(found(read_text(settings))) & memory_dirs):
-            hits.append(f"{settings}: hooks or settings reference {found(read_text(settings))}")
-        scanned += [str(settings), str(installed)]
-    if "codex" in agents:
-        for home in codex_homes(env):
-            config = home / "config.toml"
-            for name, body in toml_sections(read_text(config)):
-                text = name + "\n" + "\n".join(body)
-                if name.startswith("hooks.state."):
-                    if found(name):
-                        notes.append(f"{config}: inert trust entry [{name}]")
-                elif name in {f"plugins.{i}" for i in LEGACY_IDS}:
-                    if toml_flag(body, "enabled") is not False:
-                        hits.append(f"{config}: [{name}]")
-                elif found(text):
-                    hits.append(f"{config}: [{name or 'top level'}] references {found(text)}")
-            hooks = home / "hooks.json"
-            if found(read_text(hooks)):
-                hits.append(f"{hooks}: references {found(read_text(hooks))}")
-            scanned += [str(config), str(hooks)]
-    if "antigravity" in agents:
-        for name in (LEGACY_PLUGIN, LEGACY_CONTINUITY):
-            if (env.gemini / "plugins" / name).exists():
-                hits.append(f"{env.gemini / 'plugins' / name}: installed AIEWS plugin")
-        manifest = env.gemini / "import_manifest.json"
-        if found(read_text(manifest)):
-            hits.append(f"{manifest}: references {found(read_text(manifest))}")
-        scanned += [str(env.gemini / "plugins"), str(manifest)]
-    return hits, notes, scanned
-
-
-def detect_split_brain(env: Env, agents: list[str]) -> dict:
-    """PASS only when no agent configuration still runs AIEWS next to AIWS (two memory stores)."""
-    try:
-        hits, notes, scanned = legacy_references(env, agents)
-    except (OSError, SetupError) as error:
-        return component("split-brain", UNKNOWN, f"configuration scan failed: {error}")
-    homes = len(codex_homes(env)) if "codex" in agents else 0
-    where = f"{', '.join(a for a in agents if a != 'orca')} ({homes} Codex homes)" if homes else ", ".join(agents)
-    if hits:
-        return component("split-brain", FAIL, f"AIEWS still configured (it writes to {env.legacy / 'memory'}): "
-                                              + "; ".join(hits), scanned=scanned, notes=notes)
-    trust = sum("trust entry" in n for n in notes)
-    note = (f"; {trust} inert AIEWS Codex trust entries kept (they run nothing)" if trust else "") + \
-        "".join(f"; {n}" for n in notes if "trust entry" not in n)
-    return component("split-brain", PASS, f"no configuration of {where} references {LEGACY_CONTINUITY}, "
-                                          f"{LEGACY_IDS[0]} or {env.legacy / 'memory'}{note}", scanned=scanned)
-
-
 def detect(env: Env, agents: list[str], orca_bot: str | None = None) -> dict:
     tools = {agent: find_tool(AGENT_TOOLS[agent]) for agent in agents}
     tools["orca"] = find_tool("orca")
@@ -1612,12 +1322,8 @@ def detect(env: Env, agents: list[str], orca_bot: str | None = None) -> dict:
         if "antigravity" in agents:
             components.append(detect_antigravity(env, tools, pkgs))
             components.append(detect_continuity("antigravity", env, tools, pkgs))
-        # Order matters to apply: Agent Memory is copied first, the AIEWS plugins are retired last.
-        components.append(detect_memory(env))
-        components += [detect_legacy_cli(agent, env, tools) for agent in CLI_AGENTS if agent in agents]
         if "codex" in agents:
             components.append(detect_trust_codex(env, tools))
-        components.append(detect_split_brain(env, agents))
         components.append(detect_orca(env, tools))
         components += detect_companion(env, tools, state, orca_bot)
         facts = {
@@ -1627,7 +1333,6 @@ def detect(env: Env, agents: list[str], orca_bot: str | None = None) -> dict:
             "source": str(REPO),
             "source_head": first_line(run(["git", "-C", str(REPO), "rev-parse", "HEAD"], env)[1]) or "unknown",
             "aiws_home": str(env.aiws),
-            "legacy_home": str(env.legacy),
             "codex_home": str(env.codex) if "codex" in agents else None,
             "codex_homes": [str(h) for h in codex_homes(env)] if "codex" in agents else [],
             "isolated_root": str(env.root) if env.root else None,
@@ -1654,10 +1359,8 @@ class Backup:
 
     def __init__(self, env: Env):
         stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-        self.id, self.root, self.home, self.legacy = stamp, env.aiws / "backups" / stamp, env.home, env.legacy
-        self.env = env
-        guard_write(env, self.root / "files").mkdir(parents=True)
-        self.memory: dict | None = None
+        self.id, self.root, self.home = stamp, env.aiws / "backups" / stamp, env.home
+        (self.root / "files").mkdir(parents=True)
         self.codex_home: str | None = None
         self.entries: list[dict] = []
         self.references: list[dict] = []
@@ -1668,7 +1371,7 @@ class Backup:
     def _copy(self, path: Path, folder: str, index: int) -> str | None:
         if not path.exists():
             return None
-        copy = guard_write(self.env, self.root / folder / str(index))
+        copy = self.root / folder / str(index)
         copy.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(path, copy) if path.is_dir() else shutil.copy2(path, copy)
         return str(copy)
@@ -1676,8 +1379,6 @@ class Backup:
     def save(self, path: Path):
         if any(same_path(path, e["path"]) for e in self.entries):
             return
-        if inside(path, self.legacy):
-            raise SetupError(f"{path} is inside the AIEWS home {self.legacy}, which stays read-only")
         link = linked_ancestor(path, self.home)
         if link or (path.is_dir() and any(is_link(Path(folder) / name)
                                       for folder, dirs, names in walk(path) for name in dirs + names)):
@@ -1712,10 +1413,9 @@ class Backup:
     def write(self):
         data = {"id": self.id, "entries": self.entries, "references": self.references, "agents": self.agents,
                 **({"blocks": self.blocks} if self.blocks else {}),
-                **({"memory": self.memory} if self.memory else {}),
                 **({"codex_home": self.codex_home} if self.codex_home else {})}
         # Atomic: an interrupted save keeps the previous recovery record.
-        write_atomic(guard_write(self.env, self.root / "manifest.json"), json.dumps(data, indent=2).encode("utf-8"))
+        write_atomic(self.root / "manifest.json", json.dumps(data, indent=2).encode("utf-8"))
 
 
 def require_owned(path: Path, files: dict):
@@ -1816,7 +1516,7 @@ def norm_path(value) -> str | None:
 
 def cli_snapshot(cid: str, env: Env, tools: dict) -> dict:
     """AIWS-relevant agent CLI state. A failed inventory is {"error": ...} and never proves anything."""
-    name, pid, market_name = plugin_of(cid), plugin_id(cid), market_of(cid)
+    name, pid, market_name = plugin_of(cid), plugin_id(cid), MARKETPLACE
     try:
         if cid.endswith(":claude"):
             market = next((m for m in run_json([tools["claude"], "plugin", "marketplace", "list", "--json"], env)
@@ -1868,14 +1568,12 @@ def converge(cid: str, target: dict, env: Env, tools: dict, previous_copy: str |
     now = cli_snapshot(cid, env, tools)
     if "error" in now:
         raise SetupError(f"{cid}: inventory failed: {now['error']}")
-    name, pid, market = plugin_of(cid), plugin_id(cid), market_of(cid)
+    name, pid, market = plugin_of(cid), plugin_id(cid), MARKETPLACE
     if cid.endswith(":antigravity"):
         agy = tools["antigravity"]
         if phase == "registration" and now.get("plugin") and not target.get("plugin"):
             return [[agy, "plugin", "uninstall", name]]
-        # A retired AIEWS plugin comes back already during registration, before AIWS leaves: no gap without hooks.
-        early = phase == "registration" and kind_of(cid).startswith("legacy-")
-        if (phase == "refresh" or early) and target.get("plugin") and now.get("files") != target.get("files") \
+        if phase == "refresh" and target.get("plugin") and now.get("files") != target.get("files") \
                 and previous_copy:
             return [[agy, "plugin", "install", previous_copy]]
         return []
@@ -1963,7 +1661,7 @@ def apply(env: Env, report: dict, allow_repoint: bool, consented: set | None = N
     current location differs from the one shown is blocked, not moved."""
     todo = [c for c in report["components"] if c["state"] in ACTIONABLE]
     if conflicts := registration_conflicts(report):
-        return {"backup": None, "applied": [], "blocked": [c["id"] for c in conflicts + todo], "memory": None}
+        return {"backup": None, "applied": [], "blocked": [c["id"] for c in conflicts + todo]}
     pkgs: Packages = report["_pkgs"]
     blocked = [c for c in todo if c["state"] == REPOINT and not (allow_repoint and (consented is None or
                                                                                     repoint_key(c) in consented))]
@@ -1980,25 +1678,11 @@ def apply(env: Env, report: dict, allow_repoint: bool, consented: set | None = N
     # A component that needs its marketplace (re)registered runs only after that prerequisite runs.
     blocked += [c for c in todo if c.get("requires") and (c["requires"] in {b["id"] for b in blocked}
                                                            or c["requires"] not in {t["id"] for t in todo})]
-    # Retiring AIEWS waits for what replaces it: PASS already, or applied earlier in this same run (a failure
-    # stops the run before it). So no agent is ever left without Project Persistence and memory hooks.
-    # Memory conflicts (AIEWS changed copied memories later) are a review step, not a reason to keep AIEWS running.
-    passed = {c["id"] for c in report["components"]
-              if c["state"] == PASS or (c["id"] == "memory" and c["state"] == MANUAL)}
-    while True:
-        waiting, planned = {b["id"] for b in blocked}, {t["id"] for t in todo}
-        late = [c for c in todo if c not in blocked and any(
-            need not in passed and (need in waiting or need not in planned) for need in c.get("after", ()))]
-        if not late:
-            break
-        blocked += late
     todo = [c for c in todo if c not in blocked]
-    # Agent Memory is copied before any hook changes; the AIEWS plugins are retired after everything else.
-    todo.sort(key=lambda c: 0 if c["id"] == "memory" else 2 if c["id"].startswith("legacy:") else 1)
     if not todo:
-        return {"backup": None, "applied": [], "blocked": [c["id"] for c in blocked], "memory": None}
+        return {"backup": None, "applied": [], "blocked": [c["id"] for c in blocked]}
+    require_clean_homes(env)
     require_unlinked_aiws(env)
-    require_outside_legacy(env)
     if pending_path(env).is_file():
         pending = pending_path(env).read_text(encoding="utf-8").strip()
         raise SetupError(f"a previous apply or rollback did not finish (backup {pending}); "
@@ -2014,7 +1698,7 @@ def apply(env: Env, report: dict, allow_repoint: bool, consented: set | None = N
     claude_channel = str(env.aiws / "channels" / "claude")
     codex_channel = env.aiws / "channels" / "codex"
     # Recovery never splits across attempts: until this apply succeeds, or is rolled back, nothing else runs.
-    guard_write(env, pending_path(env)).write_text(backup.id, encoding="utf-8")
+    pending_path(env).write_text(backup.id, encoding="utf-8")
 
     def write_tree(source: Path, target: Path):
         require_owned(target, files)
@@ -2036,7 +1720,7 @@ def apply(env: Env, report: dict, allow_repoint: bool, consented: set | None = N
                     raise SetupError(f"{rec}: inventory failed before changes: {pre['error']}")
                 pre = {"market": None, "plugin": None, "broken": pre["error"]}  # an unreadable registration is not restorable
             # The original marketplace spelling for re-adding; for Antigravity a copy of the installed plugin to
-            # reinstall (for an AIEWS plugin, the only rollback source besides its untouched channel).
+            # reinstall.
             if rec.endswith(":codex"):
                 backup.codex_home = str(env.codex)  # rollback must talk to this same Codex home
             backup.agents[rec] = {"pre": pre, "market_path": comp.get("current"),
@@ -2118,28 +1802,15 @@ def apply(env: Env, report: dict, allow_repoint: bool, consented: set | None = N
                     must(run([codex, "plugin", "add", plugin_id(cid), "--json"], env), "codex plugin add")
                 elif action == "agy_install":
                     must(run([agy, "plugin", "install", str(codex_channel / plugin_of(cid))], env), "agy plugin install")
-                elif action == "memory_migrate":
-                    # Same function as the hooks: verified copy, never replaces a store. Data: never rolled back.
-                    backup.memory = migrate_memory(env)
-                    backup.write()
-                elif action == "retire_legacy":
-                    # Last, and only after the replacing AIWS components are in place (see the ordering above).
-                    missing = [need for need in comp.get("after", ()) if need not in passed and need not in applied]
-                    if missing:
-                        raise SetupError(f"{cid}: AIEWS stays until {missing} are in place")
-                    # Its Project Persistence hooks first, then the main plugin and its aiews-local marketplace.
-                    for rec in sorted(comp["records"], key=is_main):
-                        for cmd in converge(rec, {"market": None, "plugin": None}, env, tools, None, "registration"):
-                            must(run(cmd, env), f"{rec}: {' '.join(cmd[1:])}")
                 elif action == "companion_block":
                     write_companion(env, comp, backup, files)
         finally:
             # Recorded even when an action failed part-way, so rollback converges from what really happened. Every
             # snapshotted record sharing this agent's marketplace too (as rollback's run_phase does): registering the
             # marketplace changes the Project Persistence plugin's state before that component runs.
-            shared = {(rec.split(":", 1)[1], market_of(rec)) for rec in records_of(comp)}
+            shared = {rec.split(":", 1)[1] for rec in records_of(comp)}
             for rec in list(backup.agents):
-                if (rec.split(":", 1)[1], market_of(rec)) in shared:
+                if rec.split(":", 1)[1] in shared:
                     post = cli_snapshot(rec, env, tools)
                     if "error" in post:  # one retry: a transient inventory failure must not strand recovery
                         post = cli_snapshot(rec, env, tools)
@@ -2149,20 +1820,12 @@ def apply(env: Env, report: dict, allow_repoint: bool, consented: set | None = N
             if "error" in backup.agents.get(rec, {}).get("post", {}):
                 raise SetupError(f"{rec}: inventory failed after changes: {backup.agents[rec]['post']['error']}")
         applied.append(cid)
-    if any(c.startswith("legacy:") for c in applied) and env.memory_db.is_file():
-        # A session still running the AIEWS hooks may have saved while they were retired: add those memories too.
-        try:
-            late = migrate_memory(env)
-            backup.memory = {**(backup.memory or late), "late_added": late["added"]}
-        except SetupError as error:
-            backup.memory = {**(backup.memory or {}), "late_error": str(error)}
-        backup.write()
     state.update(version=version, source_head=report["facts"]["source_head"], last_backup=backup.id,
                  updated_at=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"))
-    guard_write(env, state_path).write_text(json.dumps(state, indent=2), encoding="utf-8")
+    state_path.write_text(json.dumps(state, indent=2), encoding="utf-8")
     backup.mark(state_path)
     pending_path(env).unlink()
-    return {"backup": backup.id, "applied": applied, "blocked": [c["id"] for c in blocked], "memory": backup.memory}
+    return {"backup": backup.id, "applied": applied, "blocked": [c["id"] for c in blocked]}
 
 
 # ---------------------------------------------------------------- verify, rollback, report
@@ -2240,7 +1903,6 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
        failure or interruption resumes safely.
     3. Verify every agent equals its pre-apply snapshot before declaring success."""
     require_unlinked_aiws(env)
-    require_outside_legacy(env)
     backups = env.aiws / "backups"
     pending = pending_path(env)
     unfinished = pending.read_text(encoding="utf-8").strip() if pending.is_file() else None
@@ -2262,6 +1924,10 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if manifest.get("rolled_back"):
         raise SetupError(f"backup {backup_id} was already rolled back on {manifest['rolled_back']}")
+    unknown = sorted(set(manifest.get("agents", {})) - CLI_COMPONENTS)
+    if unknown:  # e.g. the AIEWS plugins an earlier engine retired: this setup cannot restore them
+        raise SetupError(f"backup {backup_id} records agent state this setup does not manage ({', '.join(unknown)}); "
+                         "nothing was changed")
     # All or nothing, newest first, whatever home each apply changed: an older apply undone first could remove
     # what a newer one still relies on (Codex homes share one plugin cache).
     pending_backups = open_backups(env)
@@ -2279,7 +1945,7 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
     results: list[dict] = []
 
     def save():
-        write_atomic(guard_write(env, manifest_path), json.dumps(manifest, indent=2).encode("utf-8"))
+        write_atomic(manifest_path, json.dumps(manifest, indent=2).encode("utf-8"))
 
     def refuse(path: str, reason: str) -> list[dict]:
         """Preflight refusal: nothing has been changed."""
@@ -2310,7 +1976,6 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
         return source
 
     def restore_copy(entry: dict, path: Path) -> None:
-        guard_write(env, path)
         source = verified_backup(entry)
         staging = Path(tempfile.mkdtemp(prefix=f".{path.name}.restore-", dir=path.parent))
         candidate, retired = staging / "new", staging / "previous"
@@ -2409,13 +2074,9 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
                                          "missing or linked); restore it by hand, compare with the reference copy "
                                          f"{block['copy']}")
 
-    def order(item) -> tuple:
-        # The retired AIEWS plugins come back first (main plugin and marketplace, then its hooks), so no session
-        # is left without hooks; then AIWS leaves: Project Persistence before the main component removes the
-        # marketplace.
-        if kind_of(item[0]).startswith("legacy-"):
-            return (0, not is_main(item[0]))
-        return (1, is_main(item[0]))
+    def order(item) -> bool:
+        # Project Persistence before the main component, which removes the marketplace they share.
+        return is_main(item[0])
 
     def run_phase(phase: str) -> bool:
         for cid, record in sorted(agents.items(), key=order):
@@ -2435,7 +2096,7 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
 
     # 2. Converge registration, restore AIWS files (state.json last), refresh. The guard goes first so an
     # interrupted or failed rollback always blocks new applies until it is resumed.
-    guard_write(env, pending_path(env)).write_text(backup_id, encoding="utf-8")
+    pending_path(env).write_text(backup_id, encoding="utf-8")
     try:
         ok = run_phase("registration")
         if ok:
@@ -2453,7 +2114,7 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
                 data = companion_restored(text, block, where).encode("utf-8")
                 block["restoring"] = sha(data)
                 save()
-                write_atomic(guard_write(env, path), data, expected=sha(text.encode("utf-8")), root=env.home)
+                write_atomic(path, data, expected=sha(text.encode("utf-8")), root=env.home)
                 block["restored"] = fingerprint(path)
                 save()
                 results.append({"path": str(path), "result": "RESTORED"})
@@ -2469,7 +2130,7 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
                     raise SetupError(f"{path} changed during rollback; restore it manually from {entry['copy']}")
                 if entry["existed"]:
                     restore_copy(entry, path)
-                elif guard_write(env, path).is_dir():
+                elif path.is_dir():
                     shutil.rmtree(path)
                 elif path.exists():
                     path.unlink()
@@ -2500,10 +2161,6 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
         results.append({"path": newest, "result": "NEXT", "reason": (
             f"continue with `{rollback_command(env, newest, home)}` until every apply is undone"
             + ("; until then a Codex home sharing this plugin cache may list AIWS without its files" if shared else ""))})
-    if manifest.get("memory"):
-        results.append({"path": manifest["memory"]["store"], "result": "REFERENCE",
-                        "reason": "Agent Memory is data and is never rolled back: this store is kept; the AIEWS "
-                                  "store was only read and is unchanged"})
     for ref in manifest.get("references", []):
         if ref["copy"]:
             results.append({"path": ref["path"], "result": "REFERENCE", "reason": f"pre-apply copy kept at {ref['copy']}"})
@@ -2555,22 +2212,12 @@ def table_lines(components: list[dict]) -> list[str]:
         [f"| {c['id']} | {c['state']} | {c['evidence'].replace('|', '/')} |" for c in components]
 
 
-def memory_line(memory: dict) -> str:
-    return (f"Agent Memory: {memory['result']}; before (AIEWS `{memory.get('legacy_store')}`): "
-            f"{memory_brief(memory.get('before'))}; after (`{memory['store']}`): "
-            f"{memory_brief(memory.get('after'))}" + (f", copy sha256 {memory['after']['copy_sha256'][:16]}"
-                                                      if (memory.get('after') or {}).get('copy_sha256') else "")
-            + (f"; added later: {memory['late_added']}" if memory.get("late_added") else "")
-            + (f"; late merge failed: {memory['late_error']}" if memory.get("late_error") else "") + ".")
-
-
 def markdown(report: dict, extra: dict, title: str | None = None) -> str:
     facts = report["facts"]
     lines = [title or f"# AIWS {facts['aiws_version']} installation report", "",
              f"- System: {facts['os']}; Python {facts['python']}",
              f"- Source: `{facts['source']}` at `{facts['source_head'][:12]}`",
              f"- AIWS home: `{facts['aiws_home']}`" + (f" (redirected root `{facts['isolated_root']}`; native CLI state may remain outside it)" if facts["isolated_root"] else ""),
-             *([f"- AIEWS home (read-only): `{facts['legacy_home']}`"] if facts.get("legacy_home") else []),
              *([f"- Acting on CODEX_HOME: `{facts['codex_home']}`"] if facts.get("codex_home") else []),
              *([f"- Codex homes: " + ", ".join(f"`{h}`" for h in facts["codex_homes"])] if facts.get("codex_homes") else []),
              "", *table_lines(report["components"])]
@@ -2578,8 +2225,6 @@ def markdown(report: dict, extra: dict, title: str | None = None) -> str:
         a = extra["apply"]
         lines += ["", f"Applied: {', '.join(a['applied']) or 'nothing'}. Blocked (awaiting consent or a prerequisite, "
                       f"see Evidence): {', '.join(a['blocked']) or 'none'}."]
-        if a.get("memory"):
-            lines += [memory_line(a["memory"])]
         if a["backup"]:
             command = f"{SETUP} rollback --backup {a['backup']}" + \
                 (f" --root {shell_quote(facts['isolated_root'])}" if facts["isolated_root"] else "")
@@ -2705,7 +2350,7 @@ def human_steps(env: Env, verify: list[dict], applies: list[dict]) -> list[str]:
             add(f"{c['id']} (left untouched): {c['evidence']}")
         elif c["state"] == MANUAL and c["id"] != "trust:codex":
             add(f"{c['id']}: {c['evidence']}")
-    for v in verify:  # e.g. a home sharing a plugin cache whose AIEWS retirement waited for another home
+    for v in verify:  # a home whose components waited for another home or step
         left = [c["id"] for c in v["components"] if c["state"] in (MISSING, UPDATE)]
         if left and os.path.normcase(v["codex_home"]) not in told:
             add(f"Run {again} again for CODEX_HOME `{v['codex_home']}`: {', '.join(left)} still waited for another "
@@ -2720,8 +2365,8 @@ def install(env: Env, agents: list[str], orca_bot: str | None, allow_repoint: bo
     1. Preflight: every Codex home is detected and its plan printed before any write; `--allow-repoint` covers only
        the REPOINTs shown there (each apply rechecks: a different current location is blocked, not moved).
     2. The system home first, with CODEX_HOME explicit (Codex and Orca sessions export their own), then each other
-       Codex home with `--agents codex`, then the system home again: homes sharing one plugin cache retire AIEWS
-       only once all of them have AIWS. While the last pass still applied something, one more Codex round (at most).
+       Codex home with `--agents codex`, then the system home again (homes may share one plugin cache). While the
+       last pass still applied something, one more Codex round (at most).
     3. A structural verify per home. Each apply keeps its own backup; a failing apply stops the run with its PENDING
        guard. `result` (filled in place) keeps the completed passes for the caller's recovery message."""
     result = {} if result is None else result
@@ -2729,7 +2374,7 @@ def install(env: Env, agents: list[str], orca_bot: str | None, allow_repoint: bo
     if pending_path(env).is_file():
         pending = pending_path(env).read_text(encoding="utf-8").strip()
         raise SetupError(f"a previous apply or rollback did not finish (backup {pending}); nothing was changed")
-    require_outside_legacy(env)
+    require_clean_homes(env)
     require_managed_home(env)
     result["started"] = True  # from here on, a PENDING guard can only be this run's
     system = scoped_env(env, env.home / ".codex")
@@ -2745,7 +2390,7 @@ def install(env: Env, agents: list[str], orca_bot: str | None, allow_repoint: bo
         return result
     if "codex" in agents and find_tool("codex") and not system.codex.exists() and not is_link(system.codex):
         # Codex refuses a CODEX_HOME that does not exist and creates this one on first run anyway.
-        guard_write(env, system.codex).mkdir(parents=True)
+        system.codex.mkdir(parents=True)
         say(f"Created the empty system Codex home `{system.codex}` (Codex creates it on first run), so its plugins can "
             "be registered in this run.\n")
         plan_lines.clear()
@@ -2770,8 +2415,7 @@ def install(env: Env, agents: list[str], orca_bot: str | None, allow_repoint: bo
             report["_pkgs"].close()
         result["applies"].append({"codex_home": str(target.codex), "agents": names, **done})
         say(f"- CODEX_HOME `{target.codex}`, {', '.join(names)}: applied {', '.join(done['applied']) or 'nothing'}; "
-            f"blocked {', '.join(done['blocked']) or 'none'}" + (f"; backup `{done['backup']}`" if done["backup"] else "")
-            + (f". {memory_line(done['memory'])}" if done.get("memory") else "."))
+            f"blocked {', '.join(done['blocked']) or 'none'}" + (f"; backup `{done['backup']}`." if done["backup"] else "."))
         return done
 
     for target, names in homes + ([(system, ["codex"])] if len(homes) > 1 else []):
@@ -2818,15 +2462,15 @@ def install_rollbacks(env: Env, result: dict) -> list[str]:
 
 
 def save_report(env: Env, command: str, text: str):
+    require_clean_homes(env)
     require_unlinked_aiws(env)
-    require_outside_legacy(env)
     if command == "verify" and not managed_home(env):
         return  # verification still reports structural results on stdout without writing to this home
     require_managed_home(env)
-    reports = guard_write(env, env.aiws / "reports")
+    reports = env.aiws / "reports"
     reports.mkdir(parents=True, exist_ok=True)
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    guard_write(env, reports / f"{stamp}-{command}.md").write_text(text, encoding="utf-8")
+    (reports / f"{stamp}-{command}.md").write_text(text, encoding="utf-8")
 
 
 def main(argv=None) -> int:
@@ -2849,9 +2493,6 @@ def main(argv=None) -> int:
     if args.command in ("init", "check"):
         try:
             if args.command == "init":
-                legacy_env = Env(None, prepare=False)
-                for path in (Path(args.repo).resolve(), Path(args.repo).resolve() / "project"):
-                    guard_write(legacy_env, path)
                 print("\n".join(init_project(args.repo)))
         except (SetupError, OSError) as error:
             print(f"ERROR: {error}", file=sys.stderr)
@@ -2862,8 +2503,8 @@ def main(argv=None) -> int:
     env = Env(args.root, prepare=False)
     partial: dict = {}  # install: the passes completed so far, for the recovery message
     try:
-        if args.command in ("install", "apply", "verify"):
-            require_outside_legacy(env)
+        if args.command != "rollback":  # rolling back an existing backup stays possible with a 0.9 home present
+            require_clean_homes(env)
         if args.command in ("install", "apply"):
             require_managed_home(env)
         if args.command in ("detect", "rollback"):
