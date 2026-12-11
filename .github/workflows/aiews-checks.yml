@@ -69,44 +69,11 @@ jobs:
           python --version
           python -B -c "import sys; assert sys.version_info[:2] == (3, 13)"
 
-      - name: Validate portable Skills
-        run: |
-          python -B evals/aiws-orchestration/validate.py
-          python -B evals/data-science/validate.py
-          python -B evals/data-dictionary/validate.py
-          python -B evals/data-dictionary/test_validator.py
-          python -B evals/presentation-design/validate.py
-          python -B evals/data-analysis/validate.py
-          python -B evals/data-engineering/validate.py
-          python -B evals/it-triad/validate.py
-          python -B evals/it-triad/test_validate.py
-
-      - name: Build distributions
-        run: |
-          python -B tools/build_claude_plugin.py
-          python -B tools/build_codex_plugin.py
-          python -B tools/build_antigravity_distribution.py
-          python -B tools/build_continuity_plugin.py
-          sha256sum dist/*/aiews.zip dist/continuity/aiews-continuity.zip
-
-      - name: Verify package membership and source bytes
-        run: |
-          python -B tools/test_plugin_skill_parity.py
-          python -B tools/verify_plugin_packages.py
-          python -B tools/test_antigravity_distribution.py
-          python -B tools/test_measure_overhead.py
-          python -B tools/test_token_meter.py
-          python -B tools/test_check_private_terms.py
-          python -B tools/test_retain_previous_plugins.py
-          python -B deployment/setup/test_aiews_setup.py
-          python -B deployment/continuity/test_aiews_guard.py
-          python -B deployment/continuity/test_aiews_report.py
-          python -B deployment/continuity/test_aiews_events.py
-          python -B deployment/continuity/test_no_real_home_writes.py
-          python -B evals/four-pillars/test_check_trace.py
-          python -B deployment/continuity/test_aiews_continuity.py
-          python -B deployment/continuity/test_aiews_memory.py
-          (cd deployment/evidence-loop && python -B -m unittest discover -s tests)
+      # Use the same ordered checks locally and in CI.
+      - name: Run repository checks
+        env:
+          PLAN_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python -B tools/check_all.py --base "${PLAN_BASE:-origin/main}"
 
       - name: Verify checkout remains clean
         run: |
