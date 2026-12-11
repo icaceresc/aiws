@@ -70,6 +70,38 @@ class CheckPrivateTerms(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertNotIn(TERM.lower(), out.lower())
 
+    def test_history_ignores_internal_refs_but_not_publishable_ones(self):
+        self.commit("a.txt", "clean\n")
+        base = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "HEAD"], capture_output=True, text=True,
+                              check=True).stdout.strip()
+        git(self.repo, "switch", "-q", "-c", "work")
+        self.commit("notes.md", "met " + TERM + "\n")
+        leaked = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "HEAD"], capture_output=True, text=True,
+                                check=True).stdout.strip()
+        git(self.repo, "checkout", "-q", base)
+        git(self.repo, "branch", "-q", "-D", "work")
+        # reachable only from an internal ref (what Orca keeps per turn): not published, not scanned
+        git(self.repo, "update-ref", "refs/orca/checkpoints/test/turn-1", leaked)
+        code, out = self.run_check("--history")
+        self.assertEqual(code, 0, out)
+        # the same commit reachable from a branch: publishable, so found
+        git(self.repo, "branch", "-q", "publishable", leaked)
+        code, out = self.run_check("--history")
+        self.assertEqual(code, 1)
+        self.assertNotIn(TERM.lower(), out.lower())
+        # a remote-tracking ref only
+        git(self.repo, "branch", "-q", "-D", "publishable")
+        git(self.repo, "update-ref", "refs/remotes/origin/publishable", leaked)
+        self.assertEqual(self.run_check("--history")[0], 1)
+        # a lightweight tag only
+        git(self.repo, "update-ref", "-d", "refs/remotes/origin/publishable")
+        git(self.repo, "tag", "leaked-tag", leaked)
+        self.assertEqual(self.run_check("--history")[0], 1)
+        # an annotated tag whose message is the only hit, on a clean commit
+        git(self.repo, "tag", "-d", "leaked-tag")
+        git(self.repo, "tag", "-a", "-m", "met " + TERM, "annotated-tag", base)
+        self.assertEqual(self.run_check("--history")[0], 1)
+
     def test_term_only_in_a_file_name_is_found_and_redacted(self):
         self.commit("notes-" + TERM + ".md", "nothing private\n")
         code, out = self.run_check()
