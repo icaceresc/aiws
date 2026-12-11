@@ -42,7 +42,7 @@ regression set, and starts one local record of what the controls did. The way th
    `~/.aiews/events/events-v1.jsonl` as closed metadata (kind, channel, version, verdict or count): no content,
    command, value, path, session or account. Guard events are taken from the guard's own log at turn end (or at the
    next session start), so no shell command pays for the record. Writers only; AIEWS Monitor would be its reader.
-7. **Reviewer brief** ([template](../deployment/orca/companion/reviewer-brief-template.md)). Every independent review
+7. **Reviewer brief** ([template](../integrations/orca/companion/reviewer-brief-template.md)). Every independent review
    of this release was dispatched from it: read-only, own scratch folder, exact SHA, report check first, verdict and
    severities.
 

@@ -1,6 +1,6 @@
 # Workstation Bootstrap v1 — Windows
 
-Procedimiento para preparar un usuario de Windows con AIWS y, opcionalmente, el [entorno de coordinación Orca](../orca/README.md).
+Procedimiento para preparar un usuario de Windows con AIWS y, opcionalmente, el [entorno de coordinación Orca](../../integrations/orca/README.md).
 Un único punto de entrada: `bootstrap.ps1`. Funciona desde PowerShell sin Orca instalado.
 No cambia las Skills, el Worker Core canónico, permisos, modelos ni licencias.
 

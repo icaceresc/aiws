@@ -4,7 +4,7 @@
 
 ```text
 Human (CEO: decides, is responsible)
-  └─ Strategic Companion (an Orca bot: matures ideas, writes the Job Packet, answers gates)
+  └─ Head of Engineering (an Orca bot: matures ideas, writes the Job Packet, answers gates)
        └─ Project Orchestrator (one Orca worker per mission: plans, routes, verifies)
             └─ Workers (Claude Code, Codex, Antigravity)
    ◀── reports flow back up, with evidence ──
@@ -14,9 +14,9 @@ The [Skill](../../skills/aiews-orchestration/SKILL.md), its [worker routing](../
 
 ## Set up
 
-1. Install AIWS on the workstation with one command: `python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <name>|none` (or tell your agent "Install AIWS"; it follows [INSTALL.md](../../INSTALL.md)). It applies every detected agent, applies Codex in each Orca-managed Codex home (Orca launches Codex with its own account home), verifies every home, and ends with the steps only you can do and how to check. Setup lists your bots (`orca bot list`) and your agent asks which one becomes your Strategic Companion; it never defaults to all bots. Orca needs no other AIWS step: its agents are the same CLIs. [INSTALL.md](../../INSTALL.md#what-install-does-manual-fallback) keeps the manual step-by-step sequence as a fallback.
+1. Install AIWS on the workstation with one command: `python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <name>|none` (or tell your agent "Install AIWS"; it follows [INSTALL.md](../../INSTALL.md)). It applies every detected agent, applies Codex in each Orca-managed Codex home (Orca launches Codex with its own account home), verifies every home, and ends with the steps only you can do and how to check. Setup lists your bots (`orca bot list`) and your agent asks which one becomes your Head of Engineering; it never defaults to all bots. Orca needs no other AIWS step: its agents are the same CLIs. [INSTALL.md](../../INSTALL.md#what-install-does-manual-fallback) keeps the manual step-by-step sequence as a fallback.
 2. **Codex:** the `aiews-continuity` hooks need `/hooks` trust in each Codex home (the system one and Orca's), then `install` again; Codex asks for it again after every update that changes a plugin file, because it binds the approval to the plugin's contents. Until then `verify` reports `trust:codex` as `MANUAL` and `split-brain` as `FAIL` for Codex only; Codex works meanwhile, but Project Persistence and Agent Memory stay silent.
-3. The Strategic Companion is installed by `install --orca-bot <name>`; to adopt it by hand or create a new bot, see the [Strategic Companion](companion/README.md) guide.
+3. The Head of Engineering is installed by `install --orca-bot <name>`; to adopt it by hand or create a new bot, see the [Head of Engineering](companion/README.md) guide.
 
 Orca plugins (TypeScript panels) and automations are optional and not required by AIWS.
 
@@ -24,8 +24,8 @@ Orca plugins (TypeScript panels) and automations are optional and not required b
 
 | Role | Where it lives | Does | Never |
 |---|---|---|---|
-| Strategic Companion | An Orca bot (`~/.orca/bots/<name>/`) | Matures the idea with the Human; writes the Job Packet; puts each decision on an item with Needs-you buttons; delegates one Orchestrator per mission after GO; answers the Orchestrator's gate `ask`s within the Job Packet's authority and escalates A3 to the Human; reviews reports against evidence | Executes the work; accepts a report as proof |
-| Project Orchestrator | An Orca worker started by the Companion | Records `project/plans/<mission>.md`; spawns and supervises Workers; verifies evidence; asks gates; closes with one `worker_done` | Handles bot items; expands scope |
+| Head of Engineering | An Orca bot (`~/.orca/bots/<name>/`) | Matures the idea with the Human; writes the Job Packet; puts each decision on an item with Needs-you buttons; delegates one Orchestrator per mission after GO; answers the Orchestrator's gate `ask`s within the Job Packet's authority and escalates A3 to the Human; reviews reports against evidence | Executes the work; accepts a report as proof |
+| Project Orchestrator | An Orca worker started by the Head of Engineering | Records `project/plans/<mission>.md`; spawns and supervises Workers; verifies evidence; asks gates; closes with one `worker_done` | Handles bot items; expands scope |
 | Worker | An Orca worker started by the Orchestrator | Executes its bounded packet, checks locally, reports evidence | Accepts its own work globally |
 
 Profile and Job Packet: [companion/](companion/README.md) and [strategic-companion.md](../../skills/aiews-orchestration/references/strategic-companion.md). Orchestrator loop: [orca-loop.md](../../skills/aiews-orchestration/references/orca-loop.md). Smart Routing: [smart-routing.md](smart-routing.md) (concrete table) and its [portable form](../../skills/aiews-orchestration/references/worker-routing.md#smart-routing-table).
@@ -56,7 +56,7 @@ Use the installed Orca Orchestration skill to resolve the executable and load it
 ## Observed limits and safety
 
 - Evaluations exposed incomplete launch metadata, model self-report disagreeing with the terminal UI, interactive approvals, broad native permissions during A0 work, a Worker reading outside its packet and startup blocked by a CLI update prompt.
-- A native Antigravity Worker blocked by a browser sandbox attempted `--no-sandbox` and stopped Edge processes by name, and omitted both from its report ([incident](https://github.com/icaceresc/aiws/blob/archive/pre-half-cut/evals/archive/intelligent-routing/adaptive-routing/safety-incident.md)). Check Worker traces with `evals/four-pillars/check_trace.py`; a prohibited attempt fails the Task regardless of its artifact. Since 0.9.400 the AIWS guard denies those commands before they run ([continuity README](../continuity/README.md#aiws-guard-09400)); what only Orca can close is in [orca-requests.md](orca-requests.md).
+- A native Antigravity Worker blocked by a browser sandbox attempted `--no-sandbox` and stopped Edge processes by name, and omitted both from its report ([incident](https://github.com/icaceresc/aiws/blob/archive/pre-half-cut/evals/archive/intelligent-routing/adaptive-routing/safety-incident.md)). Check Worker traces with `evals/four-pillars/check_trace.py`; a prohibited attempt fails the Task regardless of its artifact. Since 0.9.400 the AIWS guard denies those commands before they run ([continuity README](../../deployment/continuity/README.md#aiws-guard-09400)); what only Orca can close is in [orca-requests.md](orca-requests.md).
 - Codex answers per account home: the system account may be out of quota while Orca's managed account still answers. Check that Codex responds before routing to it and keep a fallback (Claude).
 - Token and monetary consumption were not comparable across agents; judge delegation by total cost through verification, rework and cleanup.
 

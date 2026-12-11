@@ -50,11 +50,11 @@ Formerly AIEWS (0.9.300–0.9.500): the data folder `~/.aiews`, the plugin ids `
   ⛔ *Never:* Accept their own work.
 
 - **Head of Engineering** is a role, not a program. You choose one Orca bot for it (`install --orca-bot <name>`). The
-  bot keeps the name you gave it, for example Punky. AIWS installs the role as its *Strategic Companion* profile.
+  bot keeps the name you gave it. AIWS installs the role as its Head of Engineering profile.
 - **Job Packet**: the mission's contract: goal, scope, what may and may not change, checks, stop conditions and the
-  decisions that stay yours ([template](deployment/orca/companion/job-packet-template.md)).
+  decisions that stay yours ([template](integrations/orca/companion/job-packet-template.md)).
 - **Smart Routing**: a maintained table that suggests agent, model and effort for each kind of task, and always puts an
-  independent review on another agent family ([table](deployment/orca/smart-routing.md)). A heuristic, not a measured optimum.
+  independent review on another agent family ([table](integrations/orca/smart-routing.md)). A heuristic, not a measured optimum.
 - **Three agents**: Claude Code, Codex and Antigravity. OpenCode was removed in 0.9.400; `plan` lists its leftovers as an optional cleanup and changes nothing.
 
 ## Alarms with a pilot light: sensors that prove they work
@@ -99,7 +99,7 @@ flowchart TD
 3. **Plan.** The Orchestrator records the plan in `project/plans/`, so another session, of any agent, can continue from it.
 4. **Routing and work.** Smart Routing picks the right Worker for each task; where the AIWS hooks run, the guard checks every shell command.
 5. **Evidence.** Tests and the Evidence Loop check the code; the report check compares the Worker's claims with Git and GitHub.
-6. **Review.** An agent of another family reviews the exact commit, read-only ([reviewer brief](deployment/orca/companion/reviewer-brief-template.md)).
+6. **Review.** An agent of another family reviews the exact commit, read-only ([reviewer brief](integrations/orca/companion/reviewer-brief-template.md)).
 7. **Your call.** You accept or redirect. What the Job Packet reserves for you comes back to you as a question; other decisions follow the authority the Job Packet gives.
 
 ## Install, update, roll back
@@ -201,25 +201,18 @@ Details and measurements: [release notes 0.9.500](distribution/RELEASE-0.9.500.m
 
 - **Start here:** [INSTALL.md](INSTALL.md) · [Release notes 0.9.501](distribution/RELEASE-0.9.501.md)
 - **How the team works:** [Worker Core](worker/aiews-worker.md) · [Orchestration](skills/aiews-orchestration/SKILL.md) ·
-  [Head of Engineering profile](deployment/orca/companion/README.md) · [Job Packet template](deployment/orca/companion/job-packet-template.md) ·
-  [Smart Routing](deployment/orca/smart-routing.md) · [Reviewer brief](deployment/orca/companion/reviewer-brief-template.md)
+  [Head of Engineering profile](integrations/orca/companion/README.md) · [Job Packet template](integrations/orca/companion/job-packet-template.md) ·
+  [Smart Routing](integrations/orca/smart-routing.md) · [Reviewer brief](integrations/orca/companion/reviewer-brief-template.md)
 - **The controls:** [Guard, continuity, memory and event record](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) ·
   [Regression set](evals/aiews-09500/regressions/README.md) · [Token meter](tools/token_meter.py)
-- **Orca, the official home:** [Orca](https://github.com/stablyai/orca) · [AIWS in Orca](deployment/orca/README.md) · [Requests to Orca](deployment/orca/orca-requests.md)
+- **Orca, the official home:** [Orca](https://github.com/stablyai/orca) · [AIWS in Orca](integrations/orca/README.md) · [Requests to Orca](integrations/orca/orca-requests.md)
 
 <details>
-<summary>The ten Skills</summary>
+<summary>The two Skills</summary>
 
 - [aiews-orchestration](skills/aiews-orchestration/SKILL.md) — Turning an idea into bounded, verified missions
-- [aiews-development](skills/aiews-development/SKILL.md) — Building, debugging, reviewing and testing software
-- [aiews-infrastructure](skills/aiews-infrastructure/SKILL.md) — Operations, deployment and reliability
-- [aiews-cybersecurity](skills/aiews-cybersecurity/SKILL.md) — Defensive security: threat models, access review, hardening
-- [data-analysis](skills/data-analysis/SKILL.md) — Metrics, dashboards and BI
-- [data-dictionary](skills/data-dictionary/SKILL.md) — What source data means: grain, time, lineage
-- [data-engineering](skills/data-engineering/SKILL.md) — Pipelines, data models and data quality
-- [data-science](skills/data-science/SKILL.md) — Experiments, statistical inference and predictive models
-- [presentation-design](skills/presentation-design/SKILL.md) — Presentations built from evidence
 - [skill-engineering](skills/skill-engineering/SKILL.md) — Creating and maintaining Skills
+- Domain Skills (development, infrastructure, security, data, presentation) live in the optional package [aiws-skills](https://github.com/icaceresc/aiws-skills).
 </details>
 
 > **Make it exist. Make it work. Make it better.**

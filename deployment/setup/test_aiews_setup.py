@@ -2770,7 +2770,7 @@ class CompanionTest(unittest.TestCase):
                 self.assertEqual(soul.read_bytes(), data)
 
     def test_old_markers_with_recorded_block_upgrade_in_place_without_adding_an_end_newline(self):
-        body = setup.normalize(release_bytes("deployment/orca/companion/SOUL-block.md")).rstrip(b"\n") + b"\n"
+        body = setup.normalize(release_bytes("integrations/orca/companion/SOUL-block.md")).rstrip(b"\n") + b"\n"
         prefix = b"\xef\xbb\xbfMy notes.\r\n\r\n"
         original = prefix + (OLD_COMPANION_BEGIN.encode() + b"\n" + body + OLD_COMPANION_END.encode()).replace(
             b"\n", b"\r\n")
@@ -2781,7 +2781,7 @@ class CompanionTest(unittest.TestCase):
         self.roundtrip(original, prefix + self.marked(nl="\r\n").removesuffix(b"\r\n"))
 
     def test_mixed_marker_pairs_both_generations_and_edited_old_block_are_conflicts(self):
-        body = setup.normalize(release_bytes("deployment/orca/companion/SOUL-block.md")).rstrip(b"\n") + b"\n"
+        body = setup.normalize(release_bytes("integrations/orca/companion/SOUL-block.md")).rstrip(b"\n") + b"\n"
         old = OLD_COMPANION_BEGIN.encode() + b"\n" + body + OLD_COMPANION_END.encode() + b"\n"
         soul = self.bot("Atlas", old)
         write_files(self.env.aiews, {"state.json": {"files": {f"orca-companion:{soul}": setup.sha(body)}}})

@@ -1,6 +1,6 @@
 # AIWS 0.9.501 — Smart Routing evidence (2026-11-30)
 
-Evidence behind [`deployment/orca/smart-routing.md`](../../deployment/orca/smart-routing.md). Personal PC, Windows 11. No account identity, credential or private content is recorded here: rate-limit fields only, synthetic prompts only ("Reply with exactly: OK", a red square image).
+Evidence behind [`integrations/orca/smart-routing.md`](../../integrations/orca/smart-routing.md). Personal PC, Windows 11. No account identity, credential or private content is recorded here: rate-limit fields only, synthetic prompts only ("Reply with exactly: OK", a red square image).
 
 ## Versions
 

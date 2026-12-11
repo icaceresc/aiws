@@ -18,15 +18,7 @@ PORTABLE_MANIFEST = ROOT / "distribution" / "plugin.json"
 LOGO_SOURCE = ROOT / "assets" / "logo.png"
 SKILL_NAMES = (
     "aiews-orchestration",
-    "data-science",
-    "data-dictionary",
-    "presentation-design",
-    "data-analysis",
-    "data-engineering",
     "skill-engineering",
-    "aiews-development",
-    "aiews-infrastructure",
-    "aiews-cybersecurity",
 )
 DIST_ROOT = ROOT / "dist" / "codex"
 PACKAGE = DIST_ROOT / "aiews"

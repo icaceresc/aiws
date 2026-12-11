@@ -32,7 +32,7 @@ errors: a bug never blocks every command; it leaves a note in that log. `AIEWS_G
 The matching rules are heuristic but deterministic and tested (`deployment/continuity/test_aiews_guard.py`, plus the
 reviewed cases of `evals/four-pillars/test_check_trace.py`, which uses this module). They stop the observed failures
 and their common variants; a determined actor can still write a script that reads the environment. The structural fix,
-keeping the credential out of the worker's environment, belongs to Orca (`deployment/orca/orca-requests.md`).
+keeping the credential out of the worker's environment, belongs to Orca (`integrations/orca/orca-requests.md`).
 """
 from __future__ import annotations
 

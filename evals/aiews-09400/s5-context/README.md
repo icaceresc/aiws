@@ -11,9 +11,9 @@ session and moves detail to where it is read on demand.
 |---|---|---|---|
 | Agent Memory at session start | 5 memories + a 4-line command guide whose maintenance line lists every command | the same 5 memories + 4 lines: CLI, recall, save (with "never conversations, logs, secrets or personal data"), a one-line maintenance duty | the full command list in `<CLI> --help`; the turn-end reminder repeats save, `merge` and `forget` when a save is due; "Maintenance is yours" and "`purge` is the Human's" stay verbatim |
 | Active plan injected at session start | the whole plan, completed steps with all their evidence | completed steps cut to their first 100 characters, with a note that their evidence is in the plan file | the open steps, status, commits and authorizations are injected whole; the file is unchanged and is read before closing |
-| Companion SOUL block (`deployment/orca/companion/SOUL-block.md`) | 1,971 bytes | 1,794 bytes, with two rules added: the mechanical report check first (step 4) and a short `MEMORY.md` | every bullet of the old block is still there, in fewer words; the review restored four qualifiers the first cut had dropped ("high-risk", "to decide", "Needs-you buttons", "private") |
-| Bot `MEMORY.md` | no guidance | one line in the SOUL block and a section in `deployment/orca/companion/README.md`: an index of one line per topic, details in linked topic files | setup still never edits `MEMORY.md`; the bot or the Human applies it |
-| Orca-owned pains | not written down | requests ORCA-3 (token use per task), ORCA-4 (queryable per-agent quota), ORCA-5 (no wake-up for a bot's own changes), ORCA-6 (watchers sharing a chat, free precheck) in `deployment/orca/orca-requests.md` | AIEWS does not patch Orca from outside |
+| Companion SOUL block (`integrations/orca/companion/SOUL-block.md`) | 1,971 bytes | 1,794 bytes, with two rules added: the mechanical report check first (step 4) and a short `MEMORY.md` | every bullet of the old block is still there, in fewer words; the review restored four qualifiers the first cut had dropped ("high-risk", "to decide", "Needs-you buttons", "private") |
+| Bot `MEMORY.md` | no guidance | one line in the SOUL block and a section in `integrations/orca/companion/README.md`: an index of one line per topic, details in linked topic files | setup still never edits `MEMORY.md`; the bot or the Human applies it |
+| Orca-owned pains | not written down | requests ORCA-3 (token use per task), ORCA-4 (queryable per-agent quota), ORCA-5 (no wake-up for a bot's own changes), ORCA-6 (watchers sharing a chat, free precheck) in `integrations/orca/orca-requests.md` | AIEWS does not patch Orca from outside |
 
 ## Measured
 
@@ -66,6 +66,6 @@ measured.
 
 1. With the candidate installed, open a Codex and an Antigravity session in a repository with an active plan and
    check that the session-start text shows the open steps whole and the completed ones shortened with the note.
-2. Install the Companion block on a test bot (`install --orca-bot <test bot>`) and check `verify` passes; Punky keeps
+2. Install the Companion block on a test bot (`install --orca-bot <test bot>`) and check `verify` passes; the bot keeps
    the stable block until the owner upgrades it.
 3. Apply the short-`MEMORY.md` guideline to the Companion bot when convenient and measure its file before and after.

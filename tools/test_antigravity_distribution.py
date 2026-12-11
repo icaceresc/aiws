@@ -60,9 +60,9 @@ with tempfile.TemporaryDirectory() as tmp:
     bad_file.write_text("---\nname: wrong\ndescription: x\n---\n", encoding="utf-8")
     for case in (
         [(bad_file, Path("skills/Bad_ID/SKILL.md"))],
-        [(bad_file, Path("skills/data-analysis/.hidden.md"))],
-        [(bad_file, Path("skills/data-analysis/references/secret_note.md"))],
-        [(bad_file, Path("skills/data-analysis/SKILL.md"))],
+        [(bad_file, Path("skills/skill-engineering/.hidden.md"))],
+        [(bad_file, Path("skills/skill-engineering/references/secret_note.md"))],
+        [(bad_file, Path("skills/skill-engineering/SKILL.md"))],
     ):
         with patch.object(builder, "source_files", return_value=case):
             try:

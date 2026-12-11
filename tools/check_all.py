@@ -33,14 +33,6 @@ HASH_ARCHIVES = Check("sha256sum dist/*/aiews.zip dist/continuity/aiews-continui
 PLAN_CHECK = python_check("tools/check_plans.py")
 CHECKS = [
     python_check("evals/aiws-orchestration/validate.py"),
-    python_check("evals/data-science/validate.py"),
-    python_check("evals/data-dictionary/validate.py"),
-    python_check("evals/data-dictionary/test_validator.py"),
-    python_check("evals/presentation-design/validate.py"),
-    python_check("evals/data-analysis/validate.py"),
-    python_check("evals/data-engineering/validate.py"),
-    python_check("evals/it-triad/validate.py"),
-    python_check("evals/it-triad/test_validate.py"),
     python_check("tools/build_claude_plugin.py"),
     python_check("tools/build_codex_plugin.py"),
     python_check("tools/build_antigravity_distribution.py"),

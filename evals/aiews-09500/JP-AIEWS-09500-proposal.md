@@ -26,7 +26,7 @@ deciding them yet (research, sections 2.4 and 2.5).
   changes of the research mission (table below).
 - Owners: setup engine `deployment/setup/aiews_setup.py`; guard, report check, continuity and memory under
   `deployment/continuity/aiews-continuity/hooks/`; Evidence Loop `deployment/evidence-loop/`; token meter
-  `tools/token_meter.py`; Smart Routing `deployment/orca/smart-routing.md` and
+  `tools/token_meter.py`; Smart Routing `integrations/orca/smart-routing.md` and
   `skills/aiews-orchestration/references/worker-routing.md`; Worker Core `worker/aiews-worker.md`; CI
   `.github/workflows/aiews-checks.yml`.
 - Verified facts and their limits are in `dogfooding.md`. The S2 cost baseline of 0.9.400 describes the work
@@ -47,7 +47,7 @@ Details, costs and the review findings are in `dogfooding.md`, sections 6 and 7.
 
 - **In:** the steps below, on `feat/09500-*` branches with PRs into `release/0.9.500`.
 - **Out:** `main`, tags and releases; AIEWS Monitor's repository (this packet only defines the record it would
-  read, step 5); Orca itself (requests stay in `deployment/orca/orca-requests.md`); the user's own agent settings,
+  read, step 5); Orca itself (requests stay in `integrations/orca/orca-requests.md`); the user's own agent settings,
   credentials and homes; the work workstation.
 - **Prohibited:** installing a candidate into the real homes (use an isolated root or a fixture); any flag,
   setting or identity change that switches a control off; personal data, credentials or transcripts in specs,

@@ -47,9 +47,9 @@ AIWS は新しいアプリではありません。すでに使っているエー
 - 🛠️ **Workers** — 範囲の決まったタスクを 1 つ行い、ローカルで確認し、証拠付きで報告します。<br>
   ⛔ *決してしないこと：* 自分の作業を自分で受け入れること。
 
-- **Head of Engineering** はプログラムではなく役割です。その役割に Orca のボットを 1 つ選びます（`install --orca-bot <name>`）。ボットはあなたが付けた名前のままです（例：Punky）。AIWS はこの役割をそのボットの *Strategic Companion* プロファイルとしてインストールします。
-- **Job Packet**：ミッションの契約。目標、範囲、変えてよいものと変えてはいけないもの、チェック、停止条件、そしてあなたに残る決定（[テンプレート](deployment/orca/companion/job-packet-template.md)）。
-- **Smart Routing**：タスクの種類ごとにエージェント、モデル、労力を提案する保守された表で、独立レビューは常に別のエージェントファミリーに割り当てます（[表](deployment/orca/smart-routing.md)）。経験則であり、測定された最適解ではありません。
+- **Head of Engineering** はプログラムではなく役割です。その役割に Orca のボットを 1 つ選びます（`install --orca-bot <name>`）。ボットはあなたが付けた名前のままです。AIWS はこの役割をそのボットの Head of Engineering プロファイルとしてインストールします。
+- **Job Packet**：ミッションの契約。目標、範囲、変えてよいものと変えてはいけないもの、チェック、停止条件、そしてあなたに残る決定（[テンプレート](integrations/orca/companion/job-packet-template.md)）。
+- **Smart Routing**：タスクの種類ごとにエージェント、モデル、労力を提案する保守された表で、独立レビューは常に別のエージェントファミリーに割り当てます（[表](integrations/orca/smart-routing.md)）。経験則であり、測定された最適解ではありません。
 - **3 つのエージェント**：Claude Code、Codex、Antigravity。OpenCode は 0.9.400 で削除されました。`plan` はその残りを任意の掃除として一覧表示し、何も変更しません。
 
 ## 表示灯付きのアラーム：動いていることを証明するセンサー
@@ -94,7 +94,7 @@ flowchart TD
 3. **計画。** Orchestrator は計画を `project/plans/` に記録します。どのエージェントの別のセッションでも、そこから続けられます。
 4. **ルーティングと作業。** Smart Routing が各タスクに合った Worker を選びます。AIWS のフックが動く場所では、ガードがすべてのシェルコマンドを確認します。
 5. **証拠。** テストと Evidence Loop がコードを確認し、報告チェックが Worker の主張を Git と GitHub と比べます。
-6. **レビュー。** 別ファミリーのエージェントが正確なコミットを読み取り専用でレビューします（[レビュアー向けブリーフ](deployment/orca/companion/reviewer-brief-template.md)）。
+6. **レビュー。** 別ファミリーのエージェントが正確なコミットを読み取り専用でレビューします（[レビュアー向けブリーフ](integrations/orca/companion/reviewer-brief-template.md)）。
 7. **あなたの判断。** 受け入れるか、方向を変えます。Job Packet があなたに留保したことは質問としてあなたに戻り、それ以外の決定は Job Packet が与える権限に従います。
 
 ## インストール、アップデート、ロールバック
@@ -182,23 +182,16 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 ## リンク
 
 - **はじめに：** [INSTALL.md](INSTALL.md) · [0.9.501 リリースノート](distribution/RELEASE-0.9.501.md)
-- **チームの働き方：** [Worker Core](worker/aiews-worker.md) · [オーケストレーション](skills/aiews-orchestration/SKILL.md) · [Head of Engineering のプロファイル](deployment/orca/companion/README.md) · [Job Packet テンプレート](deployment/orca/companion/job-packet-template.md) · [Smart Routing](deployment/orca/smart-routing.md) · [レビュアー向けブリーフ](deployment/orca/companion/reviewer-brief-template.md)
+- **チームの働き方：** [Worker Core](worker/aiews-worker.md) · [オーケストレーション](skills/aiews-orchestration/SKILL.md) · [Head of Engineering のプロファイル](integrations/orca/companion/README.md) · [Job Packet テンプレート](integrations/orca/companion/job-packet-template.md) · [Smart Routing](integrations/orca/smart-routing.md) · [レビュアー向けブリーフ](integrations/orca/companion/reviewer-brief-template.md)
 - **コントロール：** [ガード、継続性、メモリ、イベント記録](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) · [回帰セット](evals/aiews-09500/regressions/README.md) · [トークンメーター](tools/token_meter.py)
-- **公式ホーム Orca：** [Orca](https://github.com/stablyai/orca) · [Orca での AIWS](deployment/orca/README.md) · [Orca への要望](deployment/orca/orca-requests.md)
+- **公式ホーム Orca：** [Orca](https://github.com/stablyai/orca) · [Orca での AIWS](integrations/orca/README.md) · [Orca への要望](integrations/orca/orca-requests.md)
 
 <details>
-<summary>10 の Skills</summary>
+<summary>2 つの Skills</summary>
 
 - [aiews-orchestration](skills/aiews-orchestration/SKILL.md) — アイデアを範囲のある、検証済みのミッションにする
-- [aiews-development](skills/aiews-development/SKILL.md) — ソフトウェアの構築、デバッグ、レビュー、テスト
-- [aiews-infrastructure](skills/aiews-infrastructure/SKILL.md) — 運用、デプロイ、信頼性
-- [aiews-cybersecurity](skills/aiews-cybersecurity/SKILL.md) — 防御的セキュリティ：脅威モデル、アクセスレビュー、ハードニング
-- [data-analysis](skills/data-analysis/SKILL.md) — 指標、ダッシュボード、BI
-- [data-dictionary](skills/data-dictionary/SKILL.md) — ソースデータの意味：粒度、時間、系譜
-- [data-engineering](skills/data-engineering/SKILL.md) — パイプライン、データモデル、データ品質
-- [data-science](skills/data-science/SKILL.md) — 実験、統計的推論、予測モデル
-- [presentation-design](skills/presentation-design/SKILL.md) — 証拠から作るプレゼンテーション
 - [skill-engineering](skills/skill-engineering/SKILL.md) — Skills の作成と保守
+- 分野別の Skills（開発、インフラ、セキュリティ、データ、プレゼンテーション）は任意のパッケージにあります：[aiws-skills](https://github.com/icaceresc/aiws-skills)。
 </details>
 
 > **Make it exist. Make it work. Make it better.**

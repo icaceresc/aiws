@@ -1,3 +1,0 @@
-# source.orders
-
-Fields: order_id INTEGER (primary key), customer_id INTEGER (foreign key), amount DECIMAL ([E1](evidence.md)); amount is an order amount (human-curated [E4](evidence.md)); currency unknown. Grain: one row per order_id, supported by its primary key. Time and update pattern: unknown. Owner: unknown. Curation: amount description curated; remaining semantics pending review. Relationship: customer_id references [customer](customer.md), per E1; no minimum cardinality asserted because nullability is unspecified. Lineage: input to [orders_raw](orders_raw.md) via daily ingestion, E2; this is not a row join.

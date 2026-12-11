@@ -47,9 +47,9 @@ AIWS 不是一个新应用。它安装在你已经在用的智能体里：Claude
 - 🛠️ **Workers** — 完成一个有边界的任务，在本地检查，并附上证据报告。<br>
   ⛔ *从不做：* 验收自己的工作。
 
-- **Head of Engineering** 是一个角色，不是一个程序。你为它选择一个 Orca 机器人（`install --orca-bot <name>`）。机器人保留你给它起的名字，例如 Punky。AIWS 把这个角色安装为它的 *Strategic Companion* 配置。
-- **Job Packet**：任务的契约：目标、范围、可以改和不可以改的内容、检查、停止条件，以及仍由你做的决定（[模板](deployment/orca/companion/job-packet-template.md)）。
-- **Smart Routing**：一张持续维护的表，为每类任务建议智能体、模型和投入程度，并且总是把独立审查交给另一个智能体家族（[表](deployment/orca/smart-routing.md)）。这是经验法则，不是测量出的最优解。
+- **Head of Engineering** 是一个角色，不是一个程序。你为它选择一个 Orca 机器人（`install --orca-bot <name>`）。机器人保留你给它起的名字。AIWS 把这个角色安装为它的 Head of Engineering 配置。
+- **Job Packet**：任务的契约：目标、范围、可以改和不可以改的内容、检查、停止条件，以及仍由你做的决定（[模板](integrations/orca/companion/job-packet-template.md)）。
+- **Smart Routing**：一张持续维护的表，为每类任务建议智能体、模型和投入程度，并且总是把独立审查交给另一个智能体家族（[表](integrations/orca/smart-routing.md)）。这是经验法则，不是测量出的最优解。
 - **三个智能体**：Claude Code、Codex 和 Antigravity。OpenCode 已在 0.9.400 中移除；`plan` 把它的残留列为可选清理，且不做任何更改。
 
 ## 带指示灯的警报器：证明自己在工作的传感器
@@ -94,7 +94,7 @@ flowchart TD
 3. **计划。** Orchestrator 把计划记录在 `project/plans/` 中，这样任何智能体的另一个会话都能从那里接着做。
 4. **分派与工作。** Smart Routing 为每个任务选择合适的 Worker；在 AIWS 钩子运行的地方，守卫检查每一条 shell 命令。
 5. **证据。** 测试和 Evidence Loop 检查代码；报告检查把 Worker 的说法与 Git 和 GitHub 对比。
-6. **审查。** 另一个家族的智能体以只读方式审查确切的提交（[审查者简报](deployment/orca/companion/reviewer-brief-template.md)）。
+6. **审查。** 另一个家族的智能体以只读方式审查确切的提交（[审查者简报](integrations/orca/companion/reviewer-brief-template.md)）。
 7. **你来决定。** 你验收或调整方向。Job Packet 保留给你的事项会以问题的形式回到你这里；其他决定按 Job Packet 授予的权限进行。
 
 ## 安装、更新、回滚
@@ -182,23 +182,16 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 ## 链接
 
 - **从这里开始：** [INSTALL.md](INSTALL.md) · [0.9.501 发布说明](distribution/RELEASE-0.9.501.md)
-- **团队如何工作：** [Worker Core](worker/aiews-worker.md) · [编排](skills/aiews-orchestration/SKILL.md) · [Head of Engineering 配置](deployment/orca/companion/README.md) · [Job Packet 模板](deployment/orca/companion/job-packet-template.md) · [Smart Routing](deployment/orca/smart-routing.md) · [审查者简报](deployment/orca/companion/reviewer-brief-template.md)
+- **团队如何工作：** [Worker Core](worker/aiews-worker.md) · [编排](skills/aiews-orchestration/SKILL.md) · [Head of Engineering 配置](integrations/orca/companion/README.md) · [Job Packet 模板](integrations/orca/companion/job-packet-template.md) · [Smart Routing](integrations/orca/smart-routing.md) · [审查者简报](integrations/orca/companion/reviewer-brief-template.md)
 - **控制：** [守卫、连续性、记忆和事件记录](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) · [回归集](evals/aiews-09500/regressions/README.md) · [令牌计量器](tools/token_meter.py)
-- **官方主场 Orca：** [Orca](https://github.com/stablyai/orca) · [Orca 中的 AIWS](deployment/orca/README.md) · [给 Orca 的请求](deployment/orca/orca-requests.md)
+- **官方主场 Orca：** [Orca](https://github.com/stablyai/orca) · [Orca 中的 AIWS](integrations/orca/README.md) · [给 Orca 的请求](integrations/orca/orca-requests.md)
 
 <details>
-<summary>十个 Skills</summary>
+<summary>两个 Skills</summary>
 
 - [aiews-orchestration](skills/aiews-orchestration/SKILL.md) — 把想法变成有边界、经过核实的任务
-- [aiews-development](skills/aiews-development/SKILL.md) — 构建、调试、审查和测试软件
-- [aiews-infrastructure](skills/aiews-infrastructure/SKILL.md) — 运维、部署和可靠性
-- [aiews-cybersecurity](skills/aiews-cybersecurity/SKILL.md) — 防御性安全：威胁建模、访问审查、加固
-- [data-analysis](skills/data-analysis/SKILL.md) — 指标、仪表板和 BI
-- [data-dictionary](skills/data-dictionary/SKILL.md) — 源数据的含义：粒度、时间、血缘
-- [data-engineering](skills/data-engineering/SKILL.md) — 数据管道、数据模型和数据质量
-- [data-science](skills/data-science/SKILL.md) — 实验、统计推断和预测模型
-- [presentation-design](skills/presentation-design/SKILL.md) — 基于证据构建的演示文稿
 - [skill-engineering](skills/skill-engineering/SKILL.md) — 创建和维护 Skills
+- 领域 Skills（开发、基础设施、安全、数据、演示文稿）位于可选软件包 [aiws-skills](https://github.com/icaceresc/aiws-skills)。
 </details>
 
 > **Make it exist. Make it work. Make it better.**

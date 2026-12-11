@@ -25,7 +25,7 @@ controls of 0.9.500 are the same.
 3. **SOUL block markers** now read `BEGIN AIWS Strategic Companion` / `END AIWS Strategic Companion`. Setup still
    recognizes the `AIEWS` pair written by 0.9.300–0.9.500 and replaces it in place; a mixed or edited pair is a
    `CONFLICT` and is left untouched; rollback restores the exact previous bytes. Nothing outside the markers changes.
-4. **Smart Routing from the real catalogs** ([table](../deployment/orca/smart-routing.md),
+4. **Smart Routing from the real catalogs** ([table](../integrations/orca/smart-routing.md),
    [evidence](../evals/aiws-09501/routing.md)). Observed on 2026-11-30 in Claude Code 2.1.332, Codex CLI 0.172.0 and
    Antigravity 1.5.20: Claude Haiku for mechanical work, Sonnet for configuration and ordinary reasoning, Opus only for
    named high-risk cases and demanding coordination, Fable 5.2 as a selective consultant with its own weekly window;

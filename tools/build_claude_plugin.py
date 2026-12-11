@@ -17,15 +17,7 @@ ARCHIVE = DIST_ROOT / "aiews.zip"
 MANIFEST_PATH = Path(".claude-plugin/plugin.json")
 SKILLS = (
     "aiews-orchestration",
-    "data-science",
-    "data-dictionary",
-    "presentation-design",
-    "data-analysis",
-    "data-engineering",
     "skill-engineering",
-    "aiews-development",
-    "aiews-infrastructure",
-    "aiews-cybersecurity",
 )
 
 

@@ -9,10 +9,10 @@ Approved decisions: domain skills move to an optional package; READMEs only in E
 
 Stop and ask the coordinator when something breaks the install or when something outside this plan would have to be deleted.
 
-- [ ] 0 Hygiene: unused PNG and SVG, five unreferenced release notes replaced by `CHANGELOG.md` (the release-closure check needs the current note and INSTALL links three older ones, so those stay until the archive tag exists)
+- [x] 0 Hygiene: unused PNG and SVG removed and five unreferenced release notes replaced by `CHANGELOG.md` (the release-closure check needs the current note and INSTALL links six older ones, so those stay): `check_all` checks and link check pass (PR #6)
 - [x] R1 Rename AIEWS to AIWS in the archived text (`evals/archive`, `project/plans/archive`): 19 files, 143 lines, 19 paths renamed with `git mv`; four plans that narrate the renames themselves keep the old wording; both archive indexes say so; the phase 2 material is renamed where it lands (R2): `check_links --all` 0 broken, continuity, trace, routing, links, plans and private-term tests pass, JSON still parses (PR #7)
 - [x] 1 Archive `evals/archive` and `project/plans/archive` (274 files, 28.5k lines) to the annotated tag `archive/pre-half-cut` on `522d9fc` (pushed), with the indexes kept inside the tag; live references now point to the tag; `check_links` no longer lists the two archived policy files (PR #8)
-- [ ] 2 Domain skills, their evals and Orca material to separate packages; builders, installer, parity checks and `check_all` edited
+- [ ] 2 The eight domain Skills, their evals and validators move to the public repository `icaceresc/aiws-skills` (own README, licence, CI, same two rulesets); the Orca material moves to `integrations/orca/` beside a future `integrations/<other ADE>`; builders, installer, parity checks, `check_all` and the orchestration validator stop expecting the domain Skills; the Orca text and the READMEs say Head of Engineering and carry no bot or user names (installer-bound markers keep their text until R2)
 - [ ] R2 Rename the rest, internal names included, with a reversible migration of this install and a backup first
 - [ ] 3 Standards instead of own vocabulary, the fast lane, a shorter Worker instruction file with a rule-to-control matrix
 

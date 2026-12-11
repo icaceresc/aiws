@@ -15,9 +15,9 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-ROUTING = REPO / "deployment" / "orca" / "smart-routing.md"
+ROUTING = REPO / "integrations" / "orca" / "smart-routing.md"
 SKILL = REPO / "skills" / "aiews-orchestration" / "references" / "worker-routing.md"
-SOUL = REPO / "deployment" / "orca" / "companion" / "SOUL-block.md"
+SOUL = REPO / "integrations" / "orca" / "companion" / "SOUL-block.md"
 CASES = {  # representative case -> text that must start a row of the task table (or a section that owns it)
     "mechanical": "| Mechanical edits", "configuration": "| Configuration, setup", "implementation": "| Implementation",
     "review": "| Independent review", "reading": "| Bulk reading", "image": "| Images",
@@ -102,9 +102,9 @@ def main() -> int:
         if marker not in text:
             failures.append(f"case '{case}': no route ({marker!r} missing)")
     skill, soul = SKILL.read_text(encoding="utf-8"), SOUL.read_text(encoding="utf-8")
-    if "deployment/orca/smart-routing.md" not in skill or "consultant model" not in skill:
+    if "integrations/orca/smart-routing.md" not in skill or "consultant model" not in skill:
         failures.append("Skill worker-routing.md: no link to smart-routing.md or no consultant rule")
-    if "deployment/orca/smart-routing.md" not in soul or "Fable only as a selective consultant" not in soul:
+    if "integrations/orca/smart-routing.md" not in soul or "Fable only as a selective consultant" not in soul:
         failures.append("SOUL block: no link to smart-routing.md or no Fable rule")
     if re.search(r"`(gemini-3\.8-flash|gemini-4-argon)[^`]*`", skill + soul):
         failures.append("Skill or SOUL block names a model that leaves Antigravity")
