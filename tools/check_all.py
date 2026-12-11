@@ -1,6 +1,8 @@
 """Run the ordered aiews-checks suite from the repository root with the current Python interpreter.
 
 Use --list to see the sequence, --only to select checks by substring, and --fail-fast to stop on the first failure.
+Remove or archive dist/ before a second local run. The Antigravity builder raises FileExistsError if its archive
+already exists. CI starts with a clean checkout.
 """
 
 import argparse
