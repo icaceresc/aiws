@@ -2148,7 +2148,7 @@ class LegacyMigrationTest(TempEnvCase):
                          {f"legacy:{agent}": setup.PASS for agent in self.EVERYONE})
         self.assert_one_hook_installation(fake)
 
-        # The fixture models a AIEWS session that edited one copied UID and then closed.
+        # The fixture models an AIEWS session that edited one copied UID and then closed.
         memory = setup.load_memory_module()
         for diverged in (False, True):
             with self.subTest(diverged=diverged):

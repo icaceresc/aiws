@@ -1121,7 +1121,7 @@ def detect_legacy_cli(agent: str, env: Env, tools: dict) -> dict:
     after = [f"plugin:{agent}", f"continuity:{agent}", "memory"]
     evidence = f"AIEWS to retire once AIWS is in place: {', '.join(what)}"
     if agent == "codex":
-        # Codex runs the renamed hooks only once the Human trusts them with /hooks, and removing a AIEWS plugin
+        # Codex runs the renamed hooks only once the Human trusts them with /hooks, and removing an AIEWS plugin
         # deletes the cache every home sharing it runs the AIEWS hooks from. So retire only when the AIWS hooks are
         # effectively trusted (recorded hash = their content) in this home and every home sharing its cache: no
         # session is ever left without hooks; both run meanwhile and late memories are merged.
@@ -1980,7 +1980,7 @@ def apply(env: Env, report: dict, allow_repoint: bool, consented: set | None = N
                     raise SetupError(f"{rec}: inventory failed before changes: {pre['error']}")
                 pre = {"market": None, "plugin": None, "broken": pre["error"]}  # an unreadable registration is not restorable
             # The original marketplace spelling for re-adding; for Antigravity a copy of the installed plugin to
-            # reinstall (for a AIEWS plugin, the only rollback source besides its untouched channel).
+            # reinstall (for an AIEWS plugin, the only rollback source besides its untouched channel).
             if rec.endswith(":codex"):
                 backup.codex_home = str(env.codex)  # rollback must talk to this same Codex home
             backup.agents[rec] = {"pre": pre, "market_path": comp.get("current"),

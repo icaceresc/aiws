@@ -811,7 +811,7 @@ class Migration(Base):
         self.mem("migrate")
         conn = self.module.connect(self.legacy)  # a session still running the AIEWS hooks saves two more
         try:
-            late, _ = self.module.save(conn, "Late", "Saved by a AIEWS session after the copy.", "", "git:x/y", "claude", "")
+            late, _ = self.module.save(conn, "Late", "Saved by an AIEWS session after the copy.", "", "git:x/y", "claude", "")
             purged, _ = self.module.save(conn, "Purged here", "The Human purged it in the new store.", "", "git:x/y", "c", "")
         finally:
             conn.close()
