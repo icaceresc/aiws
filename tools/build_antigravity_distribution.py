@@ -5,7 +5,7 @@ import zipfile
 
 from build_claude_plugin import ROOT, SKILLS, require_plain_output, source_files
 
-ARCHIVE = ROOT / "dist" / "antigravity" / "aiews.zip"
+ARCHIVE = ROOT / "dist" / "antigravity" / "aiws.zip"
 
 
 def members():

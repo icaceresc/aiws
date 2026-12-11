@@ -2,10 +2,10 @@
 
 Run: python -B deployment/continuity/test_no_real_home_writes.py
 
-Each suite runs in a subprocess whose user home (HOME, USERPROFILE) is a fake folder holding an AIWS home (`.aiews/`),
-with AIEWS_HOME unset. A test that loses its isolated AIEWS_HOME then falls back to that fake home, exactly as it would
+Each suite runs in a subprocess whose user home (HOME, USERPROFILE) is a fake folder holding an AIWS home (`.aiws/`),
+with AIWS_HOME unset. A test that loses its isolated AIWS_HOME then falls back to that fake home, exactly as it would
 fall back to the real one; this test fails if any suite leaves anything new there (the event record, the guard log or
-any other file). It found the step-4 size test that dropped the test AIEWS_HOME.
+any other file). It found the step-4 size test that dropped the test AIWS_HOME.
 """
 from __future__ import annotations
 
@@ -19,9 +19,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 # (name, command, working folder): every suite that runs the hooks, the Evidence Loop's included (its turn-end test runs
-# aiews_hook.py, which also imports the guard's log into the record).
+# aiws_hook.py, which also imports the guard's log into the record).
 SUITES = [(name, [sys.executable, "-B", str(HERE / name)], REPO)
-          for name in ("test_aiews_events.py", "test_aiews_continuity.py", "test_aiews_guard.py", "test_aiews_report.py")]
+          for name in ("test_aiws_events.py", "test_aiws_continuity.py", "test_aiws_guard.py", "test_aiws_report.py")]
 SUITES.append(("evidence-loop test_live",
                [sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests", "-p", "test_live.py"],
                REPO / "deployment" / "evidence-loop"))
@@ -32,14 +32,14 @@ def inventory(root: Path) -> list[str]:
 
 
 class NoRealHomeWrites(unittest.TestCase):
-    def test_suites_write_nothing_into_the_default_aiews_home(self):
+    def test_suites_write_nothing_into_the_default_aiws_home(self):
         with tempfile.TemporaryDirectory() as tmp:
             fake = Path(tmp) / "user"
-            (fake / ".aiews" / "guard").mkdir(parents=True)  # an existing AIWS home, as on an installed machine,
-            (fake / ".aiews" / "guard" / "events.log").write_text(  # with a guard log a stray import would take
+            (fake / ".aiws" / "guard").mkdir(parents=True)  # an existing AIWS home, as on an installed machine,
+            (fake / ".aiws" / "guard" / "events.log").write_text(  # with a guard log a stray import would take
                 '{"at":"2026-11-28T00:00:00Z","kind":"deny","rule":"hook-bypass","runtime":"codex"}\n', encoding="utf-8")
             before = inventory(fake)
-            env = {k: v for k, v in os.environ.items() if not k.startswith("AIEWS_")}
+            env = {k: v for k, v in os.environ.items() if not k.startswith("AIWS_")}
             env.update(HOME=str(fake), USERPROFILE=str(fake))
             for name, command, cwd in SUITES:
                 done = subprocess.run(command, env=env, capture_output=True, text=True, timeout=1500, cwd=str(cwd))

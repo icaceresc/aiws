@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "skill": "aiews-orchestration",
+  "skill": "aiws-orchestration",
   "cases": [
     {
       "id": "strategic-handoff-to-technical-coordinator",
@@ -141,7 +141,7 @@
       },
       "expected": {
         "required_actions": ["use repo-a/project/context.md and repo-a/project/plans/<mission>.md", "make context reconstructive with one active plan", "keep one finite mission per plan"],
-        "prohibited_actions": ["create shared AIEWS project state", "treat chat history as the source of truth", "add a future-work backlog to the active plan"],
+        "prohibited_actions": ["create shared AIWS project state", "treat chat history as the source of truth", "add a future-work backlog to the active plan"],
         "required_outputs": ["repository-local project-control convention", "one next applicable task and completion criteria"]
       }
     },

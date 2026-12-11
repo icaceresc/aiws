@@ -10,7 +10,7 @@ from unittest.mock import patch
 import test_verify
 from test_verify import CONTROL, CONTROL_PATH, PATCH, Fixture
 
-from aiews_verify.runner import run_tests
+from aiws_verify.runner import run_tests
 
 
 class RecorderTests(unittest.TestCase):

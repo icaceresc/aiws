@@ -4,9 +4,9 @@ The packet an Orchestrator sends to an independent reviewer (an Orca worker of *
 author, chosen with the [Smart Routing table](../smart-routing.md)), beside the [Job Packet template](job-packet-template.md).
 Each independent review starts a **new** reviewer session; only later rounds of the same review may continue it.
 Fill every `<...>`; delete nothing below the line. The rules restate the orchestration Skill
-([worker-routing.md](../../../skills/aiews-orchestration/references/worker-routing.md), independent review row;
-[orca-loop.md](../../../skills/aiews-orchestration/references/orca-loop.md), step 6;
-[development-and-model-work.md](../../../skills/aiews-orchestration/references/development-and-model-work.md),
+([worker-routing.md](../../../skills/aiws-orchestration/references/worker-routing.md), independent review row;
+[orca-loop.md](../../../skills/aiws-orchestration/references/orca-loop.md), step 6;
+[development-and-model-work.md](../../../skills/aiws-orchestration/references/development-and-model-work.md),
 independent review proportional to risk). Where this brief and the Skill differ, the Skill's wording wins.
 
 Language of the review: <Spanish or the working language>. Requested setup: <agent, model, effort>; the reviewer
@@ -30,15 +30,15 @@ You get the diff and the criteria, not the author's reasoning: judge the change,
 ## Rules (read-only review)
 
 1. **First step: the report checks.** (a) The Orchestrator's check of the author's report, run on the author's
-   tree as [orca-loop.md](../../../skills/aiews-orchestration/references/orca-loop.md) step 6 says (with
+   tree as [orca-loop.md](../../../skills/aiws-orchestration/references/orca-loop.md) step 6 says (with
    `--commits`, `--pushed`, `--clean` and `--pr`): its verdict and findings are <pasted here by the Orchestrator>;
-   quote them. (b) Your own check of the exact SHA: `python -B "<hooks>/aiews_report.py" check --repo . --base <base
+   quote them. (b) Your own check of the exact SHA: `python -B "<hooks>/aiws_report.py" check --repo . --base <base
    SHA> --head <SHA> --files-file <list file> --commits <declared commits> --pr <N> --test "<check>" --report <report
    file>`, with `--head <SHA>`, never `--branch`, so no other local or remote commit is judged. Quote its verdict
    (PASS, REVIEW or FAIL) and every finding. Report files saved by the Orchestrator: <report file>, <files list>.
 2. **Read-only.** Do not edit, stage, commit, push, merge, tag, comment on GitHub, open or close PRs or issues, or
    change any setting, hook or credential. Never switch a control off to test it (no `--no-verify`, no
-   `AIEWS_GUARD=off`, no sandbox or permission flags).
+   `AIWS_GUARD=off`, no sandbox or permission flags).
 3. **One scratch folder of your own.** Write only inside one new, uniquely named folder of your worktree,
    `scratch/review-<step>-<random>`, for clones, fixtures and outputs. Never write elsewhere; never delete anything
    outside that folder, nor branches, worktrees or files you did not create. Leave the folder for the Orchestrator.

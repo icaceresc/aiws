@@ -29,14 +29,14 @@ AI Work System (AIWS) 让你成为一支 AI 工程团队的 CEO：每个任务�
 
 它的控制像带指示灯的警报器：它们不只是存在，还会让你看到它们是开着的。
 
-AIWS 不是一个新应用。它安装在你已经在用的智能体里：Claude Code、Codex 和 Antigravity。它加入指令、Skills 和几个小钩子。在命令中写作 `aiews`。它是 AIE 的第一个产品（AIE = Analytics, Intelligence and Engineering）。
+AIWS 不是一个新应用。它安装在你已经在用的智能体里：Claude Code、Codex 和 Antigravity。它加入指令、Skills 和几个小钩子。它是 AIE 的第一个产品（AIE = Analytics, Intelligence and Engineering）。
 
-原名 AIEWS（0.9.300–0.9.500）：数据文件夹 `~/.aiews`、插件 ID `aiews` 和 `aiews-continuity` 以及 Skill 名称保持该拼写不变，因此现有安装可原地更新。
+以前写作 AIEWS（0.9.300–0.9.501：数据文件夹 `~/.aiews`、插件 `aiews` 和 `aiews-continuity`、Skills `aiews-*`）。Setup 不会迁移这样的安装：它会停止并指向 [docs/upgrade-from-0.9.md](docs/upgrade-from-0.9.md)（从 0.9 到 0.10 的手动步骤）。
 
 ## 你的 AI 工程团队
 
 <p align="center">
-  <img src="docs/hierarchy-dark.svg" alt="四个层级：Human（CEO）、Head of Engineering（Strategic Companion 配置，你在 Orca 中的别名）、每个任务一个 Project Orchestrator，以及运行在 Claude Code、Codex 或 Antigravity 上的 Workers。Job Packet 和 GO 向下传递；证据和报告向上传递。" width="600">
+  <img src="docs/hierarchy-dark.svg" alt="四个层级：Human（CEO）、Head of Engineering（Head of Engineering 配置，你在 Orca 中的别名）、每个任务一个 Project Orchestrator，以及运行在 Claude Code、Codex 或 Antigravity 上的 Workers。Job Packet 和 GO 向下传递；证据和报告向上传递。" width="600">
 </p>
 
 - 👤 **Human** — CEO。设定目标，给出 GO，验收结果。
@@ -61,18 +61,18 @@ AIWS 不是一个新应用。它安装在你已经在用的智能体里：Claude
 每个控制不只是存在。它会让你看到它是开着的。
 
 - 🛡️ **守卫** — 在 shell 命令运行之前，拒绝列出环境变量、关闭沙箱、跳过 Git 钩子或按名称结束进程。<br>
-  💡 *指示灯：* 只有守卫在运行时，`aiews-guard-canary` 才会得到回应。已在全部三个智能体上实时看到。
+  💡 *指示灯：* 只有守卫在运行时，`aiws-guard-canary` 才会得到回应。已在全部三个智能体上实时看到。
 - 🔁 **Evidence Loop** — 在单独的进程中运行受信任的测试，以及为已修复缺陷登记的控制。只要它运行，即使智能体改了测试，回来的已覆盖缺陷也会被发现。<br>
   💡 *指示灯：* 判定：PASS、REVIEW 或 FAIL。在登记了控制的仓库中，FAIL 会在回合结束时警告智能体（较慢的检查会在之后的回合报告）；可选的 pre-commit 关卡会拒绝 FAIL 的提交（REVIEW 放行：由你在集成时决定）。
-- 🧾 **报告检查** — `aiews_report.py check` 把 Worker 声明的内容（文件、提交、推送、PR）与 Git 和 GitHub 对比，并运行 Orchestrator 提供的测试命令。<br>
+- 🧾 **报告检查** — `aiws_report.py check` 把 Worker 声明的内容（文件、提交、推送、PR）与 Git 和 GitHub 对比，并运行 Orchestrator 提供的测试命令。<br>
   💡 *指示灯：* 在任何人阅读报告之前给出判定：PASS、REVIEW 或 FAIL。
 - 🔢 **令牌计量器** — `tools/token_meter.py` 根据智能体自己的会话记录，按会话和按 Orca 任务统计令牌。<br>
   💡 *指示灯：* 在它能读取的会话中，每个 Orca 任务一行（没有任务 id 的会话按会话一行）。Antigravity 单独报告为 UNKNOWN，绝不显示为零。
 - 🧠 **连续性与记忆** — 计划保存在磁盘上的 `project/` 中，经验保存在 Agent Memory 中。在 AIWS 钩子运行的地方（在 Codex 中只有执行 `/hooks` 之后），任何智能体的新会话一开始就拿到当前计划和项目的记忆；超出启动预算的计划会被替换为一条带路径的警告。<br>
-  💡 *指示灯：* 每个回合结束时，如果计划和上下文不一致，钩子会警告智能体；此外，带本地标签的发布仍写着候选版本时，`aiews_continuity.py check` 会失败（先运行 `git fetch --tags`）。
+  💡 *指示灯：* 每个回合结束时，如果计划和上下文不一致，钩子会警告智能体；此外，带本地标签的发布仍写着候选版本时，`aiws_continuity.py check` 会失败（先运行 `git fetch --tags`）。
 - 📼 **事件记录 v1** — 黑匣子。每个事件一行：拒绝、金丝雀、判定和会话开始。不含内容、命令、值或路径。<br>
-  💡 *指示灯：* `~/.aiews/events/` 中的那些行。
-- 🧪 **回归集** — 来自已遇到失败的 15 个测试用例：11 个回归和 4 个针对原本就正确的行为的对照（`evals/aiews-09500/regressions/run.py`）。<br>
+  💡 *指示灯：* `~/.aiws/events/` 中的那些行。
+- 🧪 **回归集** — 来自已遇到失败的 15 个测试用例：11 个回归和 4 个针对原本就正确的行为的对照（`evals/aiws-09500/regressions/run.py`）。<br>
   💡 *指示灯：* 在 0.9.500 上 15 个全部通过；在 0.9.400 上只有 4 个对照通过。
 
 ## 一个任务，从头到尾
@@ -109,17 +109,17 @@ flowchart TD
 ```text
 git clone --branch v0.9.501 https://github.com/icaceresc/aiws.git
 cd aiws
-python -B deployment/setup/aiews_setup.py plan
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
+python -B deployment/setup/aiws_setup.py plan
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiws_setup.py install --orca-bot none
 ```
 
-`plan` 不做任何更改。`install` 为每个检测到的智能体备份、应用并验证（Codex 会在每个 Codex 主目录中进行，包括系统的和 Orca 的），最后列出只有你能做的事。把 `none` 换成你的 Orca 机器人的名字，让它成为你的 Head of Engineering。接入一个仓库：`python -B deployment/setup/aiews_setup.py init --repo <path>`。
+`plan` 不做任何更改。`install` 为每个检测到的智能体备份、应用并验证（Codex 会在每个 Codex 主目录中进行，包括系统的和 Orca 的），最后列出只有你能做的事。把 `none` 换成你的 Orca 机器人的名字，让它成为你的 Head of Engineering。接入一个仓库：`python -B deployment/setup/aiws_setup.py init --repo <path>`。
 </details>
 
 **Codex：每次更新后执行 `/hooks`。**
 
 1. 在 Codex 中输入 `/hooks`。
-2. 信任 `aiews-continuity` 的钩子。
+2. 信任 `aiws-continuity` 的钩子。
 3. 在你使用的每个 Codex 主目录中重复（系统的和 Orca 的）。
 4. 重启已打开的智能体会话。
 
@@ -130,7 +130,7 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 ```text
 git fetch --tags
 git checkout v0.9.501
-python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot none
+python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiws_setup.py install --orca-bot none
 ```
 
 **回滚。** `install` 最后会打印撤销它的命令（`To undo this install`），需要时附带 Codex 主目录：运行这些命令。要回到 0.9.400，对升级中的每次 apply 按相反顺序运行 `rollback --backup <id>`，每次都使用 `install` 为它打印的 `CODEX_HOME`，然后在 `v0.9.400` 的检出中运行 `verify`。
@@ -138,8 +138,8 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 <details>
 <summary>Agent Memory：暂停、撤销、迁移</summary>
 
-- 暂停：`python -B deployment/continuity/aiews-continuity/hooks/aiews_memory.py disable`（`enable` 撤销它）。下面的命令使用相同的前缀。
-- 找回被遗忘或被 merge 吸收的记忆：`history`，然后 `restore <id>`（merge 对保留记忆所做的更改仍然保留）。导入 `~/.aiews/memory/backups/` 中的自动快照会替换整个存储。
+- 暂停：`python -B deployment/continuity/aiws-continuity/hooks/aiws_memory.py disable`（`enable` 撤销它）。下面的命令使用相同的前缀。
+- 找回被遗忘或被 merge 吸收的记忆：`history`，然后 `restore <id>`（merge 对保留记忆所做的更改仍然保留）。导入 `~/.aiws/memory/backups/` 中的自动快照会替换整个存储。
 - 迁移到另一台电脑：`export --out <file>`（它也会写出 `<file>.json`），复制这两个文件，然后在那台电脑上运行 `import --merge <file>`。不带 `--merge` 时，`import` 会（先保存一份副本后）替换存储。
 
 更多内容见 [deployment/continuity](deployment/continuity/README.md)。
@@ -159,11 +159,11 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 0.9.400 让控制开始起作用。0.9.500 让你看到它们在运行。它还消除了错误的判定。
 
 - **真实的 Codex 信任。** `verify` 检查 Codex 实际信任的内容，因此插件被改动后显示 MANUAL，而不是错误的 PASS。
-- **守卫金丝雀。** `aiews-guard-canary` 证明守卫在某个通道上运行，与模型无关。
+- **守卫金丝雀。** `aiws-guard-canary` 证明守卫在某个通道上运行，与模型无关。
 - **更公平的报告检查。** 报告正文中的十六进制数字不再导致错误的 FAIL；只存在于远程的分支按确切的 ref 读取。
 - **回归集。** 来自已遇到失败的 15 个测试用例（11 个回归、4 个对照），在 0.9.400 和候选版本上运行。
-- **收尾检查。** 带本地标签的发布仍写着候选版本时，`aiews_continuity.py check` 会失败（先运行 `git fetch --tags`）。
-- **事件记录 v1。** 位于 `~/.aiews/events/events-v1.jsonl` 的本地黑匣子。
+- **收尾检查。** 带本地标签的发布仍写着候选版本时，`aiws_continuity.py check` 会失败（先运行 `git fetch --tags`）。
+- **事件记录 v1。** 位于 `~/.aiws/events/events-v1.jsonl` 的本地黑匣子。
 - **审查者简报。** 每次独立审查都从同一个模板开始：只读、确切的 SHA、先做报告检查。
 
 详情和测量：[0.9.500 发布说明](distribution/RELEASE-0.9.500.md)。早期版本：[发布](https://github.com/icaceresc/aiws/releases) 和 [distribution/](distribution/)。
@@ -182,14 +182,14 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 ## 链接
 
 - **从这里开始：** [INSTALL.md](INSTALL.md) · [0.9.501 发布说明](distribution/RELEASE-0.9.501.md)
-- **团队如何工作：** [Worker Core](worker/aiews-worker.md) · [编排](skills/aiews-orchestration/SKILL.md) · [Head of Engineering 配置](integrations/orca/companion/README.md) · [Job Packet 模板](integrations/orca/companion/job-packet-template.md) · [Smart Routing](integrations/orca/smart-routing.md) · [审查者简报](integrations/orca/companion/reviewer-brief-template.md)
-- **控制：** [守卫、连续性、记忆和事件记录](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) · [回归集](evals/aiews-09500/regressions/README.md) · [令牌计量器](tools/token_meter.py)
+- **团队如何工作：** [Worker Core](worker/aiws-worker.md) · [编排](skills/aiws-orchestration/SKILL.md) · [Head of Engineering 配置](integrations/orca/companion/README.md) · [Job Packet 模板](integrations/orca/companion/job-packet-template.md) · [Smart Routing](integrations/orca/smart-routing.md) · [审查者简报](integrations/orca/companion/reviewer-brief-template.md)
+- **控制：** [守卫、连续性、记忆和事件记录](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) · [回归集](evals/aiws-09500/regressions/README.md) · [令牌计量器](tools/token_meter.py)
 - **官方主场 Orca：** [Orca](https://github.com/stablyai/orca) · [Orca 中的 AIWS](integrations/orca/README.md) · [给 Orca 的请求](integrations/orca/orca-requests.md)
 
 <details>
 <summary>两个 Skills</summary>
 
-- [aiews-orchestration](skills/aiews-orchestration/SKILL.md) — 把想法变成有边界、经过核实的任务
+- [aiws-orchestration](skills/aiws-orchestration/SKILL.md) — 把想法变成有边界、经过核实的任务
 - [skill-engineering](skills/skill-engineering/SKILL.md) — 创建和维护 Skills
 - 领域 Skills（开发、基础设施、安全、数据、演示文稿）位于可选软件包 [aiws-skills](https://github.com/icaceresc/aiws-skills)。
 </details>

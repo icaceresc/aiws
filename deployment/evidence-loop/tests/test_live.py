@@ -13,10 +13,10 @@ PACKAGE_PARENT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PACKAGE_PARENT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from aiews_verify import live  # noqa: E402
+from aiws_verify import live  # noqa: E402
 from test_verify import CONTROL, CONTROL_PATH, DEFECT, GOOD_SOURCE, Fixture  # noqa: E402
 
-CLI = PACKAGE_PARENT / "aiews_verify" / "__main__.py"
+CLI = PACKAGE_PARENT / "aiws_verify" / "__main__.py"
 REFACTOR = GOOD_SOURCE + "\n\ndef unused_helper():\n    return 1\n"
 
 
@@ -114,7 +114,7 @@ class Live(Fixture):
     def test_turn_end_notice_once_per_tree(self):
         self.write("src/refund.py", DEFECT)
         text = live.live_stop(self.repo, {}, wait=120)
-        self.assertIn("AIEWS-LIVE ", text)
+        self.assertIn("AIWS-LIVE ", text)
         self.assertIn("registered control", text)
         transcript = self.root / "transcript.jsonl"
         transcript.write_text(json.dumps({"content": text}), encoding="utf-8")
@@ -136,11 +136,11 @@ class Live(Fixture):
             os.environ.pop(live.LIVE_ENV)
 
     def test_claude_and_codex_turn_end_dispatcher(self):
-        hook = PACKAGE_PARENT.parent / "continuity" / "aiews-continuity" / "hooks" / "aiews_hook.py"
+        hook = PACKAGE_PARENT.parent / "continuity" / "aiws-continuity" / "hooks" / "aiws_hook.py"
         self.write("src/refund.py", DEFECT)
-        # An absent AIWS home: the hook also feeds the local event record (0.9.500), never the real ~/.aiews.
-        env = dict(os.environ, AIEWS_MEMORY="off", AIEWS_CONTINUITY="off",
-                   AIEWS_HOME=str(Path(self.repo).parent / "absent-aiews-home"))
+        # An absent AIWS home: the hook also feeds the local event record (0.9.500), never the real ~/.aiws.
+        env = dict(os.environ, AIWS_MEMORY="off", AIWS_CONTINUITY="off",
+                   AIWS_HOME=str(Path(self.repo).parent / "absent-aiws-home"))
         for _ in range(20):  # a check longer than the turn-end wait finishes in the background and is cached
             done = subprocess.run([sys.executable, "-B", str(hook), "stop", "--runtime", "claude"],
                                   input=json.dumps({"session_id": "t", "cwd": str(self.repo)}).encode(),
@@ -150,8 +150,8 @@ class Live(Fixture):
             time.sleep(3)
         answer = json.loads(done.stdout)
         self.assertEqual(answer["decision"], "block")
-        self.assertIn("AIEWS-LIVE", answer["reason"])
-        env["AIEWS_LIVE_LOOP"] = "off"
+        self.assertIn("AIWS-LIVE", answer["reason"])
+        env["AIWS_LIVE_LOOP"] = "off"
         quiet = subprocess.run([sys.executable, "-B", str(hook), "stop", "--runtime", "codex"],
                                input=json.dumps({"session_id": "t", "cwd": str(self.repo)}).encode(),
                                capture_output=True, env=env, timeout=60)
@@ -168,7 +168,7 @@ class Live(Fixture):
                               timeout=180)
         answer = json.loads(stop.stdout)
         self.assertEqual(answer["decision"], "continue")
-        self.assertIn("AIEWS-LIVE", answer["reason"])
+        self.assertIn("AIWS-LIVE", answer["reason"])
 
 
 if __name__ == "__main__":
