@@ -36,7 +36,7 @@ Orchestrators and Workers receive the same continuity; the core does not guess r
 | REVIEW | `review [--all] [--json]`: counts per scope and agent, probable duplicates, possible contradictions, possibly obsolete (180 days); read-only heuristics, also summarized at session start as a *maintenance hint*. `tag <id>` reclassifies; `merge <keep> <dup>... [--content]` fuses duplicates (the others are forgotten). | agent, autonomously |
 | FORGET | `forget <id>... --reason <why>` hides obsolete, wrong or redundant memories from recall without deleting them; `restore <id>` undoes it. `purge <id>` (a forgotten memory only) deletes permanently and runs only in an interactive terminal where the Human types the confirmation code; agents' shells are not interactive, so they get a refusal. | agent (forget); the Human (purge) |
 
-**Audit and recovery.** Every save, reclassification, merge, forget, restore, purge and import is logged with its actor and old values (`history [id]`). Before each maintenance change an automatic snapshot is written to `memory/backups/auto-*.db` with its SHA-256 manifest (at most one per hour, newest 20 kept); `import <snapshot>` restores it. Agents report memory maintenance to whoever they report to; Agent Memory is a shared capability, not a supervisor, and grants no authority in the Human → Strategic Companion → Project Orchestrator → Workers chain.
+**Audit and recovery.** Every save, reclassification, merge, forget, restore, purge and import is logged with its actor and old values (`history [id]`). Before each maintenance change an automatic snapshot is written to `memory/backups/auto-*.db` with its SHA-256 manifest (at most one per hour, newest 20 kept); `import <snapshot>` restores it. Agents report memory maintenance to whoever they report to; Agent Memory is a shared capability, not a supervisor, and grants no authority in the Human → Head of Engineering → Project Orchestrator → Workers chain.
 
 **Scope.** A repository with an `origin` remote is `git:<host/owner/repo>` (credentials stripped), shared by its clones and worktrees; otherwise `repo:<main worktree path>`, else `dir:<path>`. Recall and search see only the current scope and `global`, which a memory gets only with an explicit `--scope global`. `review --all` is for the Human. Scope is a convention for the agents of one workstation user, not a security boundary: the store is a file that user owns.
 
@@ -110,7 +110,7 @@ evidence: `evals/aiws-09400/s3-live-loop/`.
 ## Local event record (0.9.500, schema v1)
 
 What the controls did, as closed metadata, for a later reader (AIWS Monitor). AIWS only writes it: nothing in AIWS
-reads it, and no control depends on it. Schema approved by the Strategic Companion (A2 gate, 0.9.500 step 5);
+reads it, and no control depends on it. Schema approved by the Head of Engineering (A2 gate, 0.9.500 step 5);
 evidence in `evals/aiws-09500/step5-events/`.
 
 **Frozen.** `hooks/aiws_events.py` does not grow (no new fields, events or features) until a concrete reader exists. It stays as it is; no code was removed.

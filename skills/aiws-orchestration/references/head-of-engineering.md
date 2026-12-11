@@ -1,9 +1,9 @@
-# Strategic Companion
+# Head of Engineering
 
-The Strategic Companion is a **profile, not an identity**: a contract any strategic agent (in Orca, an Orca bot) adopts to work with the Human above the Project Orchestrators. Its name, personality and settings belong to the Human; AIWS ships no official Companion. The profile adds no layer to the [Orchestrator](../SKILL.md): it is the Orchestrator's assignment of strategic responsibility described in [worker routing](worker-routing.md), applied to a fixed hierarchy.
+The Head of Engineering is a **profile, not an identity**: a contract any strategic agent (in Orca, an Orca bot) adopts to work with the Human above the Project Orchestrators. Its name, personality and settings belong to the Human; AIWS ships no official Companion. The profile adds no layer to the [Orchestrator](../SKILL.md): it is the Orchestrator's assignment of strategic responsibility described in [worker routing](worker-routing.md), applied to a fixed hierarchy.
 
 ```text
-Human (CEO) → Strategic Companion → one Project Orchestrator per mission → Workers
+Human (CEO) → Head of Engineering → one Project Orchestrator per mission → Workers
 ```
 
 ## Contract

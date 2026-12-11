@@ -18,9 +18,9 @@ import aiws_setup as setup
 CORE = setup.CANONICAL_CORE.read_bytes()
 TOOLS = {"codex": "codex", "claude": "claude", "antigravity": "agy"}
 PREVIOUS_RELEASE = "v0.9.500"
-OLD_COMPANION_BEGIN = ("<!-- BEGIN AIWS Strategic Companion 0.9.500 "
-                       "(managed by AIWS setup; edit outside these markers) -->")
-OLD_COMPANION_END = "<!-- END AIWS Strategic Companion -->"
+OLD_COMPANION_BEGIN = ("<!-- BEGIN AIEWS Strategic Companion 0.9.500 "
+                       "(managed by AIEWS setup; edit outside these markers) -->")
+OLD_COMPANION_END = "<!-- END AIEWS Strategic Companion -->"
 
 
 def release_bytes(relative):
@@ -1428,7 +1428,7 @@ class LegacyMigrationTest(TempEnvCase):
         states = self.states(after)
         self.assertEqual({k: v for k, v in states.items() if v != setup.PASS},
                          {"legacy:codex": setup.UPDATE, "trust:codex": setup.MANUAL, "split-brain": setup.FAIL,
-                          "orca": setup.UNAVAILABLE, "orca-companion": setup.UNAVAILABLE})
+                          "orca": setup.UNAVAILABLE, "orca-head-of-engineering": setup.UNAVAILABLE})
         waiting = next(c for c in after["components"] if c["id"] == "legacy:codex")["evidence"]
         self.assertIn("trusted in every Codex home", waiting)
         self.assertIsNone(apply(self.env, everyone)["backup"])  # idempotent
@@ -1461,7 +1461,7 @@ class LegacyMigrationTest(TempEnvCase):
         final = detect()
         states = self.states(final)
         self.assertEqual({k: v for k, v in states.items() if v != setup.PASS},
-                         {"orca": setup.UNAVAILABLE, "orca-companion": setup.UNAVAILABLE})
+                         {"orca": setup.UNAVAILABLE, "orca-head-of-engineering": setup.UNAVAILABLE})
         self.assertIn("inert", next(c for c in final["components"] if c["id"] == "split-brain")["evidence"])
         self.assertEqual(setup.tree(self.env.legacy), legacy_before)
         new_store = self.env.memory_db.read_bytes()
@@ -2000,7 +2000,7 @@ class LegacyMigrationTest(TempEnvCase):
         states = {(v["codex_home"], c["id"]): c["state"] for v in result["verify"] for c in v["components"]}
         self.assertEqual({k: v for k, v in states.items() if v != setup.PASS},
                          {(str(home), "trust:codex"): setup.MANUAL for home in (system, orca_home)})
-        self.assertEqual(states[(str(system), "orca-companion:atlas")], setup.PASS)
+        self.assertEqual(states[(str(system), "orca-head-of-engineering:atlas")], setup.PASS)
         self.assertIn(setup.COMPANION_END, (bots / "atlas" / "SOUL.md").read_text(encoding="utf-8"))
         self.assertEqual((bots / "nova" / "SOUL.md").read_bytes(), nova)  # never another bot
         self.assert_one_hook_installation(fake, orca_home)
@@ -2038,15 +2038,15 @@ class LegacyMigrationTest(TempEnvCase):
             self.assertEqual(code, 0, err)
             self.assertEqual(self.states(json.loads(report))["continuity:codex"], setup.PASS)
         self.assertFalse(self.env.legacy.exists() or self.env.memory_db.exists())
-        self.assertIn("orca-companion:atlas", {c["id"] for c in again["verify"][0]["components"]})
+        self.assertIn("orca-head-of-engineering:atlas", {c["id"] for c in again["verify"][0]["components"]})
         self.assertFalse(any("Restart" in s for s in again["steps"]))
         self.assertTrue(list((self.env.aiws / "reports").glob("*-install.md")))
         code, out, _ = self.main(fake, "--orca-bot", "nobody")
         self.assertEqual(code, 2)  # a CONFLICT is not an installation that works
-        self.assertIn("orca-companion (left untouched): no bot named nobody; bots: Atlas, Nova", out)
+        self.assertIn("orca-head-of-engineering (left untouched): no bot named nobody; bots: Atlas, Nova", out)
         code, out, _ = self.main(fake, "--orca-bot", "none")
         self.assertEqual(code, 0)
-        self.assertNotIn("orca-companion:atlas", out)
+        self.assertNotIn("orca-head-of-engineering:atlas", out)
         self.assertIn("skipped by the member's choice", out)
         with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
             setup.main(["install", "--live", "--root", self.temp.name])  # live checks keep their own consent
@@ -2073,7 +2073,7 @@ class LegacyMigrationTest(TempEnvCase):
         for agent in self.EVERYONE:
             self.assertEqual((plan[f"core:{agent}"], plan[f"plugin:{agent}"], plan[f"continuity:{agent}"]),
                              (setup.UPDATE, setup.UPDATE, setup.UPDATE))
-        self.assertEqual(plan["orca-companion:atlas"], setup.UPDATE)
+        self.assertEqual(plan["orca-head-of-engineering:atlas"], setup.UPDATE)
         self.assertEqual((result["exit"], setup.load_state(self.env)["version"]), (0, "0.9.501"))
         for rel, data in preserved.items():
             self.assertEqual((self.env.aiws / rel).read_bytes(), data)
@@ -2413,7 +2413,7 @@ class LegacyMigrationTest(TempEnvCase):
         result, text = self.install(fake, self.env)
         self.assertEqual(result["exit"], 0)  # MANUAL: optional, never chosen by default
         self.assertEqual(soul.read_bytes(), original)
-        self.assertIn("Tell your agent which Orca bot should be your Strategic Companion (`--orca-bot <name>`; "
+        self.assertIn("Tell your agent which Orca bot should be your Head of Engineering (`--orca-bot <name>`; "
                       "bots: Atlas), or `--orca-bot none`.", result["steps"])
         self.assertEqual([a["codex_home"] for a in result["applies"]], [str(self.env.codex)])  # one Codex home
         self.assertEqual(result["check"]["verify"], [setup.with_codex_home(
@@ -2637,7 +2637,7 @@ class LegacyMigrationTest(TempEnvCase):
 
 
 class CompanionTest(unittest.TestCase):
-    """0.9.301: the official Strategic Companion block in the SOUL.md of the Orca bot the member chose."""
+    """0.9.301: the official Head of Engineering block in the SOUL.md of the Orca bot the member chose."""
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -2686,7 +2686,7 @@ class CompanionTest(unittest.TestCase):
         soul = self.bot("Atlas", original)
         untouched = self.others()
         done = self.apply(choice)
-        self.assertEqual(done["applied"], ["orca-companion:atlas"])
+        self.assertEqual(done["applied"], ["orca-head-of-engineering:atlas"])
         self.assertEqual(soul.read_bytes(), expected)
         self.assertEqual(self.state(), [setup.PASS])
         self.assertEqual(self.state(None), [setup.PASS])  # without a choice: the bots that have the block
@@ -2728,7 +2728,7 @@ class CompanionTest(unittest.TestCase):
                 added = [line for line in after if line in (begin, end)]
                 self.assertEqual(added, [begin, end])  # exactly the two marker lines
                 self.assertEqual([line for line in after if line not in (begin, end)], original.decode().split(nl))
-                self.assertEqual(soul.read_text(encoding="utf-8").count("## AIWS Strategic Companion"), 1)
+                self.assertEqual(soul.read_text(encoding="utf-8").count("## AIWS Head of Engineering"), 1)
                 self.assertEqual(self.state(), [setup.PASS])
                 setup.rollback(self.env, done["backup"])
                 self.assertEqual(soul.read_bytes(), original)  # the unmarked block, as it was
@@ -2739,7 +2739,7 @@ class CompanionTest(unittest.TestCase):
         soul = self.bot("Atlas", None)
         old = "Old official text.\n"
         self.env.aiws.mkdir(parents=True)
-        (self.env.aiws / "state.json").write_text(json.dumps({"files": {f"orca-companion:{soul}": setup.sha(old.encode())}}),
+        (self.env.aiws / "state.json").write_text(json.dumps({"files": {f"orca-head-of-engineering:{soul}": setup.sha(old.encode())}}),
                                                    encoding="utf-8")
         original = b"Top.\n\n" + self.marked("0.9.299", old) + b"\nBottom.\n"
         soul.write_bytes(original)
@@ -2759,7 +2759,7 @@ class CompanionTest(unittest.TestCase):
                  "two blocks": self.marked() + b"\n" + self.marked(),
                  "edited marker": self.marked().replace(b"(managed by", b"(owned by"),
                  "official block twice": self.block.encode() + b"\n" + self.block.encode(),
-                 "different unmarked section": b"## AIWS Strategic Companion\n\nMy older version.\n",
+                 "different unmarked section": b"## AIWS Head of Engineering\n\nMy older version.\n",
                  "not UTF-8": b"\xff\xfe broken\n"}
         for name, data in cases.items():
             with self.subTest(case=name):
@@ -2775,7 +2775,7 @@ class CompanionTest(unittest.TestCase):
         original = prefix + (OLD_COMPANION_BEGIN.encode() + b"\n" + body + OLD_COMPANION_END.encode()).replace(
             b"\n", b"\r\n")
         soul = self.bot("Atlas", original)
-        write_files(self.env.aiws, {"state.json": {"files": {f"orca-companion:{soul}": setup.sha(body)}}})
+        write_files(self.env.aiws, {"state.json": {"files": {f"orca-head-of-engineering:{soul}": setup.sha(body)}}})
         self.assertEqual(self.state(), [setup.UPDATE])
         self.assertEqual(self.state(None), [setup.MANUAL])  # old marker is still found without --orca-bot
         self.roundtrip(original, prefix + self.marked(nl="\r\n").removesuffix(b"\r\n"))
@@ -2784,7 +2784,7 @@ class CompanionTest(unittest.TestCase):
         body = setup.normalize(release_bytes("deployment/orca/companion/SOUL-block.md")).rstrip(b"\n") + b"\n"
         old = OLD_COMPANION_BEGIN.encode() + b"\n" + body + OLD_COMPANION_END.encode() + b"\n"
         soul = self.bot("Atlas", old)
-        write_files(self.env.aiws, {"state.json": {"files": {f"orca-companion:{soul}": setup.sha(body)}}})
+        write_files(self.env.aiws, {"state.json": {"files": {f"orca-head-of-engineering:{soul}": setup.sha(body)}}})
         cases = {
             "old BEGIN and new END": (old.replace(OLD_COMPANION_END.encode(), setup.COMPANION_END.encode()), "marker lines were edited"),
             "new BEGIN and old END": (old.replace(OLD_COMPANION_BEGIN.encode(), setup.COMPANION_BEGIN.format(self.version).encode()),
@@ -2799,7 +2799,7 @@ class CompanionTest(unittest.TestCase):
                 self.assertIn(evidence, self.detect("atlas")[0]["evidence"])
                 self.assertIsNone(self.apply()["backup"])
                 self.assertEqual(soul.read_bytes(), data)
-        self.assertEqual([(c["id"], c["state"]) for c in self.detect("nobody")], [("orca-companion", setup.CONFLICT)])
+        self.assertEqual([(c["id"], c["state"]) for c in self.detect("nobody")], [("orca-head-of-engineering", setup.CONFLICT)])
         self.assertIn("no bot named nobody; bots: Atlas", self.detect("nobody")[0]["evidence"])
         self.bot("Ghost", None)
         self.assertEqual(self.state("ghost"), [setup.CONFLICT])  # no SOUL.md: nothing is created
@@ -2815,7 +2815,7 @@ class CompanionTest(unittest.TestCase):
         self.bot("Atlas", b"Me.\n")
         self.bot("Nova", b"Nova.\n")
         comp = self.detect()[0]
-        self.assertEqual((comp["id"], comp["state"]), ("orca-companion", setup.MANUAL))
+        self.assertEqual((comp["id"], comp["state"]), ("orca-head-of-engineering", setup.MANUAL))
         self.assertIn("--orca-bot <name> (bots: Atlas, Nova), or --orca-bot none", comp["evidence"])
         for choice in ("none", "None"):
             comp = self.detect(choice)[0]
@@ -2862,7 +2862,7 @@ class CompanionTest(unittest.TestCase):
         soul = self.bot("Alpha", b"A.\n", folder="f1")
         (self.env.home / ".orca" / "bots" / "broken").mkdir()  # no bot.json: not a bot
         comps = self.detect("alpha")
-        self.assertEqual([(c["id"], c["path"]) for c in comps], [("orca-companion:f1", str(soul))])
+        self.assertEqual([(c["id"], c["path"]) for c in comps], [("orca-head-of-engineering:f1", str(soul))])
 
     def test_cli_bots_map_to_folders_only_by_bot_json_id(self):
         atlas = self.bot("Atlas", b"P.\n", folder="custom-dir", bot_id="abc")
@@ -2879,7 +2879,7 @@ class CompanionTest(unittest.TestCase):
             self.assertEqual(self.detect("atlas")[0]["path"], str(atlas))
             for name in ("nova", "vega"):  # never the folder named after it: fail closed, nothing to write
                 comp = self.detect(name)[0]
-                self.assertEqual((comp["id"], comp["state"], comp["actions"]), ("orca-companion", setup.CONFLICT, []))
+                self.assertEqual((comp["id"], comp["state"], comp["actions"]), ("orca-head-of-engineering", setup.CONFLICT, []))
                 self.assertIn("no bot folders have a bot.json with its id", comp["evidence"])
             self.assertIsNone(self.apply("nova")["backup"])
             self.assertIn("not usable (no single bot folder whose bot.json has its id): Nova, Vega",
@@ -2893,10 +2893,10 @@ class CompanionTest(unittest.TestCase):
             self.bot(name, old)
         comps = self.detect()  # without a choice: inspected, never written
         self.assertEqual([(c["id"], c["state"], c["actions"]) for c in comps],
-                         [("orca-companion:atlas", setup.MANUAL, []), ("orca-companion:nova", setup.MANUAL, [])])
+                         [("orca-head-of-engineering:atlas", setup.MANUAL, []), ("orca-head-of-engineering:nova", setup.MANUAL, [])])
         self.assertIn("run install with --orca-bot Atlas to update it", comps[0]["evidence"])
         self.assertIsNone(self.apply(None)["backup"])
-        self.assertEqual(self.apply("nova")["applied"], ["orca-companion:nova"])
+        self.assertEqual(self.apply("nova")["applied"], ["orca-head-of-engineering:nova"])
         self.assertEqual([c["state"] for c in self.detect()], [setup.MANUAL, setup.PASS])
         # Two bots named alike in any case, or one id in two folders: ambiguous, nothing written.
         self.bot("ATLAS", b"Twin.\n", folder="atlas-2", bot_id="id-twin")
@@ -2942,12 +2942,12 @@ class CompanionTest(unittest.TestCase):
         self.roundtrip(b"Original without newline", b"Original without newline\n\n" + self.marked())  # no later text
 
     def test_marked_block_plus_another_companion_section_is_a_conflict(self):
-        for extra in (self.block.encode(), b"## AIWS Strategic Companion\n\nMy own notes.\n"):
+        for extra in (self.block.encode(), b"## AIWS Head of Engineering\n\nMy own notes.\n"):
             with self.subTest(extra=extra[:40]):
                 soul = self.bot("Atlas", self.marked() + b"\n" + extra)
                 comp = self.detect("atlas")[0]
                 self.assertEqual(comp["state"], setup.CONFLICT)
-                self.assertIn("a second '## AIWS Strategic Companion' section outside the markers", comp["evidence"])
+                self.assertIn("a second '## AIWS Head of Engineering' section outside the markers", comp["evidence"])
                 self.assertIsNone(self.apply()["backup"])
                 self.assertEqual(soul.read_bytes(), self.marked() + b"\n" + extra)
 
@@ -3032,13 +3032,13 @@ class CompanionTest(unittest.TestCase):
                     self.assertEqual(soul.read_bytes(), expected)  # original ending kept, nothing else taken
 
     def test_two_unmarked_companion_sections_are_a_conflict_before_any_write(self):
-        other = "## AIWS Strategic Companion\n\nAn earlier custom section.\n"
+        other = "## AIWS Head of Engineering\n\nAn earlier custom section.\n"
         for text in (self.block + "\n" + other, other + "\n" + self.block):
             with self.subTest(first=text[:40]):
                 soul = self.bot("Atlas", text.encode())
                 comp = self.detect("atlas")[0]
                 self.assertEqual((comp["state"], comp["actions"]), (setup.CONFLICT, []))
-                self.assertIn("another '## AIWS Strategic Companion' section besides the official block",
+                self.assertIn("another '## AIWS Head of Engineering' section besides the official block",
                               comp["evidence"])
                 self.assertIsNone(self.apply()["backup"])
                 self.assertEqual(soul.read_bytes(), text.encode())
@@ -3070,7 +3070,7 @@ class CompanionTest(unittest.TestCase):
                             ((0, '{"ok": false}', ""), "unexpected answer (KeyError: 'result')")):
             with self.subTest(why=why), mock.patch.object(setup, "run", return_value=output):
                 comp = self.detect("atlas")[0]
-                self.assertEqual((comp["id"], comp["state"], comp["path"]), ("orca-companion:custom-dir", setup.MISSING, str(soul)))
+                self.assertEqual((comp["id"], comp["state"], comp["path"]), ("orca-head-of-engineering:custom-dir", setup.MISSING, str(soul)))
                 self.assertTrue(comp["evidence"].endswith(f"; orca bot list failed: {why}; bots read from their folders"))
                 self.assertEqual(self.detect()[0]["state"], setup.MANUAL)  # no choice: still asks, from the folders
         shutil.rmtree(soul.parent)

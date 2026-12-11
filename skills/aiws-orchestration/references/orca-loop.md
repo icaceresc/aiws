@@ -1,6 +1,6 @@
 # Orchestrator loop in Orca
 
-How a Project Orchestrator works when the [Strategic Companion](strategic-companion.md) launches it in Orca. The Orchestrator is an Orca worker with one mission and one Job Packet (JP). Commands are from Orca 1.4.265; `orca skills get orchestration` and `--help` own the exact syntax.
+How a Project Orchestrator works when the [Head of Engineering](head-of-engineering.md) launches it in Orca. The Orchestrator is an Orca worker with one mission and one Job Packet (JP). Commands are from Orca 1.4.265; `orca skills get orchestration` and `--help` own the exact syntax.
 
 1. **Receive the JP.** It arrives as the dispatch spec. Read it and the repository's `project/context.md` and active plan; do not reinterpret the objective, scope or authority.
 2. **Record before code, when the mission earns it.** [Planning and continuity](planning-and-continuity.md) decides: a delegated Orca mission with gates, Workers or a session boundary before DONE normally does, so write `project/plans/<mission>.md` (objective, `status: active`, `commits:`, steps with `- [ ]`) and set `active_plan:` in `project/context.md`; a mission that finishes in one session without gates needs no plan, and the report says so. For a repository, create a change branch first (Worker Core section 5).

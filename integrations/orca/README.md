@@ -28,7 +28,7 @@ Orca plugins (TypeScript panels) and automations are optional and not required b
 | Project Orchestrator | An Orca worker started by the Head of Engineering | Records `project/plans/<mission>.md`; spawns and supervises Workers; verifies evidence; asks gates; closes with one `worker_done` | Handles bot items; expands scope |
 | Worker | An Orca worker started by the Orchestrator | Executes its bounded packet, checks locally, reports evidence | Accepts its own work globally |
 
-Profile and Job Packet: [companion/](companion/README.md) and [strategic-companion.md](../../skills/aiws-orchestration/references/strategic-companion.md). Orchestrator loop: [orca-loop.md](../../skills/aiws-orchestration/references/orca-loop.md). Smart Routing: [smart-routing.md](smart-routing.md) (concrete table) and its [portable form](../../skills/aiws-orchestration/references/worker-routing.md#smart-routing-table).
+Profile and Job Packet: [companion/](companion/README.md) and [head-of-engineering.md](../../skills/aiws-orchestration/references/head-of-engineering.md). Orchestrator loop: [orca-loop.md](../../skills/aiws-orchestration/references/orca-loop.md). Smart Routing: [smart-routing.md](smart-routing.md) (concrete table) and its [portable form](../../skills/aiws-orchestration/references/worker-routing.md#smart-routing-table).
 
 Each mission records its A2 approver and global acceptor. A3 decisions (architecture, ownership, scope, business, methodology, release) stay with the Human. Neither a native approval prompt nor an Orca completion status grants an AIWS gate or acceptance.
 

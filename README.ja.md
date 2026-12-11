@@ -29,14 +29,14 @@ AI Work System (AIWS) はあなたを AI エンジニアリングチームの CE
 
 そのコントロールは表示灯付きのアラームのように働きます。ただ存在するだけでなく、オンであることを見せてくれます。
 
-AIWS は新しいアプリではありません。すでに使っているエージェント（Claude Code、Codex、Antigravity）にインストールされ、指示、Skills、いくつかの小さなフックを追加します。コマンドでは `aiws` と書きます。AIE の最初の製品です（AIE = Analytics, Intelligence and Engineering）。
+AIWS は新しいアプリではありません。すでに使っているエージェント（Claude Code、Codex、Antigravity）にインストールされ、指示、Skills、いくつかの小さなフックを追加します。AIE の最初の製品です（AIE = Analytics, Intelligence and Engineering）。
 
-旧称 AIWS（0.9.300–0.9.500）：データフォルダ `~/.aiws`、プラグイン ID `aiws` と `aiws-continuity`、および Skill 名はその表記のまま維持されるため、既存のインストールはそのまま上書き更新されます。
+以前は AIEWS と綴っていました（0.9.300–0.9.501：データフォルダ `~/.aiews`、プラグイン `aiews` と `aiews-continuity`、Skills `aiews-*`）。`install` はそのようなインストールを AIWS の名前に移し、古いフォルダには手を付けません。[INSTALL.md](INSTALL.md) を参照してください。
 
 ## あなたの AI エンジニアリングチーム
 
 <p align="center">
-  <img src="docs/hierarchy-dark.svg" alt="4 つの階層：Human（CEO）、Head of Engineering（Strategic Companion プロファイル、Orca でのあなたの別名）、ミッションごとに 1 つの Project Orchestrator、そして Claude Code・Codex・Antigravity 上の Workers。Job Packet と GO は下へ、証拠と報告は上へ流れます。" width="600">
+  <img src="docs/hierarchy-dark.svg" alt="4 つの階層：Human（CEO）、Head of Engineering（Head of Engineering プロファイル、Orca でのあなたの別名）、ミッションごとに 1 つの Project Orchestrator、そして Claude Code・Codex・Antigravity 上の Workers。Job Packet と GO は下へ、証拠と報告は上へ流れます。" width="600">
 </p>
 
 - 👤 **Human** — CEO。目標を決め、GO を出し、結果を受け入れます。

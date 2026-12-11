@@ -30,15 +30,15 @@ AI Work System (AIWS) te hace CEO de un equipo de ingeniería de IA: cada misió
 Sus controles funcionan como alarmas con luz testigo: no solo existen, te muestran que están encendidos.
 
 AIWS no es una aplicación nueva. Se instala en los agentes que ya usás: Claude Code, Codex y Antigravity. Agrega
-instrucciones, Skills y unos pocos hooks pequeños. En los comandos se escribe `aiws`. Es el primer producto de AIE (AIE =
+instrucciones, Skills y unos pocos hooks pequeños. Es el primer producto de AIE (AIE =
 Analytics, Intelligence and Engineering).
 
-Antes AIWS (0.9.300–0.9.500): la carpeta de datos `~/.aiws`, los ids de plugin `aiws` y `aiws-continuity` y los nombres de las Skills conservan esa grafía, así que las instalaciones existentes se actualizan en su lugar.
+Antes se escribía AIEWS (0.9.300–0.9.501: carpeta de datos `~/.aiews`, plugins `aiews` y `aiews-continuity`, Skills `aiews-*`). `install` pasa una instalación así a los nombres AIWS y deja intacta la carpeta anterior; ver [INSTALL.md](INSTALL.md).
 
 ## Tu equipo de ingeniería de IA
 
 <p align="center">
-  <img src="docs/hierarchy-dark.svg" alt="Cuatro niveles: Human (CEO), Head of Engineering (perfil Strategic Companion, tu alias en Orca), un Project Orchestrator por misión y Workers en Claude Code, Codex o Antigravity. El Job Packet y el GO bajan; la evidencia y los informes suben." width="600">
+  <img src="docs/hierarchy-dark.svg" alt="Cuatro niveles: Human (CEO), Head of Engineering (perfil Head of Engineering, tu alias en Orca), un Project Orchestrator por misión y Workers en Claude Code, Codex o Antigravity. El Job Packet y el GO bajan; la evidencia y los informes suben." width="600">
 </p>
 
 - 👤 **Human** — El CEO. Fija el objetivo, da el GO, acepta el resultado.

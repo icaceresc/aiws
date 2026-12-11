@@ -30,15 +30,15 @@ AI Work System (AIWS) делает вас CEO команды ИИ-инженер
 Его проверки работают как сигнализация с контрольной лампой: они не просто существуют, они показывают вам, что включены.
 
 AIWS — не новое приложение. Он устанавливается в агентов, которыми вы уже пользуетесь: Claude Code, Codex и Antigravity.
-Он добавляет инструкции, Skills и несколько небольших хуков. В командах пишется `aiws`. Это первый продукт AIE (AIE =
+Он добавляет инструкции, Skills и несколько небольших хуков. Это первый продукт AIE (AIE =
 Analytics, Intelligence and Engineering).
 
-Ранее AIWS (0.9.300–0.9.500): папка данных `~/.aiws`, идентификаторы плагинов `aiws` и `aiws-continuity` и названия Skills сохраняют это написание, поэтому существующие установки обновляются на месте.
+Ранее писалось AIEWS (0.9.300–0.9.501: папка данных `~/.aiews`, плагины `aiews` и `aiews-continuity`, Skills `aiews-*`). `install` переводит такую установку на имена AIWS и не трогает старую папку; см. [INSTALL.md](INSTALL.md).
 
 ## Ваша команда ИИ-инженеров
 
 <p align="center">
-  <img src="docs/hierarchy-dark.svg" alt="Четыре уровня: Human (CEO), Head of Engineering (профиль Strategic Companion, ваш псевдоним в Orca), один Project Orchestrator на миссию и Workers на Claude Code, Codex или Antigravity. Job Packet и GO идут вниз; доказательства и отчёты идут вверх." width="600">
+  <img src="docs/hierarchy-dark.svg" alt="Четыре уровня: Human (CEO), Head of Engineering (профиль Head of Engineering, ваш псевдоним в Orca), один Project Orchestrator на миссию и Workers на Claude Code, Codex или Antigravity. Job Packet и GO идут вниз; доказательства и отчёты идут вверх." width="600">
 </p>
 
 - 👤 **Human** — CEO. Ставит цель, даёт GO, принимает результат.

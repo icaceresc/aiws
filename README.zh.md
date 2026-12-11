@@ -29,14 +29,14 @@ AI Work System (AIWS) 让你成为一支 AI 工程团队的 CEO：每个任务�
 
 它的控制像带指示灯的警报器：它们不只是存在，还会让你看到它们是开着的。
 
-AIWS 不是一个新应用。它安装在你已经在用的智能体里：Claude Code、Codex 和 Antigravity。它加入指令、Skills 和几个小钩子。在命令中写作 `aiws`。它是 AIE 的第一个产品（AIE = Analytics, Intelligence and Engineering）。
+AIWS 不是一个新应用。它安装在你已经在用的智能体里：Claude Code、Codex 和 Antigravity。它加入指令、Skills 和几个小钩子。它是 AIE 的第一个产品（AIE = Analytics, Intelligence and Engineering）。
 
-原名 AIWS（0.9.300–0.9.500）：数据文件夹 `~/.aiws`、插件 ID `aiws` 和 `aiws-continuity` 以及 Skill 名称保持该拼写不变，因此现有安装可原地更新。
+以前写作 AIEWS（0.9.300–0.9.501：数据文件夹 `~/.aiews`、插件 `aiews` 和 `aiews-continuity`、Skills `aiews-*`）。`install` 会把这样的安装迁移到 AIWS 名称，并保持旧文件夹不变；见 [INSTALL.md](INSTALL.md)。
 
 ## 你的 AI 工程团队
 
 <p align="center">
-  <img src="docs/hierarchy-dark.svg" alt="四个层级：Human（CEO）、Head of Engineering（Strategic Companion 配置，你在 Orca 中的别名）、每个任务一个 Project Orchestrator，以及运行在 Claude Code、Codex 或 Antigravity 上的 Workers。Job Packet 和 GO 向下传递；证据和报告向上传递。" width="600">
+  <img src="docs/hierarchy-dark.svg" alt="四个层级：Human（CEO）、Head of Engineering（Head of Engineering 配置，你在 Orca 中的别名）、每个任务一个 Project Orchestrator，以及运行在 Claude Code、Codex 或 Antigravity 上的 Workers。Job Packet 和 GO 向下传递；证据和报告向上传递。" width="600">
 </p>
 
 - 👤 **Human** — CEO。设定目标，给出 GO，验收结果。

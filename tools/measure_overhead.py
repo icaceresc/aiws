@@ -63,8 +63,8 @@ def skill_listing(skills: Path, prefix: str) -> str:
 
 def soul_block(path: Path) -> str:
     text = path.read_text(encoding="utf-8-sig")
-    match = re.search(r"^<!-- BEGIN (AIWS|AIWS) Strategic Companion [^\n]* -->\n"
-                      r".*?^<!-- END \1 Strategic Companion -->$", text, re.M | re.S)
+    match = re.search(r"^<!-- BEGIN (AIWS|AIEWS) (Head of Engineering|Strategic Companion) [^\n]* -->\n"
+                      r".*?^<!-- END \1 \2 -->$", text, re.M | re.S)
     return match.group(0) if match else ""
 
 

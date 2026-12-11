@@ -17,8 +17,8 @@ Roll back in reverse order, each with the CODEX_HOME of its apply.
 
 `install` does all of that in one run: plan, apply for every detected agent in the system Codex home (CODEX_HOME
 explicit, never inherited), `--agents codex` in every other Codex home, the system home again, a structural verify of
-each home, and the steps only the Human can do. With Orca, the `orca-companion` component writes the official
-Strategic Companion block, between markers, into the SOUL.md of the bot chosen with `--orca-bot`; rollback replaces
+each home, and the steps only the Human can do. With Orca, the `orca-head-of-engineering` component writes the official
+Head of Engineering block, between markers, into the SOUL.md of the bot chosen with `--orca-bot`; rollback replaces
 exactly that block and leaves the rest of the file as it is.
 """
 from __future__ import annotations
@@ -694,15 +694,24 @@ def detect_orca(env: Env, tools: dict) -> dict:
     return component("orca", PASS if guide[0] == 0 else UNKNOWN, evidence)
 
 
-# ---------------------------------------------------------------- Orca Strategic Companion
+# ---------------------------------------------------------------- Orca Head of Engineering
 
 COMPANION_SOURCE = REPO / "integrations" / "orca" / "companion" / "SOUL-block.md"
-COMPANION_BEGIN = "<!-- BEGIN AIWS Strategic Companion {} (managed by AIWS setup; edit outside these markers) -->"
-COMPANION_END = "<!-- END AIWS Strategic Companion -->"
-COMPANION_BEGIN_RE = re.compile(r"<!-- BEGIN (AIWS|AIWS) Strategic Companion (\S+) "
+COMPANION_ROLE = "Head of Engineering"
+COMPANION_BEGIN = "<!-- BEGIN AIWS " + COMPANION_ROLE + " {} (managed by AIWS setup; edit outside these markers) -->"
+COMPANION_END = "<!-- END AIWS " + COMPANION_ROLE + " -->"
+# Earlier generations are still recognized, so a block written under an earlier name is updated in place: the brand
+# AIEWS (0.9.300-0.9.500) and the role name Strategic Companion (until the rename to Head of Engineering).
+COMPANION_BEGIN_RE = re.compile(r"<!-- BEGIN (AIWS|AIEWS) (Head of Engineering|Strategic Companion) (\S+) "
                                 r"\(managed by \1 setup; edit outside these markers\) -->")
-COMPANION_MARKER = re.compile(r"<!-- (BEGIN|END) (?:AIWS|AIWS) Strategic Companion")
-COMPANION_HEADINGS = {"## AIWS Strategic Companion", "## AIWS Strategic Companion"}
+COMPANION_MARKER = re.compile(r"<!-- (BEGIN|END) (?:AIWS|AIEWS) (?:Head of Engineering|Strategic Companion)")
+COMPANION_HEADINGS = {f"## {brand} {role}" for brand in ("AIWS", "AIEWS") for role in ("Head of Engineering", "Strategic Companion")}
+# SHA-256 of the official block (text between the markers) as earlier releases wrote it: v0.9.500, v0.9.501 and the
+# unreleased text before the role rename. A marked block equal to one of these was written by setup, never edited.
+COMPANION_PREVIOUS_BLOCKS = frozenset((
+    "98bf7fb55eeebeea5d83e98f300d0b5719f9be3f1dcb19d831fb6bfe6eb0de0e",
+    "94b0ff932b9e58042860a29b6014497678ca5cbdbc82c976bbc6f67b636cfdcd",
+    "a38085a5fc248d2fc3f16ee0500f733719b6fde528f72d9bc3d2c32968a02e67"))
 
 
 def companion_block() -> str:
@@ -738,9 +747,9 @@ def marked_span(text: str):
         return f"{len(begins)} BEGIN and {len(ends)} END markers (one block needs exactly one of each, in order)"
     b, e = begins[0], ends[0]
     match = COMPANION_BEGIN_RE.fullmatch(bare[b])
-    if not match or bare[e] != f"<!-- END {match[1]} Strategic Companion -->":
+    if not match or bare[e] != f"<!-- END {match[1]} {match[2]} -->":
         return "the marker lines were edited"
-    return first(b), at(e + 1), match[1], match[2], "".join(lines[b + 1:e]).replace("\r\n", "\n"), b, e
+    return first(b), at(e + 1), match[1], match[3], "".join(lines[b + 1:e]).replace("\r\n", "\n"), b, e
 
 
 def companion_edit(text: str, recorded: str | None) -> tuple:
@@ -762,7 +771,7 @@ def companion_edit(text: str, recorded: str | None) -> tuple:
                               "again; left untouched", None, None, None)
         if brand == "AIWS" and found == version and inside == block:
             return PASS, f"marked block {version} equals the official block", None, None, None
-        if inside != block and sha(inside.encode("utf-8")) != recorded:
+        if inside != block and sha(inside.encode("utf-8")) not in COMPANION_PREVIOUS_BLOCKS | {recorded}:
             return (CONFLICT, "the marked block was edited (content AIWS setup never wrote); left untouched",
                     None, None, None)
         nl = "\r\n" if lines[b].endswith("\r\n") else "\n"
@@ -786,7 +795,7 @@ def companion_edit(text: str, recorded: str | None) -> tuple:
                           "setup again; left untouched", None, None, None)
     tail = text.replace("\r\n", "\n")
     sep = "" if not tail or tail.endswith("\n\n") else nl if tail.endswith("\n") else nl + nl
-    return (MISSING, "no Strategic Companion block: to append at the end", len(text), "",
+    return (MISSING, "no Head of Engineering block: to append at the end", len(text), "",
             sep + (begin + "\n" + block + end + "\n").replace("\n", nl))
 
 
@@ -858,7 +867,7 @@ def orca_bots(env: Env, tool: str) -> tuple[list[dict], str]:
 
 def detect_companion_bot(env: Env, bot: dict, state: dict) -> dict:
     path = bot["folder"] / "SOUL.md"
-    cid, where = f"orca-companion:{bot['folder'].name}", f"{bot['name']}, {path}"
+    cid, where = f"orca-head-of-engineering:{bot['folder'].name}", f"{bot['name']}, {path}"
     if linked_ancestor(path, env.home):
         return component(cid, CONFLICT, f"{where}: linked path; left untouched", path=str(path), bot=bot["name"])
     if not path.is_file():
@@ -867,7 +876,7 @@ def detect_companion_bot(env: Env, bot: dict, state: dict) -> dict:
         text = read_soul(path)
     except SetupError as error:
         return component(cid, CONFLICT, f"{where}: {error}; left untouched", path=str(path), bot=bot["name"])
-    found, evidence, *_ = companion_edit(text, state.get("files", {}).get(f"orca-companion:{path}"))
+    found, evidence, *_ = companion_edit(text, state.get("files", {}).get(f"orca-head-of-engineering:{path}"))
     # The bot's identity travels to the write: the same id and bot.json bytes must still be there right before it.
     return component(cid, found, f"{where}: {evidence}", ["companion_block"] if found in ACTIONABLE else [],
                      path=str(path), bot=bot["name"], expected=fingerprint(path), bot_id=bot.get("id"),
@@ -902,9 +911,9 @@ def has_companion_marker(path: Path) -> bool:
 
 
 def detect_companion(env: Env, tools: dict, state: dict, choice: str | None) -> list[dict]:
-    """The Strategic Companion block in the SOUL.md of the bot the member chose (`--orca-bot`), or, without a
+    """The Head of Engineering block in the SOUL.md of the bot the member chose (`--orca-bot`), or, without a
     choice, of the bots that already have a marked block. Never every bot by default."""
-    cid = "orca-companion"
+    cid = "orca-head-of-engineering"
     if not tools.get("orca"):
         return [component(cid, UNAVAILABLE, "Orca not found")]
     if choice and choice.lower() == "none":
@@ -921,8 +930,8 @@ def detect_companion(env: Env, tools: dict, state: dict, choice: str | None) -> 
 
 def companion_components(env: Env, state: dict, choice: str | None, bots: list[dict]) -> list[dict]:
     """Writes need one explicit `--orca-bot`, resolved to exactly one folder. Without it, bots that already have a
-    marked block are only inspected: current is PASS, anything to write is MANUAL. Otherwise one `orca-companion` row."""
-    cid = "orca-companion"
+    marked block are only inspected: current is PASS, anything to write is MANUAL. Otherwise one `orca-head-of-engineering` row."""
+    cid = "orca-head-of-engineering"
     names = [bot["name"] for bot in bots]
     unmapped = [bot["name"] for bot in bots if len(bot["folders"]) != 1]
     unusable = f"; not usable (no single bot folder whose bot.json has its id): {', '.join(unmapped)}" if unmapped else ""
@@ -932,7 +941,7 @@ def companion_components(env: Env, state: dict, choice: str | None, bots: list[d
         marked = [{**bot, "folder": bot["folders"][0]} for bot in bots
                   if len(bot["folders"]) == 1 and has_companion_marker(bot["folders"][0] / "SOUL.md")]
         if not marked:
-            return [component(cid, MANUAL, "optional: choose the bot that becomes your Strategic Companion with "
+            return [component(cid, MANUAL, "optional: choose the bot that becomes your Head of Engineering with "
                                            f"--orca-bot <name> (bots: {', '.join(names)}), or --orca-bot none" + unusable,
                               bots=names)]
         comps = [detect_companion_bot(env, bot, state) for bot in marked]
@@ -964,7 +973,7 @@ def write_companion(env: Env, comp: dict, backup: "Backup", files: dict):
     """Write one bot's block in place. The whole SOUL.md is kept as a reference copy (never restored wholesale); the
     exact segments replaced and written are recorded, so rollback undoes only them."""
     path = guard_write(env, Path(comp["path"]))
-    key = f"orca-companion:{path}"
+    key = f"orca-head-of-engineering:{path}"
     if linked_ancestor(path, env.home) or fingerprint(path) != comp["expected"]:
         raise SetupError(f"{path} changed since diagnosis; preserve and review it before installing")
     require_same_bot(comp)
@@ -2340,7 +2349,7 @@ def rollback(env: Env, backup_id: str | None) -> list[dict]:
         elif text is not None and fingerprint(path) in {block["before"], block.get("restored"), block.get("restoring")} - {None}:
             blocks.append((block, False))
         else:
-            return refuse(block["path"], "the AIWS Strategic Companion block changed after apply (or the file is "
+            return refuse(block["path"], "the AIWS Head of Engineering block changed after apply (or the file is "
                                          "missing or linked); restore it by hand, compare with the reference copy "
                                          f"{block['copy']}")
 
@@ -2631,8 +2640,8 @@ def human_steps(env: Env, verify: list[dict], applies: list[dict]) -> list[str]:
     if any(a["backup"] for a in applies):
         add("Restart the agent sessions that were open during the install: only new sessions load what it installed.")
     for c in comps:
-        if c["id"] == "orca-companion" and c["state"] == MANUAL:
-            add("Tell your agent which Orca bot should be your Strategic Companion (`--orca-bot <name>`; bots: "
+        if c["id"] == "orca-head-of-engineering" and c["state"] == MANUAL:
+            add("Tell your agent which Orca bot should be your Head of Engineering (`--orca-bot <name>`; bots: "
                 f"{', '.join(c.get('bots', []))}), or `--orca-bot none`.")
         elif c["state"] == REPOINT:
             add(f"{c['id']}: {c['consent']} If you agree, run {again} again with `--allow-repoint`.")
@@ -2774,7 +2783,7 @@ def main(argv=None) -> int:
     parser.add_argument("--allow-repoint", action="store_true", help="consent to move AIWS marketplaces to the stable channel")
     parser.add_argument("--live", action="store_true", help="verify: run fresh headless agent sessions (uses quota)")
     parser.add_argument("--backup", help="rollback: backup id (default: latest)")
-    parser.add_argument("--orca-bot", help="the Orca bot that becomes your Strategic Companion (name, any case), "
+    parser.add_argument("--orca-bot", help="the Orca bot that becomes your Head of Engineering (name, any case), "
                                            "or none; without it only bots that already have the block are checked")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)

@@ -13,7 +13,7 @@ cp -r local.example local          # PowerShell: Copy-Item -Recurse local.exampl
 | File in `local/` | What goes there | Used by |
 |---|---|---|
 | `private-terms.txt` | One private term per line: names of people, companies or clients, user names, hostnames, personal emails, anything that must never be committed. Case does not matter; `#` starts a comment. | `python -B tools/check_private_terms.py` (HEAD) and `--history` (every commit and tag) |
-| `deployment.md` | Your own deployment notes: which Orca bot is your Strategic Companion, your workstations, local paths, Orca repository ids, where your backups are. | You and your agents, as private context |
+| `deployment.md` | Your own deployment notes: which Orca bot is your Head of Engineering, your workstations, local paths, Orca repository ids, where your backups are. | You and your agents, as private context |
 
 Rules:
 

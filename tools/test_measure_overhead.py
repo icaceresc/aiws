@@ -28,10 +28,10 @@ class Counting(unittest.TestCase):
     def test_soul_block_is_only_the_managed_block(self):
         with tempfile.TemporaryDirectory() as tmp:
             soul = Path(tmp) / "SOUL.md"
-            for brand in ("AIWS", "AIWS"):
-                with self.subTest(brand=brand):
-                    soul.write_text(f"mine\n<!-- BEGIN {brand} Strategic Companion 1 (x) -->\nblock\n"
-                                    f"<!-- END {brand} Strategic Companion -->\nmore mine\n", encoding="utf-8")
+            for brand, role in (("AIWS", "Head of Engineering"), ("AIWS", "Strategic Companion"), ("AIEWS", "Strategic Companion")):
+                with self.subTest(brand=brand, role=role):
+                    soul.write_text(f"mine\n<!-- BEGIN {brand} {role} 1 (x) -->\nblock\n"
+                                    f"<!-- END {brand} {role} -->\nmore mine\n", encoding="utf-8")
                     self.assertEqual(m.soul_block(soul).splitlines()[1], "block")
             soul.write_text("no block here", encoding="utf-8")
             self.assertEqual(m.soul_block(soul), "")
@@ -39,10 +39,10 @@ class Counting(unittest.TestCase):
     def test_soul_block_starts_after_a_utf8_bom(self):
         with tempfile.TemporaryDirectory() as tmp:
             soul = Path(tmp) / "SOUL.md"
-            for brand in ("AIWS", "AIWS"):
-                with self.subTest(brand=brand):
-                    block = (f"<!-- BEGIN {brand} Strategic Companion 1 (x) -->\nbody\n"
-                             f"<!-- END {brand} Strategic Companion -->")
+            for brand, role in (("AIWS", "Head of Engineering"), ("AIWS", "Strategic Companion"), ("AIEWS", "Strategic Companion")):
+                with self.subTest(brand=brand, role=role):
+                    block = (f"<!-- BEGIN {brand} {role} 1 (x) -->\nbody\n"
+                             f"<!-- END {brand} {role} -->")
                     soul.write_bytes(("\ufeff" + block + "\nmy notes\n").replace("\n", "\r\n").encode("utf-8"))
                     self.assertEqual(m.soul_block(soul), block)
 
