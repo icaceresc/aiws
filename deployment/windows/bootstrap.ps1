@@ -291,6 +291,11 @@ function Invoke-Bootstrap {
     if ($UpdateCore -and $Mode -ne 'Install') { throw '-UpdateCore requires -Mode Install.' }
     if ($Mode -eq 'Install' -and $Agents.Count -eq 0) { throw 'Select at least one agent explicitly with -Agents.' }
     $paths = Get-UserPaths
+    if ($Mode -eq 'Install') {
+        # Like aiws_setup.py: a 0.9 install is not migrated or coexisted with; install stops before writing anything.
+        $aiewsHome = if ($env:AIEWS_HOME) { $env:AIEWS_HOME } else { Join-Path $paths.Profile '.aiews' }
+        if (Test-Path -LiteralPath $aiewsHome) { throw "Found the AIEWS home $aiewsHome, a 0.9 install that AIWS does not migrate. Nothing was changed. Follow docs/upgrade-from-0.9.md, then run again." }
+    }
     $source = Join-Path $script:RepoRoot 'worker/aiws-worker.md'
     if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw 'Run from a complete, reviewed AIWS checkout.' }
     $rows = [Collections.Generic.List[object]]::new()

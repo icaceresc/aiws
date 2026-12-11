@@ -76,6 +76,16 @@ try {
     Assert (-not (Test-Path $FixturePaths.Profile)) 'Check creates no user directories'
     Assert ($InstallCalls.Count -eq 0) 'Check invokes no installer'
 
+    # A 0.9 install (an AIEWS home) stops Install before anything is written; Check still reports.
+    Reset-Scenario
+    $Tools.Claude = 'fake-Claude'
+    New-Item -ItemType Directory -Force -Path (Join-Path $FixturePaths.Profile '.aiews') | Out-Null
+    $refused = $false
+    try { Invoke-Bootstrap -Mode Install -Agents Claude | Out-Null } catch { $refused = $_.Exception.Message -match 'upgrade-from-0.9' }
+    Assert $refused 'Install stops on an AIEWS home and names the upgrade runbook'
+    Assert (-not (Test-Path $FixturePaths.Claude)) 'The refused install wrote nothing'
+    Assert (@(Invoke-Bootstrap -Agents Claude).Count -gt 0) 'Check still reports with an AIEWS home present'
+
     # Partially configured: only missing selected agents are installed; Git/Orca stay manual.
     Reset-Scenario
     $Tools.Claude = 'fake-Claude'

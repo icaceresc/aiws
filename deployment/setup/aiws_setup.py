@@ -5,8 +5,8 @@ files, are backed up before they happen and are recorded for rollback. Unknown u
 is reported, never overwritten. `--root DIR` redirects setup-owned paths, not all CLI state.
 
 Setup installs on a clean machine only: an AIEWS home (~/.aiews, or AIEWS_HOME) or an AIWS
-home of 0.9.2 stops every command but `rollback` before anything is written; a 0.9 install is
-moved to 0.10 by hand (docs/upgrade-from-0.9.md). Codex keeps one home per account: run
+home of 0.9.2 stops plan, detect, verify, apply and install before anything is written (`init` and `check`
+work on a repository, `rollback` on an existing backup: they still run); a 0.9 install is moved to 0.10 by hand (docs/upgrade-from-0.9.md). Codex keeps one home per account: run
 `apply --agents codex` once per home with CODEX_HOME set (system ~/.codex and Orca's managed
 account home %APPDATA%/orca/codex-accounts/<id>/home). Approve the hooks with /hooks in each
 Codex home after install and again after every release that changes the plugin bundle.

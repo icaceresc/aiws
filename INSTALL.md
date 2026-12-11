@@ -394,8 +394,8 @@ which you copy into your agent's skills directory if you want them. A reinstall 
 `aiews` and `aiews-continuity` in the `aiews-local` marketplace, scripts `aiews_*.py`, variables `AIEWS_*` and the data
 home `~/.aiews`. Everything now uses AIWS (`aiws-*`, `aiws`, `aiws-continuity`, `aiws-local`, `aiws_*.py`, `AIWS_*`,
 `~/.aiws`). Setup does not migrate, retire or coexist with an earlier install: if `~/.aiews` (or `AIEWS_HOME`) exists,
-or `~/.aiws` holds a 0.9.2 install (its `state.json` records a version older than 0.9.300), every command except
-`rollback` stops before any write and points to [docs/upgrade-from-0.9.md](docs/upgrade-from-0.9.md), the steps to
+or `~/.aiws` holds a 0.9.2 install (its `state.json` records a version older than 0.9.300), `plan`, `detect`, `verify`, `apply` and
+`install` stop before any write and point to [docs/upgrade-from-0.9.md](docs/upgrade-from-0.9.md), the steps to
 move from 0.9 to 0.10 by hand. Have the user trust the Codex hooks with `/hooks` in each Codex home, as after any
 update. The data home is `AIWS_HOME` or `~/.aiws`; a home with setup's `state.json` is accepted, and one without it
 only when every top-level entry is one setup or the hooks write (`backups`, `reports`, `releases`, `channels`, `memory`,

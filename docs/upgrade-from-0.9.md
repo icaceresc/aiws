@@ -1,7 +1,7 @@
 # Upgrade from 0.9 to 0.10
 
 AIWS 0.10 is installed on a clean machine only. `aiws_setup.py` does not migrate, retire or coexist with an earlier
-install: when it finds one it stops every command except `rollback` before writing anything, and points here.
+install: when it finds one `plan`, `detect`, `verify`, `apply` and `install` stop before writing anything and point here (`rollback` of an existing backup, `init` and `check` still run).
 
 It stops for either of these (`require_clean_homes` in `deployment/setup/aiws_setup.py`):
 
@@ -21,11 +21,12 @@ You do this by hand, once. Nothing here is deleted: the old folders are renamed 
 Copy each old home to a backup folder outside the old home, for example `~/aiws-backup-0.9`:
 
 ```text
+mkdir -p ~/aiws-backup-0.9
 cp -a ~/.aiews ~/aiws-backup-0.9/aiews       # if it exists
 cp -a ~/.aiws  ~/aiws-backup-0.9/aiws-0.9.2  # only if its state.json records a version older than 0.9.300
 ```
 
-(PowerShell: `Copy-Item -Recurse`.) If the old home has a `SHA256SUMS`, check it against the copy.
+(PowerShell: `New-Item -ItemType Directory` and `Copy-Item -Recurse`.) If the old home has a `SHA256SUMS`, check it against the copy.
 
 ## 2. Export Agent Memory
 
@@ -72,6 +73,9 @@ mv ~/.aiws  ~/.aiws-0.9.2     # only for a 0.9.2 install
 ```
 
 (PowerShell: `Rename-Item`.) Setup never reads or writes `*-0.9*` folders. Delete them only when you decide to.
+
+If `AIEWS_HOME` or `AIWS_HOME` is set, those variables name the homes: move the folders they point to, and unset or
+repoint the variables so they no longer name an old home (`AIEWS_HOME` must name nothing that exists).
 
 ## 5. Install 0.10
 
