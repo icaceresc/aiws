@@ -18,10 +18,14 @@ Usage (from the repository root; PowerShell or bash):
 Homes watched: every `--codex-home` given; with `install --root DIR` the redirected home `DIR/home/.codex` only; else the system home (`~/.codex`), `$CODEX_HOME` when set (a Codex or
 Orca session exports its own) and Orca's managed account homes (`%APPDATA%/orca/codex-accounts/*/home`), each once.
 Standard library only; the snapshot lives in a new scratch/tmp-retain-<random> folder removed at the end.
+On a 0.9 install, where setup stops (docs/upgrade-from-0.9.md), a wrapped setup command stops here first: nothing is
+staged, copied or run.
 """
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import os
 import secrets
 import shutil
@@ -57,13 +61,41 @@ def default_homes() -> list[Path]:
 
 
 def redirected_root(command: list[str]) -> str:
-    """The DIR of `--root DIR` or `--root=DIR` in the wrapped command, else ''."""
+    """The DIR of the last `--root DIR` or `--root=DIR` in the wrapped command (the one setup uses), else ''."""
+    found = ""
     for i, word in enumerate(command):
         if word == "--root" and i + 1 < len(command):
-            return command[i + 1]
-        if word.startswith("--root="):
-            return word.split("=", 1)[1]
-    return ""
+            found = command[i + 1]
+        elif word.startswith("--root="):
+            found = word.split("=", 1)[1]
+    return found
+
+
+def setup_refusal(command: list[str]) -> str:
+    """When the command is a guarded `aiws_setup.py` command, setup's own clean-home check, run before this wrapper
+    writes its scratch or staging folders: on a 0.9 install the message setup would print, else ''. The arguments are
+    read with setup's own parser, so the verb and the (last) `--root` are the ones setup will act on."""
+    at = next((i for i, word in enumerate(command) if Path(word).name == "aiws_setup.py"), None)
+    if at is None or not Path(command[at]).is_file():
+        return ""  # not a setup command, or a path that fails on its own when run
+    folder = str(Path(command[at]).resolve().parent)
+    sys.path.insert(0, folder)
+    try:
+        import aiws_setup
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                args = aiws_setup.build_parser().parse_args(command[at + 1:])
+        except SystemExit:
+            return ""  # setup rejects these arguments by itself before it writes anything
+        if args.command not in aiws_setup.GUARDED_COMMANDS:
+            return ""
+        try:
+            aiws_setup.require_clean_homes(aiws_setup.Env(args.root, prepare=False))
+        except aiws_setup.SetupError as error:
+            return str(error)
+        return ""
+    finally:
+        sys.path.remove(folder)
 
 
 def unique_homes(candidates: list[Path]) -> list[Path]:
@@ -249,6 +281,10 @@ def main(argv: list[str]) -> int:
         homes = unique_homes([Path(redirected_root(command)) / "home" / ".codex"])
     else:
         homes = default_homes()
+    refusal = setup_refusal(command)
+    if refusal:
+        print(f"ERROR: {refusal}", file=sys.stderr)
+        return 1
     scratch = REPO / "scratch" / f"tmp-retain-{secrets.token_hex(4)}"
     scratch.mkdir(parents=True)
     retainer = None
