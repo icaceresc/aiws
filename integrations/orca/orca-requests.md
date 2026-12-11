@@ -45,7 +45,7 @@ that authorizes Orca actions, and `orca orchestration send` still works.
 
 ## ORCA-2 — One command policy for the whole fleet, enforced by Orca
 
-**Problem.** The absolute boundaries of the Worker Core (no bulk environment listing, no sandbox or permission bypass,
+**Problem.** The absolute boundaries of the AIWS instructions (no bulk environment listing, no sandbox or permission bypass,
 no hook bypass, no process selection by name) are enforced by each agent's own pre-tool hook. Coverage differs by
 agent and version: Codex does not dispatch the hook on every shell path (`unified_exec` on Windows is reported as not
 intercepted), and each agent needs
