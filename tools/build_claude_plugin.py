@@ -8,6 +8,7 @@ import zipfile
 from pathlib import Path
 
 import build_continuity_plugin
+import fs_retry
 
 ROOT = Path(__file__).resolve().parents[1]
 METADATA = ROOT / "distribution" / "plugin.json"
@@ -130,7 +131,7 @@ def main() -> None:
         validate_claude_manifest(manifest.read_bytes(), metadata)
         if PACKAGE.exists():
             shutil.rmtree(PACKAGE)
-        staging.replace(PACKAGE)
+        fs_retry.replace_with_retry(staging, PACKAGE)
         with zipfile.ZipFile(ARCHIVE, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
             for relative in sorted(path.as_posix() for path in expected):
                 entry = zipfile.ZipInfo(f"aiws/{relative}", date_time=(1980, 1, 1, 0, 0, 0))

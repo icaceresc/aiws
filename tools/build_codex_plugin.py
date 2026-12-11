@@ -12,6 +12,7 @@ import zipfile
 from pathlib import Path
 
 import build_continuity_plugin
+import fs_retry
 
 ROOT = Path(__file__).resolve().parents[1]
 PORTABLE_MANIFEST = ROOT / "distribution" / "plugin.json"
@@ -292,7 +293,7 @@ def main() -> None:
             shutil.rmtree(PACKAGE)
         if ARCHIVE.exists():
             ARCHIVE.unlink()
-        temporary.replace(PACKAGE)
+        fs_retry.replace_with_retry(temporary, PACKAGE)
         write_deterministic_zip(PACKAGE)
         verify_package(PACKAGE, expected, portable_manifest, logo_hash)
         verify_archive(expected, portable_manifest, logo_hash)
