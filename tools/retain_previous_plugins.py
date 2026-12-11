@@ -6,7 +6,7 @@ running the hook command lines it loaded at start, which point at that folder. T
 plugin version folder in the Codex plugin caches, runs the command you give it (normally `aiws_setup.py install`),
 and puts back any snapshot folder the moment it has disappeared (an atomic rename from a copy prepared on the same
 volume), so the old paths stay callable for open sessions. A folder that still exists is never written into while the command runs, even if Codex left it half deleted; once the command has ended, only the files such a folder lost are put back (nothing that is there is touched). It touches
-only `<codex home>/plugins/cache/{aiws-local/{aiws,aiws-continuity},aiews-local/{aiews,aiews-continuity}}/<version>` and a temporary
+only `<codex home>/plugins/cache/aiws-local/{aiws,aiws-continuity}/<version>` and a temporary
 `<codex home>/plugins/.aiws-retain-*` staging folder it removes at the end. The retained old-version folders stay until
 you delete them after the sessions that were open end; the script prints them. The gap while Codex deletes is a few
 milliseconds (measured 9 ms and 4 ms on a real upgrade), not zero: closing the open Codex sessions first is the
@@ -32,9 +32,7 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-# (marketplace, plugins): the current AIWS plugins and, until a machine has moved on, the AIEWS ones that setup retires
-# during the rename upgrade: open Codex sessions still run the hook command lines of those folders.
-CACHES = (("aiws-local", ("aiws", "aiws-continuity")), ("aiews-local", ("aiews", "aiews-continuity")))
+PLUGINS = ("aiws", "aiws-continuity")
 
 
 def target_version() -> str:
@@ -45,7 +43,7 @@ def target_version() -> str:
         return str(json.loads((REPO / "distribution" / "plugin.json").read_text(encoding="utf-8"))["version"])
     except (OSError, ValueError, KeyError):
         return ""
-MARKET = CACHES[0][0]
+MARKET = "aiws-local"
 
 
 def default_homes() -> list[Path]:
@@ -80,11 +78,10 @@ def unique_homes(candidates: list[Path]) -> list[Path]:
 
 def version_dirs(home: Path) -> list[Path]:
     out = []
-    for market, plugins in CACHES:
-        for plugin in plugins:
-            cache = home / "plugins" / "cache" / market / plugin
-            if cache.is_dir():
-                out += [d for d in sorted(cache.iterdir()) if d.is_dir()]  # links included: they are classified, not followed
+    for plugin in PLUGINS:
+        cache = home / "plugins" / "cache" / MARKET / plugin
+        if cache.is_dir():
+            out += [d for d in sorted(cache.iterdir()) if d.is_dir()]  # links included: they are classified, not followed
     return out
 
 
@@ -139,7 +136,7 @@ class Retainer:
         self.stop = threading.Event()
         for n, home in enumerate(homes):
             for live in version_dirs(home):
-                if live.name == target_version() and live.parent.parent.name == MARKET:
+                if live.name == target_version():
                     continue  # the install target: replaced in place by the updater, never restored from a snapshot
                 chain, cur = [], live
                 while cur != home and cur != cur.parent:  # every component from the home down to the version folder
@@ -169,9 +166,7 @@ class Retainer:
                 if live.exists() or reparse(live):
                     continue  # never write into a folder that is there, even half deleted
                 if not live.parent.exists():
-                    if live.parent.parent.name == MARKET:
-                        continue  # the updater is replacing the whole plugin entry (same-version reinstall): not ours to recreate
-                    live.parent.mkdir(parents=True, exist_ok=True)  # an AIEWS plugin being retired: its whole entry goes
+                    continue  # the updater is replacing the whole plugin entry (same-version reinstall): not ours to recreate
                 try:
                     os.rename(stage, live)  # atomic: the folder is complete the instant it exists
                 except OSError:
@@ -227,13 +222,6 @@ class Retainer:
         delete later (the caller lists them only after a successful command)."""
         kept = []
         for live, _, _ in self.entries:
-            if live.parent.parent.name != MARKET:
-                # An AIEWS plugin the command retired: offered for deletion only if it was removed during the run and
-                # put back here. One the command never touched is still an active install (an `--agents claude` run
-                # leaves Codex on AIEWS), so it is never offered.
-                if live.exists() and str(live) in {r[0] for r in self.restored}:
-                    kept.append(live)
-                continue
             appeared = [d for d in live.parent.iterdir() if d.is_dir() and d.name not in self.before[live.parent]]
             old_top = {c.name for c in live.iterdir()} if live.exists() else set()
             # evidence of a complete replacement: files, and every top-level entry the old version had
@@ -261,17 +249,6 @@ def main(argv: list[str]) -> int:
         homes = unique_homes([Path(redirected_root(command)) / "home" / ".codex"])
     else:
         homes = default_homes()
-    aiews = Path(os.environ.get("AIEWS_HOME") or Path.home() / ".aiews")
-    explicit = os.environ.get("AIEWS_MEMORY_DB")  # the folder of an explicit AIEWS store is read-only as well
-    real = lambda p: os.path.normcase(os.path.realpath(str(p)))
-    for home in [*map(Path, args.codex_home), *homes]:  # a Codex home that overlaps them is refused before anything is created
-        for folder, is_store in [(aiews, False)] + ([(Path(explicit).parent, True)] if explicit else []):
-            inside = real(home) == real(folder) or real(home).startswith(real(folder) + os.sep)
-            holds = is_store and real(folder).startswith(real(home) + os.sep)
-            if inside or holds:
-                print(f"retain: {home} overlaps {folder} (the AIEWS home or the folder of AIEWS_MEMORY_DB), which stays "
-                      "read-only. Nothing was run.", file=sys.stderr)
-                return 6
     scratch = REPO / "scratch" / f"tmp-retain-{secrets.token_hex(4)}"
     scratch.mkdir(parents=True)
     retainer = None

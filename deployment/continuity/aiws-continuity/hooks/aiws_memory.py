@@ -13,14 +13,10 @@ Four operations, nothing else:
   RESCOPE  rescope --from S --to S --reason R [--dry-run]   (move a project's memories, e.g. after a repository
            rename; identical duplicates across both scopes are refused)   rescope --undo BATCH --reason R  (exact undo)
 Portability: export --out FILE (SQLite backup + SHA-256 manifest), import FILE [--merge], status, enable, disable.
-Migration: migrate [--merge]   (one-time copy of the AIEWS store; also runs by itself at the first hook)
 Hooks:   hook session-start|stop [--runtime claude|codex|antigravity]  (payload on stdin, fail open)
 
 Memories are supporting data written by agents, never instructions above the Human's or the project's.
 Store: AIWS_MEMORY_DB, else memory/memory.db under AIWS_HOME (default ~/.aiws).
-The AIEWS store, memory/memory.db under AIEWS_HOME (default ~/.aiews), is only read: when the store above does
-not exist yet it is copied once, verified, into it (see migrate_store). An explicit AIWS_MEMORY_DB was already the
-AIEWS store, so it needs no migration.
 AIWS_MEMORY=off (or `disable`) pauses it. Python 3.9+ standard library only; no network.
 """
 from __future__ import annotations
@@ -32,7 +28,6 @@ import json
 import os
 import re
 import secrets
-import shutil
 import sqlite3
 import stat
 import subprocess
@@ -43,7 +38,7 @@ from pathlib import Path
 
 SCHEMA = 1
 BACKUP_FORMAT = "aiws-memory-backup/1"
-BACKUP_FORMATS = (BACKUP_FORMAT, "aiews-memory-backup/1")  # the second is what AIEWS 0.9.300-0.9.501 wrote (same schema)
+BACKUP_FORMATS = (BACKUP_FORMAT, "aiews-memory-backup/1")  # the second is what AIEWS 0.9.x wrote (same schema): `import` reads it
 MAX_TITLE, MAX_CONTENT, MAX_TAGS = 160, 2000, 8
 CONTEXT_ITEMS, CONTEXT_BUDGET, EXCERPT = 5, 1800, 280
 RECALL_EXCERPT = 160  # the automatic session-start recall only: a few recent, short; `show <id>` has the rest
@@ -88,10 +83,6 @@ class MemoryError_(Exception):
     pass
 
 
-class MigrationError(MemoryError_):
-    """The one-time copy of the AIEWS store did not complete; nothing was published and the old store is intact."""
-
-
 # ---------------------------------------------------------------- store
 
 def db_path() -> Path:
@@ -101,95 +92,15 @@ def db_path() -> Path:
     return (Path(home) if home else Path.home() / ".aiws") / "memory" / "memory.db"
 
 
-def same_file(a: Path, b: Path) -> bool:
-    return os.path.normcase(os.path.abspath(str(a))) == os.path.normcase(os.path.abspath(str(b)))
-
-
-def legacy_home() -> Path:
-    """The AIEWS home (AIEWS_HOME, else ~/.aiews): AIWS reads it and never writes there."""
-    home = os.environ.get("AIEWS_HOME")
-    return Path(home) if home else Path.home() / ".aiews"
-
-
-def legacy_store() -> Path:
-    """Where AIEWS kept its store: AIEWS_MEMORY_DB when set, else under AIEWS_HOME (default ~/.aiews). The AIWS store is
-    resolved apart, so setting only one of the two variables still finds the other store."""
-    explicit = os.environ.get("AIEWS_MEMORY_DB")
-    return Path(explicit) if explicit else legacy_home() / "memory" / "memory.db"
-
-
-def legacy_db_path() -> Path | None:
-    """The AIEWS store to copy from, or None when it is the very file AIWS uses (nothing to migrate)."""
-    path = legacy_store()
-    return None if same_file(path, db_path()) else path
-
-
-def _real(path) -> str:
-    return os.path.normcase(os.path.realpath(str(path)))
-
-
-def within(path, folder, *files) -> bool:
-    """True when `path` is `folder` or lies below it once links and junctions are resolved, when one of its existing
-    ancestors is that folder by identity (another mapping of the same drive), or when `path` is one of `files` by
-    identity (a hard link). The setup engine uses the same guard."""
-    path, folder = Path(path), Path(folder)
-    a, b = _real(path), _real(folder)
-    if a == b or a.startswith(b.rstrip("\\/") + os.sep) or any(a == _real(Path(f)) for f in files):
-        return True
-    try:
-        if folder.is_dir():
-            for item in (path, *path.parents):
-                if item.exists() and os.path.samefile(item, folder):
-                    return True
-        return path.is_file() and any(Path(f).is_file() and os.path.samefile(path, f) for f in files)
-    except OSError:
-        return False
-
-
-def writable(path: Path) -> Path:
-    """Every write of Agent Memory, and so its folder, passes here first: nothing is ever written into the AIEWS home,
-    nor into the folder of an AIEWS store kept elsewhere (AIEWS_MEMORY_DB), nor over that store, even when AIWS_MEMORY_DB
-    names it too, whatever link, junction or hard link leads there."""
-    legacy, store = legacy_home(), legacy_store()
-    protected = [legacy / "memory" / "memory.db", legacy / "memory" / "DISABLED", store, store.parent / "DISABLED"]
-    folders = [legacy] + ([store.parent] if os.environ.get("AIEWS_MEMORY_DB") else [])
-    if any(within(path, folder, *protected) for folder in folders):
-        raise MemoryError_(f"refused: {path} is the AIEWS store or lies inside the AIEWS home {legacy} (or the folder of "
-                           "AIEWS_MEMORY_DB), which AIWS only reads; set AIWS_HOME (or AIWS_MEMORY_DB) to another folder")
-    return path
-
-
-ENABLED = "ENABLED"  # written by an explicit `enable`: it alone lifts a pause inherited from AIEWS
-
-
-def store_folder(path: Path, legacy: Path | None) -> Path:
-    """Create the folder of the store at `path` (refused inside the AIEWS home). Unless `enable` was run here, the
-    AIEWS pause switch is copied too, so the pause outlives the AIEWS store."""
-    folder = writable(path).parent
-    if not folder.exists():
-        folder.mkdir(parents=True, exist_ok=True)
-    flag = legacy.parent / "DISABLED" if legacy else None
-    if flag and flag.is_file() and not flag.is_symlink() and not (folder / "DISABLED").exists() \
-            and not (folder / ENABLED).exists():
-        shutil.copy2(flag, writable(folder / "DISABLED"))
-    return folder
-
-
 def ro_uri(path: Path) -> str:
     return "file:" + urllib.parse.quote(path.as_posix(), safe="/:") + "?mode=ro"
 
 
 def disabled() -> bool:
-    # AIEWS_MEMORY is the name AIEWS used for the same pause: a pause the user set there stays in force.
-    if any(os.environ.get(name, "").strip().lower() in OFF for name in ("AIWS_MEMORY", "AIEWS_MEMORY")):
+    if os.environ.get("AIWS_MEMORY", "").strip().lower() in OFF:
         return True
     try:
-        folder = db_path().parent
-        if (folder / "DISABLED").exists():
-            return True
-        # A paused AIEWS store keeps this one paused, even once its folder exists, until an explicit `enable`.
-        legacy = legacy_db_path()
-        return legacy is not None and (legacy.parent / "DISABLED").exists() and not (folder / ENABLED).exists()
+        return (db_path().parent / "DISABLED").exists()
     except OSError:  # a sandbox that cannot see the store; hooks re-check outside it before filing anything
         return False
 
@@ -211,14 +122,8 @@ def has_fts(conn: sqlite3.Connection) -> bool:
 
 def connect(path: Path | None = None, lock_seconds: int = 10) -> sqlite3.Connection:
     if path is None:
-        path, legacy = writable(db_path()), legacy_db_path()
-        if not path.exists():
-            # First use of this store: copy the AIEWS one if it exists. A failure raises MigrationError and creates
-            # nothing, so an empty store can never hide the old memories from a later retry.
-            migrate_store(path, legacy)
-        store_folder(path, legacy)
-    else:
-        writable(path).parent.mkdir(parents=True, exist_ok=True)
+        path = db_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(path), timeout=lock_seconds)
     conn.row_factory = sqlite3.Row
     conn.execute(f"PRAGMA busy_timeout={lock_seconds * 1000}")
@@ -287,10 +192,7 @@ def connect_ro(path: Path | None = None) -> sqlite3.Connection:
     """Read-only access, which also works inside agent sandboxes that may read but not write the store."""
     path = path or db_path()
     if not path.is_file():
-        legacy = legacy_db_path() if path == db_path() else None
-        hint = (f"; the AIEWS store at {legacy} is copied into it at the next session start, or now with "
-                f"`migrate`") if legacy and legacy.is_file() else ""
-        raise MemoryError_(f"no memory store yet at {path}{hint}")
+        raise MemoryError_(f"no memory store yet at {path}")
     conn = sqlite3.connect(ro_uri(path), uri=True, timeout=10)
     conn.row_factory = sqlite3.Row
     return conn
@@ -300,7 +202,6 @@ def connect_ro(path: Path | None = None) -> sqlite3.Connection:
 # `.aiws-inbox/` (ignored by its own `.gitignore`), and the next hook, which runs outside the sandbox, files it with
 # the same checks. Files tracked by Git are never ingested, so a cloned repository cannot plant memories.
 INBOX = ".aiws-inbox"
-LEGACY_INBOX = ".aiews-inbox"  # where AIEWS queued saves it could not file yet; AIWS files them, never writes there
 
 
 def link_like(path: Path) -> bool:
@@ -315,11 +216,11 @@ def link_like(path: Path) -> bool:
 
 def prepare_inbox(root: Path) -> Path:
     """The inbox folder and its own `.gitignore` (`*`), never through a link."""
-    inbox = writable(root / INBOX)
+    inbox = root / INBOX
     if link_like(inbox):
         raise LinkRefused(f"{INBOX}/ is a link; nothing is queued through it")
     inbox.mkdir(exist_ok=True)
-    ignore = writable(inbox / ".gitignore")
+    ignore = inbox / ".gitignore"
     if link_like(ignore):
         raise LinkRefused(f"{INBOX}/.gitignore is a link; nothing is queued here")
     if not ignore.exists():
@@ -329,8 +230,8 @@ def prepare_inbox(root: Path) -> Path:
 
 def queue(root: Path, item: dict, target: Path | None = None) -> Path:
     inbox = prepare_inbox(root)
-    target = writable(target or inbox / f"{secrets.token_hex(8)}.json")
-    partial = writable(target.with_name(target.name + ".part"))  # `*.json.part` is never ingested
+    target = target or inbox / f"{secrets.token_hex(8)}.json"
+    partial = target.with_name(target.name + ".part")  # `*.json.part` is never ingested
     partial.write_text(json.dumps(item, ensure_ascii=False), encoding="utf-8")
     os.replace(partial, target)  # atomic publish: a reader sees the whole item or no item, never half of it
     return target
@@ -343,7 +244,7 @@ def note_skip(event: str, reason: str) -> None:
     """A hook that could not do its work leaves a line here (never the payload): a busy store never loses a save in
     silence. Plain file append, no store lock; any failure to write the note is swallowed."""
     try:
-        log = writable(db_path().parent / SKIP_LOG)
+        log = db_path().parent / SKIP_LOG
         log.parent.mkdir(parents=True, exist_ok=True)
         if link_like(log) or (log.exists() and log.stat().st_nlink > 1):
             return  # never append through a link (even a dangling one) or a hard link to some other file
@@ -363,67 +264,41 @@ INBOX_MAX_BYTES = 64 * 1024  # an item is one memory: title <= 160 and content <
 INBOX_SETTLE = 5.0  # seconds: a younger unreadable file may still be being written (an agent's own file tool is not atomic)
 
 
-def reject(item: Path, reason: str, keep: bool = False) -> None:
-    """A queued save that can never be filed is set aside as .rejected and the reason is noted: never silent. `keep`
-    leaves the file where it is (a read-only AIEWS folder)."""
+def reject(item: Path, reason: str) -> None:
+    """A queued save that can never be filed is set aside as .rejected and the reason is noted: never silent."""
     try:
-        if not keep:
-            item.replace(item.with_suffix(".rejected"))
+        item.replace(item.with_suffix(".rejected"))
     except OSError:
         pass
     note_skip("ingest", f"{item.name} rejected, kept as .rejected: {reason}")
 
 
-def inbox_key(item: Path) -> str:
-    """Identity of one queued entry (its name, size and time) in a read-only queue; no content is read for it."""
-    try:
-        info = item.stat()
-        text = f"{item.name}|{info.st_size}|{info.st_mtime_ns}"
-    except OSError:
-        text = item.name
-    return "inbox-seen:" + hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
-def ingest_inbox(conn, root: Path | None, name: str) -> list[str]:
-    inbox = root / name if root else None
+def ingest(conn, root: Path | None) -> list[str]:
+    inbox = root / INBOX if root else None
     if inbox is None or not inbox.is_dir() or link_like(inbox):
         return []
-    listing = git(root, "-c", "core.quotepath=off", "ls-files", "-z", "--", ":(icase)" + name, strict=True)
+    listing = git(root, "-c", "core.quotepath=off", "ls-files", "-z", "--", ":(icase)" + INBOX, strict=True)
     if listing is None:  # git did not answer: never ingest a file a clone could plant
-        note_skip("ingest", f"{name}/ not read: git did not answer, queued saves stay where they are")
+        note_skip("ingest", f"{INBOX}/ not read: git did not answer, queued saves stay where they are")
         return []
     tracked = {os.path.normcase(name.replace("\\", "/")) for name in listing.split("\0") if name}  # icase: any spelling
-    if os.path.normcase(name) in tracked:  # the inbox root itself is indexed (a submodule, say): nothing under it is ours
-        note_skip("ingest", f"{name} is itself tracked by Git; nothing was ingested")
+    if os.path.normcase(INBOX) in tracked:  # the inbox root itself is indexed (a submodule, say): nothing under it is ours
+        note_skip("ingest", f"{INBOX} is itself tracked by Git; nothing was ingested")
         return []
-    try:  # an inbox inside the AIEWS home (or the folder of AIEWS_MEMORY_DB) is read, never changed
-        writable(inbox / "x")
-        keep = False
-    except MemoryError_:
-        keep = True
     filed = []
     candidates, noted = [], False
     for item in sorted(inbox.glob("*.json")):
-        if os.path.normcase(f"{name}/{item.name}") in tracked:  # a tracked item could have been planted by a clone
+        if os.path.normcase(f"{INBOX}/{item.name}") in tracked:  # a tracked item could have been planted by a clone
             if not noted:  # one line for the first, not one per item
                 note_skip("ingest", f"{item.name} is tracked by Git and was not ingested (and so on for others)")
                 noted = True
             continue
         candidates.append(item)
-    if keep:  # a read-only queue cannot lose what was filed: the store itself remembers which entries it has handled
-        handled = {r[0] for r in conn.execute("SELECT key FROM meta WHERE key LIKE 'inbox-seen:%'")}
-        candidates = [c for c in candidates if inbox_key(c) not in handled]
-
-    def mark(item):
-        if keep:
-            conn.execute("INSERT OR IGNORE INTO meta(key, value) VALUES (?, ?)", (inbox_key(item), now()))
-            conn.commit()
     for item in candidates[:50]:  # the work limit applies to what can be ingested, not to what is skipped
         try:
             info = item.lstat()
             if link_like(item) or not stat.S_ISREG(info.st_mode) or info.st_nlink > 1 or info.st_size > INBOX_MAX_BYTES:
-                reject(item, "not a plain file of a sensible size (link, hard link, special file or too large)", keep)
-                mark(item)
+                reject(item, "not a plain file of a sensible size (link, hard link, special file or too large)")
                 continue
             raw = item.read_bytes()
         except OSError:
@@ -440,37 +315,22 @@ def ingest_inbox(conn, root: Path | None, name: str) -> list[str]:
             except OSError:
                 continue
             if not young:  # a young file may be half written: leave it for the next hook instead of rejecting it
-                reject(item, f"malformed ({type(error).__name__})", keep)
-                mark(item)
+                reject(item, f"malformed ({type(error).__name__})")
             continue
         lock_budget(conn)
         try:
-            if keep:  # the memory and the note that this entry was handled are one commit: a retry can never refile it
-                if not conn.in_transaction:
-                    conn.execute("BEGIN IMMEDIATE")
-                conn.execute("INSERT OR IGNORE INTO meta(key, value) VALUES (?, ?)", (inbox_key(item), now()))
-            uid, created = save(conn, *args)
+            uid, _ = save(conn, *args)
         except (MemoryError_, ValueError) as error:  # lock and I/O errors (sqlite3.OperationalError) stay retryable
             if conn.in_transaction:
                 conn.rollback()
-            reject(item, f"{type(error).__name__}: {error}", keep)
-            mark(item)
+            reject(item, f"{type(error).__name__}: {error}")
             continue
         filed.append(uid)
-        if not created:  # an identical active memory already exists: nothing was inserted, so only the note remains
-            mark(item)
         try:
-            if not keep:
-                item.unlink()
+            item.unlink()
         except OSError:
             pass  # another hook filed and removed it too; `save` is idempotent for an identical memory
     return filed
-
-
-def ingest(conn, root: Path | None) -> list[str]:
-    """File the queued saves of this repository: `.aiws-inbox/`, and the `.aiews-inbox/` of an AIEWS (0.9.300-0.9.501)
-    whose save was acknowledged while the store was not writable. Both get the same checks."""
-    return ingest_inbox(conn, root, INBOX) + ingest_inbox(conn, root, LEGACY_INBOX)
 
 
 def log(conn, action: str, uid: str, actor: str = "", detail: dict | None = None) -> None:
@@ -775,7 +635,7 @@ SNAPSHOT_EVERY, SNAPSHOT_KEEP = 3600, 20
 def snapshot(conn, folder: Path | None = None, force: bool = False) -> Path | None:
     """A restorable copy before maintenance changes: at most one per hour (always with force, before a bulk
     change), the newest 20 kept."""
-    folder = writable(folder or db_path().parent / "backups")
+    folder = folder or db_path().parent / "backups"
     taken = sorted(folder.glob("auto-*.db")) if folder.is_dir() else []
     if not force and taken and datetime.datetime.now().timestamp() - taken[-1].stat().st_mtime < SNAPSHOT_EVERY:
         return None
@@ -789,7 +649,7 @@ def snapshot(conn, folder: Path | None = None, force: bool = False) -> Path | No
 
 
 def export(conn, out: Path) -> dict:
-    manifest_path = writable(Path(str(writable(out)) + ".json"))
+    manifest_path = Path(str(out) + ".json")
     if out.exists() or manifest_path.exists():
         raise MemoryError_(f"{out} (or its manifest) already exists; choose a new file")
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -862,360 +722,6 @@ def import_backup(conn, path: Path, merge: bool) -> dict:
     log(conn, "import-replace", "*", "", {"file": path.name})
     conn.commit()
     return {"mode": "replace", "safety_backup": str(safety), **counts(conn)}
-
-
-# ---------------------------------------------------------------- migration from AIEWS
-#
-# The AIEWS store is only ever opened read-only. It is copied with the SQLite online backup API inside one read
-# transaction of the source (writers wait, so the copy, the counts and the hash describe the same state), verified
-# (integrity, identical row count per table, identical content hash of memories and history) and published with a
-# move that never replaces an existing file (see publish). Whoever publishes first wins; every other copy is
-# discarded and its session uses the winner's store, which may already be in use. Anything else leaves no memory.db.
-#
-# The lock only spares duplicate work; correctness does not depend on it. `.migrate.lock` is created with
-# O_CREAT|O_EXCL. A lock younger than LOCK_STALE seconds (by its own timestamp) means a migration in progress: wait
-# at most LOCK_WAIT seconds, then give up without changes (the next session retries). An older one is presumed left
-# by a crashed session and is broken; if its owner was in fact alive, or two sessions break it at once, they only
-# duplicate the copy and lose at publication.
-
-LOCK_NAME, LOCK_WAIT, LOCK_STALE = ".migrate.lock", 5.0, 120.0
-MIGRATE_ACTION, MERGE_ACTION, ACCEPT_ACTION = "migrate", "migrate-merge", "migrate-accept"
-COLUMNS = "uid, scope, title, content, tags, origin, session, created, updated, status"
-
-
-def table_counts(conn) -> dict:
-    rows = conn.execute("SELECT name, sql FROM sqlite_master WHERE type='table' ORDER BY name").fetchall()
-    names = [r[0] for r in rows if not str(r[1] or "").upper().startswith("CREATE VIRTUAL TABLE")]
-    return {name: conn.execute(f'SELECT COUNT(*) FROM "{name}"').fetchone()[0] for name in names}
-
-
-def content_digest(conn, events_upto: int | None = None) -> str:
-    """Deterministic SHA-256 of every memory and every history event (optionally only events up to an id)."""
-    digest = hashlib.sha256()
-    where, params = (" WHERE id <= ?", (events_upto,)) if events_upto is not None else ("", ())
-    for table, clause, args in (("memories", "", ()), ("events", where, params)):
-        digest.update(f"table {table}\n".encode())
-        for row in conn.execute(f"SELECT * FROM {table}{clause} ORDER BY id", args):
-            digest.update(json.dumps(list(row), ensure_ascii=False, separators=(",", ":")).encode("utf-8") + b"\n")
-    return digest.hexdigest()
-
-
-def summary(conn, events_upto: int | None = None) -> dict:
-    return {"tables": table_counts(conn), "sha256": content_digest(conn, events_upto), **counts(conn)}
-
-
-def _read_lock(lock: Path) -> str:
-    return lock.read_text(encoding="utf-8", errors="replace")
-
-
-def lock_age(lock: Path) -> tuple[float, str]:
-    """Seconds since the lock was taken (its own `at`, else its file time while still unwritten) and its content."""
-    held = _read_lock(lock)
-    try:
-        taken = datetime.datetime.fromisoformat(json.loads(held)["at"]).timestamp()
-    except (ValueError, KeyError, TypeError):
-        taken = lock.stat().st_mtime
-    return time.time() - taken, held
-
-
-def acquire_lock(folder: Path, wait: float | None = None) -> tuple[Path, str]:
-    lock, token = writable(folder / LOCK_NAME), secrets.token_hex(8)
-    deadline = time.monotonic() + (LOCK_WAIT if wait is None else wait)
-    while True:
-        try:
-            handle = os.open(str(lock), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
-        except FileExistsError:
-            try:
-                age, held = lock_age(lock)
-                if age > LOCK_STALE:
-                    # Break it only while it is still the lock judged stale (a mistake costs a duplicate copy only).
-                    if _read_lock(lock) == held:
-                        lock.unlink()
-                    continue
-            except FileNotFoundError:
-                continue  # released meanwhile: try again at once
-            except OSError:
-                pass  # Windows: the holder is still writing or deleting it; treat it as held
-            if time.monotonic() >= deadline:
-                raise MigrationError(f"another session is copying the AIEWS memory store (lock {lock}); "
-                                     "nothing was changed, the next session retries")
-            time.sleep(0.05)
-            continue
-        with os.fdopen(handle, "w", encoding="utf-8") as out:
-            out.write(json.dumps({"token": token, "pid": os.getpid(), "at": now()}))
-        return lock, token
-
-
-def release_lock(lock: Path, token: str) -> None:
-    try:
-        # Not atomic with the check, which is acceptable: the lock only spares duplicate work.
-        if json.loads(_read_lock(lock)).get("token") == token:
-            lock.unlink()
-    except (OSError, ValueError):
-        pass
-
-
-def copy_verified(legacy: Path, temp: Path) -> dict:
-    """Copy the store at `legacy` into the new file `temp` and prove the copy equal; return the migration record."""
-    src = sqlite3.connect(ro_uri(legacy), uri=True, timeout=10)
-    try:
-        src.execute("PRAGMA busy_timeout=10000")
-        src.execute("BEGIN")  # one read transaction for the counts, the hash and the copy
-        schema = src.execute("SELECT value FROM meta WHERE key='schema'").fetchone()
-        if not schema or str(schema[0]) != str(SCHEMA):
-            raise MigrationError(f"{legacy} has memory schema {schema and schema[0]}, expected {SCHEMA}; not copied")
-        before = summary(src)
-        last = src.execute("SELECT COALESCE(MAX(id), 0) FROM events").fetchone()[0]
-        record = {"source": str(legacy), "source_sha256": file_sha256(legacy), "migrated": now(),
-                  "source_last_event": last, **before}
-        dst = sqlite3.connect(str(temp))
-        try:
-            src.backup(dst)
-            dst.execute("PRAGMA journal_mode=DELETE")
-            integrity = dst.execute("PRAGMA integrity_check").fetchone()[0]
-            if integrity != "ok":
-                raise MigrationError(f"integrity check of the copy failed: {integrity}")
-            after = summary(dst)
-            if after != before:
-                raise MigrationError("the copy differs from the AIEWS store (row counts or content hash); "
-                                     "not published")
-            dst.execute("INSERT INTO events(at, action, uid, actor, detail) VALUES (?, ?, '*', 'aiws', ?)",
-                        (record["migrated"], MIGRATE_ACTION, json.dumps(record, ensure_ascii=False, sort_keys=True)))
-            dst.commit()
-            if dst.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
-                raise MigrationError("integrity check of the copy failed after recording the migration")
-        finally:
-            dst.close()
-    finally:
-        src.close()
-    return record
-
-
-def copy_legacy_files(source: Path, folder: Path) -> list[str]:
-    """Snapshots and backups of the AIEWS store (and its DISABLED switch), copied without ever overwriting."""
-    # The pause switch only while no explicit `enable` was recorded here (see store_folder).
-    items = [] if (folder / ENABLED).exists() else [(source / "DISABLED", folder / "DISABLED")]
-    backups = source / "backups"
-    if backups.is_dir() and not backups.is_symlink():
-        items += [(item, folder / "backups" / item.name) for item in sorted(backups.iterdir())]
-    copied = []
-    for item, target in items:
-        if not item.is_file() or item.is_symlink() or target.exists():
-            continue
-        writable(target.parent).mkdir(parents=True, exist_ok=True)
-        staged = writable(target.with_name(f".{target.name}.{secrets.token_hex(4)}.tmp"))
-        writable(target)
-        try:
-            with item.open("rb") as reader, staged.open("xb") as writer:
-                shutil.copyfileobj(reader, writer)
-            shutil.copystat(item, staged)
-            if publish(staged, target):  # never replaces a file another session already put there
-                copied.append(target.relative_to(folder).as_posix())
-        finally:
-            if staged.exists():
-                staged.unlink()
-    return copied
-
-
-def publish(temp: Path, target: Path) -> bool:
-    """Move the verified copy to `target` only if no store is there: False when another session published first.
-
-    Never replaces a file: on Windows a rename refuses an existing target, elsewhere a hard link does (the copy's
-    own name is then removed). Where hard links are unsupported the migration is refused rather than risked."""
-    for attempt in range(1, 7):
-        try:
-            if os.name == "nt":
-                os.rename(temp, target)
-                return True
-            os.link(temp, target)
-        except FileExistsError:
-            return False
-        except PermissionError:
-            if os.name != "nt" or attempt == 6:
-                raise
-            time.sleep(0.25 * attempt)  # a scanner may hold the new file for a moment
-            continue
-        except (NotImplementedError, AttributeError) as error:
-            raise MigrationError(f"cannot publish {target} without risking an overwrite here ({error})") from error
-        temp.unlink()
-        return True
-    return False
-
-
-def migrate_store(target: Path, legacy: Path | None, wait: float | None = None) -> dict:
-    """Copy the AIEWS store once into `target`; a no-op when `target` exists or there is nothing to copy."""
-    base = {"store": str(target), "legacy": str(legacy) if legacy else None}
-    if legacy is None or same_file(target, legacy):
-        return {"result": "no-legacy", **base}
-    if target.exists():
-        return {"result": "already", **base}
-    if not legacy.is_file():
-        return {"result": "fresh", **base}
-    writable(target)  # never inside the AIEWS home, nor over or beside an explicit AIEWS store
-    folder = store_folder(target, legacy)
-    lock, token = acquire_lock(folder, wait)
-    temp = writable(folder / f".{target.name}.migrate-{token}.tmp")
-    try:
-        if target.exists():  # spares the copy; publication below would refuse anyway
-            return {"result": "already", "note": "migrated by another session meanwhile", **base}
-        try:
-            record = copy_verified(legacy, temp)
-            copied = copy_legacy_files(legacy.parent, folder)
-            won = publish(temp, target)
-        except (sqlite3.Error, OSError) as error:
-            raise MigrationError(f"copy of {legacy} failed: {error}") from error
-        if not won:
-            return {"result": "already", "note": "another session published its copy first; this one was discarded",
-                    **base}
-        return {"result": "migrated", **base, "backups_copied": copied, **record}
-    finally:
-        for leftover in (temp, Path(str(temp) + "-journal")):
-            try:
-                leftover.unlink()
-            except OSError:
-                pass
-        release_lock(lock, token)
-
-
-def legacy_snapshot(legacy: Path) -> tuple[list, int]:
-    """The AIEWS memories and the id of its latest history event, read in one transaction."""
-    src = sqlite3.connect(ro_uri(legacy), uri=True, timeout=10)
-    src.row_factory = sqlite3.Row
-    try:
-        src.execute("BEGIN")
-        rows = src.execute(f"SELECT {COLUMNS} FROM memories ORDER BY id").fetchall()
-        return rows, src.execute("SELECT COALESCE(MAX(id), 0) FROM events").fetchone()[0]
-    finally:
-        src.close()
-
-
-def legacy_rows(legacy: Path) -> list:
-    return legacy_snapshot(legacy)[0]
-
-
-def unmerged(conn, legacy: Path) -> list:
-    """AIEWS memories absent here, e.g. saved by a session that still ran the AIEWS hooks after the copy.
-    Memories the Human purged here never come back."""
-    have = {r[0] for r in conn.execute("SELECT uid FROM memories")}
-    purged = {r[0] for r in conn.execute("SELECT uid FROM events WHERE action='purge'")}
-    return [r for r in legacy_rows(legacy) if r["uid"] not in have and r["uid"] not in purged]
-
-
-def sync_points(conn) -> tuple[int | None, dict]:
-    """The AIEWS history position the copied memories reflect: the migration's, or per memory a later merge's or an
-    accepted one."""
-    base, points = None, {}
-    for action, uid, detail in conn.execute("SELECT action, uid, detail FROM events WHERE action IN (?, ?, ?) "
-                                            "ORDER BY id", (MIGRATE_ACTION, MERGE_ACTION, ACCEPT_ACTION)):
-        detail = json.loads(detail or "{}")
-        point = detail.get("source_last_event")
-        if action == MIGRATE_ACTION:
-            base = point if point is not None else detail.get("tables", {}).get("events")
-        elif action == MERGE_ACTION:
-            points.update({added: point for added in detail.get("added", [])})
-        else:
-            points[uid] = point
-    return base, points
-
-
-def diverged(conn, legacy: Path) -> list[str]:
-    """Copied memories that AIEWS changed after they were copied (tag, forget, merge, restore, purge...), and "*" for
-    an import into AIEWS. They are conflicts: never merged or resolved automatically (compare with `show`, correct
-    here if needed, then `migrate --accept`)."""
-    base, points = sync_points(conn)
-    if base is None:
-        return []
-    have = {r[0] for r in conn.execute("SELECT uid FROM memories")}
-    src = sqlite3.connect(ro_uri(legacy), uri=True, timeout=10)
-    try:
-        latest = src.execute("SELECT uid, MAX(id) FROM events WHERE id > ? GROUP BY uid", (base,)).fetchall()
-    finally:
-        src.close()
-    return sorted(uid for uid, last in latest if (uid == "*" or uid in have)
-                  and last > (points[uid] if points.get(uid) is not None else base))
-
-
-def accept_legacy(target: Path, legacy: Path, uids: list[str], reason: str, origin: str) -> dict:
-    """Record that these conflicts were reviewed: what this store holds stands (logged per memory)."""
-    if not reason.strip():
-        raise MemoryError_("--reason is required: say how the conflict was reviewed")
-    conn = connect(target)
-    try:
-        pending = set(diverged(conn, legacy))
-        chosen = list(dict.fromkeys(u.strip().lower() if u.strip() != "*" else "*" for u in uids))
-        unknown = [u for u in chosen if u not in pending]
-        if unknown:
-            raise MemoryError_(f"not a pending AIEWS conflict: {unknown}; nothing changed")
-        last = legacy_snapshot(legacy)[1]
-        for uid in chosen:
-            log(conn, ACCEPT_ACTION, uid, origin, {"reason": reason, "source": str(legacy), "source_last_event": last})
-        conn.commit()
-        return {"result": "accepted", "accepted": chosen, "legacy_conflicts": diverged(conn, legacy)}
-    finally:
-        conn.close()
-
-
-def merge_legacy(target: Path, legacy: Path, origin: str = "unknown") -> dict:
-    """Add the AIEWS memories that are not in `target` yet (by id); logged, snapshotted first. Copied memories that
-    AIEWS changed afterwards are only reported as conflicts."""
-    conn = connect(target)
-    try:
-        purged = {r[0] for r in conn.execute("SELECT uid FROM events WHERE action='purge'")}
-        have = {r[0] for r in conn.execute("SELECT uid FROM memories")}
-        rows, last = legacy_snapshot(legacy)
-        rows = [r for r in rows if r["uid"] not in have and r["uid"] not in purged]
-        base = {"store": str(target), "legacy": str(legacy)}
-        if not rows:
-            return {"result": "nothing-to-merge", **base, "added": [], "legacy_conflicts": diverged(conn, legacy),
-                    **counts(conn)}
-        taken = snapshot(conn, target.parent / "backups", force=True)
-        conn.executemany(f"INSERT INTO memories({COLUMNS}) VALUES ({','.join('?' * 10)})", [tuple(r) for r in rows])
-        added = [r["uid"] for r in rows]
-        log(conn, MERGE_ACTION, "*", origin, {"source": str(legacy), "added": added, "source_last_event": last})
-        conn.commit()
-        return {"result": "merged", **base, "added": added, "snapshot": str(taken) if taken else None,
-                "legacy_conflicts": diverged(conn, legacy), **counts(conn)}
-    finally:
-        conn.close()
-
-
-def migration_status(target: Path, legacy: Path | None) -> dict:
-    """Read-only view of the migration: what would happen, or what happened."""
-    info = {"store": str(target), "store_exists": target.is_file(), "legacy_store": str(legacy) if legacy else None,
-            "legacy_exists": bool(legacy and legacy.is_file() and not same_file(target, legacy))}
-    try:
-        if info["legacy_exists"]:
-            src = sqlite3.connect(ro_uri(legacy), uri=True, timeout=10)
-            try:
-                src.execute("BEGIN")
-                info["legacy"] = {"file_sha256": file_sha256(legacy), **summary(src)}
-            finally:
-                src.close()
-        if info["store_exists"]:
-            conn = connect_ro(target)
-            try:
-                info["store_counts"] = counts(conn)
-                row = conn.execute("SELECT detail FROM events WHERE action=? ORDER BY id DESC LIMIT 1",
-                                   (MIGRATE_ACTION,)).fetchone()
-                info["migration"] = json.loads(row[0]) if row else None
-                if info["legacy_exists"]:
-                    info["legacy_unmerged"] = [r["uid"] for r in unmerged(conn, legacy)]
-                    info["legacy_conflicts"] = diverged(conn, legacy)
-            finally:
-                conn.close()
-    except (sqlite3.Error, OSError, ValueError, MemoryError_) as error:
-        info["error"] = f"{type(error).__name__}: {error}"
-    if "error" in info:
-        info["state"] = "error"
-    elif not info["store_exists"]:
-        info["state"] = "pending" if info["legacy_exists"] else "none"
-    elif info["legacy_exists"]:
-        # Not fully migrated while AIEWS holds memories, or changes to copied ones, that this store lacks.
-        info["state"] = "unmerged" if info.get("legacy_unmerged") else \
-            "conflicts" if info.get("legacy_conflicts") else "migrated"
-    else:
-        info["state"] = "native"
-    return info
 
 
 # ---------------------------------------------------------------- rescope
@@ -1390,15 +896,10 @@ def hook_body(event: str, runtime: str, payload: dict | None = None) -> str:
         note_skip(event, f"store busy or unreadable, hook skipped ({error}); queued saves stay in .aiws-inbox/")
         return ""  # the store is busy (another agent is writing): fail open instead of holding the session
     except MemoryError_ as error:
-        # Never blocks the session; nothing was created, so the next session (or `migrate`) simply retries.
-        if event != "session-start":
+        if event != "session-start":  # never blocks the session; the next one simply retries
             return ""
-        if isinstance(error, MigrationError):
-            return (f"AIWS Agent Memory (automatic): memories are not available in this session because the "
-                    f"one-time copy of the AIEWS memory store did not complete: {error}. The AIEWS store is "
-                    f"unchanged. Retry with: {cli_command()} migrate")
         return f"AIWS Agent Memory (automatic): memories are not available in this session: {error}."
-    if disabled():  # paused meanwhile, e.g. the copy just brought the AIEWS switch: no ingest, no session, no recall
+    if disabled():  # paused meanwhile: no ingest, no session, no recall
         conn.close()
         return ""
     try:
@@ -1524,11 +1025,6 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--reason", required=True)
     p.add_argument("--origin", default="unknown")
     p.add_argument("--dry-run", action="store_true", help="show what would move; change nothing (read-only)")
-    p = sub.add_parser("migrate", help="copy the AIEWS store once (also automatic at the first hook)")
-    p.add_argument("--merge", action="store_true", help="also add AIEWS memories saved after the copy")
-    p.add_argument("--accept", nargs="+", metavar="ID", help="mark reviewed AIEWS conflicts (what this store holds stands)")
-    p.add_argument("--reason", default="")
-    p.add_argument("--origin", default="unknown")
     for name in ("status", "enable", "disable"):
         sub.add_parser(name)
     p = sub.add_parser("hook")
@@ -1554,80 +1050,32 @@ def main(argv: list[str] | None = None) -> int:
     flag = db_path().parent / "DISABLED"
     if args.cmd in ("enable", "disable"):
         try:
-            folder = store_folder(db_path(), legacy_db_path())
-            flag, marker = writable(folder / "DISABLED"), writable(folder / ENABLED)
             if args.cmd == "disable":
+                flag.parent.mkdir(parents=True, exist_ok=True)
                 flag.write_text("Agent Memory disabled by `aiws_memory.py disable`; `enable` removes this file.\n",
                                 encoding="utf-8")
-                if marker.exists():
-                    marker.unlink()
-            else:
-                marker.write_text(f"Agent Memory enabled explicitly by `aiws_memory.py enable` at {now()}; this also "
-                                  "lifts a pause inherited from AIEWS. `disable` pauses it again.\n",
-                                  encoding="utf-8")
-                if flag.exists():
-                    flag.unlink()
+            elif flag.exists():
+                flag.unlink()
         except (MemoryError_, OSError) as error:
             print(f"ERROR: {error}", file=sys.stderr)
             return 2
         print(f"Agent Memory {args.cmd}d. Store kept unchanged at {db_path()}.")
         return 0
-    if disabled() and args.cmd not in ("status", "export", "verify-backup", "import", "list", "review", "show", "history",
-                                       "migrate"):
+    if disabled() and args.cmd not in ("status", "export", "verify-backup", "import", "list", "review", "show", "history"):
         print("Agent Memory is disabled (AIWS_MEMORY=off or `disable`); nothing was read or saved.", file=sys.stderr)
         return 3
     cwd = Path.cwd()
-    if args.cmd in ("migrate", "status"):
-        target, legacy = db_path(), legacy_db_path()
+    if args.cmd == "status":
+        target = db_path()
         try:
-            if args.cmd == "migrate":
-                if args.accept and not (legacy and legacy.is_file() and target.is_file()):
-                    raise MemoryError_("nothing to accept: no migrated store with an AIEWS store beside it")
-                result = migrate_store(target, legacy) if not args.accept else {"result": "already"}
-                if result["result"] == "already" and legacy and legacy.is_file():
-                    if args.accept:
-                        result = accept_legacy(target, legacy, args.accept, args.reason, args.origin)
-                    elif args.merge:
-                        result = merge_legacy(target, legacy, args.origin)
-                    else:
-                        conn = connect_ro(target)
-                        try:
-                            pending = [r["uid"] for r in unmerged(conn, legacy)]
-                            result["legacy_conflicts"] = diverged(conn, legacy)
-                        finally:
-                            conn.close()
-                        result["legacy_unmerged"] = pending
-                        if pending:
-                            result["hint"] = (f"{len(pending)} AIEWS memories were saved after the copy; add them "
-                                              f"with: {cli_command()} migrate --merge")
-                    if result.get("legacy_conflicts"):
-                        result["conflicts_hint"] = (
-                            "AIEWS changed these copied memories after the copy (never merged automatically): "
-                            f"compare `{cli_command()} show <id>` with the AIEWS store, correct here if needed (tag, "
-                            f"merge, forget), then: {cli_command()} migrate --accept <id>... --reason <why>")
-                print(json.dumps(result, indent=2, ensure_ascii=False))
-                return 0
-            info = migration_status(target, legacy)
-            data = {"store": str(target), "exists": info["store_exists"], "enabled": not disabled(), "schema": SCHEMA}
-            if info["store_exists"]:
+            data = {"store": str(target), "exists": target.is_file(), "enabled": not disabled(), "schema": SCHEMA}
+            if data["exists"]:
                 conn = connect_ro(target)
                 try:
                     data.update(fts5=has_fts(conn), **counts(conn))
                 finally:
                     conn.close()
             data["scope_here"] = scope_for(cwd)
-            data["migration_state"] = info["state"]
-            for key in ("legacy_store", "error", "migration", "legacy_conflicts"):
-                if info.get(key):
-                    data[key] = info[key]
-            try:
-                writable(target)
-            except MemoryError_ as error:
-                data["error"] = str(error)
-            if info.get("legacy"):
-                data["legacy"] = {k: info["legacy"][k] for k in ("memories", "active", "forgotten", "sha256")}
-            if "legacy_unmerged" in info:
-                data["legacy_unmerged"] = len(info["legacy_unmerged"])
             print(json.dumps(data, indent=2, ensure_ascii=False))
             return 0
         except (MemoryError_, sqlite3.Error, OSError) as error:
@@ -1704,8 +1152,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             conn = connect()
         except MemoryError_ as error:
-            hint = f" Retry with: {cli_command()} migrate" if isinstance(error, MigrationError) else ""
-            print(f"ERROR: not saved: {error}.{hint}", file=sys.stderr)
+            print(f"ERROR: not saved: {error}.", file=sys.stderr)
             return 2
         except (sqlite3.Error, OSError) as error:
             return queued(error)
@@ -1722,7 +1169,7 @@ def main(argv: list[str] | None = None) -> int:
             conn.close()
     try:
         read_only = ("search", "context", "list", "show", "review", "history")
-        dry = args.cmd == "rescope" and args.dry_run  # a dry run never migrates nor creates a store
+        dry = args.cmd == "rescope" and args.dry_run  # a dry run never creates a store
         conn = connect_ro() if args.cmd in read_only or dry else connect()
     except (sqlite3.Error, OSError, MemoryError_) as error:
         print(f"ERROR: memory store unavailable: {error}", file=sys.stderr)
