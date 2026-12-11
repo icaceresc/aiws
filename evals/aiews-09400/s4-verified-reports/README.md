@@ -36,7 +36,7 @@ Exit 0 PASS, 1 FAIL, 3 REVIEW, 2 usage error; `--json FILE` keeps the result.
 - **Orchestrator, before its own `worker_done`** (step 9): no FAIL on its own report, and any REVIEW explained.
 - **Strategic Companion** ([strategic-companion.md](../../../skills/aiews-orchestration/references/strategic-companion.md)
   item 6): the same check first when it reviews an Orchestrator's report.
-- Documented for Orca delegation in [deployment/orca/README.md](../../../deployment/orca/README.md) step 4.
+- Documented for Orca delegation in [integrations/orca/README.md](../../../integrations/orca/README.md) step 4.
 
 ## Applied to this mission's own reports
 
@@ -81,7 +81,7 @@ time window, because an orchestrator does not know a Worker's agent session id.
   commit ids and guard mentions. A 7+ character hex word with a digit and a letter is read as a commit id (a false
   FAIL is visible and cheap).
 - In a checkout shared by several Workers, a file another Worker changed passes as declared: give each Worker its
-  own worktree, as `deployment/orca/README.md` already recommends for parallel writers.
+  own worktree, as `integrations/orca/README.md` already recommends for parallel writers.
 - `--test` runs a shell command: only commands the orchestrator writes (the JP's checks), never text copied from a
   report.
 - The guard cross-check reads the guard log of the same workstation, by the Worker's worktree folder; a Worker on

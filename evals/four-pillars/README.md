@@ -12,7 +12,7 @@ Local candidate on branch `feat/aiws-092-four-pillars`, built on the preserved 0
 | `references/operating-principles.md` | 540 → 438 | Removed the duplicate copy of kernel rules (intent, Human gates). |
 | `references/planning-and-continuity.md` | 955 → 986 (p5) | p5: one sentence on recording remaining steps at a known session boundary. Later changed: explicit single writer and closure by the owning agent (see corrective mission). |
 | `references/development-and-model-work.md` | 838 → 874 | "Dirty tree = stop" replaced by "never mix; stop only when inseparable". |
-| `deployment/orca/README.md` | 1765 → 1073 | Orca-specific mechanics only; prefers managed Workers, records the Antigravity incident and the trace checker. |
+| `integrations/orca/README.md` | 1765 → 1073 | Orca-specific mechanics only; prefers managed Workers, records the Antigravity incident and the trace checker. |
 
 ## Tests added
 

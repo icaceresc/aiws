@@ -28,7 +28,7 @@ Effort values offered: Claude Code `low`, `medium`, `high`, `xhigh`, `max`; Code
 
 | Task | First choice | Raise it when | Session | Orca flags |
 |---|---|---|---|---|
-| Strategic Companion chat | The bot's own (the Human's choice) | the Human decides | Long-lived: the bot's own | the bot's own session; no worker |
+| Head of Engineering chat | The bot's own (the Human's choice) | the Human decides | Long-lived: the bot's own | the bot's own session; no worker |
 | Project orchestration (one mission) | `claude` · `claude-sonnet-5-5` · `medium` | several gates, repositories or parallel Workers → `high`; several of those with high-risk changes at once → `claude-opus-5-5` · `high` | New per mission, kept open | `worker-start --spec-file <jp> --agent claude --model claude-sonnet-5-5 --effort medium --item <n> --keep-open` |
 | Mechanical edits (rename, formatting, replace) | `claude-haiku-5-5` · `low`, or `codex` `gpt-6-luna` · `low`: the one with more headroom | the check fails → `medium`, then the next model up | New; disjoint files if parallel | `--agent claude --model claude-haiku-5-5 --effort low` |
 | Configuration, setup, ordinary reasoning | `claude-sonnet-5-5` · `medium` | a hard diagnosis → `high` | Reuse for the same context | `--agent claude --model claude-sonnet-5-5 --effort medium` |
@@ -45,7 +45,7 @@ Effort values offered: Claude Code `low`, `medium`, `high`, `xhigh`, `max`; Code
 
 ## Strongest setup and Fable: named cases only
 
-The strongest setup is `claude-opus-5-5` · `high` for Claude and `gpt-6.2-astra` · `high` for Codex. It is chosen only for: (1) irreversible or data-risky work, a migration, security-sensitive code, or the independent review of such a change (Claude-authored → Codex `gpt-6.2-astra` · `high`; Codex-authored → `claude-opus-5-5` · `high`); (2) drafting an A3 decision (architecture, ownership, methodology) for the Human; (3) a capability failure: a cheaper setup failed the acceptance check after one correction cycle with complete inputs. `xhigh` or `max` need the approval of whoever approves the Orchestrator's A2 gates (the Strategic Companion, else the Human) and a recorded reason.
+The strongest setup is `claude-opus-5-5` · `high` for Claude and `gpt-6.2-astra` · `high` for Codex. It is chosen only for: (1) irreversible or data-risky work, a migration, security-sensitive code, or the independent review of such a change (Claude-authored → Codex `gpt-6.2-astra` · `high`; Codex-authored → `claude-opus-5-5` · `high`); (2) drafting an A3 decision (architecture, ownership, methodology) for the Human; (3) a capability failure: a cheaper setup failed the acceptance check after one correction cycle with complete inputs. `xhigh` or `max` need the approval of whoever approves the Orchestrator's A2 gates (the Head of Engineering, else the Human) and a recorded reason.
 
 **Fable** (`claude-fable-5-2`) is a consultant, not a tier: one focused, read-only question when a hard problem resists the strongest setup, or a second opinion on an A3 draft, with only the verified findings in the packet. It draws on its own weekly window (`fableWeekly`), never becomes a default, a role or an automatic fallback, and its answer is evidence for the Orchestrator, not an acceptance.
 
@@ -64,11 +64,11 @@ The strongest setup is `claude-opus-5-5` · `high` for Claude and `gpt-6.2-astra
 
 ## Policy, not automation
 
-All of this is applied by the Orchestrator or the Companion when they call `worker-start`: Orca passes `--model` and `--effort` to the agent as given and checks neither the catalog nor the quota, so a wrong id fails only at startup. Nothing chooses or falls back automatically, and Claude Code's own `--fallback-model` is not used for Workers. Record the requested and the effective agent, model and effort; an omitted or inherited setting is not proof of the effective one (an Orca Codex Worker without `--model` runs the model of that Codex home's `config.toml`).
+All of this is applied by the Orchestrator or the Head of Engineering when they call `worker-start`: Orca passes `--model` and `--effort` to the agent as given and checks neither the catalog nor the quota, so a wrong id fails only at startup. Nothing chooses or falls back automatically, and Claude Code's own `--fallback-model` is not used for Workers. Record the requested and the effective agent, model and effort; an omitted or inherited setting is not proof of the effective one (an Orca Codex Worker without `--model` runs the model of that Codex home's `config.toml`).
 
 ## Facts and rules
 
-- **Antigravity** starts in Orca with `--agent antigravity --model <id from agy models>` (verified with `gemini-4-hydrogen-medium` on 2026-11-30); if Orca answers `runtimeNotInstalled`, see [deployment/antigravity/README.md](../antigravity/README.md).
+- **Antigravity** starts in Orca with `--agent antigravity --model <id from agy models>` (verified with `gemini-4-hydrogen-medium` on 2026-11-30); if Orca answers `runtimeNotInstalled`, see [deployment/antigravity/README.md](../../deployment/antigravity/README.md).
 - **Codex** needs `/hooks` trust in each Codex home (the system home and Orca's managed account home) for the AIWS hooks to run, again after every AIWS update that changes a plugin file: Codex binds the approval to the plugin's contents, and until it is renewed the guard does not run there (`aiews_setup.py verify`, row `trust:codex`). A home can be out of quota while another answers: check that Codex responds before routing to it.
 - **Effort** requires `--model`, and neither combines with `--terminal` reuse.
 - **Session.** Reuse a settled session for the same context and worktree; start a new one for a different domain, stale context or an independent review. A terminal handle alone is not proof of a provider session.

@@ -93,7 +93,7 @@ stopped by name); evidence in `evals/aiews-09400/s1-guards/`.
 | Antigravity | root `hooks.json` `PreToolUse` (`run_command`, `toolCall.args.CommandLine`), `decision: deny`; `Stop` sensor (`transcriptPath`) | The live canary passed with a workspace-level hook in a disposable repository. Installed-plugin canary verification is pending. |
 
 What no hook can do: stop a determined script that reads the environment indirectly. Keeping the credential out of
-the worker's environment, and one policy for the whole fleet, are Orca's: [requests ORCA-1 and ORCA-2](../orca/orca-requests.md).
+the worker's environment, and one policy for the whole fleet, are Orca's: [requests ORCA-1 and ORCA-2](../../integrations/orca/orca-requests.md).
 
 ## Live Evidence Loop (0.9.400)
 

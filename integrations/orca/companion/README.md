@@ -1,6 +1,6 @@
-# Strategic Companion in Orca
+# Head of Engineering in Orca
 
-The Strategic Companion is the Orca bot that works above the Project Orchestrators: it matures the Human's ideas, writes the Job Packet, puts decisions on items, delegates one Orchestrator per mission, answers its gates and reviews its reports. It is a **profile, not an identity**: the bot's name, personality and settings stay yours. The contract is [strategic-companion.md](../../../skills/aiews-orchestration/references/strategic-companion.md); this page is how a bot adopts it.
+The Head of Engineering is the Orca bot that works above the Project Orchestrators: it matures the Human's ideas, writes the Job Packet, puts decisions on items, delegates one Orchestrator per mission, answers its gates and reviews its reports. It is a **profile, not an identity**: the bot's name, personality and settings stay yours. The contract is [strategic-companion.md](../../../skills/aiews-orchestration/references/strategic-companion.md); this page is how a bot adopts it.
 
 ## Adopt it in an existing bot
 
@@ -10,7 +10,7 @@ Let setup do it: ask your agent to "Install AIWS" and choose the bot when it ask
 python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_setup.py install --orca-bot <name>
 ```
 
-Setup lists your bots (`orca bot list`); you always choose which one becomes the Companion, since it changes how that bot works, and setup writes to a bot only with `--orca-bot <name>` (`none` skips it); keep that bot idle (no chat running) during the install, because setup rechecks `SOUL.md` right before replacing it and refuses if it changed. It installs [SOUL-block.md](SOUL-block.md) into `~/.orca/bots/<name>/SOUL.md` between the markers `<!-- BEGIN AIWS Strategic Companion <version> (managed by AIWS setup; edit outside these markers) -->` and `<!-- END AIWS Strategic Companion -->`, after backing up `SOUL.md`. A later `install` updates the block in place, `verify` checks it matches the installed version, and `rollback` removes exactly that block and leaves the rest of `SOUL.md`. Each bot is checked as `orca-companion:<bot folder>`. If you edit inside the markers, if an unmarked `## AIWS Strategic Companion` section differs from the official block, or if the official block was pasted more than once without markers, setup reports a CONFLICT and leaves it alone; so it does for a name that matches more than one bot folder. If `orca bot list` fails (for example, Orca is not running), setup reads the bot folders instead and says so. It never touches `MEMORY.md`, `AGENTS.md`, `CLAUDE.md` or `bot.json`. Details: [INSTALL.md](../../../INSTALL.md#the-orca-companion-component).
+Setup lists your bots (`orca bot list`); you always choose which one becomes the Head of Engineering, since it changes how that bot works, and setup writes to a bot only with `--orca-bot <name>` (`none` skips it); keep that bot idle (no chat running) during the install, because setup rechecks `SOUL.md` right before replacing it and refuses if it changed. It installs [SOUL-block.md](SOUL-block.md) into `~/.orca/bots/<name>/SOUL.md` between the markers `<!-- BEGIN AIWS Strategic Companion <version> (managed by AIWS setup; edit outside these markers) -->` and `<!-- END AIWS Strategic Companion -->`, after backing up `SOUL.md`. A later `install` updates the block in place, `verify` checks it matches the installed version, and `rollback` removes exactly that block and leaves the rest of `SOUL.md`. Each bot is checked as `orca-companion:<bot folder>`. If you edit inside the markers, if an unmarked `## AIWS Strategic Companion` section differs from the official block, or if the official block was pasted more than once without markers, setup reports a CONFLICT and leaves it alone; so it does for a name that matches more than one bot folder. If `orca bot list` fails (for example, Orca is not running), setup reads the bot folders instead and says so. It never touches `MEMORY.md`, `AGENTS.md`, `CLAUDE.md` or `bot.json`. Details: [INSTALL.md](../../../INSTALL.md#the-orca-companion-component).
 
 Then keep `job-packet-template.md` where the bot can read it (this repository, or a copy in the bot's folder), and point the block at it if you move it. Ask the bot to restate its role and how it routes in its own words. That is the check.
 
@@ -23,7 +23,7 @@ Bot templates (`orca bot create --template`) are built into Orca; there are no u
 From a bot's chat (it needs your press on Create):
 
 ```text
-orca bot create --offer --name <name> --purpose "Strategic Companion for AIWS missions" \
+orca bot create --offer --name <name> --purpose "Head of Engineering for AIWS missions" \
   --watches "my ideas and the missions' reports" --does "writes Job Packets, delegates one Orchestrator per mission, answers gates" \
   --reports "short results with evidence and the decisions that are mine"
 ```
@@ -45,5 +45,5 @@ You decide and are responsible; the bot never executes the work and never accept
 A bot reads its `MEMORY.md` at the start of every chat, so each line there is paid in every session. Keep it an
 index: one line per topic (what it is, where the detail lives), details in topic files it links and reads only when
 the topic comes up. Move finished missions, long histories and logs out of it; keep decisions that still bind and
-pointers. The Companion block asks for this (`Short memory`); setup never edits `MEMORY.md`, so the bot (or you)
+pointers. The Head of Engineering block asks for this (`Short memory`); setup never edits `MEMORY.md`, so the bot (or you)
 applies it. To see what a bot's memory costs, count its size: about 4 bytes per token.

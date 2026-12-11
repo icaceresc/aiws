@@ -29,7 +29,7 @@ All six keep the same language selector (flag, language name, links to the other
 the six links) and the same substance, applied by one script so the content cannot drift: the new section has the same
 seven points; the agents table, install text and limits say the same in each language. The role text follows the
 Companion's wording (option A, Orca #54): the main bot holds the Head of Engineering role and uses AIEWS's Strategic
-Companion profile; Orca shows it under the name the user chose in `install --orca-bot <name>` (for example Punky), not
+Companion profile; Orca shows it under the name the user chose in `install --orca-bot <name>` (any name), not
 a new setting; a wider hierarchy remains a pending Human decision.
 
 ## Closure check on a fixture carrying the tag
@@ -94,7 +94,7 @@ absent.
 | CI of the published commit | `main` `570cda7`: aiews-checks, windows-bootstrap, evidence-loop-windows success (run 46147424298) |
 | Local clone | `C:/Dev/AIE/aie-ws` fast-forwarded to `570cda7` = `v0.9.500`, clean |
 | Remote branches | the 13 branches of the 0.9.500 batches, each an ancestor of `origin/main` before the deletion, deleted; right after (about 13:05 UTC) `git ls-remote --heads origin` listed only `main` (this closure's branch came later and is deleted after its merge) |
-| Install | `install --orca-bot punky` through `tools/retain_previous_plugins.py`, exit 0: one apply in the system Codex home (backup `20261128T130611018656Z`); every component PASS at 0.9.500, `orca-companion:punky` PASS; `trust:codex` MANUAL in both homes until `/hooks` |
+| Install | `install --orca-bot <bot>` through `tools/retain_previous_plugins.py`, exit 0: one apply in the system Codex home (backup `20261128T130611018656Z`); every component PASS at 0.9.500, `orca-companion:<bot>` PASS; `trust:codex` MANUAL in both homes until `/hooks` |
 | Live check | `verify --live`: Claude Code, Codex, Antigravity PASS (Worker Core quoted, 10 of 10 Skills), before and after `/hooks` |
 | `/hooks` | in each Codex home (system, Orca's managed account) through an Orca terminal: only the 3 hooks whose source is `aiews-continuity@aiews-local` approved (PreToolUse guard, SessionStart, Stop), each checked before approval; Codex's folder-trust prompt declined; Orca's own hooks unchanged |
 | Final verify | both homes exit 0, `trust:codex` PASS ("the 3 aiews-continuity hooks are trusted (recorded hashes match their content)") |

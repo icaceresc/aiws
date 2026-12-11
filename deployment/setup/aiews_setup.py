@@ -44,8 +44,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 CANONICAL_CORE = REPO / "worker" / "aiews-worker.md"
 FINGERPRINTS = REPO / "worker" / "core_fingerprints.json"
-SKILLS = ("aiews-orchestration", "data-science", "data-dictionary",
-          "presentation-design", "data-analysis", "data-engineering", "skill-engineering", "aiews-development", "aiews-infrastructure", "aiews-cybersecurity")
+SKILLS = ("aiews-orchestration", "skill-engineering")
 MARKETPLACE = "aiews-local"
 PLUGIN = "aiews"
 PLUGIN_ID = f"{PLUGIN}@{MARKETPLACE}"
@@ -688,7 +687,7 @@ def detect_orca(env: Env, tools: dict) -> dict:
 
 # ---------------------------------------------------------------- Orca Strategic Companion
 
-COMPANION_SOURCE = REPO / "deployment" / "orca" / "companion" / "SOUL-block.md"
+COMPANION_SOURCE = REPO / "integrations" / "orca" / "companion" / "SOUL-block.md"
 COMPANION_BEGIN = "<!-- BEGIN AIWS Strategic Companion {} (managed by AIWS setup; edit outside these markers) -->"
 COMPANION_END = "<!-- END AIWS Strategic Companion -->"
 COMPANION_BEGIN_RE = re.compile(r"<!-- BEGIN (AIWS|AIEWS) Strategic Companion (\S+) "

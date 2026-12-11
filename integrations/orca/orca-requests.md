@@ -38,7 +38,7 @@ reads the variable indirectly still can; only the owner of the token can make it
 2. If an environment variable must stay, scope it to the `orca` executable: the agent's shell gets a non-secret session
    id, and the CLI exchanges it with Orca for authority it never prints.
 3. In Orca's skills, resolve `ORCA_CLI_COMMAND` by exact name and say never to list `ORCA*` with a wildcard (AIWS
-   documents this in `deployment/orca/README.md`, but Orca's skills are what agents read first).
+   documents this in `integrations/orca/README.md`, but Orca's skills are what agents read first).
 
 **Acceptance.** In a managed worker of each agent, `Get-ChildItem Env:` (PowerShell) and `env` (POSIX) show no value
 that authorizes Orca actions, and `orca orchestration send` still works.
@@ -86,7 +86,7 @@ Claude Code and Codex worker, equal to what `tools/token_meter.py` computes from
 one can ask how much quota an agent has left before choosing it; the fallback is reactive (a worker fails, then
 another agent is tried). Codex answers per account home, so one home may be exhausted while another answers.
 
-**Evidence.** `deployment/orca/README.md` ("Codex answers per account home ... check that Codex responds before
+**Evidence.** `integrations/orca/README.md` ("Codex answers per account home ... check that Codex responds before
 routing to it"); `archive/pre-half-cut:evals/archive/intelligent-routing/adaptive-routing/README.md` (account usage snapshots only, not attributable
 per task).
 

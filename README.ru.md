@@ -50,11 +50,11 @@ Analytics, Intelligence and Engineering).
   ⛔ *Никогда:* Принимать собственную работу.
 
 - **Head of Engineering** — это роль, а не программа. Вы выбираете для неё одного бота Orca (`install --orca-bot <name>`).
-  Бот сохраняет имя, которое вы ему дали, например Punky. AIWS устанавливает роль как его профиль *Strategic Companion*.
+  Бот сохраняет имя, которое вы ему дали. AIWS устанавливает роль как его профиль Head of Engineering.
 - **Job Packet**: контракт миссии: цель, рамки, что можно и что нельзя менять, проверки, условия остановки и решения,
-  которые остаются за вами ([шаблон](deployment/orca/companion/job-packet-template.md)).
+  которые остаются за вами ([шаблон](integrations/orca/companion/job-packet-template.md)).
 - **Smart Routing**: поддерживаемая таблица, которая предлагает агента, модель и уровень усилий для каждого вида задач и
-  всегда отдаёт независимое ревью другому семейству агентов ([таблица](deployment/orca/smart-routing.md)). Эвристика, а не измеренный оптимум.
+  всегда отдаёт независимое ревью другому семейству агентов ([таблица](integrations/orca/smart-routing.md)). Эвристика, а не измеренный оптимум.
 - **Три агента**: Claude Code, Codex и Antigravity. OpenCode удалён в 0.9.400; `plan` перечисляет его остатки как необязательную очистку и ничего не меняет.
 
 ## Сигнализация с контрольной лампой: датчики, которые доказывают, что работают
@@ -99,7 +99,7 @@ flowchart TD
 3. **План.** Orchestrator записывает план в `project/plans/`, чтобы другая сессия любого агента могла продолжить с этого места.
 4. **Маршрутизация и работа.** Smart Routing выбирает подходящего Worker для каждой задачи; там, где работают хуки AIWS, guard проверяет каждую команду оболочки.
 5. **Доказательства.** Тесты и Evidence Loop проверяют код; проверка отчётов сравнивает заявления Worker с Git и GitHub.
-6. **Ревью.** Агент другого семейства проверяет точный коммит, только на чтение ([памятка ревьюера](deployment/orca/companion/reviewer-brief-template.md)).
+6. **Ревью.** Агент другого семейства проверяет точный коммит, только на чтение ([памятка ревьюера](integrations/orca/companion/reviewer-brief-template.md)).
 7. **Ваше решение.** Вы принимаете или меняете курс. То, что Job Packet оставляет за вами, возвращается к вам вопросом; остальные решения следуют полномочиям, которые даёт Job Packet.
 
 ## Установка, обновление, откат
@@ -201,25 +201,18 @@ python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiews_s
 
 - **Начните здесь:** [INSTALL.md](INSTALL.md) · [Заметки к релизу 0.9.501](distribution/RELEASE-0.9.501.md)
 - **Как работает команда:** [Worker Core](worker/aiews-worker.md) · [Оркестрация](skills/aiews-orchestration/SKILL.md) ·
-  [Профиль Head of Engineering](deployment/orca/companion/README.md) · [Шаблон Job Packet](deployment/orca/companion/job-packet-template.md) ·
-  [Smart Routing](deployment/orca/smart-routing.md) · [Памятка ревьюера](deployment/orca/companion/reviewer-brief-template.md)
+  [Профиль Head of Engineering](integrations/orca/companion/README.md) · [Шаблон Job Packet](integrations/orca/companion/job-packet-template.md) ·
+  [Smart Routing](integrations/orca/smart-routing.md) · [Памятка ревьюера](integrations/orca/companion/reviewer-brief-template.md)
 - **Проверки:** [Guard, непрерывность, память и журнал событий](deployment/continuity/README.md) · [Evidence Loop](deployment/evidence-loop/README.md) ·
   [Набор регрессий](evals/aiews-09500/regressions/README.md) · [Счётчик токенов](tools/token_meter.py)
-- **Orca, официальный дом:** [Orca](https://github.com/stablyai/orca) · [AIWS в Orca](deployment/orca/README.md) · [Запросы к Orca](deployment/orca/orca-requests.md)
+- **Orca, официальный дом:** [Orca](https://github.com/stablyai/orca) · [AIWS в Orca](integrations/orca/README.md) · [Запросы к Orca](integrations/orca/orca-requests.md)
 
 <details>
-<summary>Десять Skills</summary>
+<summary>Две Skills</summary>
 
 - [aiews-orchestration](skills/aiews-orchestration/SKILL.md) — Превращать идею в ограниченные, проверенные миссии
-- [aiews-development](skills/aiews-development/SKILL.md) — Создание, отладка, ревью и тестирование ПО
-- [aiews-infrastructure](skills/aiews-infrastructure/SKILL.md) — Эксплуатация, развёртывание и надёжность
-- [aiews-cybersecurity](skills/aiews-cybersecurity/SKILL.md) — Защитная безопасность: модели угроз, ревью доступа, усиление защиты
-- [data-analysis](skills/data-analysis/SKILL.md) — Метрики, дашборды и BI
-- [data-dictionary](skills/data-dictionary/SKILL.md) — Что значат исходные данные: гранулярность, время, происхождение
-- [data-engineering](skills/data-engineering/SKILL.md) — Конвейеры, модели данных и качество данных
-- [data-science](skills/data-science/SKILL.md) — Эксперименты, статистический вывод и предсказательные модели
-- [presentation-design](skills/presentation-design/SKILL.md) — Презентации на основе доказательств
 - [skill-engineering](skills/skill-engineering/SKILL.md) — Создание и поддержка Skills
+- Профильные Skills (разработка, инфраструктура, безопасность, данные, презентации) вынесены в необязательный пакет [aiws-skills](https://github.com/icaceresc/aiws-skills).
 </details>
 
 > **Make it exist. Make it work. Make it better.**

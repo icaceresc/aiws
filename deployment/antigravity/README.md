@@ -3,10 +3,10 @@
 ## Global channel (0.9.303, installed by the setup engine)
 
 The setup `install` (run through `tools/retain_previous_plugins.py`; see [INSTALL.md](../../INSTALL.md#antigravity-agy)) installs, when
-`agy` is present: the Worker Core as `~/.gemini/config/AGENTS.md`, the plugin `aiews` (ten Skills) and the plugin
+`agy` is present: the Worker Core as `~/.gemini/config/AGENTS.md`, the plugin `aiews` (two Skills) and the plugin
 `aiews-continuity` (root `hooks.json`: `SessionStart`, `Stop`; Agent Memory shared with Claude Code and Codex) with
 `agy plugin install`. Verified on `agy` 1.5.14 and 1.5.15 (Windows): fresh isolated `--root` install, idempotent
-rerun and rollback PASS; `verify --live` PASS (the session quoted the Core's A2 gate and listed the ten Skills); a
+rerun and rollback PASS; `verify --live` PASS (the session quoted the Core's A2 gate and listed the two Skills); a
 real session received the Agent Memory block from the hook with no approval step; with `agy` absent the install
 skips Antigravity (`UNAVAILABLE`) and still passes for the other agents. Orca starts `--agent antigravity` workers
 (verified 2026-11-23 with `gemini-3.8-flash-low`). An earlier `runtimeNotInstalled` could not be reproduced: `agy`
@@ -28,10 +28,8 @@ python -B tools/build_antigravity_distribution.py
 python -B tools/test_antigravity_distribution.py
 ```
 
-The archive `dist/antigravity/aiews.zip` contains only the ten canonical
-Skill directories (`aiews-orchestration`, `data-science`,
-`data-dictionary`, `presentation-design`, `data-analysis`, `data-engineering`,
-`skill-engineering`, `aiews-development`, `aiews-infrastructure`, `aiews-cybersecurity`) and their
+The archive `dist/antigravity/aiews.zip` contains only the two canonical
+Skill directories (`aiews-orchestration`, `skill-engineering`) and their
 `SKILL.md` and any `references/*.md` files under `.agents/skills/`.
 It includes no plugin manifest, executable code, hooks, MCP servers, Worker Core or
 credentials. The builder refuses to overwrite an existing archive or follow redirected
@@ -42,7 +40,7 @@ rebuilding. Verified locally with Python `3.9.13` (repository CI uses Python `3.
 
 Inspect the archive and the target project's `.agents/skills/` (plus any `.agent/`,
 `_agents/`, `_agent/`, `skills.json`, or global `~/.gemini/config/`) before extracting.
-If any of the ten Skill IDs already exists, resolve ownership and precedence first;
+If either Skill ID already exists, resolve ownership and precedence first;
 never overwrite unknown content. Extract the archive at the target project root and
 start a fresh Antigravity session. Antigravity applies progressive disclosure: only
 frontmatter `name` and `description` load initially, while `SKILL.md` and

@@ -9,10 +9,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CANONICAL_SKILLS = (
-    "aiews-orchestration", "data-science", "data-dictionary",
-    "presentation-design", "data-analysis", "data-engineering", "skill-engineering", "aiews-development", "aiews-infrastructure", "aiews-cybersecurity",
-)
+CANONICAL_SKILLS = ("aiews-orchestration", "skill-engineering")
 
 
 def verify_skill_parity(root: Path, packages: tuple[Path, ...], skills: tuple[str, ...]) -> None:

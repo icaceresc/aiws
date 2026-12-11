@@ -183,7 +183,7 @@ Give the user the Markdown report and the two lists `install` printed, in plain 
 If the user consented to live checks, run `python -B deployment/setup/aiews_setup.py verify --live --json`
 (see [Verify for real](#verify-for-real)). Orca is AIWS's official home: its bots, orchestrators and
 workers launch these same agents, so this installation is all they need (see
-`deployment/orca/README.md`). If you are running inside Orca, you may additionally start one small,
+`integrations/orca/README.md`). If you are running inside Orca, you may additionally start one small,
 reversible managed Worker per agent to show that it works as a managed Worker. Orca's own Skills and
 permission settings are left as they are.
 
@@ -193,11 +193,11 @@ permission settings are left as they are.
 `%LOCALAPPDATA%\agy\bin`); where it is not installed every Antigravity component is `UNAVAILABLE`, the message is
 `agy not found`, and Claude Code and Codex are installed and verified as usual (the exit code is 0 when nothing else in setup fails). What it installs, all under
 `~/.gemini/config/`: the Worker Core as the global `AGENTS.md` (an existing file with custom or unknown content is a `CONFLICT`,
-never overwritten; a known earlier AIWS Core is updated), and the plugins `aiews` (the ten Skills) and `aiews-continuity` (session-start recall and
+never overwritten; a known earlier AIWS Core is updated), and the plugins `aiews` (the two Skills) and `aiews-continuity` (session-start recall and
 turn-end verification and Agent Memory hooks) through `agy plugin install`. in the session tested Antigravity needed **no trust step** (no
 `/hooks` equivalent was observed: its hooks ran in a fresh session right after `install`; another `agy` version may differ); restart open `agy`
 sessions. `verify --live` runs one headless `agy -p ... --mode plan --sandbox` session and checks that it quotes the
-Worker Core and lists the ten Skills. Orca can launch it as a worker (`--agent antigravity --model <slug from
+Worker Core and lists the two Skills. Orca can launch it as a worker (`--agent antigravity --model <slug from
 agy models>`); if Orca answers `runtimeNotInstalled`, confirm `agy --version` works in a new terminal and retry (the cause of one past occurrence is UNKNOWN): see `deployment/antigravity/README.md`.
 
 ### Upgrading while agent sessions are open
@@ -237,7 +237,7 @@ user's step in their own terminal; never run commands that print credentials.
 ## The `orca-companion` component
 
 When Orca is installed and the member names a bot (`--orca-bot <name>`), setup makes that bot a Strategic
-Companion by installing [`SOUL-block.md`](deployment/orca/companion/SOUL-block.md) into
+Companion by installing [`SOUL-block.md`](integrations/orca/companion/SOUL-block.md) into
 `~/.orca/bots/<name>/SOUL.md`, between these markers (Orca has no native command to edit a bot's SOUL,
 so setup edits the file):
 
@@ -267,7 +267,7 @@ that pair and replaces it in place with the new markers and block (a mixed pair 
   pasted more than once without markers (also next to a marked one).
 - Setup backs up `SOUL.md` first and never touches `MEMORY.md`, `AGENTS.md`, `CLAUDE.md`, `bot.json` or the
   rest of `SOUL.md`.
-- `--orca-bot none` skips it. Profile and adoption by hand: [companion/README.md](deployment/orca/companion/README.md).
+- `--orca-bot none` skips it. Profile and adoption by hand: [companion/README.md](integrations/orca/companion/README.md).
 
 ## What install does (manual fallback)
 
@@ -393,8 +393,11 @@ Plugin cache upgrade and actual runtime discovery remain dependent on the releva
 
 The replacements are `ai-work-system-orchestrator` → `aiews-orchestration`,
 `model-development` → `data-science`, and `semantic-data-dictionary` → `data-dictionary`.
-The earlier candidate IDs `development`, `infrastructure`, and `cybersecurity` become
-`aiews-development`, `aiews-infrastructure`, and `aiews-cybersecurity` respectively.
+The earlier candidate IDs `development`, `infrastructure`, and `cybersecurity` became
+`aiews-development`, `aiews-infrastructure`, and `aiews-cybersecurity`. Those domain Skills and `data-*`,
+`presentation-design` are no longer part of AIWS: they live in the optional package
+[aiws-skills](https://github.com/icaceresc/aiws-skills) (`aiws-development`, `aiws-infrastructure`, `aiws-cybersecurity`),
+which you copy into your agent's skills directory if you want them. A reinstall of AIWS removes them from the `aiews` plugin.
 
 **0.9.300 renamed AIWS to AIEWS.** The Skills `aiws-*` are now `aiews-*`, the plugins `ai-work-system`
 and `aiws-continuity` are now `aiews` and `aiews-continuity` in the `aiews-local` marketplace, and the

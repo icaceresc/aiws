@@ -99,7 +99,7 @@ REQUIRED_REFERENCE_CONCEPTS = {
         "Repository-owned executable tooling",
         "uv sync",
         "uv run",
-        "canonical AIWS Development (`aiews-development`) Skill",
+        "optional AIWS Development Skill (`aiws-development`, package `aiws-skills`)",
         "conditional Docker use",
         "repository's real commands",
         "Repository governance and integration",
