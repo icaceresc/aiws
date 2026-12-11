@@ -1,7 +1,0 @@
-{
-  "policy_sha256": "4b05197371ff3cdd639c1539e44316ec3ba75ad94db586131d5e05e87946ac79",
-  "policy_file_mtime_utc": "2026-11-15T10:47:06.932169+00:00",
-  "heldout": "X,V results were not inspected until after candidate snapshot; inputs were authored by the coordinator and not blind. No policy changes based on their outcomes.",
-  "initial_timestamp_qualification": "frozen.json created_utc is a nominal design timestamp, not a precise instrumented launch timestamp; execution records/packet hashes supply provenance. No timing calculation uses it.",
-  "comparison_changes": "Policy text plus explicit requested setup in candidate packets; tools, inputs and bounds unchanged. Same models per paired record. Claude restoration and Codex fallbacks are separate strata, not selected by score."
-}

@@ -19,7 +19,7 @@ checked again before integration.
 | `README.md` and the five translations | version, a "New in 0.9.500" section beside 0.9.400's, `/hooks` recurring in the agents table and the install text, the Head of Engineering role played by the Strategic Companion profile with the Orca bot's name as alias, limits, links to the 0.9.500 note |
 | `docs/hero-*.svg` | version |
 | `deployment/continuity/README.md` | version in the title |
-| `project/context.md`, `project/plans/archive/jp-aiws-09500-steps456.md` | adopted version 0.9.500; the plan's closure and release steps |
+| `project/context.md`, `archive/pre-half-cut:project/plans/archive/jp-aiws-09500-steps456.md` | adopted version 0.9.500; the plan's closure and release steps |
 
 `INSTALL.md` already said `/hooks` again "after every release" (lines 407 and 431) and needed no change.
 

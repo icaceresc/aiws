@@ -54,8 +54,6 @@ KNOWN_MISSING: dict[str, tuple[str, ...]] = {
         "final-preservation-checks.json",
     ),
     "evals/aiews-09400/s1-guards/README.md": ("live-events.log",),
-    "evals/archive/intelligent-routing/adaptive-routing/baseline-policy.md": ("development-and-model-work.md",),
-    "evals/archive/intelligent-routing/adaptive-routing/candidate-policy.md": ("development-and-model-work.md",),
 }
 
 EXTERNAL_SCHEMES = ("http://", "https://", "mailto:")

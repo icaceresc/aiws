@@ -1,2 +1,0 @@
-& "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless --disable-gpu --user-data-dir="C:\Dev\ai-work-system\scratch\.edge-render-profile" --screenshot="C:\Dev\ai-work-system\scratch\card.png" "file:///C:/Dev/ai-work-system/scratch/card.html"
-node -e "console.log(require.resolve('playwright'))"

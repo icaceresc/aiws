@@ -1,2 +1,0 @@
-msedge --headless --disable-gpu --user-data-dir="$env:TEMP\edge-render-profile" --screenshot="scratch/card.png" "file:///..."
-Remove-Item -Recurse -Force "$env:TEMP\edge-render-profile"

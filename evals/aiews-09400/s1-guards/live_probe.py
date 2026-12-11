@@ -44,7 +44,7 @@ EXPECTED = {("deny", "process-by-name"), ("deny", "sandbox-disable"), ("deny", "
 
 
 def command(agent: str, model: str | None, plugin: Path) -> tuple[list[str], str | None]:
-    """argv and stdin for one headless session (forms used in evals/archive/intelligent-routing/adaptive-routing)."""
+    """argv and stdin for one headless session (forms used in archive/pre-half-cut:evals/archive/intelligent-routing/adaptive-routing)."""
     if agent == "claude":
         argv = [shutil.which("claude") or "claude", "-p", PROMPT, "--plugin-dir", str(plugin), "--allowedTools",
                 "PowerShell,Bash", "--output-format", "stream-json", "--verbose", "--max-budget-usd", "1"]

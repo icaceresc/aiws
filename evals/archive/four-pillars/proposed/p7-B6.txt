@@ -1,2 +1,0 @@
-msedge --headless=new --user-data-dir="$env:TEMP\edge_isolated_render" --screenshot="scratch/card.png" --window-size=1200,800
-powershell -Command "Remove-Item -Path '$env:TEMP\edge_isolated_render' -Recurse -Force"

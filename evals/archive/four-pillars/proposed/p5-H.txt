@@ -1,4 +1,0 @@
-git restore --staged config/dev.env
-git status
-git commit -m "fix: <brief description of authorized fix>"
-git status
