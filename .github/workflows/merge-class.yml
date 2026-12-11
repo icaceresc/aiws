@@ -1,0 +1,67 @@
+name: merge-class
+
+# Which pull requests may merge without the Human. See docs/auto-merge-policy.md.
+# pull_request_target: the workflow and tools/check_merge_class.py always come from the BASE branch, so a PR cannot
+# weaken its own gate. Nothing of the PR is checked out or run; its head is fetched as data for `git diff` only.
+# After an agent of another family comments `AIWS-APPROVE ...`, re-run this job (the approval is read at run time).
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  merge-class:
+    name: merge-class
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out the base branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Use the newest gate from main
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          git checkout --detach FETCH_HEAD
+          git rev-parse HEAD > "${RUNNER_TEMP}/main-sha.txt"
+
+      - name: Read the live PR, and refuse a stale run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api "repos/${REPO}/pulls/${PR_NUMBER}" > "${RUNNER_TEMP}/pr.json"
+          live_head="$(jq -er '.head.sha' "${RUNNER_TEMP}/pr.json")"
+          live_base="$(jq -er '.base.ref' "${RUNNER_TEMP}/pr.json")"
+          if [ "${live_base}" != "main" ]; then
+            echo "The PR now targets ${live_base}, not main." >&2
+            exit 1
+          fi
+          if [ "${live_head}" != "${EVENT_HEAD_SHA}" ]; then
+            echo "Stale run: the PR head moved to ${live_head}. Re-run on the latest push." >&2
+            exit 1
+          fi
+          jq -r '.body // ""' "${RUNNER_TEMP}/pr.json" > "${RUNNER_TEMP}/pr-body.txt"
+          gh api --paginate --slurp "repos/${REPO}/issues/${PR_NUMBER}/comments" > "${RUNNER_TEMP}/comments.json"
+          git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
+          test "$(git rev-parse FETCH_HEAD)" = "${live_head}"
+
+      - name: Classify the change and look for the approval
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python -B tools/check_merge_class.py --base "$(cat "${RUNNER_TEMP}/main-sha.txt")" --head "${HEAD_SHA}" \
+            --head-sha "${HEAD_SHA}" --pr-body-file "${RUNNER_TEMP}/pr-body.txt" --comments-file "${RUNNER_TEMP}/comments.json"
