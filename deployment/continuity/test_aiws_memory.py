@@ -934,6 +934,22 @@ class Migration(Base):
         self.hook("session-start", "claude", {"cwd": str(self.alpha), "session_id": "d1"})
         self.check_copy()
 
+    def test_the_explicit_aiews_store_is_never_written_even_when_aiws_names_it_too(self):
+        self.legacy = self.tmp / "shared" / "old.db"
+        self.env["AIEWS_MEMORY_DB"] = self.env["AIWS_MEMORY_DB"] = str(self.legacy)
+        before = self.seed_legacy()
+        self.mem("save", "--title", "t", "--content", "must not land in the AIEWS store", code=2)
+        self.assertEqual(self.state_of_legacy(), before)
+
+    def test_a_separate_destination_works_when_the_aiews_folder_is_called_memory(self):
+        self.legacy = self.tmp / "storage" / "memory" / "old.db"
+        self.target = self.tmp / "storage" / "new" / "memory.db"
+        self.env["AIEWS_MEMORY_DB"], self.env["AIWS_MEMORY_DB"] = str(self.legacy), str(self.target)
+        before = self.seed_legacy()
+        self.assertEqual(json.loads(self.mem("migrate"))["result"], "migrated")
+        self.check_copy()
+        self.assertEqual(self.state_of_legacy(), before)
+
     def test_aiews_memory_off_keeps_the_pause(self):
         self.seed_legacy()
         before = self.state_of_legacy()

@@ -15,6 +15,11 @@ from unittest import mock
 
 import aiws_setup as setup
 
+# Tests never see the AIEWS store or pauses of the machine they run on: AIEWS_HOME points at a folder that is never created.
+for _name in ("AIEWS_MEMORY_DB", "AIEWS_MEMORY", "AIEWS_CONTINUITY", "AIWS_MEMORY_DB"):
+    os.environ.pop(_name, None)
+os.environ["AIEWS_HOME"] = str(Path(__file__).resolve().parents[2] / "scratch" / "tmp-no-aiews-home")
+
 CORE = setup.CANONICAL_CORE.read_bytes()
 TOOLS = {"codex": "codex", "claude": "claude", "antigravity": "agy"}
 PREVIOUS_RELEASE = "v0.9.500"
@@ -1302,9 +1307,36 @@ class LegacyMigrationTest(TempEnvCase):
                         os.environ.pop(name, None)
                 found = setup.Env(None, prepare=False)
                 self.assertEqual((found.legacy_db, found.memory_db), (legacy_db, memory_db))
-                if legacy_db:  # an origin kept outside the AIEWS home is as read-only as the home itself
+                # the origin is as read-only as the AIEWS home, even when AIWS_MEMORY_DB names that very file
+                with self.assertRaises(setup.SetupError):
+                    setup.guard_write(found, found.legacy_store)
+
+    def test_the_folder_of_an_explicit_aiews_store_is_read_only_for_setup_but_a_sibling_is_not(self):
+        base = Path(self.temp.name)
+        for aiws_home, ok in ((base / "storage" / "memory" / "new-home", False), (base / "storage" / "new", True)):
+            with self.subTest(home=str(aiws_home.relative_to(base))), mock.patch.dict(os.environ, {
+                    "AIWS_HOME": str(aiws_home), "AIEWS_HOME": str(base / "o"),
+                    "AIEWS_MEMORY_DB": str(base / "storage" / "memory" / "old.db")}):
+                os.environ.pop("AIWS_MEMORY_DB", None)
+                found = setup.Env(None, prepare=False)
+                if ok:
+                    setup.require_outside_legacy(found)
+                    setup.guard_write(found, aiws_home / "reports" / "r.md")
+                else:
                     with self.assertRaises(setup.SetupError):
-                        setup.guard_write(found, legacy_db)
+                        setup.require_outside_legacy(found)
+                    with self.assertRaises(setup.SetupError):
+                        setup.guard_write(found, aiws_home / "reports" / "r.md")
+
+    def test_the_memory_module_sees_the_paths_of_the_run_not_those_of_the_host(self):
+        base = Path(self.temp.name)
+        with mock.patch.dict(os.environ, {"AIEWS_MEMORY_DB": str(base / "host" / "old.db"), "AIWS_HOME": str(base / "h")}):
+            env = setup.Env(base / "root", prepare=False)
+            with setup.memory_environ(env):
+                self.assertNotIn("AIEWS_MEMORY_DB", os.environ)
+                self.assertEqual(os.environ["AIWS_HOME"], env.vars["AIWS_HOME"])
+            self.assertEqual(os.environ["AIEWS_MEMORY_DB"], str(base / "host" / "old.db"))
+            self.assertEqual(os.environ["AIWS_HOME"], str(base / "h"))
 
     def legacy_home(self):
         """An AIEWS-shaped ~/.aiews: channels, memory store with a snapshot, and its state.json."""

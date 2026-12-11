@@ -111,12 +111,16 @@ def legacy_home() -> Path:
     return Path(home) if home else Path.home() / ".aiews"
 
 
-def legacy_db_path() -> Path | None:
-    """The AIEWS store (read-only for this version), or None when there is nothing to migrate from. It is where AIEWS
-    kept it: AIEWS_MEMORY_DB when set, else under AIEWS_HOME (default ~/.aiews). The AIWS store is resolved apart, so
-    setting only one of the two variables still finds the other store."""
+def legacy_store() -> Path:
+    """Where AIEWS kept its store: AIEWS_MEMORY_DB when set, else under AIEWS_HOME (default ~/.aiews). The AIWS store is
+    resolved apart, so setting only one of the two variables still finds the other store."""
     explicit = os.environ.get("AIEWS_MEMORY_DB")
-    path = Path(explicit) if explicit else legacy_home() / "memory" / "memory.db"
+    return Path(explicit) if explicit else legacy_home() / "memory" / "memory.db"
+
+
+def legacy_db_path() -> Path | None:
+    """The AIEWS store to copy from, or None when it is the very file AIWS uses (nothing to migrate)."""
+    path = legacy_store()
     return None if same_file(path, db_path()) else path
 
 
@@ -142,18 +146,16 @@ def within(path, folder, *files) -> bool:
         return False
 
 
-def writable(path: Path, legacy: Path | None = None) -> Path:
-    """Every write of Agent Memory, and so its folder, passes here first: nothing is ever written into the AIEWS
-    home, whatever link, junction or hard link leads there."""
-    legacy = legacy or legacy_home()
-    store = legacy_db_path()  # an AIEWS store kept outside the AIEWS home (AIEWS_MEMORY_DB) is just as read-only
-    protected = [legacy / "memory" / "memory.db", legacy / "memory" / "DISABLED"]
-    folders = [legacy] + ([store.parent] if store and store.parent.name != "" else [])
-    if store:
-        protected += [store, store.parent / "DISABLED"]
+def writable(path: Path) -> Path:
+    """Every write of Agent Memory, and so its folder, passes here first: nothing is ever written into the AIEWS home,
+    nor into the folder of an AIEWS store kept elsewhere (AIEWS_MEMORY_DB), nor over that store, even when AIWS_MEMORY_DB
+    names it too, whatever link, junction or hard link leads there."""
+    legacy, store = legacy_home(), legacy_store()
+    protected = [legacy / "memory" / "memory.db", legacy / "memory" / "DISABLED", store, store.parent / "DISABLED"]
+    folders = [legacy] + ([store.parent] if os.environ.get("AIEWS_MEMORY_DB") else [])
     if any(within(path, folder, *protected) for folder in folders):
-        raise MemoryError_(f"refused: {path} is inside the AIEWS home {legacy}, which AIWS only reads; set "
-                           "AIWS_HOME (or AIWS_MEMORY_DB) to another folder")
+        raise MemoryError_(f"refused: {path} is the AIEWS store or lies inside the AIEWS home {legacy} (or the folder of "
+                           "AIEWS_MEMORY_DB), which AIWS only reads; set AIWS_HOME (or AIWS_MEMORY_DB) to another folder")
     return path
 
 
@@ -1007,8 +1009,7 @@ def migrate_store(target: Path, legacy: Path | None, wait: float | None = None) 
         return {"result": "already", **base}
     if not legacy.is_file():
         return {"result": "fresh", **base}
-    # whatever the environment says, never inside this AIEWS home (or, for a store kept elsewhere, its folder)
-    writable(target, legacy.parent.parent if legacy.parent.name == "memory" else legacy.parent)
+    writable(target)  # never inside the AIEWS home, nor over or beside an explicit AIEWS store
     folder = store_folder(target, legacy)
     lock, token = acquire_lock(folder, wait)
     temp = writable(folder / f".{target.name}.migrate-{token}.tmp")

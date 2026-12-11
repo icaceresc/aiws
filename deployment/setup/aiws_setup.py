@@ -23,6 +23,7 @@ exactly that block and leaves the rest of the file as it is.
 """
 from __future__ import annotations
 
+import contextlib
 import argparse
 import copy
 import datetime
@@ -128,8 +129,9 @@ class Env:
         # the origin from AIEWS_MEMORY_DB or AIEWS_HOME. Nothing to copy only when both are the same file.
         explicit, old = self.vars.get("AIWS_MEMORY_DB"), self.vars.get("AIEWS_MEMORY_DB")
         self.memory_db = Path(explicit) if explicit else self.aiws / "memory" / "memory.db"
-        legacy_db = Path(old) if old else self.legacy / "memory" / "memory.db"
-        self.legacy_db = None if same_path(legacy_db, self.memory_db) else legacy_db
+        self.legacy_store = Path(old) if old else self.legacy / "memory" / "memory.db"  # the origin, always read-only
+        self.legacy_explicit = bool(old)
+        self.legacy_db = None if same_path(self.legacy_store, self.memory_db) else self.legacy_store
         # Orca keeps one managed Codex home per account here (observed on Windows; elsewhere none is assumed).
         appdata = self.home / "AppData" / "Roaming" if self.root else \
             (Path(self.vars["APPDATA"]) if self.vars.get("APPDATA") else None)
@@ -234,28 +236,52 @@ def inside(path, folder, *files) -> bool:
     return bool(path and folder) and memory_module().within(path, folder, *files)
 
 
-def legacy_store_files(env: "Env") -> list:
-    """The AIEWS store files that stay read-only: the one under the AIEWS home and an explicit AIEWS_MEMORY_DB."""
-    files = [env.legacy / "memory" / "memory.db", env.legacy / "memory" / "DISABLED"]
-    if env.legacy_db:
-        files += [env.legacy_db, env.legacy_db.parent / "DISABLED"]
-    return files
+def legacy_protected(env: "Env") -> tuple[list, list]:
+    """What stays read-only: the AIEWS home, the folder of an explicit AIEWS_MEMORY_DB, and the AIEWS store files."""
+    files = [env.legacy / "memory" / "memory.db", env.legacy / "memory" / "DISABLED",
+             env.legacy_store, env.legacy_store.parent / "DISABLED"]
+    return [env.legacy] + ([env.legacy_store.parent] if env.legacy_explicit else []), files
+
+
+def inside_legacy(env: "Env", path) -> bool:
+    folders, files = legacy_protected(env)
+    return any(inside(path, folder, *files) for folder in folders)
+
+
+@contextlib.contextmanager
+def memory_environ(env: "Env"):
+    """The memory module resolves its paths from the process environment: give it the ones this run resolved (a --root
+    redirection included) and put the process back afterwards."""
+    names = ("AIWS_HOME", "AIEWS_HOME", "AIWS_MEMORY_DB", "AIEWS_MEMORY_DB")
+    saved = {n: os.environ.get(n) for n in names}
+    try:
+        for n in names:
+            if env.vars.get(n):
+                os.environ[n] = env.vars[n]
+            else:
+                os.environ.pop(n, None)
+        yield
+    finally:
+        for n, v in saved.items():
+            if v is None:
+                os.environ.pop(n, None)
+            else:
+                os.environ[n] = v
 
 
 def guard_write(env: "Env", path: Path) -> Path:
     """Every setup write destination (and so its folder) passes here: nothing lands in the AIEWS home."""
-    if inside(path, env.legacy, *legacy_store_files(env)):
+    if inside_legacy(env, path):
         raise SetupError(f"{path} is inside the AIEWS home {env.legacy}, which stays read-only; nothing was written")
     return path
 
 
 def require_outside_legacy(env: "Env"):
     """The AIEWS home stays read-only: no AIWS write (home, backups, reports, Agent Memory) may land in it."""
-    store = legacy_store_files(env)
-    if inside(env.aiws, env.legacy) or inside(env.legacy, env.aiws):
+    if any(inside(env.aiws, folder) for folder in legacy_protected(env)[0]) or inside(env.legacy, env.aiws):
         raise SetupError(f"the AIWS home {env.aiws} overlaps the AIEWS home {env.legacy}, which stays "
                          "read-only; set AIWS_HOME to another folder")
-    if inside(env.memory_db, env.legacy, *store):
+    if inside_legacy(env, env.memory_db):
         raise SetupError(f"the Agent Memory store {env.memory_db} is inside the AIEWS home {env.legacy}, which "
                          "stays read-only; set AIWS_MEMORY_DB (or AIWS_HOME) to another folder")
     state = env.aiws / "state.json"
@@ -1045,7 +1071,7 @@ def detect_memory(env: Env) -> dict:
     except Exception as error:  # the module itself failed to load: report, never guess
         return component(cid, UNKNOWN, f"Agent Memory inspection failed: {type(error).__name__}: {error}")
     state, store, legacy = info["state"], info["store"], info.get("legacy_store")
-    if inside(env.memory_db, env.legacy, *legacy_store_files(env)):
+    if inside_legacy(env, env.memory_db):
         return component(cid, CONFLICT, f"{store} is inside the AIEWS home {env.legacy}, which stays read-only: "
                                         "the hooks refuse to write there; set AIWS_MEMORY_DB (or AIWS_HOME) elsewhere")
     if state == "conflicts":
@@ -1076,6 +1102,11 @@ def detect_memory(env: Env) -> dict:
 
 def migrate_memory(env: Env) -> dict:
     """Copy (or complete) the AIEWS Agent Memory with the hooks' own function; report before and after."""
+    with memory_environ(env):
+        return _migrate_memory(env)
+
+
+def _migrate_memory(env: Env) -> dict:
     memory = load_memory_module()
     try:
         before = memory.migration_status(env.memory_db, env.legacy_db)
