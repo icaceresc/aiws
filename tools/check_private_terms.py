@@ -3,6 +3,9 @@
 The owner's private terms (names of people, companies, user names, hostnames and similar) live in
 `local/private-terms.txt`, which Git ignores; see `local.example/README.md`. This check reads them and
 reports only where they appear (file paths at HEAD, commit ids in history), never the terms themselves.
+`--history` scans what a push could publish: every commit reachable from a branch, a remote-tracking branch or a tag,
+plus tag messages. Local-only internal refs (for example Orca's `refs/orca/checkpoints/*`, or the stash) are not published,
+so they are not scanned.
 
 Run: python -B tools/check_private_terms.py [--terms <file>] [--history] [--require]
 Exit codes: 0 clean, or no overlay (skipped, unless --require); 1 a term was found, or --require and no
@@ -53,7 +56,7 @@ def redact(text: str, terms: list[str]) -> str:
 
 def history_hits(repo: Path, terms: list[str]) -> list[str]:
     log = subprocess.Popen(
-        ["git", "-C", str(repo), "log", "--all", "-p", "--no-color", "--format=commit %H%n%an <%ae>%n%cn <%ce>%n%B"],
+        ["git", "-C", str(repo), "log", "--branches", "--remotes", "--tags", "-p", "--no-color", "--format=commit %H%n%an <%ae>%n%cn <%ce>%n%B"],
         stdout=subprocess.PIPE,
     )
     commits, current = [], None
@@ -80,7 +83,7 @@ def history_hits(repo: Path, terms: list[str]) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--terms", type=Path, default=DEFAULT_TERMS)
-    parser.add_argument("--history", action="store_true", help="also scan every commit and tag of every ref")
+    parser.add_argument("--history", action="store_true", help="also scan every commit and tag a push could publish (branches, remote-tracking branches, tags; not internal refs such as refs/orca/ checkpoints or the stash)")
     parser.add_argument("--require", action="store_true", help="fail when the overlay is missing (use before publishing)")
     parser.add_argument("--repo", type=Path, default=REPO)
     args = parser.parse_args(argv)
