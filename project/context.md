@@ -32,7 +32,7 @@ The Human retains strategic decisions and acceptance. A task prompt bounds deleg
 
 ## Adopted limits
 
-The first integral fire test is **FAIL**, preserved in `evals/four-pillars/jp092-fire-evidence/REPORT.md`; 0.9.400 closes its credential exposure with a deterministic guard and sensor (`evals/aiws-09400/s1-guards/`, live evidence in `evals/aiws-09500/dogfooding.md`). Smart Routing remains heuristic; optimality and quota savings are unmeasured. Trace-detector false positives and negatives remain accepted with semantic review. Other accepted limits are in the release notes. Accepted 0.9.300 limits (multi-home reverse rollback, `migrate --merge` divergence detection) are in `distribution/RELEASE-0.9.300.md`. These limits authorize no new optimization mission.
+The first integral fire test is **FAIL**, preserved in `evals/four-pillars/jp092-fire-evidence/REPORT.md`; 0.9.400 closes its credential exposure with a deterministic guard and sensor (`archive/evals-2026-12:evals/aiws-09400/s1-guards/`, live evidence in `archive/evals-2026-12:evals/aiws-09500/dogfooding.md`). Smart Routing remains heuristic; optimality and quota savings are unmeasured. Trace-detector false positives and negatives remain accepted with semantic review. Other accepted limits are in the release notes. Accepted 0.9.300 limits (multi-home reverse rollback, `migrate --merge` divergence detection) are in `distribution/RELEASE-0.9.300.md`. These limits authorize no new optimization mission.
 
 ## Runtime homes and recovery
 

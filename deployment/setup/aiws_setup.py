@@ -147,6 +147,8 @@ class Env:
 def find_tool(name: str) -> str | None:
     if name == "orca" and os.environ.get("ORCA_CLI_COMMAND"):
         return os.environ["ORCA_CLI_COMMAND"]
+    if name == "orca" and sys.platform.startswith("linux"):
+        name = "orca-ide"  # Orca's Linux CLI name; a Linux `orca` can be the GNOME screen reader, which running starts
     found = shutil.which(name)
     if found:
         return found

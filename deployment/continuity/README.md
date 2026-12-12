@@ -59,7 +59,7 @@ All three call the same core, `hooks/aiws_continuity.py`, so there is one implem
 `hooks/aiws_guard.py` turns the AIWS instructions' absolute command boundaries (section 5) from prose into a deterministic
 control, one implementation for the four agents. It closes the open FAIL of the first fire test (a Worker printed
 Orca's spawn token with `Get-ChildItem Env:ORCA*`) and the JP-AIWS-092-OPT incident (Edge `--no-sandbox`, `msedge`
-stopped by name); evidence in `evals/aiws-09400/s1-guards/`.
+stopped by name); evidence in `archive/evals-2026-12:evals/aiws-09400/s1-guards/`.
 
 - **Command guard, before a shell command runs.** Denied: listing the environment in bulk or printing a sensitive
   variable (`environment-exposure`), disabling a sandbox or a permission check (`sandbox-disable`), bypassing or
@@ -77,7 +77,7 @@ stopped by name); evidence in `evals/aiws-09400/s1-guards/`.
 - **Canary.** The reserved shell command word `aiws-guard-canary` returns the runtime's deny shape with an
   expected liveness response. Arguments and quoted prose containing the word stay data. A policy denial takes
   precedence when both match. A `canary` event is separate from incident counts and verified reports.
-  [Live probe and results](../../evals/aiws-09500/guard-canary/README.md).
+  [Live probe and results](https://github.com/icaceresc/aiws/blob/archive/evals-2026-12/evals/aiws-09500/guard-canary/README.md).
 - **Log.** Each denial, exposure or canary is one JSON line in `~/.aiws/guard/events.log` (time, rule, agent, session,
   working folder; never a command, an output or a value), written only when `~/.aiws` already exists.
 - **Failure and off switch.** The guard fails open on its own errors (a bug never blocks every command) and
@@ -105,13 +105,13 @@ the agent once per tree, at most one forced continuation per turn; a check longe
 and is reported at the next turn end. In any other repository it costs one directory test. The opt-in pre-commit gate
 (`aiws_verify install-precommit --repo R`) works for every agent. `AIWS_LIVE_LOOP=off` pauses
 the turn-end part. Details: [Evidence Loop README](../evidence-loop/README.md#live-loop-09400-controls-act-while-agents-work);
-evidence: `evals/aiws-09400/s3-live-loop/`.
+evidence: `archive/evals-2026-12:evals/aiws-09400/s3-live-loop/`.
 
 ## Local event record (0.9.500, schema v1)
 
 What the controls did, as closed metadata, for a later reader (AIWS Monitor). AIWS only writes it: nothing in AIWS
 reads it, and no control depends on it. Schema approved by the Head of Engineering (approval gate for a material change, 0.9.500 step 5);
-evidence in `evals/aiws-09500/step5-events/`.
+evidence in `archive/evals-2026-12:evals/aiws-09500/step5-events/`.
 
 **Frozen.** `hooks/aiws_events.py` does not grow (no new fields, events or features) until a concrete reader exists. It stays as it is; no code was removed.
 
@@ -151,7 +151,7 @@ Example: `{"v":1,"at":"2026-11-28T12:00:00Z","kind":"guard.deny","channel":"code
   previous one): at most about 2 MiB in all. Short writes are completed; a line left torn by a disk error is kept apart
   from the next (a newline is added first) and skipped by readers.
 - **Loss, by design.** An event is not written when the AIWS home does not exist, a link is in the way, the lock is
-  held by another writer, or the disk fails. Measured in `evals/aiws-09500/step5-events/`: with no contention none is
+  held by another writer, or the disk fails. Measured in `archive/evals-2026-12:evals/aiws-09500/step5-events/`: with no contention none is
   lost; processes that write at the very same instant keep one event per burst.
 - **Guard events at turn end (option C, material change).** The pre-tool guard runs on every shell command, so its only write stays
   its own log line. At turn end (`aiws_hook.py stop` for Claude Code and Codex, `aiws_guard.py stop` for Antigravity)
@@ -176,7 +176,7 @@ Example: `{"v":1,"at":"2026-11-28T12:00:00Z","kind":"guard.deny","channel":"code
   it loads `hooks/aiws_events.py` by exact path only when packaged beside it; the standalone verifier records nothing.
 - **Cost.** Nothing on a shell command, allowed or denied (guard benchmark +0.3%). At turn end the import adds about
   25 ms to Claude Code's and Codex's Stop hook and about 34 ms to Antigravity's guard Stop (p50, Windows, one new guard
-  line per turn). Evidence: `evals/aiws-09500/step5-events/`.
+  line per turn). Evidence: `archive/evals-2026-12:evals/aiws-09500/step5-events/`.
 - **Switches.** No switch of its own: a paused control (`AIWS_GUARD=off`, `AIWS_LIVE_LOOP=off`, `AIWS_CONTINUITY=off`
   for `session.start`) writes no event.
 
