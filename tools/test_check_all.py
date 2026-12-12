@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import io
 import sys
 import tempfile
@@ -69,6 +70,20 @@ class RunnerTests(unittest.TestCase):
                 code, lines = self.run_main(
                     [fake("write", write, first_serial), fake("read", read, second_serial)], "--jobs", "2")
                 self.assertEqual(code, 0, lines)
+
+    def test_checks_that_share_a_lock_never_overlap(self):
+        busy = str(self.folder / "busy")  # mkdir fails while the other check holds it
+        code = f"import os, time; os.mkdir({busy!r}); time.sleep(0.3); os.rmdir({busy!r})"
+        checks = [dataclasses.replace(fake(label, code), lock="state") for label in ("a", "b", "c")]
+        status, lines = self.run_main(checks, "--jobs", "3")
+        self.assertEqual(status, 0, lines)
+
+    def test_the_two_runs_of_the_live_loop_tests_share_a_lock(self):
+        """Both run test_live, which keys its cache and markers in scratch/live-loop on the fixture's commits."""
+        labels = ("test_no_real_home_writes.py", "cd deployment/evidence-loop")
+        found = [check for check in check_all.CHECKS if any(label in check.label for label in labels)]
+        self.assertEqual(len(found), 2)
+        self.assertEqual({check.lock for check in found}, {"live-loop"})
 
     def test_each_parallel_check_has_its_own_temporary_folder(self):
         record = "import pathlib, tempfile; pathlib.Path({!r}).write_text(tempfile.gettempdir())"
