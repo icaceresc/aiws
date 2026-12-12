@@ -38,7 +38,7 @@ Then paste the SOUL block into the new bot. It starts by reading and reporting o
 4. A coordinating agent, when delegated, plans, decides how many Workers to spawn and verifies ([loop](../../../skills/aiws-orchestration/references/orca-loop.md)). An independent review of another agent family is for risk only (public code, security, data, anything irreversible) and is dispatched from [reviewer-brief-template.md](reviewer-brief-template.md) (read-only, own scratch folder, exact SHA, report check first, verdict and severities). Its gate questions go to the bot, which answers within the task prompt or escalates to you.
 5. The agent finishes with one `worker_done`. The bot checks the evidence, reports to you, and closes or cancels the item.
 
-You decide and are responsible; the bot never executes the work and never accepts a report as proof.
+Fast lane: one agent does the task directly; a coordinating agent only for hours of work or parallel parts; independent cross-family review only for risk (public code, security, data, anything irreversible); the guard, checks, CI and the Human's decisions stay in every lane. You decide and are responsible; the bot never executes the work and never accepts a report as proof.
 
 ## Short memory (0.9.400)
 

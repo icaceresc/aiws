@@ -5,7 +5,7 @@ Usage: python -B evals/aiws-09501/check_routing.py [--catalog evals/aiws-09501/c
 Read-only. Exit 0 when every check passes, 1 otherwise. It checks: every model id the routing tables route to is in the
 observed catalog of its agent and is not hidden or announced for retirement; in a table row, each effort counts for the model id
 named before it, and a Codex model must offer it; the Codex efforts the table lists as offered exist; each representative
-case has a route; the Skill and the SOUL block point at the same table; the SOUL block states the fast lane and no role file makes the coordinating agent mandatory.
+case has a route; the Skill and the SOUL block point at the same table; every role file states the four-point delegation rule (RULE) and none breaks it (BROKEN); the Antigravity quota command is safe on both shells and the account list is parsed, not displayed.
 """
 import argparse
 import fnmatch
@@ -18,9 +18,21 @@ REPO = Path(__file__).resolve().parents[2]
 ROUTING = REPO / "integrations" / "orca" / "smart-routing.md"
 SKILL = REPO / "skills" / "aiws-orchestration" / "references" / "worker-routing.md"
 SOUL = REPO / "integrations" / "orca" / "companion" / "SOUL-block.md"
-ROLE_FILES = [REPO / "skills" / "aiws-orchestration" / "references" / "head-of-engineering.md",
-              REPO / "integrations" / "orca" / "README.md", REPO / "integrations" / "orca" / "companion" / "README.md"]
-MANDATORY = re.compile(r"exactly one Project coordinating agent|one (Project )?coordinating agent per mission", re.I)
+ROLE_FILES = [  # live files that state who does a task; SOUL is checked beside them
+    REPO / "skills" / "aiws-orchestration" / "references" / "head-of-engineering.md",
+    REPO / "integrations" / "orca" / "README.md", REPO / "integrations" / "orca" / "companion" / "README.md",
+    REPO / "integrations" / "orca" / "companion" / "task-prompt-template.md", ROUTING, REPO / "project" / "context.md"]
+# The approved delegation rule, as the four points every role file must state (case-insensitive).
+RULE = {
+    "one agent does the task directly by default": r"one agent",
+    "a coordinating agent only for hours of work or parallel parts": r"hours of work",
+    "independent review only for risk (public code, security, data, anything irreversible)": r"public code, security, data",
+    "guard, checks, CI and the Human's decisions stay in every lane": r"guard, (the )?checks, CI and the Human's decisions stay in every lane",
+}
+# Wording that breaks the rule: a coordinating agent for every task, or a control skipped in a lane.
+BROKEN = re.compile(r"exactly one (Project )?coordinating agent|one (Project )?coordinating agent per mission"
+                    r"|always (appoint|delegate|start|use|add) an? (project )?(coordinat\w*)"
+                    r"|(skip|bypass|without) the guard|skip(s|ping)? (the )?(guard|checks|CI)\b", re.I)
 CASES = {  # representative case -> text that must start a row of the task table (or a section that owns it)
     "mechanical": "| Mechanical edits", "configuration": "| Configuration, setup", "implementation": "| Implementation",
     "review": "| Independent review", "reading": "| Bulk reading", "image": "| Images",
@@ -28,6 +40,10 @@ CASES = {  # representative case -> text that must start a row of the task table
 }
 EFFORT = re.compile(r"`(low|medium|high|xhigh|max|ultra)`")
 ID = re.compile(r"`((?:claude|gpt|gemini)-[a-z0-9.\-]+)`(?:\s*/\s*`-(low|medium|high|xhigh)`)?")
+
+
+def name(path: Path) -> str:
+    return path.relative_to(REPO).as_posix() if REPO in path.parents else path.name
 
 
 def row_efforts(line: str) -> dict:
@@ -104,19 +120,25 @@ def main() -> int:
     for case, marker in CASES.items():
         if marker not in text:
             failures.append(f"case '{case}': no route ({marker!r} missing)")
-    for line in text.splitlines():
-        if "agy -p /usage" in line and ("PowerShell" not in line or "MSYS_NO_PATHCONV=1" not in line):
-            failures.append("Antigravity quota line: bare 'agy -p /usage' without PowerShell/MSYS_NO_PATHCONV=1 caveat")
+    for match in re.finditer(r"agy -p /usage", text):  # Git Bash needs the flag on the command; PowerShell does not
+        before = text[max(0, match.start() - 40):match.start()]
+        if not re.search(r"MSYS_NO_PATHCONV=1 $|PowerShell[^`\n]{0,20}`$", before):
+            failures.append("Antigravity quota line: bare 'agy -p /usage' without MSYS_NO_PATHCONV=1 (Git Bash) or PowerShell")
+    if re.search(r"orca account list --json", text) and not re.search(r"orca account list --json \| python -c", text):
+        failures.append("quota lines: no example that parses 'orca account list --json' without displaying it")
     skill, soul = SKILL.read_text(encoding="utf-8"), SOUL.read_text(encoding="utf-8")
     if "integrations/orca/smart-routing.md" not in skill or "consultant model" not in skill:
         failures.append("Skill worker-routing.md: no link to smart-routing.md or no consultant rule")
     if "integrations/orca/smart-routing.md" not in soul or "Fable only as a selective consultant" not in soul:
         failures.append("SOUL block: no link to smart-routing.md or no Fable rule")
-    if "fast lane" not in soul.lower():
-        failures.append("SOUL block: no fast lane (one agent by default; a coordinating agent only for long or parallel work)")
-    for role in ROLE_FILES:
-        if MANDATORY.search(role.read_text(encoding="utf-8")):
-            failures.append(f"{role.name}: makes the coordinating agent mandatory for every mission (the fast lane is the default)")
+    for role in [SOUL, *ROLE_FILES]:
+        role_text = role.read_text(encoding="utf-8")
+        for point, pattern in RULE.items():
+            if not re.search(pattern, role_text, re.I):
+                failures.append(f"{name(role)}: the delegation rule lacks: {point}")
+        broken = BROKEN.search(role_text)
+        if broken:
+            failures.append(f"{name(role)}: breaks the delegation rule (mandatory coordinating agent or a skipped control): {broken.group(0)!r}")
     if re.search(r"`(gemini-3\.8-flash|gemini-4-argon)[^`]*`", skill + soul):
         failures.append("Skill or SOUL block names a model that leaves Antigravity")
     for failure in failures:

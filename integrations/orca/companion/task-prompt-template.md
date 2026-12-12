@@ -1,6 +1,6 @@
 # Task prompt — <mission id>: <short title>
 
-Authored by the Head of Engineering; approved by the Human (GO: <date or item>). Keep it to 3 to 5 lines by default (fast lane: one agent does the task directly); a coordinating agent only for hours of work or parallel parts. Add a part only when the task needs it (context and source owners, authorized branches or tools, stop conditions).
+Authored by the Head of Engineering; approved by the Human (GO: <date or item>). Keep it to 3 to 5 lines by default. Fast lane: one agent does the task directly; a coordinating agent only for hours of work or parallel parts; independent cross-family review only for risk (public code, security, data, anything irreversible); the guard, checks, CI and the Human's decisions stay in every lane. Add a part only when the task needs it (context and source owners, authorized branches or tools, stop conditions).
 
 - **Goal:** <the outcome the Human wants, in one or two sentences, and why it matters.>
 - **Done when:** <observable conditions, the checks to pass with exact commands, the evidence the report must contain.>

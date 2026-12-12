@@ -5,7 +5,8 @@
 ```text
 Human (CEO: decides, is responsible)
   └─ Head of Engineering (an Orca bot: matures ideas, writes the task prompt, answers gates)
-       └─ one agent by default (the fast lane), or a Project coordinating agent for hours of work or parallel parts
+       ├─ by default (fast lane): one agent does the task directly
+       └─ or, only for hours of work or parallel parts: a Project coordinating agent (decides how many Workers)
             └─ Workers (Claude Code, Codex, Antigravity)
    ◀── reports flow back up, with evidence ──
 ```
@@ -26,9 +27,9 @@ The default is the fast lane: one agent does the task directly from a 3 to 5 lin
 
 | Role | Where it lives | Does | Never |
 |---|---|---|---|
-| Head of Engineering | An Orca bot (`~/.orca/bots/<name>/`) | Matures the idea with the Human; writes the task prompt; puts each decision on an item with Needs-you buttons; after GO, delegates one agent to do the task directly (fast lane) and a coordinating agent only for hours of work or parallel parts; answers the coordinating agent's gate `ask`s within the task prompt's authority and escalates Human-level decisions to the Human; reviews reports against evidence | Executes the work; accepts a report as proof |
+| Head of Engineering | An Orca bot (`~/.orca/bots/<name>/`) | Matures the idea with the Human; writes the task prompt; puts each decision on an item with Needs-you buttons; after GO, delegates one agent to do the task directly (fast lane, the default) or, instead and only for hours of work or parallel parts, a coordinating agent; answers the coordinating agent's gate `ask`s within the task prompt's authority and escalates Human-level decisions to the Human; reviews reports against evidence | Executes the work; accepts a report as proof |
 | Project coordinating agent (only when delegated) | An Orca worker started by the Head of Engineering | Decides how many Workers; records `project/plans/<mission>.md`; spawns and supervises Workers; verifies evidence; asks gates; closes with one `worker_done` | Handles bot items; expands scope |
-| Worker | An Orca worker started by the coordinating agent | Executes its bounded task prompt, checks locally, reports evidence | Accepts its own work globally |
+| Worker | An Orca worker started by the coordinating agent (when there is one) | Executes its bounded task prompt, checks locally, reports evidence | Accepts its own work globally |
 
 Profile and task prompt: [companion/](companion/README.md) and [head-of-engineering.md](../../skills/aiws-orchestration/references/head-of-engineering.md). Coordinating agent loop: [orca-loop.md](../../skills/aiws-orchestration/references/orca-loop.md). Smart Routing: [smart-routing.md](smart-routing.md) (concrete table) and its [portable form](../../skills/aiws-orchestration/references/worker-routing.md#smart-routing-table).
 
