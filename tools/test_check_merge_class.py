@@ -270,10 +270,10 @@ class WorkflowTests(unittest.TestCase):
         lines = block.split("        run: |\n", 1)[1].split("\n")
         return "\n".join(line[10:] for line in lines if not line or line.startswith(" " * 10))
 
-    def run_step(self, name, folder: Path, **env):
+    def run_step(self, name, folder: Path, stubs=None, **env):
         """Run one step as Actions does (`bash -eo pipefail`), with `gh` and `python` replaced by stubs on PATH."""
-        for tool, script in (("gh", 'printf "%s\\n" "$@" > "${STUB_DIR}/gh.args"'),
-                             ("python", 'echo "${STUB_SUMMARY}"; exit "${STUB_EXIT}"')):
+        defaults = {"gh": 'printf "%s\\n" "$@" > "${STUB_DIR}/gh.args"', "python": 'echo "${STUB_SUMMARY}"; exit "${STUB_EXIT}"'}
+        for tool, script in {**defaults, **(stubs or {})}.items():
             (folder / tool).write_text(f"#!/bin/sh\n{script}\n", encoding="utf-8")
             (folder / tool).chmod(0o755)
         (folder / "main-sha.txt").write_text(SHA + "\n", encoding="utf-8")
@@ -306,6 +306,21 @@ class WorkflowTests(unittest.TestCase):
                 outputs = dict(line.split("=", 1) for line in (folder / "output").read_text(encoding="utf-8").splitlines())
                 self.assertEqual(self.run_step("Publish the verdict", folder, VERDICT=outputs.get("verdict", "")), 0)
                 self.assertEqual(self.published(folder), (state, summary[:140]))
+
+    @unittest.skipIf(os.name == "nt" or not shutil.which("bash") or not shutil.which("jq"), "runs a step of an Ubuntu job")
+    def test_only_an_open_pull_request_is_classified(self):
+        """Re-running the gate of a closed PR must not publish a success on a head that an open PR shares."""
+        scratch = REPO / "scratch"
+        scratch.mkdir(exist_ok=True)
+        stubs = {"gh": 'case "$*" in *comments*) echo "[]" ;; *) cat "${STUB_DIR}/live.json" ;; esac',
+                 "git": f'[ "$1" = rev-parse ] && echo {OTHER}; exit 0'}
+        for state, step_code in (("open", 0), ("closed", 1), (None, 1)):
+            with self.subTest(state=state), tempfile.TemporaryDirectory(dir=scratch, prefix="tmp-mergeclass-") as raw:
+                folder = Path(raw)
+                live = {"state": state, "head": {"sha": OTHER}, "base": {"ref": "main"}, "body": ""}
+                (folder / "live.json").write_text(json.dumps(live), encoding="utf-8")
+                self.assertEqual(self.run_step("Read the live PR, and refuse a stale run", folder, stubs, PR_NUMBER="1"), step_code)
+                self.assertEqual((folder / "comments.json").exists(), state == "open")
 
     @unittest.skipIf(os.name == "nt" or not shutil.which("bash"), "runs the steps of an Ubuntu job")
     def test_a_job_that_dies_before_the_gate_runs_is_a_failure(self):

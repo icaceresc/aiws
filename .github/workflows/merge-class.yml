@@ -65,6 +65,11 @@ jobs:
           gh api "repos/${REPO}/pulls/${PR_NUMBER}" > "${RUNNER_TEMP}/pr.json"
           live_head="$(jq -er '.head.sha' "${RUNNER_TEMP}/pr.json")"
           live_base="$(jq -er '.base.ref' "${RUNNER_TEMP}/pr.json")"
+          live_state="$(jq -er '.state' "${RUNNER_TEMP}/pr.json")"
+          if [ "${live_state}" != "open" ]; then
+            echo "The PR is ${live_state}, not open: an open PR may share this head." >&2
+            exit 1
+          fi
           if [ "${live_base}" != "main" ]; then
             echo "The PR now targets ${live_base}, not main." >&2
             exit 1

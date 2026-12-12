@@ -52,7 +52,7 @@ that `tools/check_all.py` runs is ever classified safe.
 |---|---|---|
 | `success` | every path safe and approved | may merge |
 | `pending` | a Human-only path, or the approval is missing | blocked: waiting |
-| `failure` | bad or missing author line, no changed files, stale head, wrong base, git or script error | blocked: error |
+| `failure` | bad or missing author line, no changed files, PR not open, stale head, wrong base, git or script error | blocked: error |
 
 No status (the job never ran) blocks too. A head's earlier `success` stands until a new run marks it `pending`.
 
