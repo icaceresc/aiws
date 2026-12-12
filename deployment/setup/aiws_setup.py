@@ -1031,9 +1031,14 @@ def codex_home_location(home: Path | None) -> Path | None:
 def active_codex_home(env: Env, homes: list[Path], orca: str | None) -> Path | None:
     """Resolve the selected host account, checking any CODEX_HOME inherited by setup before it scoped its own CLIs."""
     hint = codex_home_location(env.inherited_codex_home)
+    if not orca:
+        system = env.home / ".codex"
+        if env.inherited_codex_home is None and len(homes) == 1 and same_path(homes[0], system):
+            return codex_home_location(system)
+        return hint
     selection = orca_codex_selection(env, orca)
     if selection is None:
-        return hint
+        return None
     runtime = selection.get("activeAccountIdsByRuntime", {})
     if not isinstance(runtime, dict):
         return None

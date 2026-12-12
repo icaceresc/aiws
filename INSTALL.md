@@ -268,6 +268,7 @@ in the home it uses. The order is:
 5. `python -B deployment/setup/aiws_setup.py verify`.
 
 `verify` reports `trust:codex` as `MANUAL` when a home in use or with unknown usage needs action.
+With Orca, “in use” refers to its selected account. A plain terminal running `codex` uses the system home by default.
 Without Orca (one Codex home) the same order applies with only the system home.
 
 ## Verify for real
