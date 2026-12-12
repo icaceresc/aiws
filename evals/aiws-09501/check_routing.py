@@ -5,7 +5,7 @@ Usage: python -B evals/aiws-09501/check_routing.py [--catalog evals/aiws-09501/c
 Read-only. Exit 0 when every check passes, 1 otherwise. It checks: every model id the routing tables route to is in the
 observed catalog of its agent and is not hidden or announced for retirement; in a table row, each effort counts for the model id
 named before it, and a Codex model must offer it; the Codex efforts the table lists as offered exist; each representative
-case has a route; the Skill and the SOUL block point at the same table.
+case has a route; the Skill and the SOUL block point at the same table; the SOUL block states the fast lane and no role file makes the coordinating agent mandatory.
 """
 import argparse
 import fnmatch
@@ -18,6 +18,9 @@ REPO = Path(__file__).resolve().parents[2]
 ROUTING = REPO / "integrations" / "orca" / "smart-routing.md"
 SKILL = REPO / "skills" / "aiws-orchestration" / "references" / "worker-routing.md"
 SOUL = REPO / "integrations" / "orca" / "companion" / "SOUL-block.md"
+ROLE_FILES = [REPO / "skills" / "aiws-orchestration" / "references" / "head-of-engineering.md",
+              REPO / "integrations" / "orca" / "README.md", REPO / "integrations" / "orca" / "companion" / "README.md"]
+MANDATORY = re.compile(r"exactly one Project coordinating agent|one (Project )?coordinating agent per mission", re.I)
 CASES = {  # representative case -> text that must start a row of the task table (or a section that owns it)
     "mechanical": "| Mechanical edits", "configuration": "| Configuration, setup", "implementation": "| Implementation",
     "review": "| Independent review", "reading": "| Bulk reading", "image": "| Images",
@@ -106,6 +109,11 @@ def main() -> int:
         failures.append("Skill worker-routing.md: no link to smart-routing.md or no consultant rule")
     if "integrations/orca/smart-routing.md" not in soul or "Fable only as a selective consultant" not in soul:
         failures.append("SOUL block: no link to smart-routing.md or no Fable rule")
+    if "fast lane" not in soul.lower():
+        failures.append("SOUL block: no fast lane (one agent by default; a coordinating agent only for long or parallel work)")
+    for role in ROLE_FILES:
+        if MANDATORY.search(role.read_text(encoding="utf-8")):
+            failures.append(f"{role.name}: makes the coordinating agent mandatory for every mission (the fast lane is the default)")
     if re.search(r"`(gemini-3\.8-flash|gemini-4-argon)[^`]*`", skill + soul):
         failures.append("Skill or SOUL block names a model that leaves Antigravity")
     for failure in failures:
