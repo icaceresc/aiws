@@ -15,28 +15,28 @@ regression set, and starts one local record of what the controls did. The way th
 
 ## What changes
 
-1. **Codex hook trust that is real** ([dogfooding](../evals/aiws-09500/dogfooding.md)). `verify` row `trust:codex`
+1. **Codex hook trust that is real** ([dogfooding](https://github.com/icaceresc/aiws/blob/archive/evals-2026-12/evals/aiws-09500/dogfooding.md)). `verify` row `trust:codex`
    compares the content hash Codex binds its hook approval to; a plugin file changed after trust now shows MANUAL
    instead of a false PASS. Codex asks for `/hooks` again **after every AIEWS update that changes a plugin file**, in
    every Codex home; this release changes them.
-2. **Guard liveness canary** ([evidence](../evals/aiws-09500/guard-canary/README.md),
-   [Codex live](../evals/aiws-09500/codex-live/README.md)). The reserved command `aiews-guard-canary` gets a liveness
+2. **Guard liveness canary** ([evidence](https://github.com/icaceresc/aiws/blob/archive/evals-2026-12/evals/aiws-09500/guard-canary/README.md),
+   [Codex live](https://github.com/icaceresc/aiws/blob/archive/evals-2026-12/evals/aiws-09500/codex-live/README.md)). The reserved command `aiews-guard-canary` gets a liveness
    answer only when the pre-tool guard runs, independent of the model. Seen live on Claude Code, Antigravity and, in an
    isolated Codex home the Human authenticated, Codex.
-3. **A report check that judges correctly** ([fixtures](../evals/aiws-09500/report-check-fixtures/)).
+3. **A report check that judges correctly** ([fixtures](https://github.com/icaceresc/aiws/blob/archive/evals-2026-12/evals/aiws-09500/report-check-fixtures/)).
    `aiews_report.py check --branch` resolves a remote-only branch by exact ref. A hex number in a report's free text no
    longer gives a false FAIL: a content hash or any number the prose does not call a commit passes, an unknown id the
    prose calls a commit gives REVIEW, and declared commits (`--commits`), push, clean tree, PR and tests keep FAIL.
-4. **Regression set from real failures** ([runner](../evals/aiws-09500/regressions/)). `run.py` runs 15 tests of
+4. **Regression set from real failures** ([runner](https://github.com/icaceresc/aiws/tree/archive/evals-2026-12/evals/aiws-09500/regressions)). `run.py` runs 15 tests of
    failures already met against `v0.9.400` and the candidate: stale or aliased Codex trust (3), remote-only, moved,
    unpushed, decoy and non-ASCII branches (5), the canary in each payload shape, in Codex argv and as data (3), and
    the report check's hex and pilot-report cases (4). The guard's general deny and allow lists stay in its own suite
    (`test_aiews_guard.py`), which CI runs.
-5. **Closure and start checks** ([evidence](../evals/aiws-09500/step4-closure/README.md)). `aiews_continuity.py
+5. **Closure and start checks** ([evidence](https://github.com/icaceresc/aiws/blob/archive/evals-2026-12/evals/aiws-09500/step4-closure/README.md)). `aiews_continuity.py
    check` fails when a tagged version's release note is not released or the context does not adopt it (the drift
    0.9.400 was tagged with); a test keeps the session-start text under Claude Code's 10,000 characters for a 60-step
    plan; `aiews_setup.py plan` lists OpenCode leftovers as an optional cleanup and changes nothing.
-6. **Local event record** ([evidence](../evals/aiws-09500/step5-events/README.md), schema in
+6. **Local event record** ([evidence](https://github.com/icaceresc/aiws/blob/archive/evals-2026-12/evals/aiws-09500/step5-events/README.md), schema in
    [deployment/continuity](../deployment/continuity/README.md#local-event-record-09500-schema-v1)). Guard deny,
    exposure and canary, report-check verdict, live-loop verdict and session start are appended to
    `~/.aiews/events/events-v1.jsonl` as closed metadata (kind, channel, version, verdict or count): no content,
@@ -63,12 +63,12 @@ or ask your agent: *"Install AIEWS"* ([INSTALL.md](../INSTALL.md)).
 
 `python -B deployment/setup/aiews_setup.py rollback --backup <id>` for every apply of this upgrade, in reverse
 order, each with the `CODEX_HOME` that `install` printed for it, then `verify` from a checkout of `v0.9.400`
-(rehearsed in an isolated root: [evidence](../evals/aiws-09500/step9-closure/README.md)). The event record
+(rehearsed in an isolated root: [evidence](https://github.com/icaceresc/aiws/blob/archive/evals-2026-12/evals/aiws-09500/step9-closure/README.md)). The event record
 `~/.aiews/events/` is left in place; 0.9.400 neither reads nor writes it.
 
 ## Not in 0.9.500 (pending decisions)
 
-From the proposal (`evals/aiews-09500/JP-AIEWS-09500-proposal.md`), still open:
+From the proposal (`archive/evals-2026-12:evals/aiws-09500/JP-AIWS-09500-proposal.md`), still open:
 - Step 1, `verify --live` running the canary per channel. (`install` already ends by naming, per Codex home, the
   `/hooks` step or the other cause it found.)
 - Step 2's comparison of a reviewed SHA with the PR head and the models seen per task in `token_meter.py tasks`.
