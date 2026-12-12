@@ -4,6 +4,23 @@ One entry per release. A release keeps its full note, `distribution/RELEASE-<ver
 links to it; older notes stay in Git history. The release-closure check reads the note of the version named in
 `distribution/plugin.json`.
 
+## 0.10.1: first beta findings
+Three findings from the first day of real use of 0.10.0 (never tagged). Note: [RELEASE-0.10.1](distribution/RELEASE-0.10.1.md).
+
+- **Head of Engineering fast lane.** The role text, the SOUL block, the Orca guides and the Smart Routing table now say the same
+  rule: by default one agent does the task directly from a 3 to 5 line prompt (what to do, how to check it is done); a
+  coordinating agent only for hours of work or parallel parts, and it decides how many Workers; cross-family review only
+  for risk (public code, security, data, anything irreversible); guard, checks, CI and the Human's decisions always stay.
+  The old role name "Companion" is replaced in live text; `check_routing.py` holds the rule.
+- **`verify` and Codex.** With several Codex homes, `trust:codex` now tells the home in use (the account Orca selects) from
+  inactive ones, prints no account identity, and says when it cannot know (an unanswered Orca query counts as unknown, never
+  as inactive). An inactive home still appears, marked not urgent, and no longer sends the Human to `/hooks`.
+- **Antigravity quota.** `agy -p /usage` from Git Bash became `C:/Program Files/Git/usage` and spent a model call;
+  `smart-routing.md` now says to use PowerShell or `MSYS_NO_PATHCONV=1`, and prefers `orca account list --json`.
+
+The plugin `aiws-continuity` changes version, so Codex asks for `/hooks` trust again in the home it uses. No tag and no
+GitHub release come with this entry.
+
 ## 0.10.0: half the size, one name, standard words
 A smaller AIWS: 558 tracked files and 99,164 lines before phase 0 (`f0f9200`), 216 files and 43,968 lines at the end of phase 5
 (`0c22ede`; `git diff --shortstat f0f9200 0c22ede`: 528 files changed, 3,905 insertions, 39,685 deletions). The release note is
