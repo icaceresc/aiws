@@ -23,6 +23,43 @@ class CheckRouting(unittest.TestCase):
         self.assertEqual(code, 0, output)
         self.assertTrue(output.startswith("PASS:"), output)
 
+    def reject(self, attr, source, name, mutate, expect):
+        """Run the check on a copy of `source` changed by `mutate`, patched in as `attr`; it must exit 1 and say `expect`."""
+        scratch = check_routing.REPO / "scratch"
+        scratch.mkdir(exist_ok=True)
+        directory = self.enterContext(tempfile.TemporaryDirectory(prefix="tmp-check-routing-", dir=scratch))
+        fixture = Path(directory) / name
+        fixture.write_text(mutate(source.read_text(encoding="utf-8")), encoding="utf-8")
+        with patch.object(check_routing, attr, fixture if attr != "ROLE_FILES" else [fixture]):
+            code, output = self.run_check()
+        self.assertEqual(code, 1, output)
+        self.assertIn(expect, output)
+
+    def test_soul_block_that_skips_the_controls_in_the_fast_lane_is_rejected(self):
+        self.reject("SOUL", check_routing.SOUL, "SOUL-block.md", lambda t: t.replace(
+            "Guard, checks, CI and the Human's decisions stay in every lane.",
+            "In the fast lane skip the guard, checks, CI and the Human's decisions."), "SOUL-block.md")
+
+    def test_soul_block_without_a_point_of_the_rule_is_rejected(self):
+        self.reject("SOUL", check_routing.SOUL, "SOUL-block.md", lambda t: t.replace("hours of work", "a long time"),
+                    "lacks: a coordinating agent only for hours of work")
+
+    def test_a_role_file_that_makes_the_coordinating_agent_mandatory_is_rejected(self):
+        hoe = check_routing.ROLE_FILES[0]
+        self.reject("ROLE_FILES", hoe, "head-of-engineering.md",
+                    lambda t: t + "\nAlways appoint a coordinator, even for a one-line task.\n", "breaks the delegation rule")
+        self.reject("ROLE_FILES", hoe, "head-of-engineering.md",
+                    lambda t: t + "\nDelegates exactly one Project coordinating agent per mission.\n", "breaks the delegation rule")
+
+    def test_git_bash_usage_without_the_path_flag_is_rejected_even_if_the_flag_is_explained(self):
+        self.reject("ROUTING", check_routing.ROUTING, "smart-routing.md",
+                    lambda t: t.replace("`MSYS_NO_PATHCONV=1 agy -p /usage`", "`agy -p /usage`"), "bare 'agy -p /usage'")
+
+    def test_account_list_shown_instead_of_parsed_is_rejected(self):
+        self.reject("ROUTING", check_routing.ROUTING, "smart-routing.md",
+                    lambda t: t.replace("orca account list --json | python -c", "orca account list --json; python -c"),
+                    "parses 'orca account list --json' without displaying it")
+
     def test_model_missing_from_catalog_is_rejected(self):
         scratch = check_routing.REPO / "scratch"
         scratch.mkdir(exist_ok=True)
@@ -37,6 +74,24 @@ class CheckRouting(unittest.TestCase):
             code, output = self.run_check()
         self.assertEqual(code, 1, output)
         self.assertIn("FAIL gpt-unknown-fixture: not in the Codex catalog", output)
+
+    def test_bare_agy_usage_without_shell_caveat_is_rejected(self):
+        scratch = check_routing.REPO / "scratch"
+        scratch.mkdir(exist_ok=True)
+        directory = self.enterContext(tempfile.TemporaryDirectory(prefix="tmp-check-routing-", dir=scratch))
+        fixture = Path(directory) / "smart-routing.md"
+        table = check_routing.ROUTING.read_text(encoding="utf-8")
+        marker = "- **Antigravity:**"
+        row = next(line for line in table.splitlines() if line.startswith(marker))
+        fixture.write_text(
+            table.replace(row, "- **Antigravity:** `agy -p /usage` prints remaining quota.", 1),
+            encoding="utf-8",
+        )
+
+        with patch.object(check_routing, "ROUTING", fixture):
+            code, output = self.run_check()
+        self.assertEqual(code, 1, output)
+        self.assertIn("bare 'agy -p /usage'", output)
 
 
 if __name__ == "__main__":

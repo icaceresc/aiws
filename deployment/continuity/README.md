@@ -1,4 +1,4 @@
-# AIWS Project Persistence and Agent Memory (`aiws-continuity`, 0.10.0)
+# AIWS Project Persistence and Agent Memory (`aiws-continuity`, 0.10.1)
 
 AIWS keeps mission continuity in each managed repository, and nowhere else:
 
@@ -89,7 +89,7 @@ stopped by name); evidence in `evals/aiws-09400/s1-guards/`.
 | Agent | Mechanism | Limits |
 |---|---|---|
 | Claude Code | `PreToolUse` (`Bash\|PowerShell`), `permissionDecision: deny`; sensor in `Stop` | Verified live on this channel (evidence above). |
-| Codex | `PreToolUse` (`Bash\|shell\|local_shell\|exec_command\|unified_exec`), documented deny shape; sensor in `Stop` | Runs only after the Human trusts the new hook with `/hooks` in each Codex home. Shell dispatch through `unified_exec` on Windows is reported to miss the hook, with verification pending. |
+| Codex | `PreToolUse` (`Bash\|shell\|local_shell\|exec_command\|unified_exec`), documented deny shape; sensor in `Stop` | Runs only after the Human trusts the new hook with `/hooks` in the Codex home in use. Shell dispatch through `unified_exec` on Windows is reported to miss the hook, with verification pending. |
 | Antigravity | root `hooks.json` `PreToolUse` (`run_command`, `toolCall.args.CommandLine`), `decision: deny`; `Stop` sensor (`transcriptPath`) | The live canary passed with a workspace-level hook in a disposable repository. Installed-plugin canary verification is pending. |
 
 What no hook can do: stop a determined script that reads the environment indirectly. Keeping the credential out of

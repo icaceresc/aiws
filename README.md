@@ -8,7 +8,7 @@ Formats: an `AGENTS.md`-style instruction file, the Agent Skills format, hooks.
 Works with Claude Code, Codex and Antigravity.
 [Orca](https://github.com/stablyai/orca) is an optional integration (`integrations/orca/`).
 
-Version 0.10.0. MIT license.
+Version 0.10.1. MIT license.
 
 ## What it does
 

@@ -98,7 +98,7 @@ python -B deployment/continuity/aiws-continuity/hooks/aiws_memory.py import ~/ai
 Run it from the clone: the script there writes to the new store (`AIWS_HOME`, default `~/.aiws`).
 
 `import` reads both the AIWS and the AIEWS backup format and refuses a file whose SHA-256 does not match its manifest.
-`--merge` adds missing memories; run it once per exported file. Then trust the new hooks with `/hooks` in each Codex home.
+`--merge` adds missing memories; run it once per exported file. Then follow the `/hooks` steps printed by `install`.
 
 ## Going back
 

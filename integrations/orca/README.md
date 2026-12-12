@@ -5,7 +5,8 @@
 ```text
 Human (CEO: decides, is responsible)
   └─ Head of Engineering (an Orca bot: matures ideas, writes the task prompt, answers gates)
-       └─ Project coordinating agent (one Orca worker per mission: plans, routes, verifies)
+       ├─ by default (fast lane): one agent does the task directly
+       └─ or, only for hours of work or parallel parts: a Project coordinating agent (decides how many Workers)
             └─ Workers (Claude Code, Codex, Antigravity)
    ◀── reports flow back up, with evidence ──
 ```
@@ -15,20 +16,22 @@ The [Skill](../../skills/aiws-orchestration/SKILL.md), its [worker routing](../.
 ## Set up
 
 1. Install AIWS on the workstation with one command: `python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiws_setup.py install --orca-bot <name>|none` (or tell your agent "Install AIWS"; it follows [INSTALL.md](../../INSTALL.md)). It applies every detected agent, applies Codex in each Orca-managed Codex home (Orca launches Codex with its own account home), verifies every home, and ends with the steps only you can do and how to check. Setup lists your bots (`orca bot list`) and your agent asks which one becomes your Head of Engineering; it never defaults to all bots. Orca needs no other AIWS step: its agents are the same CLIs. [INSTALL.md](../../INSTALL.md#what-install-does-manual-fallback) keeps the manual step-by-step sequence as a fallback.
-2. **Codex:** the `aiws-continuity` hooks need `/hooks` trust in each Codex home (the system one and Orca's), then `install` again; Codex asks for it again after every update that changes a plugin file, because it binds the approval to the plugin's contents. Until then `verify` reports `trust:codex` as `MANUAL` for Codex only; Codex works meanwhile, but Project Persistence and Agent Memory stay silent.
+2. **Codex:** trust the `aiws-continuity` hooks with `/hooks` in the home Orca uses, then run `install` again. Codex asks again after every update that changes a plugin file because the approval is tied to the plugin's contents. While that home needs trust, `verify` shows `trust:codex` as `MANUAL` and the hooks stay silent. If usage is unknown, `verify` flags any untrusted home as potentially relevant. Homes marked inactive can wait.
 3. The Head of Engineering is installed by `install --orca-bot <name>`; to adopt it by hand or create a new bot, see the [Head of Engineering](companion/README.md) guide.
 
 Orca plugins (TypeScript panels) and automations are optional and not required by AIWS.
 
 ## The three roles
 
+The default is the fast lane: one agent does the task directly from a 3 to 5 line task prompt (goal, done criterion, what not to touch, what to report). The coordinating agent is for hours of work or work that splits into parallel parts, and it decides how many Workers. Cross-family independent review is for risk only: public code, security, data, anything irreversible. The guard, the checks, CI and the Human's decisions stay in every lane.
+
 | Role | Where it lives | Does | Never |
 |---|---|---|---|
-| Head of Engineering | An Orca bot (`~/.orca/bots/<name>/`) | Matures the idea with the Human; writes the task prompt; puts each decision on an item with Needs-you buttons; delegates one coordinating agent per mission after GO; answers the coordinating agent's gate `ask`s within the task prompt's authority and escalates Human-level decisions to the Human; reviews reports against evidence | Executes the work; accepts a report as proof |
-| Project coordinating agent | An Orca worker started by the Head of Engineering | Records `project/plans/<mission>.md`; spawns and supervises Workers; verifies evidence; asks gates; closes with one `worker_done` | Handles bot items; expands scope |
-| Worker | An Orca worker started by the coordinating agent | Executes its bounded task prompt, checks locally, reports evidence | Accepts its own work globally |
+| Head of Engineering | An Orca bot (`~/.orca/bots/<name>/`) | Matures the idea with the Human; writes the task prompt; puts each decision on an item with Needs-you buttons; after GO, delegates one agent to do the task directly (fast lane, the default) or, instead and only for hours of work or parallel parts, a coordinating agent; answers the coordinating agent's gate `ask`s within the task prompt's authority and escalates Human-level decisions to the Human; reviews reports against evidence | Executes the work; accepts a report as proof |
+| Project coordinating agent (only when delegated) | An Orca worker started by the Head of Engineering | Decides how many Workers; records `project/plans/<mission>.md`; spawns and supervises Workers; verifies evidence; asks gates; closes with one `worker_done` | Handles bot items; expands scope |
+| Worker | An Orca worker started by the coordinating agent (when there is one) | Executes its bounded task prompt, checks locally, reports evidence | Accepts its own work globally |
 
-Profile and task prompt: [companion/](companion/README.md) and [head-of-engineering.md](../../skills/aiws-orchestration/references/head-of-engineering.md). coordinating agent loop: [orca-loop.md](../../skills/aiws-orchestration/references/orca-loop.md). Smart Routing: [smart-routing.md](smart-routing.md) (concrete table) and its [portable form](../../skills/aiws-orchestration/references/worker-routing.md#smart-routing-table).
+Profile and task prompt: [companion/](companion/README.md) and [head-of-engineering.md](../../skills/aiws-orchestration/references/head-of-engineering.md). Coordinating agent loop: [orca-loop.md](../../skills/aiws-orchestration/references/orca-loop.md). Smart Routing: [smart-routing.md](smart-routing.md) (concrete table) and its [portable form](../../skills/aiws-orchestration/references/worker-routing.md#smart-routing-table).
 
 Each mission records who approves material changes and who accepts globally. Architecture, ownership, scope, business, methodology and release stay with the Human. Neither a native approval prompt nor an Orca completion status grants an AIWS gate or acceptance.
 
