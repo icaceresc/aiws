@@ -2939,6 +2939,48 @@ class CompanionTest(unittest.TestCase):
         self.assertIn("orca bot list failed: Error: Orca runtime is not running; no bot folder", comp["evidence"])
 
 
+class FindOrcaTest(unittest.TestCase):
+    """Linux names the Orca CLI `orca-ide`; a Linux `orca` can be the GNOME screen reader and must never be picked."""
+
+    def find(self, platform, on_path=(), local_bin=(), env=None):
+        with tempfile.TemporaryDirectory() as temp:
+            home = Path(temp)
+            (home / ".local" / "bin").mkdir(parents=True)
+            for name in local_bin:
+                (home / ".local" / "bin" / (name + (".exe" if os.name == "nt" else ""))).write_text("")
+            with mock.patch.dict(os.environ, env or {}, clear=True), \
+                    mock.patch.object(setup.sys, "platform", platform), \
+                    mock.patch.object(setup.Path, "home", return_value=home), \
+                    mock.patch.object(setup.shutil, "which",
+                                      side_effect=lambda n: f"/usr/bin/{n}" if n in on_path else None), \
+                    mock.patch.object(setup.subprocess, "run", side_effect=AssertionError("lookup runs nothing")):
+                found = setup.find_tool("orca")
+            return found and found.replace(str(home), "~").replace("\\", "/").removesuffix(".exe")
+
+    def test_linux_finds_orca_ide(self):
+        self.assertEqual(self.find("linux", on_path=["orca-ide"]), "/usr/bin/orca-ide")
+        self.assertEqual(self.find("linux", local_bin=["orca-ide"]), "~/.local/bin/orca-ide")
+
+    def test_linux_prefers_orca_ide_over_another_program_named_orca(self):
+        self.assertEqual(self.find("linux", on_path=["orca", "orca-ide"]), "/usr/bin/orca-ide")
+        self.assertEqual(self.find("linux", on_path=["orca"], local_bin=["orca-ide"]), "~/.local/bin/orca-ide")
+
+    def test_linux_never_takes_a_program_named_orca(self):
+        self.assertIsNone(self.find("linux", on_path=["orca"]))
+        self.assertIsNone(self.find("linux", local_bin=["orca"]))
+
+    def test_orca_cli_command_still_wins(self):
+        for platform in ("linux", "win32", "darwin"):
+            self.assertEqual(self.find(platform, on_path=["orca", "orca-ide"], env={"ORCA_CLI_COMMAND": "orca-dev"}),
+                             "orca-dev")
+
+    def test_windows_and_macos_still_look_for_orca(self):
+        for platform in ("win32", "darwin"):
+            self.assertEqual(self.find(platform, on_path=["orca", "orca-ide"]), "/usr/bin/orca")
+            self.assertEqual(self.find(platform, local_bin=["orca"]), "~/.local/bin/orca")
+            self.assertIsNone(self.find(platform, on_path=["orca-ide"]))
+
+
 class ProjectInitTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
