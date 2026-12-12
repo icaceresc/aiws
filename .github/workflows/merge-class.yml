@@ -4,6 +4,9 @@ name: merge-class
 # pull_request_target: the workflow and tools/check_merge_class.py always come from the BASE branch, so a PR cannot
 # weaken its own gate. Nothing of the PR is checked out or run; its head is fetched as data for `git diff` only.
 # After an agent of another family comments `AIWS-APPROVE ...`, re-run this job (the approval is read at run time).
+# The required check `merge-class` is ONLY the commit status this job publishes on the PR head: success, pending
+# (waiting for the Human or for the approval; blocks) or failure. The job has another name on purpose: a check run and
+# a status of one name must both pass.
 on:
   pull_request_target:
     branches: [main]
@@ -12,16 +15,34 @@ on:
 permissions:
   contents: read
   pull-requests: read
+  statuses: write
+
+# A status belongs to a commit, so only the newest run of a head SHA may publish it.
+concurrency:
+  group: merge-class-${{ github.event.pull_request.head.sha }}
+  cancel-in-progress: true
 
 jobs:
-  merge-class:
-    name: merge-class
+  gate:
+    name: merge-class-gate
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     defaults:
       run:
         shell: bash
+    env:
+      REPO: ${{ github.repository }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
+      - name: Mark the head as not decided
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/${REPO}/statuses/${HEAD_SHA}" -f context=merge-class -f state=pending \
+            -f description="Deciding" -f target_url="${RUN_URL}"
+
       - name: Check out the base branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,8 +60,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           gh api "repos/${REPO}/pulls/${PR_NUMBER}" > "${RUNNER_TEMP}/pr.json"
@@ -50,7 +69,7 @@ jobs:
             echo "The PR now targets ${live_base}, not main." >&2
             exit 1
           fi
-          if [ "${live_head}" != "${EVENT_HEAD_SHA}" ]; then
+          if [ "${live_head}" != "${HEAD_SHA}" ]; then
             echo "Stale run: the PR head moved to ${live_head}. Re-run on the latest push." >&2
             exit 1
           fi
@@ -60,8 +79,27 @@ jobs:
           test "$(git rev-parse FETCH_HEAD)" = "${live_head}"
 
       - name: Classify the change and look for the approval
-        env:
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        id: classify
         run: |
+          set -euo pipefail
+          code=0
           python -B tools/check_merge_class.py --base "$(cat "${RUNNER_TEMP}/main-sha.txt")" --head "${HEAD_SHA}" \
-            --head-sha "${HEAD_SHA}" --pr-body-file "${RUNNER_TEMP}/pr-body.txt" --comments-file "${RUNNER_TEMP}/comments.json"
+            --head-sha "${HEAD_SHA}" --pr-body-file "${RUNNER_TEMP}/pr-body.txt" --comments-file "${RUNNER_TEMP}/comments.json" \
+            | tee "${RUNNER_TEMP}/gate.txt" || code=$?
+          case "${code}" in
+            0) echo "verdict=success" >> "${GITHUB_OUTPUT}" ;;
+            3) echo "verdict=pending" >> "${GITHUB_OUTPUT}" ;;
+            *) exit "${code}" ;;
+          esac
+
+      # No verdict (any earlier failure) means failure. A cancelled or timed-out job leaves `pending`.
+      - name: Publish the verdict
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERDICT: ${{ steps.classify.outputs.verdict }}
+        run: |
+          set -euo pipefail
+          description="$(tail -n 1 "${RUNNER_TEMP}/gate.txt" 2>/dev/null | cut -c1-140 || true)"
+          gh api "repos/${REPO}/statuses/${HEAD_SHA}" -f context=merge-class -f state="${VERDICT:-failure}" \
+            -f description="${description:-The gate did not finish: see the run log}" -f target_url="${RUN_URL}"

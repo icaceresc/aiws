@@ -1,7 +1,8 @@
 """Merge-class gate: may this pull request merge without the Human? (strict version decided on 2026-12-11)
 
 A PR passes only when every changed path is `safe` AND an agent of another family than the author approved the exact
-head SHA. Anything else fails, and the Human merges it (the ruleset's admin bypass). Fail-closed: a path that no safe
+head SHA. It waits (still blocked) on a Human-only path, which the Human merges (the ruleset's admin bypass), or on a
+missing approval. It fails on a bad or missing author line, an empty diff or an error. Fail-closed: a path that no safe
 rule lists is Human-only, so is any code or CI configuration anywhere, and so is everything a CI validator reads.
 
 The gate reads text and git only; it never runs code of the PR. Approval is a marker line in a PR comment, written by
@@ -17,7 +18,8 @@ Run:
   python -B tools/check_merge_class.py --files PATH [...] [--author-family F --approve F:SHA --head-sha SHA]
   python -B tools/check_merge_class.py --audit        (every tracked file matches an explicit rule)
 
-Exit: 0 passes (or audit clean); 1 blocked (or an unlisted tracked path); 2 usage or git error.
+Exit: 0 passes (or audit clean); 3 waiting; 1 error (or an unlisted tracked path, or a crash); 2 usage or git error.
+Only 0 lets the PR merge: the workflow turns 0 into a `success` status, 3 into `pending` and the rest into `failure`.
 """
 from __future__ import annotations
 
@@ -29,6 +31,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 FAMILIES = ("claude", "codex", "gemini")
+PASS, ERROR, WAITING = 0, 1, 3  # WAITING is not 1 (a crash) or 2 (usage), so neither can read as waiting
 
 # Human-only rules are evaluated first, and case-insensitively (a case-insensitive file system folds two spellings into
 # one file). `**/` matches any depth (also none); `*` stays inside one folder.
@@ -198,20 +201,20 @@ def approving_families(comment_bodies: list[str], head_sha: str, author: str | N
 
 def evaluate(paths: list[str], *, author: str | None, approvals: set[str],
              irregular: frozenset[str] = frozenset()) -> tuple[int, str, list[tuple[str, str, str]]]:
-    """`irregular`: paths whose git mode is not a plain file (symlink, submodule, executable): always Human-only."""
+    """(exit code, one-line summary of at most 140 characters, details). `irregular`: paths whose git mode is not a plain
+    file (symlink, submodule, executable): always Human-only."""
     if not paths:
-        return 1, "FAIL: no changed files (fail closed)", []
+        return ERROR, "FAIL: no changed files (fail closed)", []
     details = [(p, "human-only", "not a plain file (symlink, submodule or executable)") if p in irregular
                else (p, *classify_path(p)[:2]) for p in paths]
+    if author is None:
+        return ERROR, "FAIL: the PR body needs exactly one line `AIWS-AUTHOR family=<claude|codex|gemini>`", details
     human = [d for d in details if d[1] == "human-only"]
     if human:
-        return 1, f"FAIL: {len(human)} human-only path(s): the Human merges this PR", details
-    if author is None:
-        return 1, "FAIL: the PR body needs exactly one line `AIWS-AUTHOR family=<claude|codex|gemini>`", details
+        return WAITING, f"WAITING: {len(human)} Human-only path(s): the Human merges this PR", details
     if not approvals:
-        return 1, (f"FAIL: all {len(details)} path(s) are safe, but no agent of another family than {author} approved "
-                   "this head SHA (comment `AIWS-APPROVE family=<f> sha=<head>`, then re-run this check)"), details
-    return 0, f"PASS: {len(details)} safe path(s), approved by {', '.join(sorted(approvals))} (author {author})", details
+        return WAITING, f"WAITING: {len(details)} safe path(s), no AIWS-APPROVE of this head by a family other than {author}", details
+    return PASS, f"PASS: {len(details)} safe path(s), approved by {', '.join(sorted(approvals))} (author {author})", details
 
 
 def git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:

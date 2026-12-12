@@ -4,7 +4,9 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import re
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -123,13 +125,26 @@ class ApprovalTests(unittest.TestCase):
             gate.visible_lines(text)
             self.assertLess(time.monotonic() - started, 1.0)
 
-    def test_evaluate(self):
+    def test_evaluate_passes(self):
+        code, summary, _ = gate.evaluate(["README.md", "docs/a.md"], author="claude", approvals={"codex"})
+        self.assertEqual((code, summary.split(":")[0]), (gate.PASS, "PASS"))
+        self.assertEqual(gate.PASS, 0)
+
+    def test_evaluate_waits_for_the_human_or_the_other_family(self):
         safe = ["README.md", "docs/a.md"]
-        self.assertEqual(gate.evaluate(safe, author="claude", approvals={"codex"})[0], 0)
-        self.assertEqual(gate.evaluate(safe, author="claude", approvals=set())[0], 1)
-        self.assertEqual(gate.evaluate(safe, author=None, approvals={"codex"})[0], 1)
-        self.assertEqual(gate.evaluate([*safe, "tools/check_all.py"], author="claude", approvals={"codex"})[0], 1)
-        self.assertEqual(gate.evaluate([], author="claude", approvals={"codex"})[0], 1)
+        for paths, approvals, irregular in ((safe, set(), frozenset()), ([*safe, "tools/check_all.py"], {"codex"}, frozenset()),
+                                            (["new_folder/x"], {"codex"}, frozenset()), (safe, {"codex"}, frozenset(safe))):
+            with self.subTest(paths=paths, approvals=approvals, irregular=irregular):
+                code, summary, _ = gate.evaluate(paths, author="claude", approvals=approvals, irregular=irregular)
+                self.assertEqual((code, summary.split(":")[0]), (gate.WAITING, "WAITING"))
+                self.assertLessEqual(len(summary), 140)  # it becomes the commit status description
+        self.assertNotIn(gate.WAITING, (0, 1, 2))  # never success, never what a crash or a usage error returns
+
+    def test_evaluate_errors(self):
+        for paths, author in ((["README.md"], None), (["tools/check_all.py"], None), ([], "claude")):
+            with self.subTest(paths=paths, author=author):
+                code, summary, _ = gate.evaluate(paths, author=author, approvals={"codex"})
+                self.assertEqual((code, summary.split(":")[0]), (gate.ERROR, "FAIL"))
 
 
 class CommandLineTests(unittest.TestCase):
@@ -141,8 +156,9 @@ class CommandLineTests(unittest.TestCase):
 
     def test_files_mode(self):
         self.assertEqual(self.run_main("--files", "README.md", "--author-family", "claude", "--approve", "codex")[0], 0)
-        self.assertEqual(self.run_main("--files", "README.md", "--author-family", "claude", "--approve", "claude")[0], 1)
-        self.assertEqual(self.run_main("--files", "tools/check_all.py", "--author-family", "claude", "--approve", "codex")[0], 1)
+        self.assertEqual(self.run_main("--files", "README.md", "--author-family", "claude", "--approve", "claude")[0], gate.WAITING)
+        self.assertEqual(self.run_main("--files", "tools/check_all.py", "--author-family", "claude", "--approve", "codex")[0], gate.WAITING)
+        self.assertEqual(self.run_main("--files", "README.md", "--approve", "codex")[0], gate.ERROR)  # no author
 
     def test_git_mode_reads_body_and_comments_of_a_throwaway_repository(self):
         scratch = REPO / "scratch"
@@ -164,12 +180,17 @@ class CommandLineTests(unittest.TestCase):
             args = ("--repo", raw, "--base", base, "--head", head, "--pr-body-file", str(body), "--comments-file", str(comments))
             self.assertEqual(self.run_main(*args)[0], 0)
             comments.write_text(json.dumps([{"body": f"AIWS-APPROVE family=codex sha={base}", "author_association": "OWNER"}]), encoding="utf-8")
-            self.assertEqual(self.run_main(*args)[0], 1)  # approval of another commit
+            self.assertEqual(self.run_main(*args)[0], gate.WAITING)  # approval of another commit
             self.assertEqual(self.run_main("--repo", raw, "--base", "nope", "--head", head)[0], 2)
             # a stranger's approval does not count, however well formed
             comments.write_text(json.dumps([[{"body": f"AIWS-APPROVE family=codex sha={head}", "author_association": "NONE"}]]),
                                 encoding="utf-8")
-            self.assertEqual(self.run_main(*args)[0], 1)
+            self.assertEqual(self.run_main(*args)[0], gate.WAITING)
+            body.write_text("no marker\n", encoding="utf-8")
+            self.assertEqual(self.run_main(*args)[0], gate.ERROR)
+            body.write_text("AIWS-AUTHOR family=claude\n", encoding="utf-8")
+            comments.write_text("not json", encoding="utf-8")
+            self.assertEqual(self.run_main(*args)[0], 2)
 
     def test_a_symlink_or_an_executable_under_a_safe_folder_is_human_only(self):
         scratch = REPO / "scratch"
@@ -195,7 +216,7 @@ class CommandLineTests(unittest.TestCase):
                 code, text = self.run_main("--repo", raw, "--base", base, "--head", head, "--pr-body-file", str(body),
                                            "--comments-file", str(comments))
                 with self.subTest(name=name):
-                    self.assertEqual(code, 1, text)
+                    self.assertEqual(code, gate.WAITING, text)
                     self.assertIn("not a plain file", text)
                 run("reset", "-q", "--hard", base)
 
@@ -220,12 +241,86 @@ class WorkflowTests(unittest.TestCase):
             if "github.event.pull_request.body" in line or "github.event.pull_request.title" in line:
                 self.assertRegex(line, r"^\s+[A-Z_]+:\s*\$\{\{", line)  # an env: entry, never inside a run: command
 
-    def test_permissions_are_read_only(self):
-        self.assertNotRegex(self.text, r"(contents|pull-requests|issues|checks|statuses):\s*write")
-        self.assertIn("name: merge-class", self.text)
+    def test_the_only_write_permission_is_the_commit_status(self):
+        self.assertEqual(re.findall(r"^\s+([a-z-]+):\s*write\b", self.text, re.M), ["statuses"])
+        self.assertNotIn("write-all", self.text)
+
+    def test_no_job_is_named_like_the_required_status(self):
+        """A check run and a commit status with one name must both pass: the job would keep `merge-class` red or green."""
+        for path in sorted(self.PATH.parent.glob("*.yml")):
+            text = path.read_text(encoding="utf-8")
+            jobs = text[text.index("\njobs:\n"):]
+            with self.subTest(workflow=path.name):
+                self.assertNotRegex(jobs, r"(?m)^  merge-class:|^    name:\s*['\"]?merge-class['\"]?\s*$")
+        self.assertIn("name: merge-class-gate", self.text)
+
+    def test_the_status_is_pending_before_anything_can_fail_and_published_whatever_fails(self):
+        names = re.findall(r"^      - name: (.+)$", self.text, re.M)
+        self.assertEqual(names[0], "Mark the head as not decided")
+        self.assertEqual(names[-1], "Publish the verdict")
+        self.assertIn("state=pending", self.step(names[0]))
+        self.assertNotIn("state=success", self.text)
+        self.assertIn("if: ${{ !cancelled() }}", self.text.split("- name: Publish the verdict")[1])
+        self.assertNotIn("continue-on-error", self.text)
+        self.assertRegex(self.text, r"concurrency:\n  group: merge-class-\$\{\{ github\.event\.pull_request\.head\.sha \}\}")
+
+    def step(self, name):
+        """The shell script of one workflow step."""
+        block = self.text.split(f"- name: {name}\n", 1)[1].split("\n      - name: ")[0]
+        lines = block.split("        run: |\n", 1)[1].split("\n")
+        return "\n".join(line[10:] for line in lines if not line or line.startswith(" " * 10))
+
+    def run_step(self, name, folder: Path, **env):
+        """Run one step as Actions does (`bash -eo pipefail`), with `gh` and `python` replaced by stubs on PATH."""
+        for tool, script in (("gh", 'printf "%s\\n" "$@" > "${STUB_DIR}/gh.args"'),
+                             ("python", 'echo "${STUB_SUMMARY}"; exit "${STUB_EXIT}"')):
+            (folder / tool).write_text(f"#!/bin/sh\n{script}\n", encoding="utf-8")
+            (folder / tool).chmod(0o755)
+        (folder / "main-sha.txt").write_text(SHA + "\n", encoding="utf-8")
+        environment = {**os.environ, "PATH": f"{folder}{os.pathsep}{os.environ['PATH']}", "STUB_DIR": str(folder),
+                       "RUNNER_TEMP": str(folder), "GITHUB_OUTPUT": str(folder / "output"), "HEAD_SHA": OTHER,
+                       "REPO": "owner/repo", "GH_TOKEN": "stub", "RUN_URL": "https://example.invalid/run", **env}
+        return subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", self.step(name)],
+                              env=environment, capture_output=True, text=True).returncode
+
+    def published(self, folder: Path):
+        args = (folder / "gh.args").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(args[:2], ["api", f"repos/owner/repo/statuses/{OTHER}"])
+        fields = dict(value.split("=", 1) for value in args if "=" in value)
+        self.assertEqual(fields["context"], "merge-class")
+        return fields["state"], fields["description"]
+
+    @unittest.skipIf(os.name == "nt" or not shutil.which("bash"), "runs the steps of an Ubuntu job")
+    def test_each_gate_result_publishes_its_status_and_only_a_pass_is_success(self):
+        scratch = REPO / "scratch"
+        scratch.mkdir(exist_ok=True)
+        cases = ((gate.PASS, 0, "success"), (gate.WAITING, 0, "pending"), (gate.ERROR, 1, "failure"), (2, 2, "failure"),
+                 (127, 127, "failure"), (137, 137, "failure"))  # script missing, script killed
+        for exit_code, step_code, state in cases:
+            with self.subTest(exit_code=exit_code), tempfile.TemporaryDirectory(dir=scratch, prefix="tmp-mergeclass-") as raw:
+                folder = Path(raw)
+                (folder / "output").write_text("", encoding="utf-8")
+                summary = "x" * 200
+                self.assertEqual(self.run_step("Classify the change and look for the approval", folder,
+                                               STUB_EXIT=str(exit_code), STUB_SUMMARY=summary), step_code)
+                outputs = dict(line.split("=", 1) for line in (folder / "output").read_text(encoding="utf-8").splitlines())
+                self.assertEqual(self.run_step("Publish the verdict", folder, VERDICT=outputs.get("verdict", "")), 0)
+                self.assertEqual(self.published(folder), (state, summary[:140]))
+
+    @unittest.skipIf(os.name == "nt" or not shutil.which("bash"), "runs the steps of an Ubuntu job")
+    def test_a_job_that_dies_before_the_gate_runs_is_a_failure(self):
+        """A stale head, a wrong base or a git error stops the job first: no verdict and no gate output exist."""
+        scratch = REPO / "scratch"
+        scratch.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch, prefix="tmp-mergeclass-") as raw:
+            folder = Path(raw)
+            self.assertEqual(self.run_step("Publish the verdict", folder, VERDICT=""), 0)
+            self.assertEqual(self.published(folder)[0], "failure")
+            self.assertEqual(self.run_step("Mark the head as not decided", folder), 0)
+            self.assertEqual(self.published(folder)[0], "pending")
 
     def test_every_action_is_pinned_by_sha(self):
-        for use in re.findall(r"uses:\s*(\S+)", self.text):
+        for use in re.findall(r"\buses:\s*(\S+)", self.text):
             self.assertRegex(use, r"@[0-9a-f]{40}$")
 
 
