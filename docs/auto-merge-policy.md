@@ -57,16 +57,20 @@ that `tools/check_all.py` runs is ever classified safe.
 No status (the job never ran) blocks too. A head's earlier `success` stands until a new run marks it `pending`.
 
 **Accepted limit.** Author and reviewer agents share one GitHub account, so a marker proves what an agent claimed, not
-who it is. Likewise anyone with write access, or a workflow on a branch of this repository, can publish a `merge-class`
-status, and the last one wins. The control is procedural plus the path table, not identity.
+who it is. The control is procedural plus the path table, not identity.
+**Limit of the status.** A workflow on any branch of this repository can still publish `merge-class` on any head, even
+with the source bound (section 4), and the last one wins. The job's own check run could not be rewritten that way.
 `pull_request_target` runs the workflow of `main`, so a change to it is first tested by the next PR.
 
 ## 4. Repository settings
 
-Applied to both repositories (read with `gh api` on 2026-12-12): auto-merge and branch deletion on merge are on, merges
-are squash only, and the ruleset `Protect main` requires a PR, an up-to-date branch and the checks `aiws-checks` and
-`merge-class` (`aiws-skills`: `validators`), from any source. No required approvals or CODEOWNERS (the approval is the
-marker of section 3); the admin bypass in `pull_request` mode stays.
+On 2026-12-12 (`gh api`) both repositories had auto-merge and branch deletion on merge, squash only, and a ruleset
+`Protect main` requiring a PR, an up-to-date branch and `aiws-checks` and `merge-class` (`aiws-skills`: `validators`)
+from any source; no required approvals or CODEOWNERS; admin bypass in `pull_request` mode.
+
+**Precondition of merging the status gate** (the Human's change; not applied when written): in `aiws` ruleset 29278581
+the required check `{"context": "merge-class"}` becomes `{"context": "merge-class", "integration_id": 15368}` (GitHub
+Actions), so a status set with a user token cannot pass it. Undo: set that check's source back to any source.
 
 ## 5. Left open
 
