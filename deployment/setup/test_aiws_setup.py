@@ -1671,6 +1671,81 @@ class InstallTest(TempEnvCase):
             self.assertEqual([section for section, _ in sections if section.startswith("plugins.")],
                              [f"plugins.{setup.PLUGIN_ID}", f"plugins.{setup.CONTINUITY_ID}"])
 
+    def verify_codex_accounts(self, active_id, *, trusted, report_selection=True, inherited_home=None):
+        managed = self.orca_account(shared_cache=True)
+        fake = FakeAgents(self.env)
+        install, _ = self.install(fake, self.env, "none")
+        self.assertEqual(install["exit"], 0)
+        if trusted:
+            home = str(self.env.codex if trusted == "system" else managed)
+            fake.codex[home]["trust"] = setup.codex_trust_hashes()
+            fake.write_codex_config(home)
+        selection = {"activeAccountId": active_id, "activeAccountIdsByRuntime": {"host": active_id}, "accounts": [
+            {"id": managed.parent.name, "email": "fictional-codex@example.invalid", "name": "Fictional Account",
+             "planType": "Fictional Plan"}]}
+        inherited = {None: "", "system": str(self.env.codex), "managed": str(managed)}[inherited_home]
+        read_selection = setup.orca_codex_selection
+
+        def read_fixture_selection(env, _tool):
+            response = (0, json.dumps({"ok": True, "result": selection}), "") if report_selection else (1, "", "")
+            with mock.patch.object(env, "root", None), mock.patch.object(setup, "run", return_value=response) as run:
+                selected = read_selection(env, "orca")
+                run.assert_called_once_with(["orca", "account", "list", "--agent", "codex", "--json"], env, timeout=5)
+                return selected
+
+        with mock.patch.object(setup, "orca_codex_selection", side_effect=read_fixture_selection):
+            args = ("verify", "--root", self.temp.name, "--agents", "codex", "--orca-bot", "none")
+            code, out, err = self.cli(fake, *args, "--json", environ={"CODEX_HOME": inherited})
+            text_code, text, text_err = self.cli(fake, *args, environ={"CODEX_HOME": inherited})
+        self.assertEqual((code, text_code), (0, 0), out + err + text_err)
+        report = json.loads(out)
+        comp = next(c for c in report["components"] if c["id"] == "trust:codex")
+        steps = setup.human_steps(self.env, [report], [])
+        return managed, comp, steps, text, out
+
+    def test_verify_inactive_codex_home_does_not_require_trust(self):
+        managed, comp, steps, text, _ = self.verify_codex_accounts(None, trusted="system")
+        self.assertEqual(comp["state"], setup.PASS)
+        self.assertEqual({h["home"]: (h["in_use"], h["trusted"]) for h in comp["homes"]},
+                         {str(self.env.codex): (True, True), str(managed): (False, False)})
+        self.assertIn("Orca account home (inactive, not urgent)", text)
+        self.assertNotIn("/hooks", text)
+        self.assertFalse(any(str(managed) in step for step in steps))
+        print("Fixture verify: exit 0, trust:codex PASS. Orca account home (inactive, not urgent).")
+
+    def test_verify_in_use_codex_home_still_requires_trust(self):
+        managed, comp, steps, text, _ = self.verify_codex_accounts("acct-1", trusted="system")
+        self.assertEqual(comp["state"], setup.MANUAL)
+        self.assertEqual({h["home"]: (h["in_use"], h["trusted"]) for h in comp["homes"]},
+                         {str(self.env.codex): (False, True), str(managed): (True, False)})
+        self.assertIn("Orca account home (in use)", text)
+        self.assertTrue(any(str(managed) in step and "/hooks" in step for step in steps))
+        print("Fixture verify: exit 0, trust:codex MANUAL. Orca account home (in use) needs /hooks.")
+
+    def test_verify_unknown_codex_selection_keeps_uncertain_trust_steps(self):
+        managed, comp, steps, text, _ = self.verify_codex_accounts(None, trusted="system", report_selection=False)
+        self.assertEqual(comp["state"], setup.MANUAL)
+        self.assertEqual({h["home"]: h["in_use"] for h in comp["homes"]},
+                         {str(self.env.codex): None, str(managed): None})
+        self.assertIn("in use: unknown", text)
+        self.assertTrue(any(str(managed) in step and "/hooks" in step and "unknown" in step for step in steps))
+        print("Fixture verify: exit 0, trust:codex MANUAL. In use: unknown. An untrusted home may need /hooks.")
+
+    def test_verify_conflicting_codex_sources_report_unknown(self):
+        managed, comp, steps, text, _ = self.verify_codex_accounts(None, trusted="system", inherited_home="managed")
+        self.assertEqual(comp["state"], setup.MANUAL)
+        self.assertIn("in use: unknown", text)
+        self.assertTrue(any(str(managed) in step and "unknown" in step for step in steps))
+
+    def test_verify_codex_account_output_does_not_include_identities(self):
+        _, comp, steps, text, output = self.verify_codex_accounts("acct-1", trusted="managed")
+        self.assertEqual(comp["state"], setup.PASS)
+        self.assertIn("Orca account home (in use)", text)
+        rendered = "\n".join([text, output, *steps])
+        for identity in ("fictional-codex@example.invalid", "Fictional Account", "Fictional Plan"):
+            self.assertNotIn(identity, rendered)
+        self.assertNotIn('"accountId"', output)
+
     def test_install_applies_each_home_in_order_and_ends_with_what_is_left(self):
         self.assertFalse(self.env.aiws.exists() or self.env.aiews.exists())
         orca_home = self.orca_account()
