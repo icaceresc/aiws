@@ -135,9 +135,10 @@ exits 1 after printing a `Recovery:` line with the exact `rollback` command (bac
 Give the user the report and the two lists `install` printed, in plain language:
 
 - **Steps only you can do:**
-  - In a Codex session of **each** Codex home (the system one and each Orca-managed one), type `/hooks` and trust the
-    `aiws-continuity` hooks. Codex asks again after every update that changes the plugin's files, even if the hook
-    command is the same; until then a hook shows `Failed`. Then run `install` again.
+  - Follow the `/hooks` steps for the Codex home in use. When setup cannot tell which home is in use, it flags any
+    untrusted home as potentially relevant. Inactive homes are marked as not urgent. In the indicated Codex
+    session, type `/hooks` and trust the `aiws-continuity` hooks. Codex asks again after every update that changes
+    the plugin's files, even if the hook command is the same; until then a hook shows `Failed`. Then run `install` again.
   - Trust this folder in Codex when it asks.
   - Restart the agent sessions that were open during the install.
   - Choose the Orca bot, if not chosen yet.
@@ -186,7 +187,7 @@ homes (`--codex-home DIR` to choose). It writes only into a folder that is alrea
 deleted keeps its files while the command runs and gets back only the files it lost once it ends), skips links and
 junctions, offers nothing for deletion when the command fails or no newer version appeared, and prints the retained
 folders: delete them when the sessions that were open end. Closing the open Codex sessions before `install` is the
-alternative with no gap, and the Human's call. Then the member trusts the new hooks with `/hooks` in each Codex home.
+alternative with no gap, and the Human's call. Then the member follows the `/hooks` steps printed by `install`.
 
 ## Plan states
 
@@ -240,8 +241,8 @@ marker).
 
 `install` runs steps 1, 2 and 5 for you (and applies Codex in the system home once more, only when another Codex home
 exists); steps 3 and 4 are the member's, after which `install` runs again. Codex keeps one home per account: the system
-`~/.codex` and, with Orca, Orca's managed account home. The hooks run only after the user trusts them with `/hooks`
-in each Codex home, so the order is:
+`~/.codex` and, with Orca, one home per managed account. Codex runs the hooks after the user trusts them with `/hooks`
+in the home it uses. The order is:
 
 1. `python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiws_setup.py apply --yes [--allow-repoint] [--agents codex,claude,antigravity] --json` (system homes). It prints the backup id and the exact rollback command.
 2. The same for Orca's Codex home, with `CODEX_HOME` set for this command only. PowerShell (setup prints it this way and
@@ -259,13 +260,15 @@ in each Codex home, so the order is:
 
    Codex and Orca sessions export their own `CODEX_HOME`, so when you run setup from inside one, set `CODEX_HOME`
    explicitly for the system home (`~/.codex`) too. The report prints `Acting on CODEX_HOME` with the home it used.
-3. The Human types `/hooks` in a Codex session of **each** Codex home and trusts the `aiws-continuity` hooks. Trust
-   counts as effective only when the recorded hashes match the hooks' current content, the `aiws-continuity` files are
+3. The Human types `/hooks` in a Codex session of the home in use and trusts the `aiws-continuity` hooks. If usage
+   is unknown, follow the steps for any potentially relevant untrusted home. Trust counts as effective only when
+   the recorded hashes match the hooks' current content, the `aiws-continuity` files are
    in that home's plugin cache, and `codex features list` shows `hooks` and `plugins` true there.
 4. Run the step 2 command again in each home (with `CODEX_HOME` set explicitly, through the wrapper).
 5. `python -B deployment/setup/aiws_setup.py verify`.
 
-Until step 4, `verify` reports `trust:codex` as `MANUAL` for Codex only: expected.
+`verify` reports `trust:codex` as `MANUAL` when a home in use or with unknown usage needs action.
+With Orca, “in use” refers to its selected account. A plain terminal running `codex` uses the system home by default.
 Without Orca (one Codex home) the same order applies with only the system home.
 
 ## Verify for real
@@ -353,8 +356,8 @@ home `~/.aiews`. Everything now uses AIWS (`aiws-*`, `aiws`, `aiws-continuity`, 
 `~/.aiws`). Setup does not migrate, retire or coexist with an earlier install: if `~/.aiews` (or `AIEWS_HOME`) exists,
 or `~/.aiws` holds a 0.9.2 install (its `state.json` records a version older than 0.9.300), `plan`, `detect`, `verify`,
 `apply` and `install` stop before any write and point to [docs/upgrade-from-0.9.md](docs/upgrade-from-0.9.md), the steps
-to move from 0.9 to 0.10 by hand. Have the user trust the Codex hooks with `/hooks` in each Codex home, as after any
-update. The data home is `AIWS_HOME` or `~/.aiws`; a home with setup's `state.json` is accepted, and one without it
+to move from 0.9 to 0.10 by hand. Have the user follow the `/hooks` steps printed by `install`, as after any update.
+The data home is `AIWS_HOME` or `~/.aiws`; a home with setup's `state.json` is accepted, and one without it
 only when every top-level entry is one setup or the hooks write (`backups`, `reports`, `releases`, `channels`,
 `memory`, `events`, `guard`, `live-loop`…): otherwise `install` and `apply` stop before any write, and `verify` prints
 its results but saves no report there. Rollback is `aiws_setup.py rollback --backup <id>` per apply, in reverse order.
@@ -373,7 +376,7 @@ marketplace root for manual reconciliation.
 Setup also installs `aiws-continuity`, a separate hook plugin from the same `aiws-local` channels (`continuity:*`
 components). At session start it gives the agent the repository's active `project/plans/` mission; at turn end it
 warns once about inconsistent project control. Its hooks only read; they never write, close or approve a plan. Codex
-runs them only after the user trusts them with `/hooks` in each Codex home, again after every release that changes the
+runs them only after the user trusts them with `/hooks` in the home it uses, again after every release that changes the
 plugin bundle.
 
 - Initialize a repository (idempotent, never overwrites): `python -B deployment/setup/aiws_setup.py init --repo <path>`.
@@ -395,9 +398,8 @@ the Human can `purge`. It also completes `project/context.md` or `project/plans/
 
 - Status, review and the CLI: `python -B ~/.aiws/channels/claude/aiws-continuity/hooks/aiws_memory.py status|review|search ...`
   (or ask the agent: "review the memory").
-- Codex: trust the hooks with `/hooks` in every Codex home in use after install and after every release that changes
-  the plugin bundle. Orca-launched Codex uses Orca's managed account home, so open a Codex terminal in Orca and run
-  `/hooks` there too.
+- Codex: trust the hooks with `/hooks` in the Codex home in use after install and after every release that changes
+  the plugin bundle. Orca can use a managed account home or the system home. Follow the steps setup prints.
 - Repository rename: `aiws_memory.py rescope --from git:github.com/<owner>/<old> --to git:github.com/<owner>/<new> --reason <why> --origin <agent> [--dry-run]`
   moves a scope; `--dry-run` is read-only and needs an existing store. `rescope --undo <batch> --reason <why>` moves
   back only the memories of the latest batch: undo later batches first.

@@ -8,8 +8,8 @@ Setup installs on a clean machine only: an AIEWS home (~/.aiews, or AIEWS_HOME) 
 home of 0.9.2 stops plan, detect, verify, apply and install before anything is written (`init` and `check`
 work on a repository, `rollback` on an existing backup: they still run); a 0.9 install is moved to 0.10 by hand (docs/upgrade-from-0.9.md). Codex keeps one home per account: run
 `apply --agents codex` once per home with CODEX_HOME set (system ~/.codex and Orca's managed
-account home %APPDATA%/orca/codex-accounts/<id>/home). Approve the hooks with /hooks in each
-Codex home after install and again after every release that changes the plugin bundle.
+account home %APPDATA%/orca/codex-accounts/<id>/home). Approve the hooks with /hooks in the
+home in use after install and again after every release that changes the plugin bundle.
 Homes that share one plugin cache (Orca junctions plugins/ to ~/.codex) are applied in turn:
 the system home, then Orca's, then the system home again. Roll back in reverse order, each
 with the CODEX_HOME of its apply.
@@ -105,12 +105,15 @@ class Env:
     def __init__(self, root: Path | None, prepare: bool = True):
         self.root = root.resolve() if root else None
         self.vars = dict(os.environ)
+        inherited = self.vars.get("CODEX_HOME")
+        self.inherited_codex_home = Path(inherited) if inherited else None
         if self.root:
             home = self.root / "home"
             # An inherited CODEX_HOME counts only when it resolves inside the root (e.g. a managed account home of the
             # root, as its printed rollback command sets it); anything else falls back to the root's own home.
-            inherited = Path(os.environ["CODEX_HOME"]).resolve() if os.environ.get("CODEX_HOME") else None
-            codex = inherited if inherited and inherited.is_relative_to(self.root) else home / ".codex"
+            resolved = self.inherited_codex_home.resolve() if self.inherited_codex_home else None
+            self.inherited_codex_home = resolved if resolved and resolved.is_relative_to(self.root) else None
+            codex = self.inherited_codex_home or home / ".codex"
             self.vars.update(HOME=str(home), USERPROFILE=str(home), AIWS_HOME=str(home / ".aiws"),
                              CODEX_HOME=str(codex), CLAUDE_CONFIG_DIR=str(home / ".claude"))
             self.vars.pop("AIWS_MEMORY_DB", None)
@@ -1000,6 +1003,61 @@ def codex_homes(env: Env) -> list[Path]:
     return unique
 
 
+def orca_codex_selection(env: Env, tool: str | None) -> dict | None:
+    """Ask the local Orca runtime for its current host selection. Keep the account payload in memory only."""
+    if not tool or env.root:
+        return None  # the live Orca runtime is outside an isolated root
+    code, out, _ = run([tool, "account", "list", "--agent", "codex", "--json"], env, timeout=5)
+    if code:
+        return None
+    try:
+        data = json.loads(out)
+    except ValueError:
+        return None
+    result = data.get("result") if isinstance(data, dict) and data.get("ok") is True else None
+    if not isinstance(result, dict):
+        return None
+    return {key: result[key] for key in ("activeAccountId", "activeAccountIdsByRuntime") if key in result}
+
+
+def codex_home_location(home: Path | None) -> Path | None:
+    """Resolve whole-home aliases, including Windows junctions. Shared subdirectories are irrelevant here."""
+    try:
+        return home.resolve(strict=True) if home and home.is_dir() else None
+    except (OSError, RuntimeError):
+        return None
+
+
+def active_codex_home(env: Env, homes: list[Path], orca: str | None) -> Path | None:
+    """Resolve the selected host account, checking any CODEX_HOME inherited by setup before it scoped its own CLIs."""
+    hint = codex_home_location(env.inherited_codex_home)
+    if not orca:
+        system = env.home / ".codex"
+        if env.inherited_codex_home is None and len(homes) == 1 and same_path(homes[0], system):
+            return codex_home_location(system)
+        return hint
+    selection = orca_codex_selection(env, orca)
+    if selection is None:
+        return None
+    runtime = selection.get("activeAccountIdsByRuntime", {})
+    if not isinstance(runtime, dict):
+        return None
+    host_ids = [data[key] for data, key in ((runtime, "host"), (selection, "activeAccountId")) if key in data]
+    if not host_ids or any(value != host_ids[0] for value in host_ids):
+        return None
+    host_id = host_ids[0]
+    if host_id is None:
+        selected = env.home / ".codex"
+    elif isinstance(host_id, str) and host_id and env.orca_accounts:
+        selected = next((home for home in homes if os.path.normcase(home.parent.name) == os.path.normcase(host_id)
+                         and os.path.normcase(home.name) == "home"
+                         and same_path(home.parent.parent, env.orca_accounts)), None)
+    else:
+        return None
+    active = codex_home_location(selected)
+    return active if env.inherited_codex_home is None or active == hint else None
+
+
 def cache_partners(env: Env) -> list[Path]:
     """Other Codex homes whose plugins/ folder, and so plugin cache, is this home's one through a link: Orca's
     managed account homes junction plugins/ to ~/.codex (observed). `codex plugin remove` deletes the plugin's
@@ -1197,14 +1255,15 @@ CONTINUITY_FILES = ("hooks/codex-hooks.json", "hooks/aiws_hook.py", "hooks/aiws_
                     "hooks/aiws_report.py", "hooks/aiws_events.py")
 
 
-def codex_home_trust(home: Path, env: Env, tool: str | None) -> tuple[bool, str]:
+def codex_home_trust(home: Path, env: Env, tool: str | None, *, actionable: bool = True) -> tuple[bool, str]:
     """Whether Codex in `home` will really run the AIWS hooks: plugin registered, its files in the cache this home
     reads, the hook features on, and every hook trusted for its current content (a /hooks approval of other content
     does not count). AIWS never writes trust itself."""
     config = home / "config.toml"
     sections = toml_sections(read_text(config))
+    setup_step = f"; run `{setup_command(env)}`" if actionable else ""
     if not codex_registered(home, CONTINUITY_ID):
-        return False, f"{home}: {CONTINUITY_ID} not registered in this home; run `{setup_command(env)}`"
+        return False, f"{home}: {CONTINUITY_ID} not registered in this home{setup_step}"
     cache = home / "plugins" / "cache" / MARKETPLACE / CONTINUITY / canonical_version()
     try:
         missing = [rel for rel in CONTINUITY_FILES if not (cache / rel).is_file()
@@ -1213,7 +1272,7 @@ def codex_home_trust(home: Path, env: Env, tool: str | None) -> tuple[bool, str]
         return False, f"{home}: the {CONTINUITY} files could not be read: {error}"
     if missing:
         return False, (f"{home}: the {CONTINUITY} files are missing or differ in the cache this home reads ({cache}): "
-                       f"{missing}; run `{setup_command(env)}`")
+                       f"{missing}{setup_step}")
     features = codex_features(home, env, tool)
     if features is None:
         return False, f"{home}: Codex's effective feature switches could not be read (`codex features list`)"
@@ -1250,9 +1309,10 @@ def codex_home_trust(home: Path, env: Env, tool: str | None) -> tuple[bool, str]
     stale = len(expected) - len(approvals) + changed
     if stale:
         reason = " (plugin contents changed since they were trusted)" if changed else ""
+        step = (f"; start Codex there (`{with_codex_home(home, 'codex')}`) and trust them with /hooks "
+                "(MANUAL, in this home)") if actionable else ""
         return False, (f"{home}: {stale} of {len(expected)} {CONTINUITY} hooks not trusted for their current "
-                       f"content{reason}; start Codex there (`{with_codex_home(home, 'codex')}`) and trust them "
-                       "with /hooks (MANUAL, in this home)")
+                       f"content{reason}{step}")
     return True, f"{home}: the {len(expected)} {CONTINUITY} hooks are trusted (recorded hashes match their content)"
 
 
@@ -1307,10 +1367,28 @@ def detect_trust_codex(env: Env, tools: dict) -> dict:
     if not tools.get("codex"):
         return component(cid, UNAVAILABLE, "codex not found")
     homes = codex_homes(env)
-    results = [codex_home_trust(home, env, tools.get("codex")) for home in homes]
-    state = PASS if results and all(ok for ok, _ in results) else MANUAL
-    return component(cid, state, "; ".join(note for _, note in results) or "no Codex home found",
-                     homes=[{"home": str(home), "trusted": ok, "note": note} for home, (ok, note) in zip(homes, results)])
+    active = active_codex_home(env, homes, tools.get("orca"))
+    locations = {home: codex_home_location(home) for home in homes}
+    if active not in locations.values():
+        active = None
+    evidence = [] if active is not None else ["in use: unknown (could not tell which Codex account Orca uses)"]
+    if not homes:
+        evidence.append("no Codex home found")
+    results = []
+    for home, location in locations.items():
+        in_use = active == location if active is not None and location is not None else None
+        trusted, note = codex_home_trust(home, env, tools["codex"], actionable=in_use is not False)
+        if same_path(home, env.home / ".codex"):
+            label = "System Codex home"
+        elif env.orca_accounts and same_path(home.parent.parent, env.orca_accounts):
+            label = "Orca account home"
+        else:
+            label = "Codex home"
+        usage = {True: " (in use)", False: " (inactive, not urgent)", None: ""}[in_use]
+        evidence.append(f"{label}{usage}: {note}")
+        results.append({"home": str(home), "trusted": trusted, "note": note, "in_use": in_use})
+    state = PASS if results and all(h["trusted"] or h["in_use"] is False for h in results) else MANUAL
+    return component(cid, state, "; ".join(evidence), homes=results)
 
 
 def detect(env: Env, agents: list[str], orca_bot: str | None = None) -> dict:
@@ -2332,17 +2410,19 @@ def human_steps(env: Env, verify: list[dict], applies: list[dict]) -> list[str]:
     again = f"`{setup_command(env)}`"
     comps = [c for v in verify for c in v["components"]]
     told = set()  # Codex homes already told to run install again
-    for home in [h for c in comps if c["id"] == "trust:codex" for h in c.get("homes", []) if not h["trusted"]]:
+    for home in [h for c in comps if c["id"] == "trust:codex" for h in c.get("homes", [])
+                 if not h["trusted"] and h.get("in_use") is not False]:
         note = home["note"][len(home["home"]) + 2:] if home["note"].startswith(home["home"] + ": ") else home["note"]
+        caveat = " It is unknown whether this home is in use." if home.get("in_use") is None else ""
         if "not trusted" in note:
             orca = env.orca_accounts and same_path(Path(home["home"]).parent.parent, env.orca_accounts)
             where = "a Codex terminal in Orca" if orca else \
                 f"a Codex session in that home (`{with_codex_home(home['home'], 'codex')}`)"
             add(f"Codex home `{home['home']}`: open {where}, type `/hooks`, trust the `{CONTINUITY}` hooks, then run "
-                f"{again} again.")
+                f"{again} again.{caveat}")
             told.add(os.path.normcase(home["home"]))
         else:
-            add(f"Codex home `{home['home']}`: {note}")
+            add(f"Codex home `{home['home']}`: {note}{caveat}")
     if any(c["id"] == "plugin:codex" and c["state"] != UNAVAILABLE for c in comps):
         add("When Codex asks whether to trust this folder, trust it.")
     if any(a["backup"] for a in applies):

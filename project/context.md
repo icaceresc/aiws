@@ -36,7 +36,7 @@ The first integral fire test is **FAIL**, preserved in `evals/four-pillars/jp092
 
 ## Runtime homes and recovery
 
-The setup engine owns `~/.aiws` (state, backups, reports, channels, `memory/`). It stops on an earlier install (`~/.aiews`, or a `~/.aiws` that records a version older than 0.9.300) and points to `docs/upgrade-from-0.9.md`; the by-hand upgrade is not run on this workstation yet, and the old homes are never deleted by AIWS (removing them is the Human's decision). Undo an install only with `aiws_setup.py rollback --backup <id>`, in reverse order, each with its `CODEX_HOME`. Codex runs the hooks only after the Human trusts them with `/hooks` in each Codex home, and asks again after every update that changes a plugin file. Historical decisions are in `archive/pre-half-cut:project/plans/archive/` and Git.
+The setup engine owns `~/.aiws` (state, backups, reports, channels, `memory/`). It stops on an earlier install (`~/.aiews`, or a `~/.aiws` that records a version older than 0.9.300) and points to `docs/upgrade-from-0.9.md`; the by-hand upgrade is not run on this workstation yet, and the old homes are never deleted by AIWS (removing them is the Human's decision). Undo an install only with `aiws_setup.py rollback --backup <id>`, in reverse order, each with its `CODEX_HOME`. Codex runs the hooks only after the Human trusts them with `/hooks` in the Codex home in use, and asks again after every update that changes a plugin file. Historical decisions are in `archive/pre-half-cut:project/plans/archive/` and Git.
 
 active_plan: project/plans/jp-aiws-half.md
 
