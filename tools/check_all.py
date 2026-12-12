@@ -1,15 +1,24 @@
 """Run the ordered aiws-checks suite from the repository root with the current Python interpreter.
 
-Use --list to see the sequence, --only to select checks by substring, and --fail-fast to stop on the first failure.
+Checks run at the same time, except the serial ones: a serial check starts after every earlier check has finished
+and ends before any later one starts. The builders are serial because later checks read what they write under dist/.
+A new check that writes state other checks read (the checkout, dist/, a home folder) must be marked serial. Each
+parallel check gets its own temporary folder. Results print in list order.
+
+Use --list to see the sequence, --jobs 1 to run one check at a time, --only to select checks by substring, and --fail-fast to stop on the first failure
+(it runs one check at a time).
 Remove or archive dist/ before a second local run. The Antigravity builder raises FileExistsError if its archive
 already exists. CI starts with a clean checkout.
 """
 
 import argparse
 import hashlib
+import os
 import subprocess
 import sys
-from dataclasses import dataclass
+import tempfile
+from concurrent.futures import Future, ThreadPoolExecutor
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,6 +29,7 @@ class Check:
     label: str
     args: tuple[str, ...] = ()
     cwd: str = "."
+    serial: bool = False
 
 
 def python_check(*args: str, cwd: str = ".") -> Check:
@@ -33,10 +43,10 @@ HASH_ARCHIVES = Check("sha256sum dist/*/aiws.zip dist/continuity/aiws-continuity
 PLAN_CHECK = python_check("tools/check_plans.py")
 CHECKS = [
     python_check("evals/aiws-orchestration/validate.py"),
-    python_check("tools/build_claude_plugin.py"),
-    python_check("tools/build_codex_plugin.py"),
-    python_check("tools/build_antigravity_distribution.py"),
-    python_check("tools/build_continuity_plugin.py"),
+    replace(python_check("tools/build_claude_plugin.py"), serial=True),
+    replace(python_check("tools/build_codex_plugin.py"), serial=True),
+    replace(python_check("tools/build_antigravity_distribution.py"), serial=True),
+    replace(python_check("tools/build_continuity_plugin.py"), serial=True),
     HASH_ARCHIVES,
     python_check("tools/test_plugin_skill_parity.py"),
     python_check("tools/verify_plugin_packages.py"),
@@ -62,6 +72,7 @@ CHECKS = [
     python_check("tools/test_check_links.py"),
     python_check("tools/test_fs_retry.py"),
     python_check("tools/test_check_merge_class.py"),
+    python_check("tools/test_check_all.py"),
 ]
 
 
@@ -81,51 +92,92 @@ def hash_archives() -> tuple[int, str]:
     return int(failed), "\n".join(lines)
 
 
-def run_check(check: Check, base: str | None) -> tuple[int, str]:
+def run_check(check: Check, base: str | None, temp: Path | None = None) -> tuple[int, str]:
     if check == HASH_ARCHIVES:
         return hash_archives()
     args = check.args
     if check == PLAN_CHECK and base is not None:
         args += ("--base", base)
+    env = None
     try:
+        if temp is not None:
+            temp.mkdir()
+            env = {**os.environ, "TMPDIR": str(temp), "TEMP": str(temp), "TMP": str(temp)}
         result = subprocess.run(
             args, cwd=ROOT / check.cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, errors="replace",
+            text=True, errors="replace", env=env,
         )
     except OSError as error:
         return 1, error.strerror or "Could not start the check"
     return result.returncode, result.stdout
 
 
-def main() -> int:
+def report(check: Check, result: tuple[int, str] | None, totals: dict[str, int]) -> None:
+    status, details = "SKIP", ""
+    if result is not None:
+        code, output = result
+        status = "FAIL" if code else "PASS"
+        if code or check == HASH_ARCHIVES:
+            details = output
+    totals[status] += 1
+    print(f"{status} {check.label}", flush=True)
+    for line in details.splitlines():
+        print(f"  {line}", flush=True)
+
+
+def run_parallel(checks: list[tuple[Check, bool]], base: str | None, jobs: int, totals: dict[str, int]) -> None:
+    """Run the selected checks, up to `jobs` at once, and report every check in list order."""
+    pending: list[tuple[Check, Future | None]] = []
+
+    def flush(block: bool) -> None:
+        while pending and (block or pending[0][1] is None or pending[0][1].done()):
+            check, future = pending.pop(0)
+            report(check, None if future is None else future.result(), totals)
+
+    with tempfile.TemporaryDirectory(prefix="aiws-checks-", ignore_cleanup_errors=True) as temp, \
+            ThreadPoolExecutor(max_workers=jobs) as pool:
+        for number, (check, selected) in enumerate(checks):
+            if not selected:
+                pending.append((check, None))
+            elif check.serial:
+                flush(block=True)
+                report(check, run_check(check, base), totals)
+                continue
+            else:
+                pending.append((check, pool.submit(run_check, check, base, Path(temp) / str(number))))
+            flush(block=False)
+        flush(block=True)
+
+
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--list", action="store_true", help="list checks without running them")
     parser.add_argument("--only", action="append", default=[], metavar="SUBSTRING", help="select matching checks")
     parser.add_argument("--fail-fast", action="store_true", help="stop running checks after the first failure")
     parser.add_argument("--base", metavar="REF", help="pass a base ref to the plan check")
-    options = parser.parse_args()
+    parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1, metavar="N",
+                        help="checks to run at once (default: the CPU count)")
+    options = parser.parse_args(argv)
+    if options.jobs < 1:
+        parser.error("--jobs must be 1 or more")
 
-    totals = dict.fromkeys(("PASS", "FAIL", "SKIP"), 0)
-    for check in CHECKS:
-        selected = not options.only or any(term in check.label for term in options.only)
-        if options.list:
+    checks = [(check, not options.only or any(term in check.label for term in options.only)) for check in CHECKS]
+    if options.list:
+        for check, selected in checks:
             if selected:
                 print(check.label)
-            continue
-        status = "SKIP"
-        details = ""
-        if selected and not (options.fail_fast and totals["FAIL"]):
-            code, output = run_check(check, options.base)
-            status = "FAIL" if code else "PASS"
-            if code or check == HASH_ARCHIVES:
-                details = output
-        totals[status] += 1
-        print(f"{status} {check.label}", flush=True)
-        for line in details.splitlines():
-            print(f"  {line}", flush=True)
+        return 0
 
-    if not options.list:
-        print("Summary: " + ", ".join(f"{total} {status}" for status, total in totals.items()))
+    totals = dict.fromkeys(("PASS", "FAIL", "SKIP"), 0)
+    # Fail-fast must know each verdict before it starts the next check, so it runs one at a time.
+    if options.fail_fast or options.jobs == 1:
+        for check, selected in checks:
+            run = selected and not (options.fail_fast and totals["FAIL"])
+            report(check, run_check(check, options.base) if run else None, totals)
+    else:
+        run_parallel(checks, options.base, options.jobs, totals)
+
+    print("Summary: " + ", ".join(f"{total} {status}" for status, total in totals.items()))
     return int(totals["FAIL"] > 0)
 
 
