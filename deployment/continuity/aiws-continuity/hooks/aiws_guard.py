@@ -42,7 +42,7 @@ import re
 import sys
 
 # hashlib, pathlib, stat and time load only when a log line or the turn-end sensor needs them: a shell command pays
-# for the rules alone (measured in evals/aiws-09400/s1-guards/overhead.md).
+# for the rules alone (measured in archive/evals-2026-12:evals/aiws-09400/s1-guards/overhead.md).
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Command rules (moved from evals/four-pillars/check_trace.py, which now imports them: one owner).
