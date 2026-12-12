@@ -64,13 +64,13 @@ with the source bound (section 4), and the last one wins. The job's own check ru
 
 ## 4. Repository settings
 
-On 2026-12-12 (`gh api`) both repositories had auto-merge and branch deletion on merge, squash only, and a ruleset
-`Protect main` requiring a PR, an up-to-date branch and `aiws-checks` and `merge-class` (`aiws-skills`: `validators`)
-from any source; no required approvals or CODEOWNERS; admin bypass in `pull_request` mode.
+On 2026-12-12 (`gh api`) both repositories have auto-merge and branch deletion on merge, squash only, and a ruleset
+`Protect main` requiring a PR, an up-to-date branch and `aiws-checks` and `merge-class` (`aiws-skills`: `validators`);
+no required approvals or CODEOWNERS; admin bypass in `pull_request` mode.
 
-**Precondition of merging the status gate** (the Human's change; not applied when written): in `aiws` ruleset 29278581
-the required check `{"context": "merge-class"}` becomes `{"context": "merge-class", "integration_id": 15368}` (GitHub
-Actions), so a status set with a user token cannot pass it. Undo: set that check's source back to any source.
+**Bound source** (the Human's decision, applied 2026-12-12 and read back): in `aiws` ruleset 29278581 the required check
+`{"context": "merge-class"}` became `{"context": "merge-class", "integration_id": 15368}` (GitHub Actions), so a status
+set with a user token cannot pass it. Undo: set that check's source back to any source.
 
 ## 5. Left open
 
