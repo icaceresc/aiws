@@ -5,7 +5,7 @@
 ```text
 Human (CEO: decides, is responsible)
   └─ Head of Engineering (an Orca bot: matures ideas, writes the task prompt, answers gates)
-       └─ Project coordinating agent (one Orca worker per mission: plans, routes, verifies)
+       └─ one agent by default (the fast lane), or a Project coordinating agent for hours of work or parallel parts
             └─ Workers (Claude Code, Codex, Antigravity)
    ◀── reports flow back up, with evidence ──
 ```
@@ -22,13 +22,15 @@ Orca plugins (TypeScript panels) and automations are optional and not required b
 
 ## The three roles
 
+The default is the fast lane: one agent does the task directly from a 3 to 5 line task prompt (goal, done criterion, what not to touch, what to report). The coordinating agent is for hours of work or work that splits into parallel parts, and it decides how many Workers. Cross-family independent review is for risk only: public code, security, data, anything irreversible. The guard, the checks, CI and the Human's decisions stay in every lane.
+
 | Role | Where it lives | Does | Never |
 |---|---|---|---|
-| Head of Engineering | An Orca bot (`~/.orca/bots/<name>/`) | Matures the idea with the Human; writes the task prompt; puts each decision on an item with Needs-you buttons; delegates one coordinating agent per mission after GO; answers the coordinating agent's gate `ask`s within the task prompt's authority and escalates Human-level decisions to the Human; reviews reports against evidence | Executes the work; accepts a report as proof |
-| Project coordinating agent | An Orca worker started by the Head of Engineering | Records `project/plans/<mission>.md`; spawns and supervises Workers; verifies evidence; asks gates; closes with one `worker_done` | Handles bot items; expands scope |
+| Head of Engineering | An Orca bot (`~/.orca/bots/<name>/`) | Matures the idea with the Human; writes the task prompt; puts each decision on an item with Needs-you buttons; after GO, delegates one agent to do the task directly (fast lane) and a coordinating agent only for hours of work or parallel parts; answers the coordinating agent's gate `ask`s within the task prompt's authority and escalates Human-level decisions to the Human; reviews reports against evidence | Executes the work; accepts a report as proof |
+| Project coordinating agent (only when delegated) | An Orca worker started by the Head of Engineering | Decides how many Workers; records `project/plans/<mission>.md`; spawns and supervises Workers; verifies evidence; asks gates; closes with one `worker_done` | Handles bot items; expands scope |
 | Worker | An Orca worker started by the coordinating agent | Executes its bounded task prompt, checks locally, reports evidence | Accepts its own work globally |
 
-Profile and task prompt: [companion/](companion/README.md) and [head-of-engineering.md](../../skills/aiws-orchestration/references/head-of-engineering.md). coordinating agent loop: [orca-loop.md](../../skills/aiws-orchestration/references/orca-loop.md). Smart Routing: [smart-routing.md](smart-routing.md) (concrete table) and its [portable form](../../skills/aiws-orchestration/references/worker-routing.md#smart-routing-table).
+Profile and task prompt: [companion/](companion/README.md) and [head-of-engineering.md](../../skills/aiws-orchestration/references/head-of-engineering.md). Coordinating agent loop: [orca-loop.md](../../skills/aiws-orchestration/references/orca-loop.md). Smart Routing: [smart-routing.md](smart-routing.md) (concrete table) and its [portable form](../../skills/aiws-orchestration/references/worker-routing.md#smart-routing-table).
 
 Each mission records who approves material changes and who accepts globally. Architecture, ownership, scope, business, methodology and release stay with the Human. Neither a native approval prompt nor an Orca completion status grants an AIWS gate or acceptance.
 

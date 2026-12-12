@@ -20,7 +20,7 @@ These mottos stay in every future AIWS version: README, release notes and this c
 
 ## Hierarchy and home
 
-Human (decides and is responsible) → Head of Engineering (an Orca bot: matures ideas with the Human, writes task prompts (a short prompt with a done criterion), puts decisions on items with Needs-you buttons, delegates one coordinating agent per mission after GO, reviews reports with evidence, never executes) → coordinating agent (an Orca worker: plans in `project/plans/`, spawns Workers, gates via `ask`, reports with `worker_done`) → Workers. Reports flow back up. Orca is the official home and primary channel (`integrations/orca/`); the Companion is a profile any Orca bot adopts (`integrations/orca/companion/`). The Core stays portable: independent of Orca, models and providers.
+Human (decides and is responsible) → Head of Engineering (an Orca bot: matures ideas with the Human, writes task prompts (a short prompt with a done criterion), puts decisions on items with Needs-you buttons, after GO delegates one agent to do the task directly (fast lane, default) or, for hours of work or parallel parts, a coordinating agent; independent cross-family review only for risk, reviews reports with evidence, never executes) → coordinating agent (an Orca worker: plans in `project/plans/`, spawns Workers, gates via `ask`, reports with `worker_done`) → Workers. Reports flow back up. Orca is the official home and primary channel (`integrations/orca/`); the Head of Engineering is a profile any Orca bot adopts (`integrations/orca/companion/`). The Core stays portable: independent of Orca, models and providers.
 
 ## Owners and working method
 

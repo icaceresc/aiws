@@ -1,6 +1,6 @@
 # Reviewer brief — <mission id>, <step or PR>: <short title>
 
-The brief a coordinating agent sends to an independent reviewer (an Orca worker of **another agent family** than the
+The brief a coordinating agent (or the agent doing the task) sends to an independent reviewer, only for risk (public code, security, data, anything irreversible; not every mission) (an Orca worker of **another agent family** than the
 author, chosen with the [Smart Routing table](../smart-routing.md)), beside the [task prompt template](task-prompt-template.md).
 Each independent review starts a **new** reviewer session; only later rounds of the same review may continue it.
 Fill every `<...>`; delete nothing below the line. The rules restate the orchestration Skill
