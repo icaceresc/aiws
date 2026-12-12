@@ -104,6 +104,9 @@ def main() -> int:
     for case, marker in CASES.items():
         if marker not in text:
             failures.append(f"case '{case}': no route ({marker!r} missing)")
+    for line in text.splitlines():
+        if "agy -p /usage" in line and ("PowerShell" not in line or "MSYS_NO_PATHCONV=1" not in line):
+            failures.append("Antigravity quota line: bare 'agy -p /usage' without PowerShell/MSYS_NO_PATHCONV=1 caveat")
     skill, soul = SKILL.read_text(encoding="utf-8"), SOUL.read_text(encoding="utf-8")
     if "integrations/orca/smart-routing.md" not in skill or "consultant model" not in skill:
         failures.append("Skill worker-routing.md: no link to smart-routing.md or no consultant rule")
