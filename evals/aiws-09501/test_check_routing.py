@@ -38,6 +38,24 @@ class CheckRouting(unittest.TestCase):
         self.assertEqual(code, 1, output)
         self.assertIn("FAIL gpt-unknown-fixture: not in the Codex catalog", output)
 
+    def test_bare_agy_usage_without_shell_caveat_is_rejected(self):
+        scratch = check_routing.REPO / "scratch"
+        scratch.mkdir(exist_ok=True)
+        directory = self.enterContext(tempfile.TemporaryDirectory(prefix="tmp-check-routing-", dir=scratch))
+        fixture = Path(directory) / "smart-routing.md"
+        table = check_routing.ROUTING.read_text(encoding="utf-8")
+        marker = "- **Antigravity:**"
+        row = next(line for line in table.splitlines() if line.startswith(marker))
+        fixture.write_text(
+            table.replace(row, "- **Antigravity:** `agy -p /usage` prints remaining quota.", 1),
+            encoding="utf-8",
+        )
+
+        with patch.object(check_routing, "ROUTING", fixture):
+            code, output = self.run_check()
+        self.assertEqual(code, 1, output)
+        self.assertIn("bare 'agy -p /usage'", output)
+
 
 if __name__ == "__main__":
     unittest.main()
