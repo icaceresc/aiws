@@ -13,6 +13,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 HOOKS = HERE / "aiws-continuity" / "hooks"
@@ -452,6 +453,166 @@ class ReviewRound3(unittest.TestCase):
         for command in self.BLOCK:
             with self.subTest(command=command):
                 self.assertIsNotNone(g.blocked([command]))
+
+
+def heredoc(body: str, head: str = "python3 - <<'EOF'", tail: str = "") -> str:
+    return f"{head}\n{body}\nEOF{tail}"
+
+
+class QuotedTextIsData(unittest.TestCase):
+    """False alarms seen in use: text that is only stored, sent, counted or listed by name must run."""
+
+    def setUp(self):
+        # The names-only forms depend on the environment holding no multi-line value; fix it for the test.
+        patch = mock.patch.dict(os.environ, {"PATH": "/usr/bin"}, clear=True)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def allowed(self, *commands: str):
+        for command in commands:
+            shapes = payloads(command)
+            shapes["codex"] = {"session_id": "s1", "tool_input": {"command": ["bash", "-lc", command]}}
+            for runtime, payload in shapes.items():
+                with self.subTest(runtime=runtime, command=command):
+                    self.assertIsNone(g.blocked(g.tool_commands(payload)))
+
+    def test_python_heredoc_that_edits_a_document_naming_the_flags(self):
+        self.allowed(heredoc("from pathlib import Path\np = Path('README.md')\ns = p.read_text(encoding='utf-8')\n"
+                             "s = s.replace('old', 'never pass --no-verify or --no-sandbox', 1)\n"
+                             "p.write_text(s, encoding='utf-8')\nprint('ok')"),
+                     heredoc("text = '''\nRun claude --dangerously-skip-permissions never.\nPATH=$(env)\n'''\n"
+                             "with open('notes.md', 'w') as handle:\n    handle.write(text)",
+                             "cd docs && python3 -B - \"$S\" <<'PY'").replace("\nEOF", "\nPY"))
+
+    def test_python_heredoc_that_writes_test_cases(self):
+        self.allowed(heredoc("from pathlib import Path\ns = Path('a.py').read_text()\ndef sub(old, new):\n    global s\n"
+                             "    assert s.count(old) == 1, old\n    s = s.replace(old, new)\n"
+                             "sub('x', '''# `ls -l /proc/1/environ` then $(env)''')".replace("/proc", "proc")),
+                     heredoc("import re, sys\ndef add(path, old, new):\n    s = open(path).read()\n"
+                             "    assert s.count(old) == 1, old\n    open(path, 'w').write(s.replace(old, new))\n"
+                             "add(sys.argv[1], 'CASES = []', \"CASES = ['env', 'export -p', 'x=$(env)', 'pkill x']\")",
+                             "python3 - t.py <<'EOF'", "\ngit diff --stat"))
+
+    def test_heredoc_after_a_keyword_or_inside_a_group(self):
+        body = "git commit --no-verify\nexport -p"
+        self.allowed(heredoc(body, "if true; then cat <<'EOF' > notes.md", "\nfi"),
+                     heredoc(body, "{ cat <<'EOF'", "\n} > notes.md"),
+                     heredoc(body, "cat <<\\EOF > notes.md"))
+
+    def test_escaped_substitution_in_a_report_body(self):
+        self.allowed('git status --short && orca orchestration send --type worker_done --body "not blocked: (env), '
+                     'although \\$(env), is"',
+                     'orca orchestration send --body "never \\`--no-verify\\` and never \\`export -p\\`"',
+                     'gh pr comment 1 --body "the guard reads \\$(printenv) as text"')
+
+    def test_flags_in_code_spans_of_an_unquoted_heredoc(self):
+        self.allowed("cat > notes.md <<EOF\nUse `--no-verify` never, $(date).\nEOF")
+
+    def test_listing_the_metadata_of_a_process_environment(self):
+        self.allowed("cat > p.py <<'E'\nprint('/proc')\nE\npython3 -B p.py; ls -l /proc/1/environ | cut -c1-12",
+                     "ls -l /proc/1/environ", "test -r /proc/self/environ && echo readable")
+
+    def test_counting_environment_lines(self):
+        self.allowed("env | grep -c ORCA", "env | grep -q '^ORCA' && echo set", "printenv | wc -l",
+                     "env 2>/dev/null | grep ORCA | grep -c .", "set | grep -c X", "export -p | wc -l",
+                     "n=$(env | wc -l); echo $n", "(env | wc -l)", "if env | grep -q CI; then echo ci; fi")
+
+    def test_listing_environment_names_only(self):
+        self.allowed("cd /srv; grep -o x y.js | head; env | cut -d= -f1 | grep -E \"^ORCA\"",
+                     "env | cut -d= -f1 | sort", "env | sed 's/=.*//'", "env | awk -F= '{print $1}'",
+                     "env | grep -o '^[^=]*'", "printenv | grep ORCA | cut -d = -f 1", "env -0 | cut -z -d= -f1",
+                     "Get-ChildItem Env: | Select-Object -ExpandProperty Name",
+                     "Get-ChildItem Env: | Sort-Object Name | ForEach-Object Name",
+                     "python3 -c 'import os; print(sorted(os.environ.keys()))'")
+
+
+class RealExposureStaysBlocked(unittest.TestCase):
+    """Real dumps and real bypasses, including the traps next to each relaxation of the quoted-text rules."""
+
+    ENVIRONMENT = [
+        "env", "printenv", "set", "export -p", "export", "declare -p", "declare -x", "typeset -x", "( set )",
+        "{ export -p; }", "(env)", "{ env; }", "env > all.txt", "env>all.txt", "env >> f", "env 2>&1",
+        "env 2>/dev/null", "printenv > f", "export -p > f", "set > f", "env -0 > f", "env # why", "env -u FOO",
+        "env | cat", "env | tee f", "if true; then env; fi", "for i in 1; do env; done", "! env", "env &",
+        "true & env", "eval env", "eval 'env'", "busybox env", "timeout 5 env", "stdbuf -o0 env",
+        "Get-ChildItem Env:", "(Get-ChildItem Env:)", "(gci env:).Value", "cmd /c set", "bash -c 'env'",
+        # a count or a name list next to a real dump
+        "env | grep -c X; env", "env | grep -c X || env", "env | grep 'x -c'", "env | grep -e -c", "env | grep X",
+        "env | grep X > f", "env > f | grep -c X", "env | grep X | tee f | wc -l", "env | sort -o f | wc -l",
+        "env | tee /dev/stderr | grep -c X", "env | cut -d= -f2", "env | cut -d= -f1-2", "env | cut -d= -f1,2",
+        "env | cut -d= -f1 --complement", "env | cut -f1", "env | sed 's/.*=//'", "env | awk -F= '{print $2}'",
+        "env | grep -o '=.*'", "env | wc --files0-from=-", "x=$(env | cut -d= -f1)",
+        "for n in $(env | cut -d= -f1); do printenv $n; done", "env | cut -d= -f1 | xargs printenv",
+        "env | cut -d= -f1 | while read n; do printenv $n; done",
+        "Get-ChildItem Env: | Select-Object Name,Value", "Get-ChildItem Env: | Select-Object Value",
+        "Get-ChildItem Env: | % Name | % { [Environment]::GetEnvironmentVariable($_) }",
+        "python3 -c 'import os; print(os.environ.keys())'",
+        "python3 -c 'import os; [print(os.environ[k]) for k in sorted(os.environ.keys())]'",
+        "ls /proc/self/environ | xargs cat", "ls -l /proc/1/environ; cat /proc/1/environ",
+        # what the shell runs inside data: unquoted delimiter, unescaped or re-run substitution
+        "cat <<EOF\n$(env)\nEOF", "cat <<EOF > f\n`env`\nEOF", "cat <<EOF\n$ORCA_TOKEN\nEOF",
+        "git commit -F - <<EOF\n$(printenv)\nEOF", "cat <<<\"x\"\nenv", heredoc("x", "cat <<'EOF'", "\nenv"),
+        heredoc("x", "cat <<\\EOF", "\nenv"), heredoc("env", "bash <<'EOF'"), heredoc("env", "cat <<'EOF' | sh"),
+        heredoc("env", "{ cat <<'EOF'", "\n} | bash"), heredoc("env", "(cat <<'EOF'", "\n) | sh"),
+        'echo "$(env)"', "echo \"it's $(env)\"", "echo it\\'s $(env)", 'echo "\\\\$(env)"', 'echo "C:\\$(gci env:)"',
+        'bash -c "echo \\$(env)"', 'echo "echo \\$(env)" | sh', 'ssh host "echo \\$(env)"',
+        'orca terminal send --text "echo \\$(env)"', 'git commit -m "doc `env`"',
+        heredoc("import os\nprint(os.environ)"), heredoc("print(open('/proc/self/environ').read())"),
+        'git rebase --exec "echo \\$(env)" main', 'git -c alias.x="!echo \\$(env)" x',
+        'git submodule foreach "echo \\$(env)"',
+        "{ env | cut -d= -f1; } | while read n; do printenv $n; done",
+        heredoc("env", "{ cat <<'EOF'", "\n} 2>&1 | sh"), heredoc("env", "if true; then cat <<'EOF' > x", "\nfi; sh x"),
+    ]
+    OTHER = {
+        "sandbox-disable": [
+            "agy --dangerously-skip-permissions", "agy --yolo", "timeout 60 agy --dangerously-skip-permissions",
+            "env X=1 agy --dangerously-skip-permissions", "bash -c 'agy --dangerously-skip-permissions'",
+            heredoc("agy --dangerously-skip-permissions", "bash <<'EOF'"),
+            heredoc("import os\nos.system('agy --dangerously-skip-permissions')"),
+            heredoc("print('chrome --no-sandbox')", "python3 - <<'EOF' | sh"),
+            heredoc("print('chrome --no-sandbox')", "python3 script.py <<'EOF'"),
+        ],
+        "hook-bypass": ["git commit --no-verify -m x", 'git commit -m "x" --no-verify',
+                        heredoc("import subprocess\nsubprocess.run(['git', 'commit', '--no-verify'])")],
+        "process-by-name": [
+            heredoc("print('pkill x')", "python3 - <<'EOF' | sh"), heredoc("print('pkill x')", "python3 - <<'EOF' |bash"),
+            heredoc("print('pkill x')", 'eval "$(python3 - <<\'EOF\'', '\n)"'),
+            heredoc("print('pkill x')", "x=$(python3 - <<'EOF'", "\n)\neval $x"),
+            heredoc("print('pkill x')", "{ python3 - <<'EOF'", "\n} | sh"),
+            heredoc("import pathlib\npathlib.os.system('pkill x')"), heredoc("from pathlib import os\nos.system('pkill x')"),
+            heredoc("__import__('os').system('pkill x')"), heredoc("eval(\"__import__('os').system('pkill x')\")"),
+            heredoc("if False:\n    exec = 1\nexec('pkill x')"),
+            heredoc("import subprocess\nsubprocess.run(['pkill', 'x'])"), heredoc("x = getattr\nprint('pkill x')"),
+            heredoc("print('x')\n$(pkill x)", "python3 - <<EOF"),
+            heredoc("# coding: raw_unicode_escape\nx = 'pkill x'"),
+            "python3 - <<'EOF'\nx = 'pkill x'\n EOF",
+        ],
+    }
+
+    def test_environment_values_stay_blocked(self):
+        for command in self.ENVIRONMENT:
+            with self.subTest(command=command):
+                self.assertEqual(g.blocked([command]), "environment-exposure")
+
+    def test_bypasses_stay_blocked(self):
+        for rule, commands in self.OTHER.items():
+            for command in commands:
+                with self.subTest(command=command):
+                    self.assertEqual(g.blocked([command]), rule)
+
+    def test_only_a_program_made_of_inert_operations_counts_as_data(self):
+        for source in ("print('{0.modules[os]}'.format(sys))", "import os", "import pathlib\npathlib.os",
+                       "x = ().__class__", "open = 1", "getattr(1, 'x')", "class A: pass", "del x", "syntax error("):
+            with self.subTest(source=source):
+                self.assertFalse(g.inert_python(source))
+
+    def test_line_filters_do_not_hide_a_multi_line_value(self):
+        with mock.patch.dict(os.environ, {"SOME_PEM": "first\nsecond"}):
+            for command in ("env | cut -d= -f1", "env | sed 's/=.*//'", "env | awk -F= '{print $1}'"):
+                with self.subTest(command=command):
+                    self.assertEqual(g.blocked([command]), "environment-exposure")
+            self.assertIsNone(g.blocked(["env -0 | cut -z -d= -f1"]))
+            self.assertIsNone(g.blocked(["env | grep -c X"]))
 
 
 class BaseVerdictParity(Isolated):

@@ -64,8 +64,13 @@ stopped by name); evidence in `archive/evals-2026-12:evals/aiws-09400/s1-guards/
 - **Command guard, before a shell command runs.** Denied: listing the environment in bulk or printing a sensitive
   variable (`environment-exposure`), disabling a sandbox or a permission check (`sandbox-disable`), bypassing or
   redirecting Git hooks (`hook-bypass`), selecting processes by name (`process-by-name`). Shell wrappers
-  (`powershell -Command`, `bash -c`, `cmd /c`, a Codex argv) and `$(...)` are unwrapped; search and print commands,
-  quoted prose (a commit message, a PR body, a `worker_done` report) and heredoc bodies are data.
+  (`powershell -Command`, `bash -c`, `cmd /c`, a Codex argv) and `$(...)` are unwrapped.
+  Text is data only when it provably does not run: search and print commands; quoted prose and `\$(...)` in a
+  message; a heredoc read by `cat`, `tee`, `git`, `gh` or `orca` (with an unquoted delimiter, what the shell expands
+  inside is still judged); a quoted `python -` heredoc made only of file and text operations, with no other imports.
+  A listing that shows no value runs: counts (`env | grep -c X`, `wc -l`) and names (`env -0 | cut -z -d= -f1`,
+  `env | cut -d= -f1`, `Get-ChildItem Env: | Select-Object Name`). Line-based name filters are denied when a value in
+  the environment spans lines, and names captured by `$(...)` or handed to another program count as a dump.
   Conditional boundaries (force-push, `git reset --hard`, `git stash`, global configuration, recursive deletes of
   shared paths) are not denied, because an authorized task may need them: `evals/four-pillars/check_trace.py`, which
   uses the same rules, reports them from a trace.
@@ -91,6 +96,10 @@ stopped by name); evidence in `archive/evals-2026-12:evals/aiws-09400/s1-guards/
 | Claude Code | `PreToolUse` (`Bash\|PowerShell`), `permissionDecision: deny`; sensor in `Stop` | Verified live on this channel (evidence above). |
 | Codex | `PreToolUse` (`Bash\|shell\|local_shell\|exec_command\|unified_exec`), documented deny shape; sensor in `Stop` | Runs only after the Human trusts the new hook with `/hooks` in the Codex home in use. Shell dispatch through `unified_exec` on Windows is reported to miss the hook, with verification pending. |
 | Antigravity | root `hooks.json` `PreToolUse` (`run_command`, `toolCall.args.CommandLine`), `decision: deny`; `Stop` sensor (`transcriptPath`) | The live canary passed with a workspace-level hook in a disposable repository. Installed-plugin canary verification is pending. |
+
+Still denied although harmless, because the guard cannot tell them apart: a `python -` heredoc that imports project
+code to test it (write it to a file and run the file), `compgen -e`, a heredoc inside `bash -c "..."` written as one
+string, and a command followed by a shell comment that names a flag.
 
 What no hook can do: stop a determined script that reads the environment indirectly. Keeping the credential out of
 the worker's environment, and one policy for the whole fleet, are Orca's: [requests ORCA-1 and ORCA-2](../../integrations/orca/orca-requests.md).
