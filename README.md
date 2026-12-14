@@ -46,7 +46,7 @@ Maintainer, one Windows PC, one user, 2026-12.
 The raw data is not in this repository.
 
 - **Guard:** 7 denials in 690 session starts (2026-11-28 to 2026-12-07): 4 `environment-exposure`, 2 `sandbox-disable`, 1 `hook-bypass`. Not classified as true or false positives.
-- **Speed test, Codex** (gpt-6-luna, medium effort): 12 runs, all passed. Mean 42.1 s with AIWS, 36.5 s without (+15 %). Tokens +23 %. Without AIWS was faster in 4 of 6 pairs; sign test p about 0.69, not significant. The instruction file was loaded in both arms, so this measures the plugin and hooks only.
+- **Speed test, Codex** (0.10.1; Codex CLI 0.177.4, gpt-6-luna, medium effort): 3 small tasks, 12 runs, all passed. Median 47.9 s with AIWS, 45.2 s without (+6 % time, +16 % tokens). By task: code fix +33 % time, doc edit +21 %, data question −14 % (noisy). Without AIWS was faster in 5 of 6 pairs; sign test p about 0.22, not significant. In the arm without AIWS its plugins and hooks were disabled for that process only, so this measures only them. Detail: [v0.10.1 release](https://github.com/icaceresc/aiws/releases/tag/v0.10.1).
 - **Hook latency** (synthetic, 15 runs per mode, new Python process): SessionStart 165-185 ms, Stop 210-236 ms, guard 68-72 ms per tool call.
 - **Instruction file:** 52 lines, 6,883 bytes, about 1,700 tokens (bytes / 4, `tools/measure_overhead.py`), on 2026-12-11.
 - **CI:** 1 failing run in 26 finished runs. The failure was correct: 20 broken links.
@@ -56,7 +56,7 @@ The raw data is not in this repository.
 - Tested by one user, on Windows only.
 - What is delivered is not measured: there are no outcome metrics.
 - Models do not become deterministic. The guard and the checks enforce a few rules; the rest is advice.
-- The speed test is small and inconclusive.
+- The speed test is small (3 small tasks, Codex only) and inconclusive; it did not measure a full mission.
 - The Orca integration is optional and was tested only by its author.
 - Agent Memory depends on the model saving and using memories.
 

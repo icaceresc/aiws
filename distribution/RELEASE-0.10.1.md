@@ -1,11 +1,9 @@
 # AIWS v0.10.1 — first beta findings
 
-Status: **candidate**. This PR carries the version and the notes; the tag `v0.10.1` and the GitHub release are not
-created yet. They follow the Human's acceptance. When the tag exists, this line must say released (the release-closure
-check of `aiws-continuity` requires it) and `project/context.md` must name 0.10.1 as the adopted version.
+Status: **released** as [v0.10.1](https://github.com/icaceresc/aiws/releases/tag/v0.10.1) (tag `v0.10.1`, commit `af9ec71`).
 
-What changed and why is in the [CHANGELOG](../CHANGELOG.md#0101-first-beta-findings); 0.10.0 was never tagged, so its
-[note](RELEASE-0.10.0.md) still applies to anyone coming from 0.9.
+What changed and why is in the [CHANGELOG](../CHANGELOG.md#0101-first-beta-findings); 0.10.0 is tagged with no separate
+release, and its [note](RELEASE-0.10.0.md) still applies to anyone coming from 0.9.
 
 ## What an update from 0.10.0 needs
 
