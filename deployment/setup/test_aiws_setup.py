@@ -1767,6 +1767,12 @@ class InstallTest(TempEnvCase):
         self.assertTrue(any(str(managed) in step and "/hooks" in step for step in steps))
         print("Fixture verify: exit 0, trust:codex MANUAL. Orca account home (in use) needs /hooks.")
 
+    def test_hook_trust_step_does_not_request_reinstall(self):
+        managed, _, steps, _, _ = self.verify_codex_accounts("acct-1", trusted="system")
+        hook_step, = [step for step in steps if "/hooks" in step]
+        self.assertIn(str(managed), hook_step)
+        self.assertNotIn(setup.setup_command(self.env), hook_step)
+
     def test_verify_unknown_codex_selection_keeps_uncertain_trust_steps(self):
         managed, comp, steps, text, _ = self.verify_codex_accounts(None, trusted="system", report_selection=False)
         self.assertEqual(comp["state"], setup.MANUAL)

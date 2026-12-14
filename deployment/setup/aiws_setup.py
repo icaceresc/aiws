@@ -2411,7 +2411,6 @@ def human_steps(env: Env, verify: list[dict], applies: list[dict]) -> list[str]:
     add = lambda text: None if text in steps else steps.append(text)
     again = f"`{setup_command(env)}`"
     comps = [c for v in verify for c in v["components"]]
-    told = set()  # Codex homes already told to run install again
     for home in [h for c in comps if c["id"] == "trust:codex" for h in c.get("homes", [])
                  if not h["trusted"] and h.get("in_use") is not False]:
         note = home["note"][len(home["home"]) + 2:] if home["note"].startswith(home["home"] + ": ") else home["note"]
@@ -2420,9 +2419,7 @@ def human_steps(env: Env, verify: list[dict], applies: list[dict]) -> list[str]:
             orca = env.orca_accounts and same_path(Path(home["home"]).parent.parent, env.orca_accounts)
             where = "a Codex terminal in Orca" if orca else \
                 f"a Codex session in that home (`{with_codex_home(home['home'], 'codex')}`)"
-            add(f"Codex home `{home['home']}`: open {where}, type `/hooks`, trust the `{CONTINUITY}` hooks, then run "
-                f"{again} again.{caveat}")
-            told.add(os.path.normcase(home["home"]))
+            add(f"Codex home `{home['home']}`: open {where}, type `/hooks` and trust the `{CONTINUITY}` hooks.{caveat}")
         else:
             add(f"Codex home `{home['home']}`: {note}{caveat}")
     if any(c["id"] == "plugin:codex" and c["state"] != UNAVAILABLE for c in comps):
@@ -2441,7 +2438,7 @@ def human_steps(env: Env, verify: list[dict], applies: list[dict]) -> list[str]:
             add(f"{c['id']}: {c['evidence']}")
     for v in verify:  # a home whose components waited for another home or step
         left = [c["id"] for c in v["components"] if c["state"] in (MISSING, UPDATE)]
-        if left and os.path.normcase(v["codex_home"]) not in told:
+        if left:
             add(f"Run {again} again for CODEX_HOME `{v['codex_home']}`: {', '.join(left)} still waited for another "
                 "home or step in this run.")
     return steps
