@@ -5,7 +5,7 @@ Usage: python -B evals/aiws-09501/check_routing.py [--catalog evals/aiws-09501/c
 Read-only. Exit 0 when every check passes, 1 otherwise. It checks: every model id the routing tables route to is in the
 observed catalog of its agent and is not hidden or announced for retirement; in a table row, each effort counts for the model id
 named before it, and a Codex model must offer it; the Codex efforts the table lists as offered exist; each representative
-case has a route; the Skill and the SOUL block point at the same table; every role file states the four-point delegation rule (RULE) and none breaks it (BROKEN); the Antigravity quota command is safe on both shells and the account list is parsed, not displayed.
+case has a route; the Skill and the SOUL block point at the same table; every role file states the canonical delegation rule exactly once and has no competing rule; the Antigravity quota command is safe on both shells and the account list is parsed, not displayed.
 """
 import argparse
 import fnmatch
@@ -22,18 +22,16 @@ ROLE_FILES = [  # live files that state who does a task; SOUL is checked beside 
     REPO / "skills" / "aiws-orchestration" / "references" / "head-of-engineering.md",
     REPO / "integrations" / "orca" / "README.md", REPO / "integrations" / "orca" / "companion" / "README.md",
     REPO / "integrations" / "orca" / "companion" / "task-prompt-template.md", ROUTING, REPO / "project" / "context.md"]
-# The approved delegation rule, as the four points every role file must state (case-insensitive).
-RULE = {
-    "one agent does the task directly by default": r"one agent",
-    "a coordinating agent only for hours of work or parallel parts": r"hours of work",
-    "independent review only for risk (public code, security, data, anything irreversible)": r"public code, security, data",
-    "guard, checks, CI and the Human's decisions stay in every lane": r"guard, (the )?checks, CI and the Human's decisions stay in every lane",
-}
-# Wording that breaks the rule: a coordinating agent for every task, or a control skipped in a lane.
-BROKEN = re.compile(r"exactly one (Project )?coordinating agent|one (Project )?coordinating agent per mission"
-                    r"|\bcoordinating\s+agent\s+is\s+required\s+for\s+every\s+task\b"
-                    r"|always (appoint|delegate|start|use|add) an? (project )?(coordinat\w*)"
-                    r"|(skip|bypass|without) the guard|skip(s|ping)? (the )?(guard|checks|CI)\b", re.I)
+# A standalone line in every role file, with no alternative delegation policy beside it.
+RULE = (
+    "Fast lane: one agent does the task directly; a coordinating agent only for hours of work or parallel parts; "
+    "independent cross-family review only for risk (public code, security, data, anything irreversible); "
+    "the guard, checks, CI and the Human's decisions stay in every lane."
+)
+ROLE_MENTION = re.compile(r"\b(?:coordinating\s+agents?|coordinators?)\b", re.I)
+CONTROL = r"\b(?:guard|checks|CI)\b"
+OPTIONAL = r"\b(?:optional|skips?|skipping|bypass(?:es|ing)?|without)\b"
+OPTIONAL_CONTROL = re.compile(rf"{CONTROL}[^.!?]*{OPTIONAL}|{OPTIONAL}[^.!?]*{CONTROL}", re.I)
 CASES = {  # representative case -> text that must start a row of the task table (or a section that owns it)
     "mechanical": "| Mechanical edits", "configuration": "| Configuration, setup", "implementation": "| Implementation",
     "review": "| Independent review", "reading": "| Bulk reading", "image": "| Images",
@@ -134,12 +132,13 @@ def main() -> int:
         failures.append("SOUL block: no link to smart-routing.md or no Fable rule")
     for role in [SOUL, *ROLE_FILES]:
         role_text = role.read_text(encoding="utf-8")
-        for point, pattern in RULE.items():
-            if not re.search(pattern, role_text, re.I):
-                failures.append(f"{name(role)}: the delegation rule lacks: {point}")
-        broken = BROKEN.search(role_text)
+        lines = role_text.splitlines()
+        if lines.count(RULE) != 1:
+            failures.append(f"{name(role)}: expected exactly one standalone copy of the canonical delegation rule")
+        other_text = "\n".join(line for line in lines if line != RULE)
+        broken = ROLE_MENTION.search(other_text) or OPTIONAL_CONTROL.search(other_text)
         if broken:
-            failures.append(f"{name(role)}: breaks the delegation rule (mandatory coordinating agent or a skipped control): {broken.group(0)!r}")
+            failures.append(f"{name(role)}: breaks the delegation rule outside the canonical line: {broken.group(0)!r}")
     if re.search(r"`(gemini-3\.8-flash|gemini-4-argon)[^`]*`", skill + soul):
         failures.append("Skill or SOUL block names a model that leaves Antigravity")
     for failure in failures:

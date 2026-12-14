@@ -702,7 +702,8 @@ COMPANION_PREVIOUS_BLOCKS = frozenset((
     "98bf7fb55eeebeea5d83e98f300d0b5719f9be3f1dcb19d831fb6bfe6eb0de0e",
     "94b0ff932b9e58042860a29b6014497678ca5cbdbc82c976bbc6f67b636cfdcd",
     "a38085a5fc248d2fc3f16ee0500f733719b6fde528f72d9bc3d2c32968a02e67",
-    "b457424e2810c35c2dd9e658e1f35c42092b2112345507caef72d29b1811bfbc"))
+    "b457424e2810c35c2dd9e658e1f35c42092b2112345507caef72d29b1811bfbc",
+    "dc923afdd07150cc7eda59e3948c2da950f4b9c7e868a5c9ac13bc5f5ab68705"))
 
 
 def companion_block() -> str:

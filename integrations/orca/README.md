@@ -6,7 +6,7 @@
 Human (CEO: decides, is responsible)
   └─ Head of Engineering (an Orca bot: matures ideas, writes the task prompt, answers gates)
        ├─ by default (fast lane): one agent does the task directly
-       └─ or, only for hours of work or parallel parts: a Project coordinating agent (decides how many Workers)
+       └─ or, only for hours of work or parallel parts: a Delegate (decides how many Workers)
             └─ Workers (Claude Code, Codex, Antigravity)
    ◀── reports flow back up, with evidence ──
 ```
@@ -23,15 +23,17 @@ Orca plugins (TypeScript panels) and automations are optional and not required b
 
 ## The three roles
 
-The default is the fast lane: one agent does the task directly from a 3 to 5 line task prompt (goal, done criterion, what not to touch, what to report). The coordinating agent is for hours of work or work that splits into parallel parts, and it decides how many Workers. Cross-family independent review is for risk only: public code, security, data, anything irreversible. The guard, the checks, CI and the Human's decisions stay in every lane.
+Fast lane: one agent does the task directly; a coordinating agent only for hours of work or parallel parts; independent cross-family review only for risk (public code, security, data, anything irreversible); the guard, checks, CI and the Human's decisions stay in every lane.
+
+Use a 3 to 5 line task prompt covering the goal, done criterion, boundaries and report.
 
 | Role | Where it lives | Does | Never |
 |---|---|---|---|
-| Head of Engineering | An Orca bot (`~/.orca/bots/<name>/`) | Matures the idea with the Human; writes the task prompt; puts each decision on an item with Needs-you buttons; after GO, delegates one agent to do the task directly (fast lane, the default) or, instead and only for hours of work or parallel parts, a coordinating agent; answers the coordinating agent's gate `ask`s within the task prompt's authority and escalates Human-level decisions to the Human; reviews reports against evidence | Executes the work; accepts a report as proof |
-| Project coordinating agent (only when delegated) | An Orca worker started by the Head of Engineering | Decides how many Workers; records `project/plans/<mission>.md`; spawns and supervises Workers; verifies evidence; asks gates; closes with one `worker_done` | Handles bot items; expands scope |
-| Worker | An Orca worker started by the coordinating agent (when there is one) | Executes its bounded task prompt, checks locally, reports evidence | Accepts its own work globally |
+| Head of Engineering | An Orca bot (`~/.orca/bots/<name>/`) | Matures the idea with the Human; writes the task prompt; puts each decision on an item with Needs-you buttons; after GO, delegates according to the fast-lane rule; answers the delegate's gate `ask`s within the task prompt's authority and escalates Human-level decisions to the Human; reviews reports against evidence | Executes the work; accepts a report as proof |
+| Delegate (only when delegated) | An Orca worker started by the Head of Engineering | Decides how many Workers; records `project/plans/<mission>.md`; spawns and supervises Workers; verifies evidence; asks gates; closes with one `worker_done` | Handles bot items; expands scope |
+| Worker | An Orca worker started by the delegate (when there is one) | Executes its bounded task prompt, checks locally, reports evidence | Accepts its own work globally |
 
-Profile and task prompt: [companion/](companion/README.md) and [head-of-engineering.md](../../skills/aiws-orchestration/references/head-of-engineering.md). Coordinating agent loop: [orca-loop.md](../../skills/aiws-orchestration/references/orca-loop.md). Smart Routing: [smart-routing.md](smart-routing.md) (concrete table) and its [portable form](../../skills/aiws-orchestration/references/worker-routing.md#smart-routing-table).
+Profile and task prompt: [companion/](companion/README.md) and [head-of-engineering.md](../../skills/aiws-orchestration/references/head-of-engineering.md). Orchestration loop: [orca-loop.md](../../skills/aiws-orchestration/references/orca-loop.md). Smart Routing: [smart-routing.md](smart-routing.md) (concrete table) and its [portable form](../../skills/aiws-orchestration/references/worker-routing.md#smart-routing-table).
 
 Each mission records who approves material changes and who accepts globally. Architecture, ownership, scope, business, methodology and release stay with the Human. Neither a native approval prompt nor an Orca completion status grants an AIWS gate or acceptance.
 
@@ -42,7 +44,7 @@ Delegate through Orca-managed workers so each Task has a visible Run, Task and D
 Use the installed Orca Orchestration skill to resolve the executable and load its version-matched guide (`<resolved-cli> skills get orchestration`). That guide and the current CLI help own commands, lifecycle and recovery; recheck them instead of treating these observations as a permanent API.
 
 - Resolve the executable from `ORCA_CLI_COMMAND` by its exact name. The `ORCA*` namespace also holds a per-session `ORCA_AGENT_SESSION_SPAWN_TOKEN` and pairing settings, so never list it with a wildcard: in an earlier evaluation both the evaluator and a Worker printed their spawn tokens that way ([evidence](https://github.com/icaceresc/aiws/blob/archive/pre-half-cut/evals/archive/four-pillars/jp092-corrective/README.md)).
-- The dispatch preamble's "no subagents or helper workers unless the task asks" and the guide's "add `--model` only if the user named one" are defaults. A task prompt or plan step that requires review or delegation is the task asking, and a Human who delegated the setup choice has named it to the coordinating agent.
+- The dispatch preamble's "no subagents or helper workers unless the task asks" and the guide's "add `--model` only if the user named one" are defaults. A task prompt or plan step that requires review or delegation is the task asking, and a Human who delegated the setup choice has named it to the delegate.
 - `worker-start --model <id> --effort <level>` applies to new launches; `--effort` requires `--model`, and neither combines with `--terminal` reuse. There is no permission selector: Workers inherit the Human's configured permissions, recorded as observed or UNKNOWN.
 - Launch receipts (`--json`, or `worker-show --json --full`) separate requested and effective agent, model and effort. An inherited or null model is not proof of the model used; an existing terminal is not proof of a provider session.
 - Antigravity: obtain current slugs with `agy models` and use them verbatim; some slugs embed a thinking level. Orca may launch it in a terminal instead of a structured chat; supervise and release it through the same Dispatch.
