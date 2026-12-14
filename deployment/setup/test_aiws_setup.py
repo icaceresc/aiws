@@ -1718,7 +1718,12 @@ class InstallTest(TempEnvCase):
     def verify_codex_accounts(self, active_id, *, trusted, report_selection=True, inherited_home=None):
         managed = self.orca_account(shared_cache=True)
         fake = FakeAgents(self.env)
-        install, _ = self.install(fake, self.env, "none")
+        custom = Path(self.temp.name) / "custom-codex"
+        env = self.env
+        if inherited_home == "custom":
+            custom.mkdir()
+            env = setup.scoped_env(env, custom)
+        install, _ = self.install(fake, env, "none")
         self.assertEqual(install["exit"], 0)
         if trusted:
             home = str(self.env.codex if trusted == "system" else managed)
@@ -1727,7 +1732,7 @@ class InstallTest(TempEnvCase):
         selection = {"activeAccountId": active_id, "activeAccountIdsByRuntime": {"host": active_id}, "accounts": [
             {"id": managed.parent.name, "email": "fictional-codex@example.invalid", "name": "Fictional Account",
              "planType": "Fictional Plan"}]}
-        inherited = {None: "", "system": str(self.env.codex), "managed": str(managed)}[inherited_home]
+        inherited = {"custom": str(custom), None: "", "system": str(self.env.codex), "managed": str(managed)}[inherited_home]
         read_selection = setup.orca_codex_selection
 
         def read_fixture_selection(env, tool):
@@ -1798,6 +1803,12 @@ class InstallTest(TempEnvCase):
                          {str(self.env.codex): True, str(managed): False})
         self.assertIn("Orca account home (inactive, not urgent)", text)
         self.assertFalse(any(str(managed) in step for step in steps))
+
+    def test_verify_custom_codex_home_remains_unknown_with_orca(self):
+        _, comp, _, text, _ = self.verify_codex_accounts(None, trusted="system", inherited_home="custom")
+        self.assertEqual(comp["state"], setup.MANUAL)
+        self.assertTrue(all(home["in_use"] is None for home in comp["homes"]))
+        self.assertIn("in use: unknown", text)
 
     def test_verify_codex_account_output_does_not_include_identities(self):
         _, comp, steps, text, output = self.verify_codex_accounts("acct-1", trusted="managed")

@@ -1037,6 +1037,13 @@ def active_codex_home(env: Env, homes: list[Path], orca: str | None) -> Path | N
         if env.inherited_codex_home is None and len(homes) == 1 and same_path(homes[0], system):
             return codex_home_location(system)
         return codex_home_location(env.inherited_codex_home)
+    if env.inherited_codex_home is not None:
+        hint = codex_home_location(env.inherited_codex_home)
+        system = codex_home_location(env.home / ".codex")
+        managed = (home for home in homes if env.orca_accounts and os.path.normcase(home.name) == "home"
+                   and same_path(home.parent.parent, env.orca_accounts))
+        if hint is None or (hint != system and not any(hint == codex_home_location(home) for home in managed)):
+            return None
     selection = orca_codex_selection(env, orca)
     if selection is None:
         return None
