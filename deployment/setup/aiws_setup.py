@@ -1319,10 +1319,10 @@ def codex_home_trust(home: Path, env: Env, tool: str | None, *, actionable: bool
 
 
 def with_codex_home(home, command: str) -> str:
-    """`command` with CODEX_HOME set to `home` for that command only, in the syntax of the shell running setup:
-    PowerShell on Windows (restored afterwards, even on failure), POSIX shells elsewhere and in Git Bash (MSYSTEM).
+    """`command` with CODEX_HOME set to `home` for that command only, in the report's platform syntax:
+    PowerShell on Windows (restored afterwards, even on failure), POSIX shells elsewhere.
     Always explicit, also for the system home: Codex and Orca sessions export their own CODEX_HOME."""
-    if os.name == "nt" and not os.environ.get("MSYSTEM"):
+    if os.name == "nt":
         quoted = str(home).replace("'", "''")
         return (f"$prev = $env:CODEX_HOME; try {{ $env:CODEX_HOME = '{quoted}'; {command} }} "
                 f"finally {{ $env:CODEX_HOME = $prev }}")
@@ -1331,9 +1331,9 @@ def with_codex_home(home, command: str) -> str:
 
 
 def shell_quote(value) -> str:
-    """One argument for the shell running setup (as `with_codex_home`), quoted only when it needs it."""
+    """One argument in the report's platform syntax (as `with_codex_home`), quoted only when it needs it."""
     text = str(value)
-    if os.name == "nt" and not os.environ.get("MSYSTEM"):
+    if os.name == "nt":
         return text if re.fullmatch(r"[\w@%+=:,./\\-]+", text) else "'" + text.replace("'", "''") + "'"
     return text if re.fullmatch(r"[\w@%+=:,./-]+", text) else "'" + text.replace("'", "'\\''") + "'"
 

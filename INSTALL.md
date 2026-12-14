@@ -252,7 +252,7 @@ in the home it uses. The order is:
    $prev = $env:CODEX_HOME; try { $env:CODEX_HOME = '<Orca managed Codex account home>'; python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiws_setup.py apply --agents codex --yes } finally { $env:CODEX_HOME = $prev }
    ```
 
-   Bash (Git Bash, macOS, Linux):
+   On Windows, run the printed commands in PowerShell. For Bash (including Git Bash), use:
 
    ```text
    CODEX_HOME='<Orca managed Codex account home>' python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiws_setup.py apply --agents codex --yes

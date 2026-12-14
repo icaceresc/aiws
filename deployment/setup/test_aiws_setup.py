@@ -1609,6 +1609,12 @@ class CodexTrustTest(TempEnvCase):
             self.assertFalse(ok, note)
             self.assertIn(f"unsupported plugin entry type: {cache}", note)
 
+    def test_windows_commands_use_powershell_even_with_inherited_msystem(self):
+        home = "C:/Fixture Home/.codex"
+        with mock.patch.object(setup.os, "name", "nt"), mock.patch.dict(os.environ, {"MSYSTEM": "MINGW64"}):
+            self.assertIn("$env:CODEX_HOME = 'C:/Fixture Home/.codex'", setup.with_codex_home(home, "codex"))
+            self.assertEqual(setup.shell_quote(r"C:\fixture"), r"C:\fixture")
+
     def test_codex_home_commands_fit_the_shell_and_always_set_codex_home(self):
         home = Path("C:/Users/O'Brien/.codex") if os.name == "nt" else Path("/home/o'brien/.codex")
         with mock.patch.object(setup.os, "name", "nt"), mock.patch.dict(os.environ, {}, clear=False):
@@ -1617,7 +1623,7 @@ class CodexTrustTest(TempEnvCase):
         self.assertTrue(ps.startswith("$prev = $env:CODEX_HOME; try { $env:CODEX_HOME = '"))
         self.assertIn("O''Brien" if os.name == "nt" else "o''brien", ps)
         self.assertTrue(ps.endswith("finally { $env:CODEX_HOME = $prev }"))  # restored, even on failure
-        with mock.patch.dict(os.environ, {"MSYSTEM": "MINGW64"}):
+        with mock.patch.object(setup.os, "name", "posix"):
             sh = setup.with_codex_home(home, "python -B x.py")
         self.assertTrue(sh.startswith("CODEX_HOME='") and sh.endswith("' python -B x.py"))
         self.assertIn("'\\''", sh)
