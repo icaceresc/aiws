@@ -51,6 +51,16 @@ class CheckRouting(unittest.TestCase):
         self.reject("ROLE_FILES", hoe, "head-of-engineering.md",
                     lambda t: t + "\nDelegates exactly one Project coordinating agent per mission.\n", "breaks the delegation rule")
 
+    def test_a_role_file_requiring_a_coordinating_agent_for_every_task_is_rejected(self):
+        role = check_routing.ROLE_FILES[0]
+        for sentence in (
+            "A coordinating agent is required for every task.",
+            "A coordinating agent is required for every task, including work that takes less than hours of work.",
+        ):
+            with self.subTest(sentence=sentence):
+                self.reject("ROLE_FILES", role, role.name, lambda text: text + "\n" + sentence + "\n",
+                            "breaks the delegation rule")
+
     def test_git_bash_usage_without_the_path_flag_is_rejected_even_if_the_flag_is_explained(self):
         self.reject("ROUTING", check_routing.ROUTING, "smart-routing.md",
                     lambda t: t.replace("`MSYS_NO_PATHCONV=1 agy -p /usage`", "`agy -p /usage`"), "bare 'agy -p /usage'")

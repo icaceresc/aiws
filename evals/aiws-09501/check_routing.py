@@ -31,6 +31,7 @@ RULE = {
 }
 # Wording that breaks the rule: a coordinating agent for every task, or a control skipped in a lane.
 BROKEN = re.compile(r"exactly one (Project )?coordinating agent|one (Project )?coordinating agent per mission"
+                    r"|\bcoordinating\s+agent\s+is\s+required\s+for\s+every\s+task\b"
                     r"|always (appoint|delegate|start|use|add) an? (project )?(coordinat\w*)"
                     r"|(skip|bypass|without) the guard|skip(s|ping)? (the )?(guard|checks|CI)\b", re.I)
 CASES = {  # representative case -> text that must start a row of the task table (or a section that owns it)
