@@ -1791,11 +1791,13 @@ class InstallTest(TempEnvCase):
         self.assertIn("in use: unknown", text)
         self.assertTrue(any(str(managed) in step and "/hooks" in step and "unknown" in step for step in steps))
 
-    def test_verify_conflicting_codex_sources_report_unknown(self):
+    def test_verify_orca_selection_wins_over_inactive_codex_home_override(self):
         managed, comp, steps, text, _ = self.verify_codex_accounts(None, trusted="system", inherited_home="managed")
-        self.assertEqual(comp["state"], setup.MANUAL)
-        self.assertIn("in use: unknown", text)
-        self.assertTrue(any(str(managed) in step and "unknown" in step for step in steps))
+        self.assertEqual(comp["state"], setup.PASS)
+        self.assertEqual({h["home"]: h["in_use"] for h in comp["homes"]},
+                         {str(self.env.codex): True, str(managed): False})
+        self.assertIn("Orca account home (inactive, not urgent)", text)
+        self.assertFalse(any(str(managed) in step for step in steps))
 
     def test_verify_codex_account_output_does_not_include_identities(self):
         _, comp, steps, text, output = self.verify_codex_accounts("acct-1", trusted="managed")

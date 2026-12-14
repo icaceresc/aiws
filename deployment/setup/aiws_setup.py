@@ -1031,13 +1031,12 @@ def codex_home_location(home: Path | None) -> Path | None:
 
 
 def active_codex_home(env: Env, homes: list[Path], orca: str | None) -> Path | None:
-    """Resolve the selected host account, checking any CODEX_HOME inherited by setup before it scoped its own CLIs."""
-    hint = codex_home_location(env.inherited_codex_home)
+    """Resolve the account selected for new Orca launches, or the local Codex home when Orca is absent."""
     if not orca:
         system = env.home / ".codex"
         if env.inherited_codex_home is None and len(homes) == 1 and same_path(homes[0], system):
             return codex_home_location(system)
-        return hint
+        return codex_home_location(env.inherited_codex_home)
     selection = orca_codex_selection(env, orca)
     if selection is None:
         return None
@@ -1056,8 +1055,7 @@ def active_codex_home(env: Env, homes: list[Path], orca: str | None) -> Path | N
                          and same_path(home.parent.parent, env.orca_accounts)), None)
     else:
         return None
-    active = codex_home_location(selected)
-    return active if env.inherited_codex_home is None or active == hint else None
+    return codex_home_location(selected)
 
 
 def cache_partners(env: Env) -> list[Path]:
