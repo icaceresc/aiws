@@ -421,6 +421,14 @@ class ReviewRound3(unittest.TestCase):
         'tasklist | findstr x | xargs kill', 'cat <<EOF | python - | tee x\nimport os\nprint(os.environ)\nEOF',
     ]
 
+    def test_readme_patch_can_show_export_example(self):
+        patch = ("apply_patch <<'PATCH'\n*** Begin Patch\n*** Update File: README.md\n"
+                 "@@\n-Old explanation\n+List exported variables with:\n"
+                 " export -p\n*** End Patch\nPATCH")
+        self.assertIsNone(g.blocked([patch]))
+        self.assertEqual(g.blocked(["export -p"]), "environment-exposure")
+        self.assertEqual(g.blocked(["bash <<'END'\nexport -p\nEND"]), "environment-exposure")
+
     def test_data_runs(self):
         for command in self.ALLOW:
             with self.subTest(command=command):

@@ -274,7 +274,8 @@ def heredocs(text: str) -> tuple[str, list[str]]:
             j = i
             while j < len(lines) and lines[j].strip() != here.group(2):
                 j += 1
-            if reader in DATA_SINKS and not shell:
+            literal_patch = reader == "apply_patch" and bool(here.group(1)) and not piped
+            if (reader in DATA_SINKS or literal_patch) and not shell:
                 i = j
             elif not shell:
                 code.append("\n".join(lines[i:j]))
