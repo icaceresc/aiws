@@ -429,6 +429,14 @@ class ReviewRound3(unittest.TestCase):
         self.assertEqual(g.blocked(["export -p"]), "environment-exposure")
         self.assertEqual(g.blocked(["bash <<'END'\nexport -p\nEND"]), "environment-exposure")
 
+    def test_readme_patch_argv_can_show_export_example(self):
+        patch = ("apply_patch <<'PATCH'\n*** Begin Patch\n*** Update File: README.md\n"
+                 "@@\n-Old explanation\n+Example:\n export -p\n*** End Patch\nPATCH")
+        commands = g.tool_commands({"tool_input": {"command": ["bash", "-lc", patch]}})
+        self.assertIsNone(g.blocked(commands))
+        commands = g.tool_commands({"tool_input": {"command": ["bash", "-lc", patch + "\nexport -p"]}})
+        self.assertEqual(g.blocked(commands), "environment-exposure")
+
     def test_data_runs(self):
         for command in self.ALLOW:
             with self.subTest(command=command):

@@ -332,7 +332,12 @@ def commands_from_json(node) -> list[str]:
                 inner = commands_from_json(value) if value.lstrip()[:1] == "{" else []
                 found.extend(inner or [value])  # an argument object serialized as a string is parsed
             elif key.lower() in COMMAND_KEYS and isinstance(value, list) and all(isinstance(v, str) for v in value):
-                found.append(" ".join(value))
+                # In POSIX shell argv the command operand is already decoded; keep its inner quotes and newlines.
+                verb, _ = verb_and_args(value[0]) if value else ("", [])
+                if len(value) >= 3 and verb in {"bash", "sh", "zsh"} and value[1] in WRAPPERS[verb]:
+                    found.append(value[2])
+                else:
+                    found.append(" ".join(value))
             else:
                 found.extend(commands_from_json(value))
     elif isinstance(node, list):
