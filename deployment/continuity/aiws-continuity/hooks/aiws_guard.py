@@ -297,15 +297,17 @@ def shell_listing(stage: str) -> tuple[str, list[str]] | None:
     return (verb, args) if dumps else None
 
 
-def stage_exposes(stage: str, next_stage: str | None, listed_only: bool = False) -> bool:
+def stage_exposes(stage: str, next_stage: str | None, listed_only: bool = False, message: bool = False) -> bool:
     verb, args = verb_and_args(command_stage(stage))
     if verb in SEARCH_ONLY:
         return False
-    code = NAMES_PRINT.sub("", stage)
+    # In a message, quoted words only name code; a substitution among them is judged by itself.
+    said = QUOTED.sub("''", stage) if message else stage
+    code = NAMES_PRINT.sub("", said)
     # `ls -l /proc/1/environ` shows the file's metadata, not its content; handed to `xargs`, its path could be read.
     if listed_only and verb in ("ls", "stat", "test", "["):
         code = re.sub(r"/proc/[\w$]+/environ\b", "", code)
-    if CODE_BULK.search(code) or CODE_SECRET.search(stage):
+    if CODE_BULK.search(code) or CODE_SECRET.search(said):
         return True
     if shell_listing(stage):
         return True
@@ -706,7 +708,7 @@ def environment_exposure(command: str, depth: int = 0, captured: bool = False, l
                 following = stages[i + 1] if i + 1 < len(stages) else None
                 listed_only = i == 0 and all(verb_and_args(command_stage(s))[0] in ("cut", "head", "tail", "grep", "wc")
                                              for s in stages[1:])
-                if (stage_exposes(stage, following, listed_only)
+                if (stage_exposes(stage, following, listed_only, data)
                         and not shows_no_value(stage, stages[i + 1:], captured)):
                     return True
     return False

@@ -505,6 +505,11 @@ class QuotedTextIsData(unittest.TestCase):
                      'orca orchestration send --body "never \\`--no-verify\\` and never \\`export -p\\`"',
                      'gh pr comment 1 --body "the guard reads \\$(printenv) as text"')
 
+    def test_a_message_that_names_code_reading_the_environment(self):
+        note = "still denied: compgen -e, /proc/N/environ, os.environ.items() and print(os.environ)"
+        self.allowed(f"git status --short && orca orchestration send --type worker_done --body '{note}'",
+                     f'git commit -m "docs: {note}"', f"gh pr comment 1 --body '{note}'", f"echo '{note}' >> notes.md")
+
     def test_flags_in_code_spans_of_an_unquoted_heredoc(self):
         self.allowed("cat > notes.md <<EOF\nUse `--no-verify` never, $(date).\nEOF")
 
@@ -558,6 +563,11 @@ class RealExposureStaysBlocked(unittest.TestCase):
         'bash -c "echo \\$(env)"', 'echo "echo \\$(env)" | sh', 'ssh host "echo \\$(env)"',
         'orca terminal send --text "echo \\$(env)"', 'git commit -m "doc `env`"',
         heredoc("import os\nprint(os.environ)"), heredoc("print(open('/proc/self/environ').read())"),
+        # quoted code that does run: an interpreter, a pipe, a substitution, a path a data command opens
+        "python3 -c 'import os; print(os.environ)'", "echo '/proc/self/environ' | xargs cat",
+        'echo "$(cat /proc/self/environ)"', 'git commit -m "$(compgen -e)"', "cat '/proc/self/environ'",
+        "git -c alias.x='!cat /proc/self/environ' x -m y", "orca terminal send --text 'compgen -e'",
+        "git rebase --exec 'compgen -e' -m main",
         'git rebase --exec "echo \\$(env)" main', 'git -c alias.x="!echo \\$(env)" x',
         'git submodule foreach "echo \\$(env)"',
         "{ env | cut -d= -f1; } | while read n; do printenv $n; done",
