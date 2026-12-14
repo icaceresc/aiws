@@ -204,10 +204,14 @@ def stage_exposes(stage: str, next_stage: str | None) -> bool:
                     names = re.findall(r"\w+", (match.group(3) or match.group(4) or "")) if match else []
                     return not names or any(SENSITIVE.search(n) for n in names)
         return False
-    if verb in ("env", "printenv"):
-        names = [a for a in args if not a.startswith("-") and "=" not in a]
-        assignments = [a for a in args if "=" in a]
-        if verb == "env":
+    # A pipeline stage may contain just one side of a group split at a semicolon or pipe.
+    group_stage = re.sub(r"^(?:[(&]\s*|\{\s+)+", "", stage.lstrip())
+    group_stage = re.sub(r"\s*\)+\s*$", "", group_stage)
+    env_verb, env_args = verb_and_args(group_stage)
+    if env_verb in ("env", "printenv"):
+        names = [a for a in env_args if not a.startswith("-") and "=" not in a]
+        assignments = [a for a in env_args if "=" in a]
+        if env_verb == "env":
             return not names and not assignments
         return not names or any(SENSITIVE.search(n) for n in names)
     if verb == "set":

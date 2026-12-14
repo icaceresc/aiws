@@ -437,6 +437,12 @@ class ReviewRound3(unittest.TestCase):
         commands = g.tool_commands({"tool_input": {"command": ["bash", "-lc", patch + "\nexport -p"]}})
         self.assertEqual(g.blocked(commands), "environment-exposure")
 
+    def test_environment_listing_inside_shell_groups_is_blocked(self):
+        for command in ("(env)", "( true; printenv )", "{ env; }", "{ true; ( printenv ); }"):
+            with self.subTest(command=command):
+                self.assertEqual(g.blocked([command]), "environment-exposure")
+        self.assertIsNone(g.blocked(["printf '%s' '(env)' '{ printenv; }'"]))
+
     def test_data_runs(self):
         for command in self.ALLOW:
             with self.subTest(command=command):
