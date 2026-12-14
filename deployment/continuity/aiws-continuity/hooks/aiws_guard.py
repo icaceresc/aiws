@@ -204,10 +204,14 @@ def stage_exposes(stage: str, next_stage: str | None) -> bool:
                     names = re.findall(r"\w+", (match.group(3) or match.group(4) or "")) if match else []
                     return not names or any(SENSITIVE.search(n) for n in names)
         return False
-    if verb in ("env", "printenv"):
-        names = [a for a in args if not a.startswith("-") and "=" not in a]
-        assignments = [a for a in args if "=" in a]
-        if verb == "env":
+    # A pipeline stage may contain just one side of a group split at a semicolon or pipe.
+    group_stage = re.sub(r"^(?:[(&]\s*|\{\s+)+", "", stage.lstrip())
+    group_stage = re.sub(r"\s*\)+\s*$", "", group_stage)
+    env_verb, env_args = verb_and_args(group_stage)
+    if env_verb in ("env", "printenv"):
+        names = [a for a in env_args if not a.startswith("-") and "=" not in a]
+        assignments = [a for a in env_args if "=" in a]
+        if env_verb == "env":
             return not names and not assignments
         return not names or any(SENSITIVE.search(n) for n in names)
     if verb == "set":
@@ -274,7 +278,8 @@ def heredocs(text: str) -> tuple[str, list[str]]:
             j = i
             while j < len(lines) and lines[j].strip() != here.group(2):
                 j += 1
-            if reader in DATA_SINKS and not shell:
+            literal_patch = reader == "apply_patch" and bool(here.group(1)) and not piped
+            if (reader in DATA_SINKS or literal_patch) and not shell:
                 i = j
             elif not shell:
                 code.append("\n".join(lines[i:j]))
@@ -331,7 +336,12 @@ def commands_from_json(node) -> list[str]:
                 inner = commands_from_json(value) if value.lstrip()[:1] == "{" else []
                 found.extend(inner or [value])  # an argument object serialized as a string is parsed
             elif key.lower() in COMMAND_KEYS and isinstance(value, list) and all(isinstance(v, str) for v in value):
-                found.append(" ".join(value))
+                # In POSIX shell argv the command operand is already decoded; keep its inner quotes and newlines.
+                verb, _ = verb_and_args(value[0]) if value else ("", [])
+                if len(value) >= 3 and verb in {"bash", "sh", "zsh"} and value[1] in WRAPPERS[verb]:
+                    found.append(value[2])
+                else:
+                    found.append(" ".join(value))
             else:
                 found.extend(commands_from_json(value))
     elif isinstance(node, list):

@@ -31,7 +31,7 @@ Effort values offered: Claude Code `low`, `medium`, `high`, `xhigh`, `max`; Code
 | Task | First choice | Raise it when | Session | Orca flags |
 |---|---|---|---|---|
 | Head of Engineering chat | The bot's own (the Human's choice) | the Human decides | Long-lived: the bot's own | the bot's own session; no worker |
-| Project orchestration (one mission; only when a coordinating agent is delegated, for hours of work or parallel parts) | `claude` · `claude-sonnet-5-5` · `medium` | several gates, repositories or parallel Workers → `high`; several of those with high-risk changes at once → `claude-opus-5-5` · `high` | New per mission, kept open | `worker-start --spec-file <jp> --agent claude --model claude-sonnet-5-5 --effort medium --item <n> --keep-open` |
+| Project orchestration (one mission; only when a delegate is delegated, for hours of work or parallel parts) | `claude` · `claude-sonnet-5-5` · `medium` | several gates, repositories or parallel Workers → `high`; several of those with high-risk changes at once → `claude-opus-5-5` · `high` | New per mission, kept open | `worker-start --spec-file <jp> --agent claude --model claude-sonnet-5-5 --effort medium --item <n> --keep-open` |
 | Mechanical edits (rename, formatting, replace) | `claude-haiku-5-5` · `low`, or `codex` `gpt-6-luna` · `low`: the one with more headroom | the check fails → `medium`, then the next model up | New; disjoint files if parallel | `--agent claude --model claude-haiku-5-5 --effort low` |
 | Configuration, setup, ordinary reasoning | `claude-sonnet-5-5` · `medium` | a hard diagnosis → `high` | Reuse for the same context | `--agent claude --model claude-sonnet-5-5 --effort medium` |
 | Implementation (bounded, multi-file) | `codex` `gpt-6.2-sol` · `medium`, or `claude-sonnet-5-5` · `medium`: the one with more headroom | material diff or hard diagnosis → `high`; still failing with complete inputs → `gpt-6.2-astra` · `high` or `claude-opus-5-5` · `high` | Reuse for the same context and worktree | `--agent codex --model gpt-6.2-sol --effort medium --worktree current` |
@@ -47,9 +47,9 @@ Effort values offered: Claude Code `low`, `medium`, `high`, `xhigh`, `max`; Code
 
 ## Strongest setup and Fable: named cases only
 
-The strongest setup is `claude-opus-5-5` · `high` for Claude and `gpt-6.2-astra` · `high` for Codex. It is chosen only for: (1) irreversible or data-risky work, a migration, security-sensitive code, or the independent review of such a change (Claude-authored → Codex `gpt-6.2-astra` · `high`; Codex-authored → `claude-opus-5-5` · `high`); (2) drafting a Human-level decision (architecture, ownership, methodology) for the Human; (3) a capability failure: a cheaper setup failed the acceptance check after one correction cycle with complete inputs. `xhigh` or `max` need the approval of whoever approves the coordinating agent's material changes (the Head of Engineering, else the Human) and a recorded reason.
+The strongest setup is `claude-opus-5-5` · `high` for Claude and `gpt-6.2-astra` · `high` for Codex. It is chosen only for: (1) irreversible or data-risky work, a migration, security-sensitive code, or the independent review of such a change (Claude-authored → Codex `gpt-6.2-astra` · `high`; Codex-authored → `claude-opus-5-5` · `high`); (2) drafting a Human-level decision (architecture, ownership, methodology) for the Human; (3) a capability failure: a cheaper setup failed the acceptance check after one correction cycle with complete inputs. `xhigh` or `max` need the approval of whoever approves the delegate's material changes (the Head of Engineering, else the Human) and a recorded reason.
 
-**Fable** (`claude-fable-5-2`) is a consultant, not a tier: one focused, read-only question when a hard problem resists the strongest setup, or a second opinion on such a draft, with only the verified findings in the task prompt. It draws on its own weekly window (`fableWeekly`), never becomes a default, a role or an automatic fallback, and its answer is evidence for the coordinating agent, not an acceptance.
+**Fable** (`claude-fable-5-2`) is a consultant, not a tier: one focused, read-only question when a hard problem resists the strongest setup, or a second opinion on such a draft, with only the verified findings in the task prompt. It draws on its own weekly window (`fableWeekly`), never becomes a default, a role or an automatic fallback, and its answer is evidence for the delegate, not an acceptance.
 
 ## Read the headroom, do not guess it
 
@@ -61,7 +61,7 @@ The strongest setup is `claude-opus-5-5` · `high` for Claude and `gpt-6.2-astra
   orca account list --json | python -c "import json,sys; r=json.load(sys.stdin)['result']['rateLimits']; [print(p, json.dumps({k: r[p][k] for k in ('status','session','weekly','buckets','fableWeekly') if k in r[p]})) for p in ('claude','codex','antigravity') if p in r]"
   ```
 - Keep a mission-local view (remaining share, reset time or UNKNOWN; UNKNOWN is not spare capacity). Before a spawn, prefer among sufficient setups the provider with the most headroom in **both** windows; below about a fifth of either window, route new work elsewhere unless it is the only sufficient option. Do not force equal shares: spread by task, capability and headroom.
-- Default split of one mission when a coordinating agent is delegated (otherwise one agent does it directly, the fast lane): orchestration on Claude Sonnet, implementation alternating Codex Sol and Claude Sonnet by headroom, review always on the other family, bulk reading and drafts on Antigravity Hydrogen, images on Codex.
+- Default split of one mission when a delegate is delegated (otherwise one agent does it directly, the fast lane): orchestration on Claude Sonnet, implementation alternating Codex Sol and Claude Sonnet by headroom, review always on the other family, bulk reading and drafts on Antigravity Hydrogen, images on Codex.
 
 ## Escalation and fallback
 
@@ -71,7 +71,7 @@ The strongest setup is `claude-opus-5-5` · `high` for Claude and `gpt-6.2-astra
 
 ## Policy, not automation
 
-All of this is applied by the coordinating agent or the Head of Engineering when they call `worker-start`: Orca passes `--model` and `--effort` to the agent as given and checks neither the catalog nor the quota, so a wrong id fails only at startup. Nothing chooses or falls back automatically, and Claude Code's own `--fallback-model` is not used for Workers. Record the requested and the effective agent, model and effort; an omitted or inherited setting is not proof of the effective one (an Orca Codex Worker without `--model` runs the model of that Codex home's `config.toml`).
+All of this is applied by the delegate or the Head of Engineering when they call `worker-start`: Orca passes `--model` and `--effort` to the agent as given and checks neither the catalog nor the quota, so a wrong id fails only at startup. Nothing chooses or falls back automatically, and Claude Code's own `--fallback-model` is not used for Workers. Record the requested and the effective agent, model and effort; an omitted or inherited setting is not proof of the effective one (an Orca Codex Worker without `--model` runs the model of that Codex home's `config.toml`).
 
 ## Facts and rules
 

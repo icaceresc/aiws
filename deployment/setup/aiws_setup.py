@@ -702,7 +702,8 @@ COMPANION_PREVIOUS_BLOCKS = frozenset((
     "98bf7fb55eeebeea5d83e98f300d0b5719f9be3f1dcb19d831fb6bfe6eb0de0e",
     "94b0ff932b9e58042860a29b6014497678ca5cbdbc82c976bbc6f67b636cfdcd",
     "a38085a5fc248d2fc3f16ee0500f733719b6fde528f72d9bc3d2c32968a02e67",
-    "b457424e2810c35c2dd9e658e1f35c42092b2112345507caef72d29b1811bfbc"))
+    "b457424e2810c35c2dd9e658e1f35c42092b2112345507caef72d29b1811bfbc",
+    "dc923afdd07150cc7eda59e3948c2da950f4b9c7e868a5c9ac13bc5f5ab68705"))
 
 
 def companion_block() -> str:
@@ -1031,13 +1032,19 @@ def codex_home_location(home: Path | None) -> Path | None:
 
 
 def active_codex_home(env: Env, homes: list[Path], orca: str | None) -> Path | None:
-    """Resolve the selected host account, checking any CODEX_HOME inherited by setup before it scoped its own CLIs."""
-    hint = codex_home_location(env.inherited_codex_home)
+    """Resolve the account selected for new Orca launches, or the local Codex home when Orca is absent."""
     if not orca:
         system = env.home / ".codex"
         if env.inherited_codex_home is None and len(homes) == 1 and same_path(homes[0], system):
             return codex_home_location(system)
-        return hint
+        return codex_home_location(env.inherited_codex_home)
+    if env.inherited_codex_home is not None:
+        hint = codex_home_location(env.inherited_codex_home)
+        system = codex_home_location(env.home / ".codex")
+        managed = (home for home in homes if env.orca_accounts and os.path.normcase(home.name) == "home"
+                   and same_path(home.parent.parent, env.orca_accounts))
+        if hint is None or (hint != system and not any(hint == codex_home_location(home) for home in managed)):
+            return None
     selection = orca_codex_selection(env, orca)
     if selection is None:
         return None
@@ -1056,8 +1063,7 @@ def active_codex_home(env: Env, homes: list[Path], orca: str | None) -> Path | N
                          and same_path(home.parent.parent, env.orca_accounts)), None)
     else:
         return None
-    active = codex_home_location(selected)
-    return active if env.inherited_codex_home is None or active == hint else None
+    return codex_home_location(selected)
 
 
 def cache_partners(env: Env) -> list[Path]:
@@ -1319,10 +1325,10 @@ def codex_home_trust(home: Path, env: Env, tool: str | None, *, actionable: bool
 
 
 def with_codex_home(home, command: str) -> str:
-    """`command` with CODEX_HOME set to `home` for that command only, in the syntax of the shell running setup:
-    PowerShell on Windows (restored afterwards, even on failure), POSIX shells elsewhere and in Git Bash (MSYSTEM).
+    """`command` with CODEX_HOME set to `home` for that command only, in the report's platform syntax:
+    PowerShell on Windows (restored afterwards, even on failure), POSIX shells elsewhere.
     Always explicit, also for the system home: Codex and Orca sessions export their own CODEX_HOME."""
-    if os.name == "nt" and not os.environ.get("MSYSTEM"):
+    if os.name == "nt":
         quoted = str(home).replace("'", "''")
         return (f"$prev = $env:CODEX_HOME; try {{ $env:CODEX_HOME = '{quoted}'; {command} }} "
                 f"finally {{ $env:CODEX_HOME = $prev }}")
@@ -1331,9 +1337,9 @@ def with_codex_home(home, command: str) -> str:
 
 
 def shell_quote(value) -> str:
-    """One argument for the shell running setup (as `with_codex_home`), quoted only when it needs it."""
+    """One argument in the report's platform syntax (as `with_codex_home`), quoted only when it needs it."""
     text = str(value)
-    if os.name == "nt" and not os.environ.get("MSYSTEM"):
+    if os.name == "nt":
         return text if re.fullmatch(r"[\w@%+=:,./\\-]+", text) else "'" + text.replace("'", "''") + "'"
     return text if re.fullmatch(r"[\w@%+=:,./-]+", text) else "'" + text.replace("'", "'\\''") + "'"
 
@@ -2411,7 +2417,6 @@ def human_steps(env: Env, verify: list[dict], applies: list[dict]) -> list[str]:
     add = lambda text: None if text in steps else steps.append(text)
     again = f"`{setup_command(env)}`"
     comps = [c for v in verify for c in v["components"]]
-    told = set()  # Codex homes already told to run install again
     for home in [h for c in comps if c["id"] == "trust:codex" for h in c.get("homes", [])
                  if not h["trusted"] and h.get("in_use") is not False]:
         note = home["note"][len(home["home"]) + 2:] if home["note"].startswith(home["home"] + ": ") else home["note"]
@@ -2420,9 +2425,7 @@ def human_steps(env: Env, verify: list[dict], applies: list[dict]) -> list[str]:
             orca = env.orca_accounts and same_path(Path(home["home"]).parent.parent, env.orca_accounts)
             where = "a Codex terminal in Orca" if orca else \
                 f"a Codex session in that home (`{with_codex_home(home['home'], 'codex')}`)"
-            add(f"Codex home `{home['home']}`: open {where}, type `/hooks`, trust the `{CONTINUITY}` hooks, then run "
-                f"{again} again.{caveat}")
-            told.add(os.path.normcase(home["home"]))
+            add(f"Codex home `{home['home']}`: open {where}, type `/hooks` and trust the `{CONTINUITY}` hooks.{caveat}")
         else:
             add(f"Codex home `{home['home']}`: {note}{caveat}")
     if any(c["id"] == "plugin:codex" and c["state"] != UNAVAILABLE for c in comps):
@@ -2441,7 +2444,7 @@ def human_steps(env: Env, verify: list[dict], applies: list[dict]) -> list[str]:
             add(f"{c['id']}: {c['evidence']}")
     for v in verify:  # a home whose components waited for another home or step
         left = [c["id"] for c in v["components"] if c["state"] in (MISSING, UPDATE)]
-        if left and os.path.normcase(v["codex_home"]) not in told:
+        if left:
             add(f"Run {again} again for CODEX_HOME `{v['codex_home']}`: {', '.join(left)} still waited for another "
                 "home or step in this run.")
     return steps

@@ -1609,6 +1609,12 @@ class CodexTrustTest(TempEnvCase):
             self.assertFalse(ok, note)
             self.assertIn(f"unsupported plugin entry type: {cache}", note)
 
+    def test_windows_commands_use_powershell_even_with_inherited_msystem(self):
+        home = "C:/Fixture Home/.codex"
+        with mock.patch.object(setup.os, "name", "nt"), mock.patch.dict(os.environ, {"MSYSTEM": "MINGW64"}):
+            self.assertIn("$env:CODEX_HOME = 'C:/Fixture Home/.codex'", setup.with_codex_home(home, "codex"))
+            self.assertEqual(setup.shell_quote(r"C:\fixture"), r"C:\fixture")
+
     def test_codex_home_commands_fit_the_shell_and_always_set_codex_home(self):
         home = Path("C:/Users/O'Brien/.codex") if os.name == "nt" else Path("/home/o'brien/.codex")
         with mock.patch.object(setup.os, "name", "nt"), mock.patch.dict(os.environ, {}, clear=False):
@@ -1617,7 +1623,7 @@ class CodexTrustTest(TempEnvCase):
         self.assertTrue(ps.startswith("$prev = $env:CODEX_HOME; try { $env:CODEX_HOME = '"))
         self.assertIn("O''Brien" if os.name == "nt" else "o''brien", ps)
         self.assertTrue(ps.endswith("finally { $env:CODEX_HOME = $prev }"))  # restored, even on failure
-        with mock.patch.dict(os.environ, {"MSYSTEM": "MINGW64"}):
+        with mock.patch.object(setup.os, "name", "posix"):
             sh = setup.with_codex_home(home, "python -B x.py")
         self.assertTrue(sh.startswith("CODEX_HOME='") and sh.endswith("' python -B x.py"))
         self.assertIn("'\\''", sh)
@@ -1712,7 +1718,12 @@ class InstallTest(TempEnvCase):
     def verify_codex_accounts(self, active_id, *, trusted, report_selection=True, inherited_home=None):
         managed = self.orca_account(shared_cache=True)
         fake = FakeAgents(self.env)
-        install, _ = self.install(fake, self.env, "none")
+        custom = Path(self.temp.name) / "custom-codex"
+        env = self.env
+        if inherited_home == "custom":
+            custom.mkdir()
+            env = setup.scoped_env(env, custom)
+        install, _ = self.install(fake, env, "none")
         self.assertEqual(install["exit"], 0)
         if trusted:
             home = str(self.env.codex if trusted == "system" else managed)
@@ -1721,7 +1732,7 @@ class InstallTest(TempEnvCase):
         selection = {"activeAccountId": active_id, "activeAccountIdsByRuntime": {"host": active_id}, "accounts": [
             {"id": managed.parent.name, "email": "fictional-codex@example.invalid", "name": "Fictional Account",
              "planType": "Fictional Plan"}]}
-        inherited = {None: "", "system": str(self.env.codex), "managed": str(managed)}[inherited_home]
+        inherited = {"custom": str(custom), None: "", "system": str(self.env.codex), "managed": str(managed)}[inherited_home]
         read_selection = setup.orca_codex_selection
 
         def read_fixture_selection(env, tool):
@@ -1761,6 +1772,12 @@ class InstallTest(TempEnvCase):
         self.assertTrue(any(str(managed) in step and "/hooks" in step for step in steps))
         print("Fixture verify: exit 0, trust:codex MANUAL. Orca account home (in use) needs /hooks.")
 
+    def test_hook_trust_step_does_not_request_reinstall(self):
+        managed, _, steps, _, _ = self.verify_codex_accounts("acct-1", trusted="system")
+        hook_step, = [step for step in steps if "/hooks" in step]
+        self.assertIn(str(managed), hook_step)
+        self.assertNotIn(setup.setup_command(self.env), hook_step)
+
     def test_verify_unknown_codex_selection_keeps_uncertain_trust_steps(self):
         managed, comp, steps, text, _ = self.verify_codex_accounts(None, trusted="system", report_selection=False)
         self.assertEqual(comp["state"], setup.MANUAL)
@@ -1779,11 +1796,19 @@ class InstallTest(TempEnvCase):
         self.assertIn("in use: unknown", text)
         self.assertTrue(any(str(managed) in step and "/hooks" in step and "unknown" in step for step in steps))
 
-    def test_verify_conflicting_codex_sources_report_unknown(self):
+    def test_verify_orca_selection_wins_over_inactive_codex_home_override(self):
         managed, comp, steps, text, _ = self.verify_codex_accounts(None, trusted="system", inherited_home="managed")
+        self.assertEqual(comp["state"], setup.PASS)
+        self.assertEqual({h["home"]: h["in_use"] for h in comp["homes"]},
+                         {str(self.env.codex): True, str(managed): False})
+        self.assertIn("Orca account home (inactive, not urgent)", text)
+        self.assertFalse(any(str(managed) in step for step in steps))
+
+    def test_verify_custom_codex_home_remains_unknown_with_orca(self):
+        _, comp, _, text, _ = self.verify_codex_accounts(None, trusted="system", inherited_home="custom")
         self.assertEqual(comp["state"], setup.MANUAL)
+        self.assertTrue(all(home["in_use"] is None for home in comp["homes"]))
         self.assertIn("in use: unknown", text)
-        self.assertTrue(any(str(managed) in step and "unknown" in step for step in steps))
 
     def test_verify_codex_account_output_does_not_include_identities(self):
         _, comp, steps, text, output = self.verify_codex_accounts("acct-1", trusted="managed")

@@ -138,7 +138,7 @@ Give the user the report and the two lists `install` printed, in plain language:
   - Follow the `/hooks` steps for the Codex home in use. When setup cannot tell which home is in use, it flags any
     untrusted home as potentially relevant. Inactive homes are marked as not urgent. In the indicated Codex
     session, type `/hooks` and trust the `aiws-continuity` hooks. Codex asks again after every update that changes
-    the plugin's files, even if the hook command is the same; until then a hook shows `Failed`. Then run `install` again.
+    the plugin's files, even if the hook command is the same; until then a hook shows `Failed`. After trusting the hooks, use the printed `verify` commands.
   - Trust this folder in Codex when it asks.
   - Restart the agent sessions that were open during the install.
   - Choose the Orca bot, if not chosen yet.
@@ -239,8 +239,8 @@ marker).
 
 ## What install does (manual fallback)
 
-`install` runs steps 1, 2 and 5 for you (and applies Codex in the system home once more, only when another Codex home
-exists); steps 3 and 4 are the member's, after which `install` runs again. Codex keeps one home per account: the system
+`install` runs steps 1, 2 and 4 for you (and applies Codex in the system home once more, only when another Codex home
+exists). After completing step 3, the member repeats the verification in step 4. Codex keeps one home per account: the system
 `~/.codex` and, with Orca, one home per managed account. Codex runs the hooks after the user trusts them with `/hooks`
 in the home it uses. The order is:
 
@@ -252,7 +252,7 @@ in the home it uses. The order is:
    $prev = $env:CODEX_HOME; try { $env:CODEX_HOME = '<Orca managed Codex account home>'; python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiws_setup.py apply --agents codex --yes } finally { $env:CODEX_HOME = $prev }
    ```
 
-   Bash (Git Bash, macOS, Linux):
+   On Windows, run the printed commands in PowerShell. For Bash (including Git Bash), use:
 
    ```text
    CODEX_HOME='<Orca managed Codex account home>' python -B tools/retain_previous_plugins.py -- python -B deployment/setup/aiws_setup.py apply --agents codex --yes
@@ -264,8 +264,7 @@ in the home it uses. The order is:
    is unknown, follow the steps for any potentially relevant untrusted home. Trust counts as effective only when
    the recorded hashes match the hooks' current content, the `aiws-continuity` files are
    in that home's plugin cache, and `codex features list` shows `hooks` and `plugins` true there.
-4. Run the step 2 command again in each home (with `CODEX_HOME` set explicitly, through the wrapper).
-5. `python -B deployment/setup/aiws_setup.py verify`.
+4. `python -B deployment/setup/aiws_setup.py verify`.
 
 `verify` reports `trust:codex` as `MANUAL` when a home in use or with unknown usage needs action.
 With Orca, “in use” refers to its selected account. A plain terminal running `codex` uses the system home by default.
