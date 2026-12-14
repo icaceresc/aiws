@@ -2,10 +2,8 @@
 
 **Human Driven · AI Powered · Evidence Verified.** Make it exist. Make it work. Make it better.
 
-Status: **candidate**. This PR carries the version and the notes; the tag `v0.10.0` and the GitHub release are not
-created yet. They follow the Human's acceptance, with the measurement in hand. When the tag exists, this line must say
-released (the release-closure check of `aiws-continuity` requires it) and `project/context.md` must name 0.10.0 as the
-adopted version.
+Status: **released**: tagged `v0.10.0` (commit `37c617a`), with no separate GitHub release; the
+[v0.10.1 release](https://github.com/icaceresc/aiws/releases/tag/v0.10.1) follows it.
 
 The facts, figures before and after, and the pull requests are in the [CHANGELOG](../CHANGELOG.md#0100-half-the-size-one-name-standard-words); this note adds what an installer needs to know.
 

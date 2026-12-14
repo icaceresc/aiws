@@ -5,7 +5,7 @@ links to it; older notes stay in Git history. The release-closure check reads th
 `distribution/plugin.json`.
 
 ## 0.10.1: first beta findings
-Three findings from the first day of real use of 0.10.0 (never tagged). Note: [RELEASE-0.10.1](distribution/RELEASE-0.10.1.md).
+Three findings from the first day of real use of 0.10.0 (tagged `v0.10.0`, no separate release). Note: [RELEASE-0.10.1](distribution/RELEASE-0.10.1.md).
 
 - **Head of Engineering fast lane.** The role text, the SOUL block, the Orca guides and the Smart Routing table now say the same
   rule: by default one agent does the task directly from a 3 to 5 line prompt (what to do, how to check it is done); a
@@ -18,8 +18,8 @@ Three findings from the first day of real use of 0.10.0 (never tagged). Note: [R
 - **Antigravity quota.** `agy -p /usage` from Git Bash became `C:/Program Files/Git/usage` and spent a model call;
   `smart-routing.md` now says to use PowerShell or `MSYS_NO_PATHCONV=1`, and prefers `orca account list --json`.
 
-The plugin `aiws-continuity` changes version, so Codex asks for `/hooks` trust again in the home it uses. No tag and no
-GitHub release come with this entry.
+The plugin `aiws-continuity` changes version, so Codex asks for `/hooks` trust again in the home it uses. Released as
+[v0.10.1](https://github.com/icaceresc/aiws/releases/tag/v0.10.1).
 
 ## 0.10.0: half the size, one name, standard words
 A smaller AIWS: 558 tracked files and 99,164 lines before phase 0 (`f0f9200`), 216 files and 43,968 lines at the end of phase 5
@@ -44,7 +44,7 @@ retried by `tools/fs_retry.py`; the wrapper `tools/retain_previous_plugins.py` r
 looked like a verb and wrote its scratch before the clean-home guard; the live check asked for a row the shorter
 instruction file no longer has (it now quotes a sentence of it).
 
-No tag and no GitHub release come with this entry: they follow the Human's acceptance.
+Tagged `v0.10.0`, with no separate GitHub release.
 
 ## 0.9.501: AI Work System again
 Back to the name AIWS, keeping the technical identifiers; current Smart Routing table. Note: [RELEASE-0.9.501](distribution/RELEASE-0.9.501.md).

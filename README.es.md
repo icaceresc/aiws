@@ -46,7 +46,7 @@ Del mantenedor, una PC con Windows, un usuario, 2026-12.
 Los datos crudos no están en este repositorio.
 
 - **Guard:** 7 denegaciones en 690 inicios de sesión (2026-11-28 a 2026-12-07): 4 `environment-exposure`, 2 `sandbox-disable`, 1 `hook-bypass`. No se clasificaron como verdaderos o falsos positivos.
-- **Prueba de velocidad, Codex** (gpt-6-luna, esfuerzo medio): 12 corridas, todas pasaron. Media 42,1 s con AIWS, 36,5 s sin AIWS (+15 %). Tokens +23 %. Sin AIWS fue más rápido en 4 de 6 pares; prueba de signos p cerca de 0,69, no significativa. El archivo de instrucciones estuvo cargado en ambos grupos, así que mide solo los plugins y los hooks.
+- **Prueba de velocidad, Codex** (0.10.1; Codex CLI 0.177.4, gpt-6-luna, esfuerzo medio): 3 tareas chicas, 12 corridas, todas pasaron. Mediana 47,9 s con AIWS, 45,2 s sin AIWS (+6 % de tiempo, +16 % de tokens). Por tarea: arreglo de código +33 % de tiempo, edición de documentación +21 %, pregunta de datos −14 % (con mucho ruido). Sin AIWS fue más rápido en 5 de 6 pares; prueba de signos p cerca de 0,22, no significativa. En el grupo sin AIWS los plugins y hooks se desactivaron solo para ese proceso, así que mide solo eso. Detalle: [release v0.10.1](https://github.com/icaceresc/aiws/releases/tag/v0.10.1) (en inglés).
 - **Latencia de hooks** (sintética, 15 corridas por modo, proceso Python nuevo): SessionStart 165-185 ms, Stop 210-236 ms, guard 68-72 ms por llamada a herramienta.
 - **Archivo de instrucciones:** 52 líneas, 6.883 bytes, unos 1.700 tokens (bytes / 4, `tools/measure_overhead.py`), al 2026-12-11.
 - **CI:** 1 corrida fallida en 26 terminadas. El fallo fue correcto: 20 links rotos.
@@ -56,7 +56,7 @@ Los datos crudos no están en este repositorio.
 - Probado por un solo usuario, solo en Windows.
 - Lo entregado no se mide: no hay métricas de resultados.
 - Los modelos no se vuelven deterministas. El guard y los controles hacen cumplir unas pocas reglas; el resto es consejo.
-- La prueba de velocidad es chica y no concluyente.
+- La prueba de velocidad es chica (3 tareas chicas, solo Codex) y no concluyente; no midió una misión completa.
 - La integración con Orca es opcional y solo la probó su autor.
 - Agent Memory depende de que el modelo guarde y use las memorias.
 
