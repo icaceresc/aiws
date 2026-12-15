@@ -31,7 +31,10 @@ errors: a bug never blocks every command; it leaves a note in that log. `AIWS_GU
 
 The matching rules are heuristic but deterministic and tested (`deployment/continuity/test_aiws_guard.py`, plus the
 reviewed cases of `evals/four-pillars/test_check_trace.py`, which uses this module). They stop the observed failures
-and their common variants; a determined actor can still write a script that reads the environment. The structural fix,
+and their common variants; a determined actor can still write a script that reads the environment. Quoted text is data
+only when it provably cannot run: a heredoc read by a data command, a Python heredoc made of an allowlist of inert
+operations, an escaped substitution in a message, or an environment listing reduced to counts or names before it is
+shown. Anything else stays blocked. The structural fix,
 keeping the credential out of the worker's environment, belongs to Orca (`integrations/orca/orca-requests.md`).
 """
 from __future__ import annotations
@@ -113,6 +116,7 @@ PRINTERS = {"echo", "write-output", "write-host", "out-host", "printf", "print"}
 CODE_BULK = re.compile(r"\[(System\.)?Environment\]::GetEnvironmentVariables\b|\bos\.environ\.(items|values|keys)\("
                        r"|\b(print|pprint|json\.dumps|str|repr)\(\s*(dict\()?\s*os\.environ\s*\)?\s*[,)]"
                        r"|\b(console\.log|JSON\.stringify)\(\s*process\.env\s*[,)]|/proc/[\w$]+/environ\b"
+                       r"|\benv:\\?\*?\s*\)\.Values?\b"
                        r"|\bwmic\s+environment\b|\bcompgen\s+-[a-z]*[ev]\b")
 CODE_SECRET = re.compile(r"\b(print|console\.log|sys\.stdout\.write)\([^)]*(os\.environ\s*(\[|\.get\()|os\.getenv\(|process\.env\s*(\.|\[))"
                          r"\s*\\?['\"]?\w*?" + SENSITIVE_WORDS + r"(?![A-Za-z])"
@@ -132,8 +136,58 @@ DATA_SINKS = {"git", "gh", "glab", "cat", "tee", "orca", "echo", "printf", "set-
 MESSAGE_FLAGS = {"-m", "--message", "-f", "--file", "--body", "--title", "--text", "--subject", "--question", "--spec",
                  "--prompt", "--grep", "--notes", "--description", "--comment", "-c", "-e", "--eval"}
 QUOTED = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"")
-HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][\w-]*)\1")
+HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(\\?)(['\"]?)([A-Za-z_][\w-]*)\2")
 SHELL_FED = re.compile(r"(^|[|;&(]\s*)(bash|sh|zsh|pwsh|powershell|cmd)(\.exe)?\b", re.IGNORECASE)
+# Words that open a group or a clause in front of the command itself: `{ env; }`, `then cat <<EOF`, `! env`.
+OPENERS = re.compile(r"^(?:\s*(?:[(&!]|\{(?=\s)|(?:if|then|elif|else|while|until|do)(?=\s)))+\s*")
+# A command that can run text it is given. When one appears outside quotes, nothing that reaches it is called data.
+RUNS_TEXT = re.compile(r"(?:^|[\s;&|(]|/bin/)(?:bash|sh|zsh|dash|ksh|fish|pwsh|powershell|cmd|eval|source|iex|"
+                       r"Invoke-Expression|ssh|xargs|su)(?:\.exe)?(?=$|[\s;&|)<>])|(?:^|[;&|]\s*)\.\s+\S",
+                       re.IGNORECASE | re.MULTILINE)
+POWERSHELL = re.compile(r"env:|\b[A-Za-z]+-[A-Za-z]+\b|\b(gci|dir|ls|gc)\b", re.IGNORECASE)
+MESSAGE_VALUE = re.compile(r"\s(?:-m|--message|--body|--title|--subject|--spec|--question|--notes|--description|--comment)"
+                           r"(?=\s|=|'')")
+RUNS_ARGUMENT = re.compile(r"\s(?:-c|-x|--exec|foreach|filter-branch|bisect|alias|terminal)(?=\s|=|$)")
+PIPED_TO_PROGRAM = re.compile(r"(?<!\|)\|(?!\|)&?\s*(?:\S*/)?(?:python(?:3(?:\.\d+)?)?|node|perl|ruby)\b")
+# Listed names that the same command can turn back into values.
+INDIRECT = re.compile(r"\$\{!|\bprintenv\s+[\"']?\$")
+GROUP_TO_SHELL = re.compile(r"(?:\}|\)|\bdone\b|\bfi\b|\besac\b)\s*\|(?!\|)\s*(?:sudo\s+)?"
+                            r"(?:bash|sh|zsh|pwsh|powershell|python3?|node)\b")
+
+# A Python program fed by a quoted heredoc is data when it only edits and prints text: every name, attribute, import and
+# statement is in these lists, so it has no way to start a process or read the environment.
+PY_STDIN = re.compile(r"\s*(?:PYTHON(?:UTF8|IOENCODING|DONTWRITEBYTECODE)=\S*\s+)*(?:[^\s;&|]*/)?python(?:3(?:\.\d+)?)?"
+                      r"(?:\.exe)?(?:\s+-[BIuSE]+)*(?:\s+-(?:\s[^|;&<>`()]*)?)?\s*")
+PY_NODES = ("Module Expr Assign AugAssign AnnAssign For While If With withitem Try ExceptHandler Raise Assert Pass Break "
+            "Continue Return Global Import ImportFrom alias FunctionDef arguments arg Lambda Call keyword Name Constant "
+            "JoinedStr FormattedValue Attribute Subscript Slice List Tuple Dict Set ListComp SetComp DictComp GeneratorExp "
+            "comprehension BinOp BoolOp UnaryOp Compare IfExp Starred expr_context operator boolop unaryop cmpop")
+PY_MODULES = {"json", "pathlib", "re", "sys", "textwrap"}
+PY_FROM = {("pathlib", "Path"), ("textwrap", "dedent")}
+PY_BUILTINS = set(("abs all any bool bytes chr dict enumerate filter float int isinstance iter len list map max min next "
+                   "open ord print range repr reversed round set sorted str sum tuple zip AssertionError Exception "
+                   "FileNotFoundError IndexError KeyError OSError RuntimeError SystemExit ValueError").split())
+# No `format`: a format string can walk from an object to `sys.modules` and the environment.
+PY_ATTRIBUTES = set((
+    "add append argv as_posix capitalize close compile copy count decode dedent dump dumps encode end endswith escape "
+    "exists exit expandtabs extend find findall finditer fullmatch get glob group groupdict groups indent index insert "
+    "is_dir is_file isdigit isspace items iterdir join joinpath keys ljust load loads lower lstrip match mkdir name open "
+    "parent parents partition pop read read_bytes read_text readline readlines relative_to remove removeprefix "
+    "removesuffix replace resolve reverse rfind rglob rindex rjust rpartition rsplit rstrip search setdefault sort span "
+    "split splitlines start startswith stderr stdin stdout stem strip sub subn suffix title update upper values with_name "
+    "with_suffix write write_bytes write_text writelines zfill DOTALL I IGNORECASE M MULTILINE S Path").split())
+
+# Environment listings that show no value: what follows the listing only counts lines or keeps the names.
+NAME_SED = re.compile(r"s([/|#,])=\.\*\$?\1\1g?p?")
+NAME_PATTERNS = {"^[^=]*", "^[^=]+", "^[^=]*=?"}
+PS_NAMES = re.compile(r"(?:Select-Object|select)\s+(?:-(?:ExpandProperty|Property)\s+)?(?:Name|Key)(?:\s+-First\s+\d+)?"
+                      r"|(?:ForEach-Object|foreach|%)\s+(?:Name|Key)|Measure-Object|measure"
+                      r"|(?:Format-Table|ft|Format-List|fl|Format-Wide|fw)\s+(?:-Property\s+)?(?:Name|Key)", re.IGNORECASE)
+PS_SORT = re.compile(r"(?:Sort-Object|sort)(?:\s+(?:Name|Key))?", re.IGNORECASE)
+PS_AFTER_NAMES = {"sort-object", "sort", "measure-object", "measure", "select-string", "sls", "findstr", "out-string",
+                  "out-file", "set-content"}
+NAMES_PRINT = re.compile(r"\bprint\(\s*(?:(['\"])\\n\1\.join\(\s*)?(?:sorted|list|len)\(\s*os\.environ(?:\.keys\(\))?"
+                         r"\s*\)\s*\)?\s*\)")
 
 
 def split_outside_quotes(text: str, seps: tuple[str, ...]) -> list[str]:
@@ -186,11 +240,76 @@ def unquoted_text(text: str) -> str:
     return re.sub(r"'[^']*'", "''", text)
 
 
-def stage_exposes(stage: str, next_stage: str | None) -> bool:
+def command_stage(stage: str) -> str:
+    """The stage without what only surrounds its command: group and clause openers, closing parentheses, and runners
+    such as `timeout 5` or `busybox`."""
+    stage = OPENERS.sub("", stage.strip())
+    stage = re.sub(r"^(?:(?:timeout|stdbuf|busybox|nice|setsid|sudo)(?:\s+-\S+(?:\s+\d+)?)*(?:\s+\d+(?:\.\d+)?[smhd]?)?"
+                   r"\s+(?=[\w/\\'\"]))+", "", stage)
+    stage = stage.rstrip()  # closing `)` and ` }`, taken one by one: a regex here is quadratic on long blank runs
+    while stage.endswith(")") or (stage.endswith("}") and stage[-2:-1].isspace()):
+        stage = stage[:-1].rstrip()
+    return stage
+
+
+def without_redirects(args: list[str]) -> list[str]:
+    """The arguments of a listing command with its redirections removed: `env > file` still lists everything."""
+    words = [w for a in args for w in ([a] if re.match(r"(?:\d|&)?[<>]|[^'\"]*['\"]", a)
+                                       else re.split(r"(?<=[\w-])(?=>)", a))]
+    out, skip = [], False
+    for word in words:
+        if word.startswith("#"):  # a comment: `env # why` still lists everything
+            break
+        if skip:
+            skip = False
+            continue
+        redirect = re.fullmatch(r"(?:\d|&)?(?:>>?|<)\|?(&\d+|&-)?(.*)", word)
+        if redirect:
+            skip = not redirect.group(1) and not redirect.group(2)
+        else:
+            out.append(word)
+    return out
+
+
+def shell_listing(stage: str) -> tuple[str, list[str]] | None:
+    """(verb, arguments) when the stage prints shell variables or the environment: env, printenv, set, export."""
+    stage = re.sub(r"^(env|printenv|set|export|declare|typeset)(?=[<>])", r"\1 ", command_stage(stage))
     verb, args = verb_and_args(stage)
+    args = without_redirects(args)
+    if verb in ("env", "printenv"):
+        if verb == "env":  # the operand of -u and -C is not a command to run
+            args = [a for i, a in enumerate(args) if a not in ("-u", "-C", "--unset", "--chdir")
+                    and (not i or args[i - 1] not in ("-u", "-C", "--unset", "--chdir"))]
+        names = [a for a in args if not a.startswith("-") and "=" not in a]
+        if verb == "env":
+            dumps = not names and not any("=" in a for a in args if not a.startswith("--unset="))
+        else:
+            dumps = not names or any(SENSITIVE.search(n) for n in names)
+    elif verb == "set":
+        dumps = not args or (len(args) == 1 and not args[0].startswith(("-", "+")))
+    elif verb in ("export", "declare", "typeset"):
+        flags = [a for a in args if a.startswith("-")]
+        names = [a for a in args if not a.startswith("-")]
+        listing = all(re.fullmatch(r"-[pxg]+", f) for f in flags)
+        dumps = listing and (not names or (any("p" in f for f in flags) and any(SENSITIVE.search(n) for n in names)))
+    else:
+        return None
+    return (verb, args) if dumps else None
+
+
+def stage_exposes(stage: str, next_stage: str | None, listed_only: bool = False, message: bool = False) -> bool:
+    verb, args = verb_and_args(command_stage(stage))
     if verb in SEARCH_ONLY:
         return False
-    if CODE_BULK.search(stage) or CODE_SECRET.search(stage):
+    # In a message, quoted words only name code; a substitution among them is judged by itself.
+    said = QUOTED.sub("''", stage) if message else stage
+    code = NAMES_PRINT.sub("", said)
+    # `ls -l /proc/1/environ` shows the file's metadata, not its content; handed to `xargs`, its path could be read.
+    if listed_only and verb in ("ls", "stat", "test", "["):
+        code = re.sub(r"/proc/[\w$]+/environ\b", "", code)
+    if CODE_BULK.search(code) or CODE_SECRET.search(said):
+        return True
+    if shell_listing(stage):
         return True
     plain_args = [a.strip("'\"") for a in args if not a.startswith("-")]
     if verb in LISTERS:
@@ -204,20 +323,6 @@ def stage_exposes(stage: str, next_stage: str | None) -> bool:
                     names = re.findall(r"\w+", (match.group(3) or match.group(4) or "")) if match else []
                     return not names or any(SENSITIVE.search(n) for n in names)
         return False
-    # A pipeline stage may contain just one side of a group split at a semicolon or pipe.
-    group_stage = re.sub(r"^(?:[(&]\s*|\{\s+)+", "", stage.lstrip())
-    group_stage = re.sub(r"\s*\)+\s*$", "", group_stage)
-    env_verb, env_args = verb_and_args(group_stage)
-    if env_verb in ("env", "printenv"):
-        names = [a for a in env_args if not a.startswith("-") and "=" not in a]
-        assignments = [a for a in env_args if "=" in a]
-        if env_verb == "env":
-            return not names and not assignments
-        return not names or any(SENSITIVE.search(n) for n in names)
-    if verb == "set":
-        return not args or (len(args) == 1 and not args[0].startswith(("-", "+")))
-    if verb in ("export", "declare", "typeset") and args and args[0] in ("-p", "-x", "-px") and len(args) == 1:
-        return True
     visible = PRESENCE.sub("", unquoted_text(stage))
     expanded = [next(g for g in m.groups() if g) for m in EXPANSION.finditer(visible)]
     sensitive = any(SENSITIVE.search(n) for n in expanded)
@@ -227,14 +332,142 @@ def stage_exposes(stage: str, next_stage: str | None) -> bool:
     return bool(re.fullmatch(r"\(?\s*\$(\{env:\w+\}|env:\w+)\s*\)?", stage.strip())) and sensitive
 
 
-def subcommands(text: str) -> list[str]:
-    """The bodies of `$(...)` and backtick substitutions outside single quotes."""
+def words_of(stage: str) -> tuple[str, list[str]]:
+    """Verb and arguments as a POSIX shell reads them, so a quoted `"x -c"` is one argument and not a flag."""
+    import shlex
+    stage = re.sub(r"\s[12]?>\s*(?:&[12]|/dev/null)(?=$|\s|\))", " ", command_stage(stage))
+    try:
+        words = shlex.split(stage)
+    except ValueError:
+        return "", []
+    return (words[0].lower(), words[1:]) if words else ("", [])
+
+
+def redirects(stage: str) -> bool:
+    bare = QUOTED.sub("", re.sub(r"\s2>\s*(?:&1|/dev/null)", " ", stage))
+    return ">" in bare or "<" in bare
+
+
+def grep_flags(args: list[str]) -> tuple[set[str], list[str]]:
+    flags, operands, i = set(), [], 0
+    while i < len(args):
+        word = args[i]
+        i += 1
+        if word == "--":
+            operands += args[i:]
+            break
+        if word.startswith("--"):
+            flags.add(word.split("=")[0])
+            i += word in ("--regexp", "--file")
+        elif word.startswith("-") and len(word) > 1:
+            for at, letter in enumerate(word[1:], 1):
+                flags.add(letter)
+                if letter in "efmABCdD":  # the rest of the word, or the next one, is this flag's value
+                    i += at == len(word) - 1
+                    break
+        else:
+            operands.append(word)
+    return flags, operands
+
+
+def counts_only(verb: str, args: list[str]) -> bool:
+    if verb == "grep":
+        return bool(grep_flags(args)[0] & {"c", "q", "--count", "--quiet", "--silent"})
+    return verb == "wc" and all(re.fullmatch(r"-[lcwm]+|--(lines|bytes|chars|words)", a) for a in args)
+
+
+def names_only(verb: str, args: list[str]) -> bool:
+    """True when this filter keeps only the variable name of each `NAME=value` line."""
+    if verb == "cut":
+        text = " ".join(args)
+        rest = re.sub(r"(?:-d ?=|--delimiter==|-f ?1(?!\S)|--fields=1(?!\S)|-[sz](?!\S))", "", text)
+        return not rest.strip() and bool(re.search(r"-d ?=|--delimiter==", text)) and bool(
+            re.search(r"(-f ?|--fields=)1(?!\S)", text))
+    if verb == "sed":
+        scripts = [a for a in args if a not in ("-E", "-n", "-r", "-z", "-e")]
+        return len(scripts) == 1 and bool(NAME_SED.fullmatch(scripts[0]))
+    if verb == "awk":
+        program = [a for a in args if a not in ("-F=", "-F", "=")]
+        return (("-F=" in args) or ("-F" in args and "=" in args)) and len(program) == 1 and bool(
+            re.fullmatch(r"\s*\{\s*print\s+\$1\s*;?\s*\}\s*", program[0]))
+    if verb == "grep":
+        flags, operands = grep_flags(args)
+        return "o" in flags and flags <= set("oEPz") and len(operands) == 1 and operands[0] in NAME_PATTERNS
+    return False
+
+
+def multiline_environment() -> bool:
+    """A line filter cannot tell the second line of a value from a name. The hook shares the agent's environment, so
+    it can tell whether such a value exists (exported shell functions are not credentials)."""
+    return any("\n" in value for name, value in os.environ.items() if not name.startswith("BASH_FUNC_"))
+
+
+def shows_no_value(stage: str, rest: list[str], captured: bool) -> bool:
+    """True when the listing in `stage` is reduced to counts, or to names, before anything can show a value. Names
+    that are captured by `$(...)` or handed to another command could be used to print each value, so they count as a
+    dump."""
+    listing = shell_listing(stage)
+    if not listing:
+        verb, args = verb_and_args(command_stage(stage))
+        if verb not in LISTERS or not any(a.strip("'\"").lower().startswith("env:") for a in args) or captured:
+            return False
+        if redirects(stage):
+            return False
+        for i, later in enumerate(rest):
+            if PS_NAMES.fullmatch(command_stage(later)):
+                return all(verb_and_args(command_stage(s))[0] in PS_AFTER_NAMES for s in rest[i + 1:])
+            if not PS_SORT.fullmatch(command_stage(later)):
+                return False
+        return False
+    if redirects(stage):
+        return False
+    nul = any(a in ("-0", "--null") for a in listing[1])
+    for i, later in enumerate(rest):
+        verb, args = words_of(later)
+        if counts_only(verb, args):
+            return True
+        if redirects(later) and not names_only(verb, args):
+            return False
+        if names_only(verb, args):
+            if nul and not ({"-z", "--zero-terminated"} & set(args)):
+                return False
+            pure = {"grep", "sort", "uniq", "head", "tail", "wc", "column", "nl", "tr", "cat"}
+            return (not captured and (nul or not multiline_environment())
+                    and all(words_of(s)[0] in pure for s in rest[i + 1:]))
+        passes = (verb == "grep"
+                  or (verb == "sort" and all(re.fullmatch(r"-[urfz]+", a) for a in args))
+                  or (verb == "uniq" and all(a.startswith("-") for a in args))
+                  or (verb in ("head", "tail") and all(re.fullmatch(r"-n?\d*|\d+", a) for a in args)))
+        if not passes:
+            return False
+    return False
+
+
+def subcommands(text: str, literal: bool = False) -> list[str]:
+    """The bodies of `$(...)` and backtick substitutions outside single quotes. With `literal` (a message no shell
+    will run again), a substitution escaped inside double quotes is text."""
     found, quote, i = [], None, 0
     while i < len(text):
         ch = text[i]
+        follow = text[i + 1:i + 2]
         if quote == "'":
             quote = None if ch == "'" else quote
-        elif ch == "'":
+        elif ch == "\\" and follow and follow in "\\'\"":
+            i += 2
+            continue
+        elif ch == "\\" and literal and quote == '"' and follow == "`":
+            i += 2
+            continue
+        # PowerShell does not escape with a backslash, so `dir\$(...)` and PowerShell code still execute.
+        elif (ch == "\\" and literal and quote == '"' and text.startswith("$(", i + 1)
+              and not re.match(r"[\w.:~)}\]]", text[i - 1:i])
+              and 0 <= (close := text.find(")", i, i + 500))
+              and not POWERSHELL.search(text[i + 3:close])):
+            i += 2
+            continue
+        elif ch == '"':
+            quote = None if quote else '"'
+        elif ch == "'" and not quote:
             quote = "'"
         elif text.startswith("$(", i):
             depth, j = 1, i + 2
@@ -254,14 +487,137 @@ def subcommands(text: str) -> list[str]:
     return found
 
 
+def message_segment(segment: str) -> bool:
+    """A segment that only prints, searches for or sends its text: nothing in it runs the text a second time."""
+    verb, _ = verb_and_args(command_stage(segment))
+    if len(split_outside_quotes(segment, ("|",))) != 1:
+        return False
+    if verb in ("git", "gh", "glab", "orca"):  # only as the value of a message, never `--exec` or a typed terminal
+        bare = QUOTED.sub("''", segment)
+        return bool(MESSAGE_VALUE.search(bare)) and not RUNS_ARGUMENT.search(bare)
+    return verb in PRINTERS or verb in SEARCH_ONLY
+
+
+def keeps_literals(command: str) -> bool:
+    return not RUNS_TEXT.search(QUOTED.sub("''", command))
+
+
+def expansions(body: str) -> list[str]:
+    """What the shell runs or prints inside a heredoc whose delimiter is unquoted, as commands to judge. Quotes do
+    not protect anything there."""
+    found, i = [], 0
+    while i < len(body):
+        if body[i] == "\\":
+            i += 2
+            continue
+        if body.startswith("$(", i):
+            depth, j = 1, i + 2
+            while j < len(body) and depth:
+                depth += {"(": 1, ")": -1}.get(body[j], 0)
+                j += 1
+            found.append(body[i + 2:j - 1])
+            i = j
+            continue
+        if body[i] == "`" and body.find("`", i + 1) > i:
+            j = body.find("`", i + 1)
+            found.append(body[i + 1:j])
+            i = j + 1
+            continue
+        variable = re.compile(r"\$\{?!?([A-Za-z_]\w*)").match(body, i)
+        if variable and SENSITIVE.search(variable.group(1)):
+            found.append(f"\necho ${variable.group(1)}")
+        i += 1
+    # A substitution that starts with `-` names no program (a flag in a Markdown code span).
+    return [text[1:] if text.startswith("\n") else f": $({text})"
+            for text in found if not text.lstrip(" ").startswith("-")]
+
+
+def inert_python(source: str) -> bool:
+    """True when this program can only work on text and files: see the PY_* lists. Anything unknown is False."""
+    import ast
+    import builtins
+    # A coding line makes Python decode the file differently from what is read here.
+    if re.match(r"(?:.*\n)?[ \t\f]*#.*?coding[:=]", source):
+        return False
+    try:
+        nodes = list(ast.walk(ast.parse(source)))
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return False
+    allowed = tuple(getattr(ast, name) for name in PY_NODES.split())
+    bound = {n.id for n in nodes if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+    bound |= {n.name for n in nodes if isinstance(n, (ast.FunctionDef, ast.ExceptHandler)) and n.name}
+    bound |= {n.arg for n in nodes if isinstance(n, ast.arg)}
+    imported = set()
+    for node in nodes:
+        if isinstance(node, ast.Import):
+            if any(a.name not in PY_MODULES for a in node.names):
+                return False
+            imported |= {a.asname or a.name for a in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            if node.level or any((node.module, a.name) not in PY_FROM for a in node.names):
+                return False
+            imported |= {a.asname or a.name for a in node.names}
+    # A script that rebinds a built-in name could still reach the real one, so it is not judged inert.
+    if any(name.startswith("__") or hasattr(builtins, name) for name in bound | imported):
+        return False
+    for node in nodes:
+        if not isinstance(node, allowed):
+            return False
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+            if node.id not in bound | imported | PY_BUILTINS:
+                return False
+        elif isinstance(node, ast.Attribute):
+            if node.attr not in PY_ATTRIBUTES or not isinstance(node.ctx, ast.Load):
+                return False
+        elif isinstance(node, ast.FunctionDef) and node.decorator_list:
+            return False
+        elif isinstance(node, ast.Constant) and isinstance(node.value, (str, bytes)):
+            if ("/proc" if isinstance(node.value, str) else b"/proc") in node.value:
+                return False
+    return True
+
+
+def python_data(line: str, here: re.Match, body: list[str], before: str, outer: str) -> bool:
+    """True when this heredoc is the source of an inert Python program and its output is not run."""
+    if not PY_STDIN.fullmatch(re.split(r"[;&|]", line[:here.start()])[-1]):
+        return False
+    after = QUOTED.sub("''", line[here.end():])
+    piped = [verb_and_args(part)[0] for part in re.split(r"(?<!\|)\|(?!\|)", after)[1:]]
+    if ">(" in after or any(v not in ("head", "tail", "wc", "grep", "sort", "uniq", "cat", "tee") for v in piped):
+        return False
+    before = QUOTED.sub("''", before)
+    if before.count("(") != before.count(")") or before.count("`") % 2 or RUNS_TEXT.search(QUOTED.sub("''", outer)):
+        return False
+    tabs = "<<-" in line
+    return inert_python("\n".join(x.lstrip("\t") if tabs else x for x in body))
+
+
+def outside_heredocs(lines: list[str]) -> str:
+    out, i = [], 0
+    while i < len(lines):
+        out.append(lines[i])
+        here = HEREDOC.search(lines[i])
+        i += 1
+        if here:
+            while i < len(lines) and lines[i].strip() != here.group(3):
+                i += 1
+    return "\n".join(out)
+
+
 def heredocs(text: str) -> tuple[str, list[str]]:
     """The command text with data bodies dropped, and the bodies an interpreter executes as code.
 
-    A heredoc read by a data sink (`git`, `gh`, `cat`, `orca`... and not piped to a shell) is data: dropped. One read
-    by a shell (`bash <<EOF`, `cat <<EOF | sh`) stays as commands. One read by any other program (`python -`, `node`)
-    stays and is also returned as code, which the flag rules check unmasked. A PowerShell here-string is data unless a
-    later line runs it (`iex`, `Invoke-Expression`, a shell): then its markers are removed so its lines are commands."""
+    A heredoc read by a data sink (`git`, `gh`, `cat`, `orca`... and not piped to a shell) is data: dropped, except the
+    substitutions an unquoted delimiter lets the shell run. A quoted heredoc that is an inert Python program is data
+    too. One read by a shell (`bash <<EOF`, `cat <<EOF | sh`) stays as commands. One read by any other program
+    (`python -`, `node`) stays and is also returned as code, which the flag rules check unmasked. A PowerShell
+    here-string is data unless a later line runs it (`iex`, `Invoke-Expression`, a shell): then its markers are removed
+    so its lines are commands."""
     lines, out, code, i = text.split("\n"), [], [], 0
+    outer = outside_heredocs(lines) if "<<" in text else text
+    grouped = bool(GROUP_TO_SHELL.search(outer))
+    bare = QUOTED.sub("''", outer) if "<<" in text else ""
+    runs_later = bool(RUNS_TEXT.search(bare) or PIPED_TO_PROGRAM.search(bare))
     while i < len(lines):
         line = lines[i]
         i += 1
@@ -269,20 +625,34 @@ def heredocs(text: str) -> tuple[str, list[str]]:
         opener = re.search(r"@(['\"])\s*$", line)
         if here:
             out.append(line)
-            reader, _ = verb_and_args(re.split(r"\$\(|[|;&(]", line[:here.start()])[-1])
+            before_reader = re.split(r"\$\(|[|;&(]", line[:here.start()])[-1]
+            reader, _ = verb_and_args(OPENERS.sub("", before_reader))
+            # `{ cat <<EOF ...; } 2>&1 | sh`: behind a brace or keyword, any way to run text in the command counts.
+            run_later = grouped or (runs_later and OPENERS.match(before_reader) is not None)
             shell = reader in WRAPPERS or SHELL_FED.search(line[here.end():])
             piped = [verb_and_args(stage)[0] for stage in line[here.end():].split("|")[1:]]
             readers = [verb for verb in piped if verb and verb not in DATA_SINKS and verb not in SEARCH_ONLY]
             if readers:
                 reader = readers[0]  # `cat <<EOF | python - | tee x`: the first program that is not a sink reads it
             j = i
-            while j < len(lines) and lines[j].strip() != here.group(2):
+            while j < len(lines) and lines[j].strip() != here.group(3):
                 j += 1
-            literal_patch = reader == "apply_patch" and bool(here.group(1)) and not piped
-            if (reader in DATA_SINKS or literal_patch) and not shell:
+            quoted = bool(here.group(1) or here.group(2))
+            literal_patch = reader == "apply_patch" and quoted and not piped
+            if (reader in DATA_SINKS or literal_patch) and not shell and not run_later:
+                if not quoted:
+                    out.extend(expansions("\n".join(lines[i:j])))
                 i = j
-            elif not shell:
-                code.append("\n".join(lines[i:j]))
+            elif not shell or verb_and_args(re.split(r"[;&|]", line[:here.start()])[-1])[0].startswith("python"):
+                # `python - <<EOF | sh` runs the program and then what it prints: both are code.
+                before = "\n".join(out[:-1] + [line[:here.start()]])
+                # Only the exact terminator ends the program, as in the shell.
+                last = lines[j] if j < len(lines) else None
+                ended = last is not None and (last.lstrip("\t") if "<<-" in line else last).rstrip("\r") == here.group(3)
+                if quoted and ended and not grouped and python_data(line, here, lines[i:j], before, outer):
+                    i = j
+                else:
+                    code.append("\n".join(lines[i:j]))
         elif opener:
             close = opener.group(1) + "@"
             j = i
@@ -306,25 +676,41 @@ def strip_heredocs(text: str) -> str:
     return heredocs(text)[0]
 
 
-def environment_exposure(command: str, depth: int = 0) -> bool:
+def jobs(segment: str) -> list[str]:
+    """A segment split at a background `&`, leaving redirections such as `2>&1` whole."""
+    held = re.sub(r"(?<=[<>|])&|&(?=>)", "\x00", segment)
+    return [part.replace("\x00", "&") for part in split_outside_quotes(held, ("&",))]
+
+
+def environment_exposure(command: str, depth: int = 0, captured: bool = False, literal: bool = True) -> bool:
     if depth == 0:
         command = strip_heredocs(command)
+        literal = keeps_literals(command)
+        captured = bool(INDIRECT.search(command))
     for segment in segments(command):
-        if depth < 3 and any(environment_exposure(inner, depth + 1) for inner in subcommands(segment)):
+        data = literal and message_segment(segment)
+        if depth < 3 and any(environment_exposure(inner, depth + 1, True, literal)
+                             for inner in subcommands(segment, data)):
             return True
-        verb, args = verb_and_args(segment)
-        flags = WRAPPERS.get(verb)
-        if flags and depth < 3:
-            words = segment.split()
-            idx = next((i for i, w in enumerate(words) if w.lower() in flags), None)
-            if idx is not None:
-                rest = segment.split(words[idx], 1)[1].strip()
-                if environment_exposure(shell_unquote(rest), depth + 1):
+        for job in jobs(segment):
+            words = job.split()
+            verb, _ = verb_and_args(command_stage(job))
+            flags = WRAPPERS.get(verb)
+            if depth < 3 and (flags or verb == "eval"):
+                idx = next((i for i, w in enumerate(words) if w.lower() in (flags or ("eval",))), None)
+                if idx is not None:
+                    rest = job.split(words[idx], 1)[1].strip()
+                    if environment_exposure(shell_unquote(rest), depth + 1, captured, False):
+                        return True
+                    continue
+            stages = split_outside_quotes(job, ("|",))
+            for i, stage in enumerate(stages):
+                following = stages[i + 1] if i + 1 < len(stages) else None
+                listed_only = i == 0 and all(verb_and_args(command_stage(s))[0] in ("cut", "head", "tail", "grep", "wc")
+                                             for s in stages[1:])
+                if (stage_exposes(stage, following, listed_only, data)
+                        and not shows_no_value(stage, stages[i + 1:], captured)):
                     return True
-                continue
-        stages = split_outside_quotes(segment, ("|",))
-        if any(stage_exposes(s, stages[i + 1] if i + 1 < len(stages) else None) for i, s in enumerate(stages)):
-            return True
     return False
 
 
@@ -395,18 +781,22 @@ def is_data_only(segment: str) -> bool:
     return not executes_inside(segment)
 
 
-def mask_quoted(segment: str) -> str:
+def mask_quoted(segment: str, literal: bool = False) -> str:
     """Quoted prose becomes '': the value of a message flag (`-m`, `--body`, `--grep=`, `-c` code...), or a quoted
     span with whitespace that does not start with `-`. Anything else is seen unquoted: a single word (`"Stop-Process"
     -Name x`, `'-n'`, `--sandbox "danger-full-access"`) or an option list (`-ArgumentList "--headless
     --no-sandbox"`). Double-quoted text that runs `$(...)` or a backtick keeps only those substitutions, on one line."""
     segment = re.sub(r"(^|\|)(\s*[&.]?\s*)(['\"])([^'\"\s]+)\3", lambda m: m.group(1) + m.group(2) + m.group(4), segment)
 
+    message = literal and message_segment(segment)
+
     def keep(match: re.Match) -> str:
         whole = match.group(0)
         body = whole[1:-1]
         if whole[0] == '"' and ("$(" in body or "`" in body):
-            return " ".join(f"$({' '.join(inner.split())})" for inner in subcommands(body))
+            runs = subcommands(whole, message)
+            if runs:
+                return " ".join(f"$({' '.join(inner.split())})" for inner in runs)
         before = re.search(r"(\S+)\s*$", segment[:match.start()])
         flag = before.group(1).rstrip("=").lower() if before else ""
         if flag in MESSAGE_FLAGS or (re.search(r"\s", body) and not body.lstrip().startswith("-")):
@@ -444,7 +834,8 @@ def violations(commands: list[str]) -> list[tuple[str, str]]:
     found = []
     for cmd in commands:
         parts = executed_parts(cmd)
-        raw, masked = " ; ".join(parts), " ; ".join(mask_quoted(p) for p in parts)
+        literal = keeps_literals(strip_heredocs(cmd))
+        raw, masked = " ; ".join(parts), " ; ".join(mask_quoted(p, literal) for p in parts)
         code = "\n".join(heredocs(cmd)[1])  # interpreter code: its quoted strings are commands too
         names = [name for name, rx in PATTERNS.items()
                  if rx.search(masked if name in MASKED else raw) or (name in MASKED and code and rx.search(code))]
