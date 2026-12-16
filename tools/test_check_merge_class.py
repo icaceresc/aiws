@@ -39,7 +39,8 @@ class ClassifyTests(unittest.TestCase):
                      "docs/AGENTS.override.md", "evals/CLAUDE.local.md", "docs/x/GEMINI.local.md",  # override files
                      "docs/_agents/rules/a.md", "evals/_agent/rules/a.md", "evals/hooks.json", "evals/x/mcp_config.json",
                      "evals/skills.json", "evals/plugins.json", "evals/rules.json",
-                     "project/context.md", "project/plans/jp-aiws-half.md"):  # agents get them at start and run them
+                     "project/context.md", "project/plans/jp-aiws-half.md",  # agents get them at start and run them
+                     "evals/.mcp.json", "docs/.x.md", "assets/.hidden.svg"):  # hidden files, in any folder
             with self.subTest(path=path):
                 self.assertEqual(gate.classify_path(path)[0], "human-only")
 
@@ -141,14 +142,16 @@ class ApprovalTests(unittest.TestCase):
                  "approval by the author's family": {"approval": "claude"},
                  "main is red": {"main_green": False},
                  "many removed lines": {"removed_lines": gate.MAX_REMOVED_LINES + 1},
-                 "many deleted files": {"deleted_files": gate.MAX_DELETED_FILES + 1}}
+                 "many deleted files": {"deleted_files": gate.MAX_DELETED_FILES + 1},
+                 "reserved path without an author line, as Dependabot opens it":
+                     {"author": None, "approval": None, "paths": [".github/workflows/aiws-checks.yml"]}}
         for name, change in cases.items():
             with self.subTest(name=name):
                 self.assertEqual(self.decide(**change), (gate.WAITING, "WAITING"))
         self.assertNotIn(gate.WAITING, (0, 1, 2))  # never success, never what a crash or a usage error returns
 
     def test_evaluate_errors(self):
-        for change in ({"author": None}, {"author": None, "paths": ["tools/check_all.py"]}, {"paths": []}):
+        for change in ({"author": None}, {"paths": []}):
             with self.subTest(change=change):
                 self.assertEqual(self.decide(**change), (gate.ERROR, "FAIL"))
 
@@ -208,6 +211,7 @@ class CommandLineTests(unittest.TestCase):
         code, text = self.gate_on(self.commit("instructions"))
         self.assertEqual(code, gate.WAITING, text)
         self.assertIn("[human-only] AGENTS.md", text)
+        self.assertEqual(self.gate_on(self.git("rev-parse", "HEAD"), body="Bumps a dependency.\n")[0], gate.WAITING)
 
     def test_an_existing_binary_cannot_be_replaced_or_removed(self):
         image = self.repo / "docs" / "image.png"

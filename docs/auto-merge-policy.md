@@ -36,7 +36,7 @@ Human-only rules win and match case-insensitively.
 | Safe | Human-only, among others |
 |---|---|
 | `README.md`, `README.*.md`, `CHANGELOG.md` | **Agent instructions wherever they are:** `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and their variants (`AGENTS.override.md`, `CLAUDE.local.md`), `SKILL.md` |
-| `docs/**` (except the two at right) | **Agent configuration wherever it is:** hidden folders, `_agents/`, `_agent/`, `hooks.json`, `mcp_config.json`, `skills.json`, `plugins.json`, `rules.json` |
+| `docs/**` (except the two at right) | **Agent configuration wherever it is:** hidden files and folders, `_agents/`, `_agent/`, `hooks.json`, `mcp_config.json`, `skills.json`, `plugins.json`, `rules.json` |
 | `evals/**` (except the three folders at right) | **Context and plans:** `project/**` |
 | `assets/**` | **These rules:** this file, `tools/**`, `.github/**` (CI, permissions) |
 | | **Code and configuration anywhere:** `*.py`, `*.ps1`, `*.sh`, `*.yml`, `*.yaml`, `*.toml` |
@@ -80,7 +80,7 @@ does not accept (section 8, step 5).
 |---|---|---|
 | `success` | all of section 2 | may merge |
 | `pending` | reserved path, large deletion, `main` not green, or not approved | blocked: waiting |
-| `failure` | bad or missing author line, no changed files, PR not open, stale head, wrong base, git, API or script error | blocked: error |
+| `failure` | bad or missing author line with no reserved path, no changed files, PR not open, stale head, wrong base, git, API or script error | blocked: error |
 
 No status (fork, App not set up, or the job never ran) blocks too.
 

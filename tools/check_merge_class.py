@@ -2,8 +2,8 @@
 
 A PR passes only when main is green, every changed path is `safe`, it deletes little, and a dispatch of
 merge-class.yml approved the head SHA for a model family other than the author's. It waits (still blocked) when one of
-those is missing; the Human merges what is reserved (the ruleset's admin bypass). It fails on a bad or missing author
-line, an empty diff or an error. Fail-closed: a path that no safe rule lists is Human-only.
+those is missing; the Human merges what is reserved (the ruleset's admin bypass). It fails on an empty diff, an error,
+or a bad or missing author line on a PR with no reserved path. Fail-closed: a path no safe rule lists is Human-only.
 
 The gate reads text, git and API answers only; it never runs code of the PR.
 
@@ -35,6 +35,7 @@ MAIN_CI = ".github/workflows/aiws-checks.yml"  # must have passed on the tip of 
 HUMAN_ONLY_RULES: tuple[tuple[str, str], ...] = (
     (".github/**", "CI workflows and permissions: no agent merges a change to its own CI"),
     ("**/.*/**", "hidden folders hold agent and tool configuration"),
+    ("**/.*", "hidden files hold agent and tool configuration"),
     ("**/AGENTS.md", "agent instructions, wherever they are"),
     ("**/CLAUDE.md", "agent instructions, wherever they are"),
     ("**/GEMINI.md", "agent instructions, wherever they are"),
@@ -156,11 +157,11 @@ def evaluate(paths: list[str], *, author: str | None, approval: str | None, main
         return ERROR, "FAIL: no changed files (fail closed)", []
     details = [(p, "human-only", "not a plain file (link, executable, binary) or collides") if p in irregular
                else (p, *classify_path(p)[:2]) for p in paths]
+    human = sum(cls == "human-only" for _, cls, _ in details)
+    if human:  # before the author line: such a PR never passes, so Dependabot's waits instead of failing
+        return WAITING, f"WAITING: {human} Human-only path(s): the Human merges this PR", details
     if author is None:
         return ERROR, "FAIL: the PR body needs exactly one line `AIWS-AUTHOR family=<claude|codex|gemini>`", details
-    human = sum(cls == "human-only" for _, cls, _ in details)
-    if human:
-        return WAITING, f"WAITING: {human} Human-only path(s): the Human merges this PR", details
     if removed_lines > MAX_REMOVED_LINES or deleted_files > MAX_DELETED_FILES:
         size = f"{removed_lines} lines and {deleted_files} files removed"
         return WAITING, f"WAITING: large deletion ({size}): the Human merges this PR", details
