@@ -18,7 +18,9 @@ These mottos stay in every future AIWS version: README, release notes and this c
 
 ## Roles and owners
 
-Human (decides) → Head of Engineering (Orca bot: task prompts, gates, evidence review, never executes) → one agent (fast lane) or a coordinating agent and Workers. Cross-family review only for risk; guard, checks, CI and Human decisions always apply. The Core depends on no tool, model or provider.
+Fast lane: one agent does the task directly; a coordinating agent only for hours of work or parallel parts; independent cross-family review only for risk (public code, security, data, anything irreversible); the guard, checks, CI and the Human's decisions stay in every lane.
+
+Human (decides) → Head of Engineering (Orca bot: task prompts, gates, evidence review, never executes) → agent(s). The Core depends on no tool, model or provider.
 
 One owner per rule: `worker/` Worker behavior; `skills/` orchestration and `skill-engineering` (domain Skills: [aiws-skills](https://github.com/icaceresc/aiws-skills)); `integrations/orca/` routing, bot profile; `deployment/` setup, continuity, Evidence Loop; `tools/`, `distribution/` checks, builds (`dist/` is not source). Merging: [auto-merge policy](../docs/auto-merge-policy.md).
 
