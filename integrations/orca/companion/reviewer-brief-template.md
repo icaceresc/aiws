@@ -1,12 +1,11 @@
 # Reviewer brief — <mission id>, <step or PR>: <short title>
 
 The brief a coordinating agent (or the agent doing the task) sends to an independent reviewer, only for risk (public code, security, data, anything irreversible; not every mission) (an Orca worker of **another agent family** than the
-author, chosen with the [Smart Routing table](../smart-routing.md)), beside the [task prompt template](task-prompt-template.md).
+author, chosen with the [Smart Routing guide](../smart-routing.md)), beside the [task prompt template](task-prompt-template.md).
 Each independent review starts a **new** reviewer session; only later rounds of the same review may continue it.
 Fill every `<...>`; delete nothing below the line. The rules restate the orchestration Skill
-([worker-routing.md](../../../skills/aiws-orchestration/references/worker-routing.md), independent review row;
-[orca-loop.md](../../../skills/aiws-orchestration/references/orca-loop.md), step 6;
-[development-and-model-work.md](../../../skills/aiws-orchestration/references/development-and-model-work.md),
+([SKILL.md](../../../skills/aiws-orchestration/SKILL.md), independent cross-family review and verification;
+[continuity-and-integration.md](../../../skills/aiws-orchestration/references/continuity-and-integration.md),
 independent review proportional to risk). Where this brief and the Skill differ, the Skill's wording wins.
 
 Language of the review: <Spanish or the working language>. Requested setup: <agent, model, effort>; the reviewer
@@ -30,7 +29,7 @@ You get the diff and the criteria, not the author's reasoning: judge the change,
 ## Rules (read-only review)
 
 1. **First step: the report checks.** (a) The coordinating agent's check of the author's report, run on the author's
-   tree as [orca-loop.md](../../../skills/aiws-orchestration/references/orca-loop.md) step 6 says (with
+   tree as [integrations/orca/README.md](../README.md#managed-workers-and-orca-specific-safety) says (with
    `--commits`, `--pushed`, `--clean` and `--pr`): its verdict and findings are <pasted here by the coordinating agent>;
    quote them. (b) Your own check of the exact SHA: `python -B "<hooks>/aiws_report.py" check --repo . --base <base
    SHA> --head <SHA> --files-file <list file> --commits <declared commits> --pr <N> --test "<check>" --report <report
