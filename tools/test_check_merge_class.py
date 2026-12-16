@@ -35,14 +35,17 @@ class ClassifyTests(unittest.TestCase):
                      "docs/evil.bat", "docs/evil.js", "docs/evil.exe", "docs/evil.psm1", "project/run.cmd",  # not an allowed type
                      "docs/AGENTS.md", "project/CLAUDE.md", "evals/x/GEMINI.md", "docs/x/SKILL.md",  # instructions anywhere
                      "docs/.claude/rules/a.md", "project/.agents/a.md", "docs/upgrade-from-0.9.md",
-                     "integrations/README.md", "integrations/orca/smart-routing.md"):
+                     "integrations/README.md", "integrations/orca/smart-routing.md",
+                     "docs/AGENTS.override.md", "evals/CLAUDE.local.md", "docs/x/GEMINI.local.md",  # override files
+                     "docs/_agents/rules/a.md", "evals/_agent/rules/a.md", "evals/hooks.json", "evals/x/mcp_config.json",
+                     "evals/skills.json", "evals/plugins.json", "evals/rules.json",
+                     "project/context.md", "project/plans/jp-aiws-half.md"):  # agents get them at start and run them
             with self.subTest(path=path):
                 self.assertEqual(gate.classify_path(path)[0], "human-only")
 
     def test_safe(self):
         for path in ("README.md", "README.es.md", "CHANGELOG.md", "docs/hero-dark.svg", "docs/antigravity-hooks.md",
-                     "assets/logo.png", "evals/README.md", "evals/aiws-09400/s2-cost/baseline.json",
-                     "project/context.md", "project/plans/jp-aiws-half.md"):
+                     "assets/logo.png", "evals/README.md", "evals/aiws-09400/s2-cost/baseline.json"):
             with self.subTest(path=path):
                 self.assertEqual(gate.classify_path(path), ("safe", gate.classify_path(path)[1], True))
 
@@ -51,6 +54,16 @@ class ClassifyTests(unittest.TestCase):
                      "docs/evil.py.", " docs/x.md", "docs/x.md ", "docs/ x.md", "docs/a\x01b.md", "docs/\ufffd.md"):
             with self.subTest(path=path):
                 self.assertEqual(gate.classify_path(path)[0], "human-only")
+
+    def test_names_windows_cannot_hold_or_a_reader_cannot_see_fail_closed(self):
+        for path in ("docs/a.md:stream.md", "docs/CON.md", "docs/aux.md", "docs/NUL.txt", "docs/com1.md",
+                     "docs/LPT9/a.md", "docs/a\x7fb.md", "docs/a\u202eb.md", "docs/a?.md", 'docs/a"b.md', "docs/a*b.md",
+                     "docs/a<b.md", "docs/a>b.md", "docs/a|b.md"):
+            with self.subTest(path=path):
+                self.assertEqual(gate.classify_path(path)[0], "human-only")
+        for path in ("docs/console.md", "docs/auxiliary.md", "docs/com10.md", "docs/gu\u00eda.md"):
+            with self.subTest(path=path):
+                self.assertEqual(gate.classify_path(path)[0], "safe")
 
     def test_glob_depths(self):
         self.assertTrue(gate.glob_match("a.py", "**/*.py"))
@@ -75,14 +88,6 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual(unlisted, [])
 
 
-BOT = "aiws-approver[bot]"
-
-
-def review(sha=SHA, family="codex", state="APPROVED", login=BOT, kind="Bot", body=None):
-    return {"user": {"login": login, "type": kind}, "commit_id": sha, "state": state,
-            "body": f"AIWS-APPROVE family={family}" if body is None else body}
-
-
 def runs(sha=SHA, **conclusions):
     """The push runs of one commit of main, as the Actions API returns them."""
     conclusions = {"aiws-checks": "success", "codeql": "success", **conclusions}
@@ -101,27 +106,6 @@ class ApprovalTests(unittest.TestCase):
                      "<!--\nAIWS-AUTHOR family=codex\n-->\nAIWS-AUTHOR family=claude"):  # two claims, one hidden
             with self.subTest(body=body):
                 self.assertIsNone(gate.author_family(body))
-
-    def test_only_the_app_approving_the_exact_sha_counts(self):
-        self.assertEqual(gate.app_approval([review()], BOT, SHA), "codex")
-        rejected = {
-            "approval of an older commit": [review(sha=OTHER)],
-            "a person with write access": [review(login="someone", kind="User")],
-            "a person named like the App": [review(kind="User")],
-            "another App": [review(login="other[bot]")],
-            "a comment review": [review(state="COMMENTED")],
-            "dismissed": [review(state="DISMISSED")],
-            "withdrawn later": [review(), review(state="CHANGES_REQUESTED", body="no")],
-            "dismissed later approval": [review(), review(state="DISMISSED")],
-            "no family": [review(body="looks good")],
-            "extra text": [review(body="AIWS-APPROVE family=codex, maybe")],
-            "no reviews": [],
-        }
-        for name, reviews in rejected.items():
-            with self.subTest(name=name):
-                self.assertIsNone(gate.app_approval(reviews, BOT, SHA))
-        self.assertEqual(gate.app_approval([review(), review(state="COMMENTED", body="nit")], BOT, SHA), "codex")
-        self.assertIsNone(gate.app_approval([review(login="", kind="Bot")], "", SHA))  # App not configured yet
 
     def test_main_is_green_only_when_every_push_run_of_its_tip_passed(self):
         self.assertTrue(gate.main_is_green(runs(), SHA))
@@ -195,27 +179,24 @@ class CommandLineTests(unittest.TestCase):
         self.git("commit", "-q", "--allow-empty", "-m", message)
         return self.git("rev-parse", "HEAD")
 
-    def gate_on(self, head, *, body="AIWS-AUTHOR family=claude\n", reviews=None, main=None):
+    def gate_on(self, head, *, body="AIWS-AUTHOR family=claude\n", approval="codex", main=None):
         folder = tempfile.TemporaryDirectory(dir=REPO / "scratch", prefix="tmp-mergeclass-")
         self.addCleanup(folder.cleanup)
         files = Path(folder.name)
         (files / "body.txt").write_text(body, encoding="utf-8")
-        reviews = [[review(sha=head)]] if reviews is None else reviews  # `gh api --paginate --slurp`: pages
-        (files / "reviews.json").write_text(json.dumps(reviews), encoding="utf-8")
         (files / "main.json").write_text(json.dumps(runs(sha=self.base) if main is None else main), encoding="utf-8")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            code = gate.main(["--repo", self.raw, "--base", self.base, "--head", head, "--approver", BOT,
-                              "--pr-body-file", str(files / "body.txt"), "--reviews-file", str(files / "reviews.json"),
-                              "--main-runs-file", str(files / "main.json")])
+            code = gate.main(["--repo", self.raw, "--base", self.base, "--head", head, "--approval", approval,
+                              "--pr-body-file", str(files / "body.txt"), "--main-runs-file", str(files / "main.json")])
         return code, out.getvalue()
 
-    def test_a_documentation_change_approved_by_the_app_merges(self):
+    def test_a_documentation_change_approved_by_another_family_merges(self):
         (self.repo / "README.md").write_text("two\n", encoding="utf-8")
         head = self.commit("edit")
         self.assertEqual(self.gate_on(head)[0], gate.PASS)
-        cases = {"stale approval": {"reviews": [[review(sha=self.base)]]},
-                 "same family": {"reviews": [[review(sha=head, family="claude")]]},
+        cases = {"not approved, or withdrawn": {"approval": "none"},
+                 "same family": {"approval": "claude"},
                  "main is red": {"main": runs(sha=self.base, **{"aiws-checks": "failure"})}}
         for name, change in cases.items():
             with self.subTest(name=name):
@@ -241,6 +222,36 @@ class CommandLineTests(unittest.TestCase):
                 code, text = self.gate_on(self.commit(name))
                 self.assertEqual(code, gate.WAITING, text)
                 self.assertIn("binary", text)
+                self.git("reset", "-q", "--hard", self.base)
+
+    def test_a_change_to_the_context_or_a_plan_waits(self):
+        (self.repo / "project" / "plans").mkdir(parents=True)
+        (self.repo / "project" / "plans" / "next.md").write_text("status: active\n", encoding="utf-8")
+        code, text = self.gate_on(self.commit("a plan agents would run"))
+        self.assertEqual(code, gate.WAITING, text)
+
+    def test_a_new_binary_that_is_not_an_image_is_human_only(self):
+        (self.repo / "docs" / "payload.md").write_bytes(b"\0payload")
+        code, text = self.gate_on(self.commit("binary"))
+        self.assertEqual(code, gate.WAITING, text)
+        self.assertIn("binary", text)
+
+    def test_paths_that_differ_only_in_case_or_form_are_human_only(self):
+        (self.repo / "docs" / "Sub").mkdir()
+        (self.repo / "docs" / "Sub" / "a.md").write_text("a\n", encoding="utf-8")
+        (self.repo / "docs" / "caf\u00e9.md").write_text("a\n", encoding="utf-8")
+        self.base = self.commit("existing")
+        for name, path in (("a file", "docs/readme.MD"), ("a folder", "docs/sub/b.md"), ("unicode form", "docs/cafe\u0301.md")):
+            with self.subTest(name=name):
+                if name == "a file":
+                    (self.repo / "docs" / "README.md").write_text("one\n", encoding="utf-8")
+                    self.base = self.commit("first spelling")
+                target = self.repo / path
+                target.parent.mkdir(exist_ok=True)
+                target.write_text("b\n", encoding="utf-8")
+                code, text = self.gate_on(self.commit(name))
+                self.assertEqual(code, gate.WAITING, text)
+                self.assertIn("collides", text)
                 self.git("reset", "-q", "--hard", self.base)
 
     def test_large_deletions_wait(self):
@@ -279,8 +290,8 @@ class CommandLineTests(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             self.assertEqual(gate.main(["--repo", self.raw, "--base", "nope", "--head", head]), 2)
             self.assertEqual(gate.main(["--repo", self.raw, "--base", self.base, "--head", head,
-                                        "--reviews-file", str(self.repo / "missing.json")]), 2)
-            # without the facts (no body, no reviews, no main runs) the gate cannot pass
+                                        "--main-runs-file", str(self.repo / "missing.json")]), 2)
+            # without the facts (no body, no approval, no main runs) the gate cannot pass
             self.assertNotEqual(gate.main(["--repo", self.raw, "--base", self.base, "--head", head]), 0)
 
 
@@ -304,40 +315,59 @@ class WorkflowTests(unittest.TestCase):
             if "github.event.pull_request.body" in line or "github.event.pull_request.title" in line:
                 self.assertRegex(line, r"^\s+[A-Z_]+:\s*\$\{\{", line)  # an env: entry, never inside a run: command
 
-    def job(self, name):
-        return re.split(r"(?m)^  (?=[a-z-]+:$)", self.text.split("\njobs:\n")[1].split(f"  {name}:\n")[1])[0]
-
-    def test_the_app_key_is_used_only_by_the_approve_job(self):
-        approve, decide = self.job("approve"), self.job("gate")
-        self.assertIn("if: ${{ github.event_name == 'workflow_dispatch' && inputs.family != 'none' }}", approve)
-        self.assertIn("environment: aiws-approver\n", approve)  # the environment only runs of main can use
+    def test_only_the_app_can_publish_the_status(self):
+        """A workflow on another branch has the Actions token, never the App's: its key needs a run of main."""
+        self.assertIn("\n    environment: aiws-approver\n", self.text)
+        self.assertNotRegex(self.text, r"(?m)^\s+statuses:")  # the workflow's own token cannot publish it
+        self.assertEqual(re.findall(r"permission-([a-z-]+): (\w+)", self.text), [("statuses", "write")])
         self.assertEqual(self.text.count("secrets."), 1)
-        self.assertIn("private-key: ${{ secrets.AIWS_APPROVER_KEY }}", approve)
-        self.assertEqual(re.findall(r"permission-([a-z-]+): (\w+)", approve), [("pull-requests", "write")])
-        self.assertNotIn("actions/checkout", approve)
-        self.assertNotIn("environment:", decide)
-        self.assertIn("if: ${{ !cancelled() }}", decide)  # decides also when nobody asked to approve
+        self.assertIn("private-key: ${{ secrets.AIWS_APPROVER_KEY }}", self.text)
+        for name in ("Mark the head as not decided", "Publish the verdict"):
+            with self.subTest(step=name):
+                block = self.text.split(f"- name: {name}\n", 1)[1].split("\n      - name: ")[0]
+                self.assertIn("GH_TOKEN: ${{ steps.app.outputs.token }}", block)
+        publish = self.text.split("- name: Publish the verdict")[1]
+        self.assertIn("if: ${{ !cancelled() && steps.app.outputs.token != '' }}", publish)
+
+    def test_a_fork_pull_request_never_reaches_the_environment(self):
+        self.assertIn("    if: ${{ github.event_name == 'workflow_dispatch' || "
+                      "github.event.pull_request.head.repo.full_name == github.repository }}\n", self.text)
+
+    def test_the_approval_is_one_signal_from_a_dispatch(self):
+        """No review to submit, read or dismiss: the status the App publishes on the SHA is the approval."""
+        self.assertEqual(re.findall(r"(?m)^  ([a-z-]+):\n    name:", self.text), ["gate"])
+        self.assertNotIn("/reviews", self.text)
+        self.assertNotIn("pull_request_review", self.text)
+        self.assertIn("FAMILY: ${{ inputs.family || 'none' }}", self.text)  # a pull request event approves nothing
 
     @unittest.skipIf(os.name == "nt" or not shutil.which("bash"), "runs a step of an Ubuntu job")
-    def test_the_app_approves_only_a_well_formed_pr_and_sha(self):
+    def test_the_dispatched_family_reaches_the_gate(self):
         scratch = REPO / "scratch"
         scratch.mkdir(exist_ok=True)
-        cases = (("7", OTHER, 0), ("7/../1", OTHER, 1), ("7", "main", 1), ("7", OTHER[:39], 1))
+        for family in ("none", "codex"):
+            with self.subTest(family=family), tempfile.TemporaryDirectory(dir=scratch, prefix="tmp-mergeclass-") as raw:
+                folder = Path(raw)
+                (folder / "output").write_text("", encoding="utf-8")
+                stubs = {"python": 'printf "%s\\n" "$@" > "${STUB_DIR}/python.args"'}
+                self.assertEqual(self.run_step("Classify the change and look for the approval", folder, stubs, FAMILY=family), 0)
+                args = (folder / "python.args").read_text(encoding="utf-8").splitlines()
+                self.assertEqual(args[args.index("--approval") + 1], family)
+
+    @unittest.skipIf(os.name == "nt" or not shutil.which("bash"), "runs a step of an Ubuntu job")
+    def test_the_inputs_are_checked_before_anything_uses_them(self):
+        names = re.findall(r"^      - name: (.+)$", self.text, re.M)
+        self.assertEqual(names[0], "Refuse malformed inputs")
+        scratch = REPO / "scratch"
+        scratch.mkdir(exist_ok=True)
+        cases = (("7", OTHER, 0), ("7/../1", OTHER, 1), ("7", "main", 1), ("7", OTHER[:39], 1), ("7", "../../pulls/29", 1),
+                 ("7", OTHER + "\nx", 1), ("", OTHER, 1))
         for number, sha, step_code in cases:
             with self.subTest(number=number, sha=sha), tempfile.TemporaryDirectory(dir=scratch, prefix="tmp-mergeclass-") as raw:
-                folder = Path(raw)
-                self.assertEqual(self.run_step("Approve the exact SHA as the App", folder, PR_NUMBER=number,
-                                               HEAD_SHA=sha, FAMILY="codex"), step_code)
-                self.assertEqual((folder / "gh.args").exists(), step_code == 0)
-                if step_code == 0:
-                    args = (folder / "gh.args").read_text(encoding="utf-8").splitlines()
-                    self.assertIn(f"commit_id={OTHER}", args)
-                    self.assertIn("event=APPROVE", args)
-                    self.assertIn("body=AIWS-APPROVE family=codex", args)
+                self.assertEqual(self.run_step(names[0], Path(raw), PR_NUMBER=number, HEAD_SHA=sha), step_code)
 
-    def test_the_only_write_permission_is_the_commit_status(self):
+    def test_the_only_write_permission_is_the_app_token_for_statuses(self):
         granted = re.findall(r"^\s+([a-z-]+):\s*write\b", self.text, re.M)
-        self.assertEqual(granted, ["permission-pull-requests", "statuses"])  # the App's token and the job's own
+        self.assertEqual(granted, ["permission-statuses"])  # only the App's token writes anything
         self.assertNotIn("write-all", self.text)
 
     def test_no_job_is_named_like_the_required_status(self):
@@ -350,14 +380,13 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("name: merge-class-gate", self.text)
 
     def test_the_status_is_pending_before_anything_can_fail_and_published_whatever_fails(self):
-        names = re.findall(r"^      - name: (.+)$", self.job("gate"), re.M)
-        self.assertEqual(names[0], "Mark the head as not decided")
+        names = re.findall(r"^      - name: (.+)$", self.text, re.M)
+        self.assertEqual(names[2], "Mark the head as not decided")  # after the input check and the App token
         self.assertEqual(names[-1], "Publish the verdict")
-        self.assertIn("state=pending", self.step(names[0]))
+        self.assertIn("state=pending", self.step(names[2]))
         self.assertNotIn("state=success", self.text)
-        self.assertIn("if: ${{ !cancelled() }}", self.text.split("- name: Publish the verdict")[1])
         self.assertNotIn("continue-on-error", self.text)
-        self.assertRegex(self.job("gate"), r"group: merge-class-\$\{\{ github\.event\.pull_request\.head\.sha \|\| inputs\.sha \}\}")
+        self.assertRegex(self.text, r"group: merge-class-\$\{\{ github\.event\.pull_request\.head\.sha \|\| inputs\.sha \}\}")
 
     def step(self, name):
         """The shell script of one workflow step."""
@@ -375,7 +404,7 @@ class WorkflowTests(unittest.TestCase):
         environment = {**os.environ, "PATH": f"{folder}{os.pathsep}{os.environ['PATH']}", "STUB_DIR": str(folder),
                        "RUNNER_TEMP": str(folder), "GITHUB_OUTPUT": str(folder / "output"), "HEAD_SHA": OTHER,
                        "REPO": "owner/repo", "GH_TOKEN": "stub", "RUN_URL": "https://example.invalid/run",
-                       "PR_NUMBER": "1", "APPROVER_BOT": BOT, **env}
+                       "PR_NUMBER": "1", "FAMILY": "none", **env}
         return subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", self.step(name)],
                               env=environment, capture_output=True, text=True).returncode
 
@@ -408,7 +437,7 @@ class WorkflowTests(unittest.TestCase):
         """Re-running the gate of a closed PR must not publish a success on a head that an open PR shares."""
         scratch = REPO / "scratch"
         scratch.mkdir(exist_ok=True)
-        stubs = {"gh": 'case "$*" in *reviews*|*actions/runs*) echo "[]" ;; *) cat "${STUB_DIR}/live.json" ;; esac',
+        stubs = {"gh": 'case "$*" in *actions/runs*) echo "[]" ;; *) cat "${STUB_DIR}/live.json" ;; esac',
                  "git": f'[ "$1" = rev-parse ] && echo {OTHER}; exit 0'}
         for state, source, step_code in (("open", "owner/repo", 0), ("closed", "owner/repo", 1), (None, "owner/repo", 1),
                                          ("open", "stranger/fork", 1)):
@@ -417,7 +446,6 @@ class WorkflowTests(unittest.TestCase):
                 live = {"state": state, "head": {"sha": OTHER, "repo": {"full_name": source}}, "base": {"ref": "main"}, "body": ""}
                 (folder / "live.json").write_text(json.dumps(live), encoding="utf-8")
                 self.assertEqual(self.run_step("Read the live PR, and refuse a stale run", folder, stubs), step_code)
-                self.assertEqual((folder / "reviews.json").exists(), step_code == 0)
                 self.assertEqual((folder / "main-runs.json").exists(), step_code == 0)
 
     @unittest.skipIf(os.name == "nt" or not shutil.which("bash"), "runs the steps of an Ubuntu job")
@@ -435,6 +463,36 @@ class WorkflowTests(unittest.TestCase):
     def test_every_action_is_pinned_by_sha(self):
         for use in re.findall(r"\buses:\s*(\S+)", self.text):
             self.assertRegex(use, r"@[0-9a-f]{40}$")
+
+
+class ActivationTests(unittest.TestCase):
+    REQUIRED = ("aiws-checks", "windows-bootstrap", "evidence-loop-windows", "gitleaks", "Analyze (python)",
+                "Analyze (actions)")
+
+    def test_every_check_is_required_before_anything_can_merge_by_itself(self):
+        policy = (REPO / "docs" / "auto-merge-policy.md").read_text(encoding="utf-8")
+        steps = re.findall(r"(?m)^\d\. .+(?:\n   .+)*", policy.split("## 8. ")[1].split("\n## ")[0])
+        require = next(i for i, step in enumerate(steps) if all(f"`{name}`" in step for name in self.REQUIRED))
+        enable = next(i for i, step in enumerate(steps) if "*Allow auto-merge* on" in step)
+        self.assertLess(require, enable)
+        self.assertIn("GitHub Actions", steps[require])  # a fixed source for each, aiws-checks too
+
+    def test_every_required_check_reports_on_every_pull_request(self):
+        """A required check that never reports leaves main stuck."""
+        produced = set()
+        for path in (REPO / ".github" / "workflows").glob("*.yml"):
+            text = path.read_text(encoding="utf-8")
+            events = text.split("\non:\n")[1].split("\npermissions:")[0]
+            if not re.search(r"(?m)^  pull_request:", events):
+                continue
+            self.assertNotRegex(events, r"(?m)^\s+paths(-ignore)?:", path.name)
+            for name in re.findall(r"(?m)^    name: (.+)$", text):
+                if "${{ matrix.language }}" in name:
+                    languages = re.search(r"language: \[(.+)\]", text).group(1).split(", ")
+                    produced.update(name.replace("${{ matrix.language }}", language) for language in languages)
+                else:
+                    produced.add(name)
+        self.assertEqual([name for name in self.REQUIRED if name not in produced], [])
 
 
 if __name__ == "__main__":

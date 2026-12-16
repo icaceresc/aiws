@@ -1,18 +1,16 @@
 """Merge-class gate: may this pull request merge without the Human? See docs/auto-merge-policy.md (stage 1).
 
-A PR passes only when main is green, every changed path is `safe`, it deletes little, and the approver GitHub App
-approved the exact head SHA for a model family other than the author's. It waits (still blocked) when one of those is
-missing; the Human merges what is reserved (the ruleset's admin bypass). It fails on a bad or missing author line, an
-empty diff or an error. Fail-closed: a path that no safe rule lists is Human-only.
+A PR passes only when main is green, every changed path is `safe`, it deletes little, and a dispatch of
+merge-class.yml approved the head SHA for a model family other than the author's. It waits (still blocked) when one of
+those is missing; the Human merges what is reserved (the ruleset's admin bypass). It fails on a bad or missing author
+line, an empty diff or an error. Fail-closed: a path that no safe rule lists is Human-only.
 
 The gate reads text, git and API answers only; it never runs code of the PR.
 
-  PR body:          AIWS-AUTHOR family=claude    (family: claude, codex or gemini)
-  App review body:  AIWS-APPROVE family=codex    (submitted by the approve job of merge-class.yml on the head SHA)
+  PR body:    AIWS-AUTHOR family=claude    (family: claude, codex or gemini)
 
 Run:
-  python -B tools/check_merge_class.py --base MAIN --head SHA --approver "NAME[bot]" \\
-      --pr-body-file F --reviews-file F --main-runs-file F
+  python -B tools/check_merge_class.py --base MAIN --head SHA --approval none|FAMILY --pr-body-file F --main-runs-file F
 
 Exit: 0 passes; 3 waiting; 1 error (or a crash); 2 usage or git error.
 Only 0 lets the PR merge: the workflow turns 0 into a `success` status, 3 into `pending` and the rest into `failure`.
@@ -23,9 +21,11 @@ import argparse
 import json
 import re
 import subprocess
+import unicodedata
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+FAMILIES = ("claude", "codex", "gemini")
 PASS, ERROR, WAITING = 0, 1, 3  # WAITING is not 1 (a crash) or 2 (usage), so neither can read as waiting
 MAX_REMOVED_LINES, MAX_DELETED_FILES = 200, 3  # more is a large deletion: the Human merges it
 MAIN_CI = ".github/workflows/aiws-checks.yml"  # must have passed on the tip of main
@@ -39,6 +39,17 @@ HUMAN_ONLY_RULES: tuple[tuple[str, str], ...] = (
     ("**/CLAUDE.md", "agent instructions, wherever they are"),
     ("**/GEMINI.md", "agent instructions, wherever they are"),
     ("**/SKILL.md", "Skills are instructions the agents obey"),
+    ("**/AGENTS.*.md", "override files that win over the instructions"),
+    ("**/CLAUDE.*.md", "local instruction files"),
+    ("**/GEMINI.*.md", "local instruction files"),
+    ("**/_agents/**", "Antigravity workspace configuration"),
+    ("**/_agent/**", "Antigravity workspace configuration"),
+    ("**/hooks.json", "agent configuration, wherever it is"),
+    ("**/mcp_config.json", "agent configuration, wherever it is"),
+    ("**/skills.json", "agent configuration, wherever it is"),
+    ("**/plugins.json", "agent configuration, wherever it is"),
+    ("**/rules.json", "agent configuration, wherever it is"),
+    ("project/**", "context and plans: agents receive them at session start and carry them out"),
     ("docs/auto-merge-policy.md", "this policy"),
     ("**/*.py", "code and tests, wherever they are"),
     ("**/*.ps1", "code, wherever it is"),
@@ -78,21 +89,24 @@ SAFE_RULES: tuple[tuple[str, str], ...] = (
     ("evals/**/*.txt", "evaluation records, not read by CI"),
     ("evals/**/*.json", "evaluation records, not read by CI"),
     ("evals/**/*.jsonl", "evaluation records, not read by CI"),
-    ("project/**/*.md", "project context and plans"),
 )
 
 UNLISTED_REASON = "unlisted path (fail-closed default)"
+# What Windows cannot hold as a file name: reserved characters and device names.
+WINDOWS = re.compile(r'[<>:"|?*\\]|(?:^|/)(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.[^/]*)?(?:/|$)', re.I)
 
 
 def normalize_path(raw: str) -> str | None:
     """The path as git reports it (POSIX form), or None when it is empty, escapes the repository, or is one that a
-    file system could read as another file (backslash, control character, a space or a dot at the end of a name)."""
+    file system or a reader could take for another: a name Windows cannot hold, a control or invisible character, a
+    space or a dot at the end of a name."""
     path = raw[2:] if raw.startswith("./") else raw
-    if not path or path.startswith("/") or "\\" in path or "\ufffd" in path or any(ord(c) < 32 for c in path):
+    if not path or path.startswith("/") or "\ufffd" in path or WINDOWS.search(path):
         return None
-    parts = path.split("/")
-    for part in parts:
-        if part in ("", ".", "..") or part != part.strip(" ") or part.endswith(".") or part.endswith(" "):
+    if any(unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp") for c in path):
+        return None
+    for part in path.split("/"):
+        if part in ("", ".", "..") or part != part.strip(" ") or part.endswith("."):
             return None
     return path
 
@@ -120,27 +134,11 @@ def classify_path(raw: str) -> tuple[str, str, bool]:
 
 
 AUTHOR = re.compile(r"^AIWS-AUTHOR family=(claude|codex|gemini)[ \t\r]*$", re.M)
-APPROVE = re.compile(r"AIWS-APPROVE family=(claude|codex|gemini)")
 
 
 def author_family(pr_body: str) -> str | None:
     found = set(AUTHOR.findall(pr_body))  # hidden or quoted claims count too: two different ones mean no author
     return found.pop() if len(found) == 1 else None
-
-
-def app_approval(reviews: list[dict], bot: str, head_sha: str) -> str | None:
-    """The family the App approved exactly this head for. Its latest verdict on the head decides, and a person's
-    review never counts. `reviews` is in the order GitHub returns them; `bot` is empty until the App is configured."""
-    latest = None
-    for review in reviews:
-        user = review.get("user") or {}
-        if (bot and user.get("login") == bot and user.get("type") == "Bot" and review.get("commit_id") == head_sha
-                and review.get("state") != "COMMENTED"):
-            latest = review
-    if latest is None or latest.get("state") != "APPROVED":
-        return None
-    marker = APPROVE.fullmatch(str(latest.get("body") or "").strip())
-    return marker.group(1) if marker else None
 
 
 def main_is_green(data: dict, main_sha: str) -> bool:
@@ -156,7 +154,7 @@ def evaluate(paths: list[str], *, author: str | None, approval: str | None, main
     """(exit code, one-line summary of at most 140 characters, details). `irregular` paths are always Human-only."""
     if not paths:
         return ERROR, "FAIL: no changed files (fail closed)", []
-    details = [(p, "human-only", "not a plain file (link, executable or binary)") if p in irregular
+    details = [(p, "human-only", "not a plain file (link, executable, binary) or collides") if p in irregular
                else (p, *classify_path(p)[:2]) for p in paths]
     if author is None:
         return ERROR, "FAIL: the PR body needs exactly one line `AIWS-AUTHOR family=<claude|codex|gemini>`", details
@@ -169,7 +167,7 @@ def evaluate(paths: list[str], *, author: str | None, approval: str | None, main
     if not main_green:
         return WAITING, "WAITING: main is not green; re-run when its checks pass", details
     if approval is None or approval == author:
-        return WAITING, f"WAITING: no App approval of this head by a family other than {author}", details
+        return WAITING, f"WAITING: no approval of this head by a family other than {author}", details
     return PASS, f"PASS: {len(details)} safe path(s), approved by {approval} (author {author})", details
 
 
@@ -177,28 +175,44 @@ def git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
+def fold(path: str) -> str:
+    """How a case-insensitive file system that normalizes Unicode reads a path."""
+    return unicodedata.normalize("NFC", path).casefold()
+
+
 def changed_files(repo: Path, base: str, head: str) -> tuple[list[str], frozenset[str], int, int]:
     """For BASE...HEAD: (changed paths, the irregular ones, removed lines, deleted files). Irregular: the old or new git
-    mode is not a plain 100644 file, or an existing binary file changes, whose removed content nothing can measure."""
+    mode is not a plain 100644 file; a binary that is not a new image (nothing can measure or read it); or a name that
+    differs from another in the head only in case or Unicode form, in the file or in one of its folders."""
     for ref in (base, head):
         if git(repo, "rev-parse", "-q", "--verify", f"{ref}^{{commit}}").returncode != 0:
             raise ValueError(f"ref not found: {ref}")
     outputs = []
-    for form in ("--raw", "--numstat"):
-        diff = git(repo, "diff", form, "-z", "--no-renames", f"{base}...{head}", "--")
-        if diff.returncode != 0:
-            raise ValueError(f"git diff failed for {base}...{head}")
-        outputs.append([f for f in diff.stdout.split("\0") if f])
-    fields, counts = outputs
+    for command in (("diff", "--raw"), ("diff", "--numstat"), ("ls-tree", "-r", "--name-only")):
+        refs = (head,) if command[0] == "ls-tree" else ("--no-renames", f"{base}...{head}")
+        result = git(repo, *command, "-z", *refs, "--")
+        if result.returncode != 0:
+            raise ValueError(f"git {command[0]} failed for {base}...{head}")
+        outputs.append([f for f in result.stdout.split("\0") if f])
+    fields, counts, tree = outputs
     if len(fields) % 2 or len(counts) != len(fields) // 2:
         raise ValueError("unreadable git diff output")
+    spellings: dict[str, set[str]] = {}
+    for entry in tree:
+        parts = entry.split("/")
+        for end in range(1, len(parts) + 1):
+            prefix = "/".join(parts[:end])
+            spellings.setdefault(fold(prefix), set()).add(prefix)
     paths, irregular, removed, deleted = [], set(), 0, 0
     for meta, path, count in zip(fields[0::2], fields[1::2], counts):
         old, new, lines = meta.split()[0].lstrip(":"), meta.split()[1], count.split("\t")[1]
+        parts = path.split("/")
         paths.append(path)
         deleted += new == "000000"
         removed += 0 if lines == "-" else int(lines)
-        if {old, new} - {"000000", "100644"} or (lines == "-" and old != "000000"):
+        if ({old, new} - {"000000", "100644"}
+                or (lines == "-" and (old != "000000" or not path.lower().endswith(".png")))
+                or any(len(spellings.get(fold("/".join(parts[:end])), ())) > 1 for end in range(1, len(parts) + 1))):
             irregular.add(path)
     return sorted(paths), frozenset(irregular), removed, deleted
 
@@ -207,23 +221,22 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base", required=True, metavar="REF", help="the tip of main; changed files are BASE...HEAD")
     parser.add_argument("--head", default="HEAD", metavar="REF", help="PR head (default HEAD)")
-    parser.add_argument("--approver", default="", metavar="LOGIN", help="the approver App's bot login")
+    parser.add_argument("--approval", choices=("none", *FAMILIES), default="none",
+                        help="the family a dispatch approved this head for")
     parser.add_argument("--pr-body-file", type=Path)
-    parser.add_argument("--reviews-file", type=Path, help="JSON of `gh api --paginate --slurp .../pulls/N/reviews`")
     parser.add_argument("--main-runs-file", type=Path, help="JSON of the push runs of BASE (actions/runs?head_sha=...)")
     parser.add_argument("--repo", type=Path, default=REPO)
     args = parser.parse_args(argv)
     try:
         paths, irregular, removed, deleted = changed_files(args.repo, args.base, args.head)
-        main_sha, head_sha = (git(args.repo, "rev-parse", ref).stdout.strip() for ref in (args.base, args.head))
+        main_sha = git(args.repo, "rev-parse", args.base).stdout.strip()
         body = args.pr_body_file.read_text(encoding="utf-8") if args.pr_body_file else ""
-        pages = json.loads(args.reviews_file.read_text(encoding="utf-8")) if args.reviews_file else []
         main_runs = json.loads(args.main_runs_file.read_text(encoding="utf-8")) if args.main_runs_file else {}
     except (ValueError, OSError) as error:
         print(f"ERROR: {error}")
         return 2
     code, summary, details = evaluate(
-        paths, author=author_family(body), approval=app_approval([r for page in pages for r in page], args.approver, head_sha),
+        paths, author=author_family(body), approval=None if args.approval == "none" else args.approval,
         main_green=main_is_green(main_runs, main_sha), removed_lines=removed, deleted_files=deleted, irregular=irregular)
     for path, cls, reason in details:
         print(f"  [{cls}] {path} ({reason})")
