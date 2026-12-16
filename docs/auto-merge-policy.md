@@ -1,78 +1,124 @@
 # Auto-merge policy for low-risk changes
 
-Decided by the Human on 2026-12-11 (strict version); step 5(2) of [jp-aiws-half.md](../project/plans/jp-aiws-half.md).
-Applies to `icaceresc/aiws`. `icaceresc/aiws-skills` takes the same repository settings; its own gate and path table are
-a follow-up (section 5). The gate, its workflow and the settings of section 4 are in force.
+Applies to `icaceresc/aiws`. The Human decided the strict version on 2026-12-11 (step 5(2) of
+[jp-aiws-half.md](../project/plans/jp-aiws-half.md)) and on 2026-12-16 approved merging by stages, with the approval
+given by a separate identity (a GitHub App). AIWS is public and installs from the tip of `main`: what merges reaches
+whoever installs next.
 
-## 1. The rule
+## 1. Stages
 
-A pull request may merge by itself only when all of this holds on its head SHA:
+| Stage | What may merge by itself | State |
+|---|---|---|
+| 1 | Documentation, plans and history | **On** |
+| 2 | Also code fixes that bring their test | **Off** (section 7) |
 
-1. `aiws-checks` passes and `merge-class` is `success` (required checks, branch up to date).
-2. Every changed path is **safe** (section 2) and none is Human-only.
-3. An agent of **another family** than the author approved that exact SHA (section 3).
-4. No agent merges a change to its own CI: `.github/**` is Human-only.
+## 2. The rule
 
-Everything else the Human merges (admin bypass of the ruleset stays). A path no rule lists is Human-only.
+A pull request may merge by itself only when all of this holds:
 
-## 2. Which paths are safe
+1. Every required check passes on its head SHA and the branch is up to date with `main`.
+2. **`main` is green:** every push run of the tip of `main` passed, `aiws-checks` among them.
+3. Every changed path is **safe** (section 3) and the branch is in this repository, not a fork.
+4. It deletes little: the whole pull request removes at most 200 lines and deletes at most 3 files. Changing or removing an existing binary
+   file is never little, because what it removes cannot be measured.
+5. The approver App approved **that exact SHA** for a model family **other than the author's**.
 
-Only documentation and material no check reads, and only of an allowed file type (`.md`, `.txt`, `.json`, `.jsonl`,
-`.svg`, `.png`). Code, configuration, tests, Skills and what a CI validator reads are Human-only wherever they are
-(`**/*.py`, `**/*.ps1`, `**/*.sh`, `**/*.yml`, `**/*.yaml`, `**/*.toml`). Human-only rules match case-insensitively; a
-symlink, a submodule or an executable file is Human-only even under a safe folder; a path a file system could read as
-another file (backslash, control character, a space or a dot at the end of a name) is Human-only.
+Everything else the Human merges (the ruleset's admin bypass stays). Any error blocks. A path no rule lists is
+Human-only. No approval is required by the ruleset, so a pull request the Human merges by hand needs none.
 
-| Safe | Human-only |
+## 3. Which paths are safe
+
+Only documentation, plans and history, and only of an allowed file type (`.md`, `.txt`, `.json`, `.jsonl`, `.svg`,
+`.png`). Human-only rules win and match case-insensitively; a symlink, a submodule or an executable file is Human-only
+even under a safe folder; so is a path a file system could read as another file (backslash, control character, a space
+or a dot at the end of a name).
+
+| Safe | Human-only, among others |
 |---|---|
-| `README.md`, `README.*.md`, `CHANGELOG.md` | `.github/**`, this file, `AGENTS.md`, `CLAUDE.md`, `INSTALL.md`, `LICENSE`, `.gitignore`, `.gitattributes`, `local.example/**` |
-| `docs/**` (except this file), `assets/**` | `deployment/**` (installer, bootstrap, guard, hooks, verifier), `tools/**` (builders, checks, their tests) |
-| `evals/**` except the three folders at right | `worker/**`, `skills/**`, `distribution/**` |
-| `integrations/**/*.md` (not `integrations/orca/companion/**`, which the installer writes into a bot's instructions) | `evals/aiws-orchestration/**`, `evals/aiws-09501/**`, `evals/four-pillars/**` (inputs of validators CI runs), `integrations/**/*.json` |
-| `project/**` | any file of any other path |
+| `README.md`, `README.*.md`, `CHANGELOG.md` | **Agent instructions wherever they are:** `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `SKILL.md`, any hidden folder |
+| `docs/**` (except the two at right), `assets/**` | **These rules:** this file, `tools/**`, `.github/**` (CI, permissions) |
+| `evals/**` (except the three folders at right) | **Code and configuration anywhere:** `*.py`, `*.ps1`, `*.sh`, `*.yml`, `*.yaml`, `*.toml` |
+| `project/**` | **Guard, hooks, installer:** `deployment/**`, `INSTALL.md`, `docs/upgrade-from-0.9.md` |
+| | **Instructions and versions:** `worker/**`, `skills/**`, `integrations/**`, `distribution/**` |
+| | `evals/aiws-orchestration/**`, `evals/aiws-09501/**`, `evals/four-pillars/**` (CI reads them) |
+| | `LICENSE`, `.gitignore`, `.gitattributes`, `local.example/**` |
 
-`tools/check_merge_class.py --audit` (and a test) fail when a tracked file matches no rule; a test also fails if a script
-that `tools/check_all.py` runs is ever classified safe.
+The exact lists are in `tools/check_merge_class.py`. A test fails when a tracked file matches no rule, and another if a
+script that `tools/check_all.py` runs is ever classified safe.
 
-## 3. How the gate knows
+## 4. How a pull request merges
 
-`tools/check_merge_class.py` reads text and git only and never runs code of the PR.
+1. The author opens it with one line `AIWS-AUTHOR family=<claude|codex|gemini>` in the body and turns on auto-merge
+   (`gh pr merge <n> --auto --squash`).
+2. An agent of another family reviews the head SHA. If it approves, it runs:
 
-- The PR body carries one line `AIWS-AUTHOR family=<claude|codex|gemini>`.
-- The reviewing agent comments on the PR `AIWS-APPROVE family=<family> sha=<the 40-hex head SHA>` on a line of its own
-  (not in a code block, an HTML comment or a quote); the family must differ from the author's, and a new push changes the
-  SHA, so an old approval stops counting. Only comments by the owner, a member or a collaborator count.
-- `.github/workflows/merge-class.yml` runs on `pull_request_target`: the workflow and the script come from the base
-  branch, so a PR cannot weaken its own gate; the PR head is fetched as data for `git diff` only. It reads the live PR,
-  diffs against the tip of `main` and publishes the commit status `merge-class` on the head; its job is
-  `merge-class-gate`. Permissions: `contents: read`, `pull-requests: read`, `statuses: write`; only the automatic token.
-  After the approval comment re-run the job (`gh run rerun <id>`).
+   ```text
+   gh workflow run merge-class.yml -f pr=<n> -f sha=<40-hex head SHA> -f family=<its family>
+   ```
+
+3. The `merge-class-approve` job submits a native review as the App on that SHA, with the body
+   `AIWS-APPROVE family=<family>`. The `merge-class-gate` job then decides and publishes the status `merge-class`.
+4. With every required check green, GitHub merges.
+
+A new push changes the SHA, so an older approval stops counting. The App's latest verdict on the head decides, so a
+dismissed or withdrawn approval counts as none. To decide again without approving (for example after `main` turns
+green), run the same command without `-f family=`. Comments and reviews by people never approve.
+
+`.github/workflows/merge-class.yml` runs from `main` (`pull_request_target`, or a dispatch), so a pull request cannot
+weaken its own gate; its head is fetched as data for `git diff` and none of its code runs. The App key is a secret of
+the environment `aiws-approver`, which only runs of `main` can use, and the token made from it can only write pull
+request reviews.
 
 | Status | When | Merge |
 |---|---|---|
-| `success` | every path safe and approved | may merge |
-| `pending` | a Human-only path, or the approval is missing | blocked: waiting |
-| `failure` | bad or missing author line, no changed files, PR not open, stale head, wrong base, git or script error | blocked: error |
+| `success` | all of section 2 | may merge |
+| `pending` | reserved path, large deletion, `main` not green, or no valid approval (also while the App is not set up) | blocked: waiting |
+| `failure` | bad or missing author line, fork, no changed files, PR not open, stale head, wrong base, git, API or script error | blocked: error |
 
-No status (the job never ran) blocks too. A head's earlier `success` stands until a new run marks it `pending`.
+No status (the job never ran) blocks too.
 
-**Accepted limit.** Author and reviewer agents share one GitHub account, so a marker proves what an agent claimed, not
-who it is. The control is procedural plus the path table, not identity.
-**Limit of the status.** A workflow on any branch of this repository can still publish `merge-class` on any head, even
-with the source bound (section 4), and the last one wins. The job's own check run could not be rewritten that way.
-`pull_request_target` runs the workflow of `main`, so a change to it is first tested by the next PR.
+## 5. Stop and undo
 
-## 4. Repository settings
+- **One pull request:** *Disable auto-merge* on it, or turn it into a draft.
+- **Everything:** *Settings → General → Allow auto-merge*, off. Or delete the repository variable `AIWS_APPROVER_BOT`:
+  from the next run on, nothing is approved (statuses already published stay).
+- **A merge:** the *Revert* button opens the inverse pull request. It does not uninstall what someone already installed.
 
-On 2026-12-12 (`gh api`) both repositories have auto-merge and branch deletion on merge, squash only, and a ruleset
-`Protect main` requiring a PR, an up-to-date branch and `aiws-checks` and `merge-class` (`aiws-skills`: `validators`);
-no required approvals or CODEOWNERS; admin bypass in `pull_request` mode.
+## 6. Accepted limits
 
-**Bound source** (the Human's decision, applied 2026-12-12 and read back): in `aiws` ruleset 29278581 the required check
-`{"context": "merge-class"}` became `{"context": "merge-class", "integration_id": 15368}` (GitHub Actions), so a status
-set with a user token cannot pass it. Undo: set that check's source back to any source.
+- **The App separates the record, not the agents.** All agents act through one GitHub account, so any of them can start
+  the approval, and the family is what that agent claims. The App gives a native review bound to the SHA that only the
+  workflow of `main` can write; it does not prove who asked for it.
+- That account is an administrator: it can bypass the ruleset or change these settings. Closing this needs agents that
+  work with an account without admin rights.
+- A workflow on any branch of this repository can still publish `merge-class` on any head (source bound to GitHub
+  Actions, not to one workflow), and the last one wins. It cannot read the App key.
+- `main` is judged when the gate runs. A run of `main` that turns red afterwards (a re-run, a scheduled scan) does not
+  withdraw a `success`; after a merge the up-to-date rule forces a new SHA and a new decision.
+- A change to the workflow is first exercised by the pull request after it, because it runs from `main`.
 
-## 5. Left open
+## 7. Stage 2 (off)
+
+After **10 pull requests in a row that merged by themselves with none reverted**, the Human may also let code fixes merge,
+when each one brings a test that fails without the fix and stays outside everything section 3 reserves: guard, hooks,
+installer, agent instructions, Skills, CI, these rules, permissions, dependencies, versions and large deletions.
+
+Nothing turns it on by itself. It takes a pull request, merged by the Human, that names the code paths that qualify and
+changes the gate and its tests. A revert starts the count again.
+
+## 8. Repository settings
+
+In force (`gh api`, 2026-12-16): auto-merge, branch deletion on merge, squash only; ruleset `Protect main` (29278581)
+requires a pull request, an up-to-date branch, `aiws-checks` and `merge-class` (source: GitHub Actions); 0 required
+approvals; admin bypass in `pull_request` mode. Actions may not approve pull requests.
+
+Still to do by the Human, after this version of the gate reaches `main`: create the App (only *Pull requests: read and
+write*, installed only on this repository), the environment `aiws-approver` restricted to `main` with the secret
+`AIWS_APPROVER_KEY`, the variables `AIWS_APPROVER_CLIENT_ID` and `AIWS_APPROVER_BOT` (`<app slug>[bot]`), and add the
+other pull request checks (`windows-bootstrap`, `evidence-loop-windows`, `gitleaks`, `Analyze (python)`,
+`Analyze (actions)`) to the ruleset's required checks. Until then nothing merges by itself.
+
+## 9. Left open
 
 - `aiws-skills` needs its own copy of the gate and a path table (its content is Skills, all Human-only under this rule).
   Publish its `merge-class` status on a PR before requiring it: a required check that never reports blocks every merge.

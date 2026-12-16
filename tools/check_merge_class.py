@@ -1,24 +1,20 @@
-"""Merge-class gate: may this pull request merge without the Human? (strict version decided on 2026-12-11)
+"""Merge-class gate: may this pull request merge without the Human? See docs/auto-merge-policy.md (stage 1).
 
-A PR passes only when every changed path is `safe` AND an agent of another family than the author approved the exact
-head SHA. It waits (still blocked) on a Human-only path, which the Human merges (the ruleset's admin bypass), or on a
-missing approval. It fails on a bad or missing author line, an empty diff or an error. Fail-closed: a path that no safe
-rule lists is Human-only, so is any code or CI configuration anywhere, and so is everything a CI validator reads.
+A PR passes only when main is green, every changed path is `safe`, it deletes little, and the approver GitHub App
+approved the exact head SHA for a model family other than the author's. It waits (still blocked) when one of those is
+missing; the Human merges what is reserved (the ruleset's admin bypass). It fails on a bad or missing author line, an
+empty diff or an error. Fail-closed: a path that no safe rule lists is Human-only.
 
-The gate reads text and git only; it never runs code of the PR. Approval is a marker line in a PR comment, written by
-the reviewing agent, because no separate account exists per agent. Author and reviewer agents share one GitHub
-account, so a marker proves what an agent claimed, not who it is: that limit is accepted and written in
-docs/auto-merge-policy.md.
+The gate reads text, git and API answers only; it never runs code of the PR.
 
-  PR body:     AIWS-AUTHOR family=claude            (exactly one; family: claude, codex or gemini)
-  PR comment:  AIWS-APPROVE family=codex sha=<40 hex of the PR head>   (by the owner, a member or a collaborator)
+  PR body:          AIWS-AUTHOR family=claude    (family: claude, codex or gemini)
+  App review body:  AIWS-APPROVE family=codex    (submitted by the approve job of merge-class.yml on the head SHA)
 
 Run:
-  python -B tools/check_merge_class.py --base BASE --head HEAD_SHA --pr-body-file F --comments-file F
-  python -B tools/check_merge_class.py --files PATH [...] [--author-family F --approve F:SHA --head-sha SHA]
-  python -B tools/check_merge_class.py --audit        (every tracked file matches an explicit rule)
+  python -B tools/check_merge_class.py --base MAIN --head SHA --approver "NAME[bot]" \\
+      --pr-body-file F --reviews-file F --main-runs-file F
 
-Exit: 0 passes (or audit clean); 3 waiting; 1 error (or an unlisted tracked path, or a crash); 2 usage or git error.
+Exit: 0 passes; 3 waiting; 1 error (or a crash); 2 usage or git error.
 Only 0 lets the PR merge: the workflow turns 0 into a `success` status, 3 into `pending` and the rest into `failure`.
 """
 from __future__ import annotations
@@ -30,13 +26,19 @@ import subprocess
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-FAMILIES = ("claude", "codex", "gemini")
 PASS, ERROR, WAITING = 0, 1, 3  # WAITING is not 1 (a crash) or 2 (usage), so neither can read as waiting
+MAX_REMOVED_LINES, MAX_DELETED_FILES = 200, 3  # more is a large deletion: the Human merges it
+MAIN_CI = ".github/workflows/aiws-checks.yml"  # must have passed on the tip of main
 
 # Human-only rules are evaluated first, and case-insensitively (a case-insensitive file system folds two spellings into
-# one file). `**/` matches any depth (also none); `*` stays inside one folder.
+# one file).
 HUMAN_ONLY_RULES: tuple[tuple[str, str], ...] = (
     (".github/**", "CI workflows and permissions: no agent merges a change to its own CI"),
+    ("**/.*/**", "hidden folders hold agent and tool configuration"),
+    ("**/AGENTS.md", "agent instructions, wherever they are"),
+    ("**/CLAUDE.md", "agent instructions, wherever they are"),
+    ("**/GEMINI.md", "agent instructions, wherever they are"),
+    ("**/SKILL.md", "Skills are instructions the agents obey"),
     ("docs/auto-merge-policy.md", "this policy"),
     ("**/*.py", "code and tests, wherever they are"),
     ("**/*.ps1", "code, wherever it is"),
@@ -48,15 +50,13 @@ HUMAN_ONLY_RULES: tuple[tuple[str, str], ...] = (
     ("tools/**", "builders, checks and their tests"),
     ("worker/**", "the AIWS instructions, their fingerprints and the rule-to-control table"),
     ("skills/**", "Skills are instructions the agents obey"),
-    ("distribution/**", "release manifests and closure-checked release notes"),
+    ("distribution/**", "versions: release manifests and notes"),
+    ("integrations/**", "instructions for agents and bots; the installer writes some of them"),
     ("evals/aiws-orchestration/**", "inputs of a validator that CI runs"),
     ("evals/aiws-09501/**", "inputs of a validator that CI runs"),
     ("evals/four-pillars/**", "inputs of a validator that CI runs"),
-    ("integrations/orca/companion/**", "the installer writes SOUL-block.md into a bot's instructions"),
-    ("integrations/**/*.json", "integration data, not documentation"),
-    ("AGENTS.md", "root agent instructions and install trigger"),
-    ("CLAUDE.md", "root agent instructions"),
     ("INSTALL.md", "installation runbook"),
+    ("docs/upgrade-from-0.9.md", "installation runbook"),
     (".gitignore", "repository ignore rules"),
     (".gitattributes", "repository git attribute rules"),
     ("LICENSE", "repository license"),
@@ -78,7 +78,6 @@ SAFE_RULES: tuple[tuple[str, str], ...] = (
     ("evals/**/*.txt", "evaluation records, not read by CI"),
     ("evals/**/*.json", "evaluation records, not read by CI"),
     ("evals/**/*.jsonl", "evaluation records, not read by CI"),
-    ("integrations/**/*.md", "integration documentation and templates"),
     ("project/**/*.md", "project context and plans"),
 )
 
@@ -99,25 +98,10 @@ def normalize_path(raw: str) -> str | None:
 
 
 def glob_match(path: str, pattern: str) -> bool:
-    out, i = ["^"], 0
-    while i < len(pattern):
-        if pattern.startswith("**/", i):
-            out.append("(?:.*/)?")
-            i += 3
-        elif pattern.startswith("**", i):
-            out.append(".*")
-            i += 2
-        elif pattern[i] == "*":
-            out.append("[^/]*")
-            i += 1
-        elif pattern[i] == "?":
-            out.append("[^/]")
-            i += 1
-        else:
-            out.append(re.escape(pattern[i]))
-            i += 1
-    out.append("$")
-    return re.match("".join(out), path) is not None
+    """`**/` matches any depth (also none), `**` anything, `*` stays inside one folder."""
+    stars = {r"\*\*/": "(?:.*/)?", r"\*\*": ".*", r"\*": "[^/]*"}
+    regex = re.sub(r"\\\*\\\*/|\\\*\\\*|\\\*", lambda found: stars[found.group()], re.escape(pattern))
+    return re.fullmatch(regex, path) is not None
 
 
 def classify_path(raw: str) -> tuple[str, str, bool]:
@@ -135,163 +119,112 @@ def classify_path(raw: str) -> tuple[str, str, bool]:
     return "human-only", UNLISTED_REASON, False
 
 
-AUTHOR = re.compile(r"^AIWS-AUTHOR family=(claude|codex|gemini)[ \t]*$", re.M)
-APPROVE = re.compile(r"^AIWS-APPROVE family=(claude|codex|gemini) sha=([0-9a-f]{40})[ \t]*$", re.M)
-TRUSTED = ("OWNER", "MEMBER", "COLLABORATOR")  # author_association values whose comments can approve
-
-
-MAX_TEXT = 200_000  # characters read from one body or comment; the scan is linear, this only bounds the work
-FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
-QUOTE = re.compile(r"^ {0,3}>")
-
-
-def visible_lines(text: str) -> str:
-    """The lines a reader sees as ordinary text: no fenced code (an unclosed fence runs to the end), no HTML comment
-    (an unclosed one too), no quote or the lines that lazily continue it; LF line ends. One pass, linear in the text."""
-    lines = (text or "")[:MAX_TEXT].replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    kept, fence, in_comment, in_quote = [], None, False, False
-    for line in lines:
-        if fence:
-            closing = re.match(r"^ {0,3}(" + re.escape(fence[0]) + r"{" + str(len(fence)) + r",})[ \t]*$", line)
-            if closing:
-                fence = None
-            continue
-        out = ""
-        while line:
-            if in_comment:
-                end = line.find("-->")
-                if end < 0:
-                    line = ""
-                else:
-                    in_comment, line = False, line[end + 3:]
-            else:
-                start = line.find("<!--")
-                if start < 0:
-                    out, line = out + line, ""
-                else:
-                    out, in_comment, line = out + line[:start], True, line[start + 4:]
-        if not out.strip():
-            in_quote = False  # a blank line ends a quote
-            continue
-        opening = FENCE.match(out)
-        if opening and not (opening.group(1)[0] == "`" and "`" in opening.group(2)):
-            fence, in_quote = opening.group(1), False
-            continue
-        if QUOTE.match(out):
-            in_quote = True
-            continue
-        if in_quote and out.strip():
-            continue  # lazy continuation of the quote above
-        in_quote = False
-        kept.append(out)
-    return "\n".join(kept)
+AUTHOR = re.compile(r"^AIWS-AUTHOR family=(claude|codex|gemini)[ \t\r]*$", re.M)
+APPROVE = re.compile(r"AIWS-APPROVE family=(claude|codex|gemini)")
 
 
 def author_family(pr_body: str) -> str | None:
-    found = set(AUTHOR.findall(visible_lines(pr_body)))
-    return found.pop() if len(found) == 1 else None  # none, or two different claims: no author
+    found = set(AUTHOR.findall(pr_body))  # hidden or quoted claims count too: two different ones mean no author
+    return found.pop() if len(found) == 1 else None
 
 
-def approving_families(comment_bodies: list[str], head_sha: str, author: str | None) -> set[str]:
-    """Families other than the author's that approved exactly this head SHA."""
-    families = {family for body in comment_bodies for family, sha in APPROVE.findall(visible_lines(body))
-                if sha == head_sha.lower()}
-    return families - {author} if author else set()
+def app_approval(reviews: list[dict], bot: str, head_sha: str) -> str | None:
+    """The family the App approved exactly this head for. Its latest verdict on the head decides, and a person's
+    review never counts. `reviews` is in the order GitHub returns them; `bot` is empty until the App is configured."""
+    latest = None
+    for review in reviews:
+        user = review.get("user") or {}
+        if (bot and user.get("login") == bot and user.get("type") == "Bot" and review.get("commit_id") == head_sha
+                and review.get("state") != "COMMENTED"):
+            latest = review
+    if latest is None or latest.get("state") != "APPROVED":
+        return None
+    marker = APPROVE.fullmatch(str(latest.get("body") or "").strip())
+    return marker.group(1) if marker else None
 
 
-def evaluate(paths: list[str], *, author: str | None, approvals: set[str],
-             irregular: frozenset[str] = frozenset()) -> tuple[int, str, list[tuple[str, str, str]]]:
-    """(exit code, one-line summary of at most 140 characters, details). `irregular`: paths whose git mode is not a plain
-    file (symlink, submodule, executable): always Human-only."""
+def main_is_green(data: dict, main_sha: str) -> bool:
+    """Every push run of the tip of main passed, the repository checks among them. `data` is the Actions runs API."""
+    runs = data.get("workflow_runs") or []
+    return (data.get("total_count") == len(runs)
+            and all(r.get("head_sha") == main_sha and r.get("conclusion") in ("success", "skipped", "neutral") for r in runs)
+            and any(r.get("path") == MAIN_CI and r.get("conclusion") == "success" for r in runs))
+
+
+def evaluate(paths: list[str], *, author: str | None, approval: str | None, main_green: bool, removed_lines: int,
+             deleted_files: int, irregular: frozenset[str] = frozenset()) -> tuple[int, str, list[tuple[str, str, str]]]:
+    """(exit code, one-line summary of at most 140 characters, details). `irregular` paths are always Human-only."""
     if not paths:
         return ERROR, "FAIL: no changed files (fail closed)", []
-    details = [(p, "human-only", "not a plain file (symlink, submodule or executable)") if p in irregular
+    details = [(p, "human-only", "not a plain file (link, executable or binary)") if p in irregular
                else (p, *classify_path(p)[:2]) for p in paths]
     if author is None:
         return ERROR, "FAIL: the PR body needs exactly one line `AIWS-AUTHOR family=<claude|codex|gemini>`", details
-    human = [d for d in details if d[1] == "human-only"]
+    human = sum(cls == "human-only" for _, cls, _ in details)
     if human:
-        return WAITING, f"WAITING: {len(human)} Human-only path(s): the Human merges this PR", details
-    if not approvals:
-        return WAITING, f"WAITING: {len(details)} safe path(s), no AIWS-APPROVE of this head by a family other than {author}", details
-    return PASS, f"PASS: {len(details)} safe path(s), approved by {', '.join(sorted(approvals))} (author {author})", details
+        return WAITING, f"WAITING: {human} Human-only path(s): the Human merges this PR", details
+    if removed_lines > MAX_REMOVED_LINES or deleted_files > MAX_DELETED_FILES:
+        size = f"{removed_lines} lines and {deleted_files} files removed"
+        return WAITING, f"WAITING: large deletion ({size}): the Human merges this PR", details
+    if not main_green:
+        return WAITING, "WAITING: main is not green; re-run when its checks pass", details
+    if approval is None or approval == author:
+        return WAITING, f"WAITING: no App approval of this head by a family other than {author}", details
+    return PASS, f"PASS: {len(details)} safe path(s), approved by {approval} (author {author})", details
 
 
 def git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
-def changed_files(repo: Path, base: str, head: str) -> tuple[list[str], frozenset[str]]:
-    """(changed paths, those whose old or new git mode is not a plain 100644 file) for BASE...HEAD."""
+def changed_files(repo: Path, base: str, head: str) -> tuple[list[str], frozenset[str], int, int]:
+    """For BASE...HEAD: (changed paths, the irregular ones, removed lines, deleted files). Irregular: the old or new git
+    mode is not a plain 100644 file, or an existing binary file changes, whose removed content nothing can measure."""
     for ref in (base, head):
         if git(repo, "rev-parse", "-q", "--verify", f"{ref}^{{commit}}").returncode != 0:
             raise ValueError(f"ref not found: {ref}")
-    diff = git(repo, "diff", "--raw", "-z", "--no-renames", f"{base}...{head}", "--")
-    if diff.returncode != 0:
-        raise ValueError(f"git diff failed for {base}...{head}")
-    fields = [f for f in diff.stdout.split("\0") if f]
-    if len(fields) % 2:
+    outputs = []
+    for form in ("--raw", "--numstat"):
+        diff = git(repo, "diff", form, "-z", "--no-renames", f"{base}...{head}", "--")
+        if diff.returncode != 0:
+            raise ValueError(f"git diff failed for {base}...{head}")
+        outputs.append([f for f in diff.stdout.split("\0") if f])
+    fields, counts = outputs
+    if len(fields) % 2 or len(counts) != len(fields) // 2:
         raise ValueError("unreadable git diff output")
-    paths, irregular = [], set()
-    for meta, path in zip(fields[0::2], fields[1::2]):
-        old, new = meta.split()[0].lstrip(":"), meta.split()[1]
+    paths, irregular, removed, deleted = [], set(), 0, 0
+    for meta, path, count in zip(fields[0::2], fields[1::2], counts):
+        old, new, lines = meta.split()[0].lstrip(":"), meta.split()[1], count.split("\t")[1]
         paths.append(path)
-        if {old, new} - {"000000", "100644"}:
+        deleted += new == "000000"
+        removed += 0 if lines == "-" else int(lines)
+        if {old, new} - {"000000", "100644"} or (lines == "-" and old != "000000"):
             irregular.add(path)
-    return sorted(paths), frozenset(irregular)
-
-
-def tracked_files(repo: Path) -> list[str]:
-    result = git(repo, "ls-files", "-z")
-    if result.returncode != 0:
-        raise ValueError("git ls-files failed")
-    return sorted(p for p in result.stdout.split("\0") if p)
-
-
-def read_comments(path: Path) -> list[str]:
-    """Bodies of the comments written by the owner, a member or a collaborator; anyone else's cannot approve."""
-    data = json.loads(path.read_text(encoding="utf-8"))
-    pages = data if data and isinstance(data[0], list) else [data]  # `gh api --paginate --slurp` or a flat list
-    return [str(item.get("body") or "") for page in pages for item in page if item.get("author_association") in TRUSTED]
+    return sorted(paths), frozenset(irregular), removed, deleted
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    source = parser.add_mutually_exclusive_group()
-    source.add_argument("--base", metavar="REF", help="merge base ref; changed files are BASE...HEAD")
-    source.add_argument("--files", nargs="+", metavar="PATH", help="classify these repo-relative paths")
-    source.add_argument("--audit", action="store_true", help="every tracked file must match an explicit rule")
+    parser.add_argument("--base", required=True, metavar="REF", help="the tip of main; changed files are BASE...HEAD")
     parser.add_argument("--head", default="HEAD", metavar="REF", help="PR head (default HEAD)")
-    parser.add_argument("--head-sha", help="the 40-hex SHA the approvals must name (default: --head resolved)")
+    parser.add_argument("--approver", default="", metavar="LOGIN", help="the approver App's bot login")
     parser.add_argument("--pr-body-file", type=Path)
-    parser.add_argument("--comments-file", type=Path, help="JSON of the PR comments (gh api .../issues/N/comments)")
-    parser.add_argument("--author-family", choices=FAMILIES, help="with --files: the author's family")
-    parser.add_argument("--approve", action="append", default=[], metavar="FAMILY", help="with --files: a family that approved")
+    parser.add_argument("--reviews-file", type=Path, help="JSON of `gh api --paginate --slurp .../pulls/N/reviews`")
+    parser.add_argument("--main-runs-file", type=Path, help="JSON of the push runs of BASE (actions/runs?head_sha=...)")
     parser.add_argument("--repo", type=Path, default=REPO)
     args = parser.parse_args(argv)
     try:
-        if args.audit:
-            files = tracked_files(args.repo)
-            unlisted = [p for p in files if not classify_path(p)[2]]
-            for path in unlisted:
-                print(f"UNLISTED: {path}")
-            print(f"{'FAIL' if unlisted else 'PASS'}: audited {len(files)} file(s), {len(unlisted)} unlisted")
-            return 1 if unlisted else 0
-        if args.files is not None:
-            paths, author, approvals, irregular = args.files, args.author_family, set(args.approve) - {args.author_family}, frozenset()
-        else:
-            if not args.base:
-                parser.error("give --base, --files or --audit")
-            paths, irregular = changed_files(args.repo, args.base, args.head)
-            head_sha = (args.head_sha or git(args.repo, "rev-parse", args.head).stdout.strip()).lower()
-            body = args.pr_body_file.read_text(encoding="utf-8") if args.pr_body_file else ""
-            comments = read_comments(args.comments_file) if args.comments_file else []
-            author = author_family(body)
-            approvals = approving_families(comments, head_sha, author)
+        paths, irregular, removed, deleted = changed_files(args.repo, args.base, args.head)
+        main_sha, head_sha = (git(args.repo, "rev-parse", ref).stdout.strip() for ref in (args.base, args.head))
+        body = args.pr_body_file.read_text(encoding="utf-8") if args.pr_body_file else ""
+        pages = json.loads(args.reviews_file.read_text(encoding="utf-8")) if args.reviews_file else []
+        main_runs = json.loads(args.main_runs_file.read_text(encoding="utf-8")) if args.main_runs_file else {}
     except (ValueError, OSError) as error:
         print(f"ERROR: {error}")
         return 2
-    code, summary, details = evaluate(paths, author=author, approvals=approvals, irregular=irregular)
+    code, summary, details = evaluate(
+        paths, author=author_family(body), approval=app_approval([r for page in pages for r in page], args.approver, head_sha),
+        main_green=main_is_green(main_runs, main_sha), removed_lines=removed, deleted_files=deleted, irregular=irregular)
     for path, cls, reason in details:
         print(f"  [{cls}] {path} ({reason})")
     print(summary)

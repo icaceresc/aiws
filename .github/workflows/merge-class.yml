@@ -1,38 +1,86 @@
 name: merge-class
 
 # Which pull requests may merge without the Human. See docs/auto-merge-policy.md.
-# pull_request_target: the workflow and tools/check_merge_class.py always come from the BASE branch, so a PR cannot
+# pull_request_target and a dispatch on main: this workflow and tools/check_merge_class.py come from main, so a PR cannot
 # weaken its own gate. Nothing of the PR is checked out or run; its head is fetched as data for `git diff` only.
-# After an agent of another family comments `AIWS-APPROVE ...`, re-run this job (the approval is read at run time).
-# The required check `merge-class` is ONLY the commit status this job publishes on the PR head: success, pending
-# (waiting for the Human or for the approval; blocks) or failure. The job has another name on purpose: a check run and
-# a status of one name must both pass.
+# The reviewing agent approves the SHA it reviewed, as the approver App:
+#   gh workflow run merge-class.yml -f pr=N -f sha=HEAD_SHA -f family=codex
+# Without `family` it only decides again (for example after main turns green).
+# The required check `merge-class` is ONLY the commit status the gate job publishes on the PR head: success, pending
+# (waiting; blocks) or failure. The job has another name on purpose: a check run and a status of one name must both pass.
 on:
   pull_request_target:
     branches: [main]
     types: [opened, reopened, synchronize, edited]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
+      sha:
+        description: Head SHA of the pull request (40 hex)
+        required: true
+      family:
+        description: Model family of the reviewing agent; none only decides again
+        type: choice
+        options: [none, claude, codex, gemini]
+        default: none
 
-permissions:
-  contents: read
-  pull-requests: read
-  statuses: write
-
-# A status belongs to a commit, so only the newest run of a head SHA may publish it.
-concurrency:
-  group: merge-class-${{ github.event.pull_request.head.sha }}
-  cancel-in-progress: true
+permissions: {}
 
 jobs:
-  gate:
-    name: merge-class-gate
+  approve:
+    name: merge-class-approve
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.family != 'none' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    # The App key is a secret of this environment, which only runs of main may use.
+    environment: aiws-approver
+    steps:
+      - name: Get an App token that can only review pull requests
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.AIWS_APPROVER_CLIENT_ID }}
+          private-key: ${{ secrets.AIWS_APPROVER_KEY }}
+          permission-pull-requests: write
+
+      - name: Approve the exact SHA as the App
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pr }}
+          HEAD_SHA: ${{ inputs.sha }}
+          FAMILY: ${{ inputs.family }}
+        run: |
+          set -euo pipefail
+          [[ "${PR_NUMBER}" =~ ^[0-9]+$ && "${HEAD_SHA}" =~ ^[0-9a-f]{40}$ ]]
+          gh api "repos/${REPO}/pulls/${PR_NUMBER}/reviews" -f commit_id="${HEAD_SHA}" -f event=APPROVE \
+            -f body="AIWS-APPROVE family=${FAMILY}"
+
+  gate:
+    name: merge-class-gate
+    needs: approve
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+      statuses: write
+    # A status belongs to a commit, so only the newest run of a head SHA may publish it.
+    concurrency:
+      group: merge-class-${{ github.event.pull_request.head.sha || inputs.sha }}
+      cancel-in-progress: true
     defaults:
       run:
         shell: bash
     env:
       REPO: ${{ github.repository }}
-      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || inputs.sha }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - name: Mark the head as not decided
@@ -59,9 +107,9 @@ jobs:
       - name: Read the live PR, and refuse a stale run
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
+          [[ "${PR_NUMBER}" =~ ^[0-9]+$ && "${HEAD_SHA}" =~ ^[0-9a-f]{40}$ ]]
           gh api "repos/${REPO}/pulls/${PR_NUMBER}" > "${RUNNER_TEMP}/pr.json"
           live_head="$(jq -er '.head.sha' "${RUNNER_TEMP}/pr.json")"
           live_base="$(jq -er '.base.ref' "${RUNNER_TEMP}/pr.json")"
@@ -78,18 +126,28 @@ jobs:
             echo "Stale run: the PR head moved to ${live_head}. Re-run on the latest push." >&2
             exit 1
           fi
+          if [ "$(jq -er '.head.repo.full_name' "${RUNNER_TEMP}/pr.json")" != "${REPO}" ]; then
+            echo "The PR comes from a fork: the Human merges it." >&2
+            exit 1
+          fi
           jq -r '.body // ""' "${RUNNER_TEMP}/pr.json" > "${RUNNER_TEMP}/pr-body.txt"
-          gh api --paginate --slurp "repos/${REPO}/issues/${PR_NUMBER}/comments" > "${RUNNER_TEMP}/comments.json"
+          gh api --paginate --slurp "repos/${REPO}/pulls/${PR_NUMBER}/reviews" > "${RUNNER_TEMP}/reviews.json"
+          main_sha="$(cat "${RUNNER_TEMP}/main-sha.txt")"
+          gh api "repos/${REPO}/actions/runs?branch=main&event=push&per_page=100&head_sha=${main_sha}" \
+            > "${RUNNER_TEMP}/main-runs.json"
           git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
           test "$(git rev-parse FETCH_HEAD)" = "${live_head}"
 
       - name: Classify the change and look for the approval
         id: classify
+        env:
+          APPROVER_BOT: ${{ vars.AIWS_APPROVER_BOT }}
         run: |
           set -euo pipefail
           code=0
           python -B tools/check_merge_class.py --base "$(cat "${RUNNER_TEMP}/main-sha.txt")" --head "${HEAD_SHA}" \
-            --head-sha "${HEAD_SHA}" --pr-body-file "${RUNNER_TEMP}/pr-body.txt" --comments-file "${RUNNER_TEMP}/comments.json" \
+            --approver "${APPROVER_BOT}" --pr-body-file "${RUNNER_TEMP}/pr-body.txt" \
+            --reviews-file "${RUNNER_TEMP}/reviews.json" --main-runs-file "${RUNNER_TEMP}/main-runs.json" \
             | tee "${RUNNER_TEMP}/gate.txt" || code=$?
           case "${code}" in
             0) echo "verdict=success" >> "${GITHUB_OUTPUT}" ;;

@@ -32,14 +32,16 @@ class ClassifyTests(unittest.TestCase):
                      "brand-new-top-level-file.txt", "new_folder/notes.md",
                      "integrations/orca/companion/SOUL-block.md",       # the installer writes it into a bot's instructions
                      "docs/AUTO-MERGE-POLICY.md", "docs/evil.PY", "docs/evil.YML", "evals/AIWS-ORCHESTRATION/cases.json",  # case variants
-                     "docs/evil.bat", "docs/evil.js", "docs/evil.exe", "docs/evil.psm1", "project/run.cmd"):  # not an allowed type
+                     "docs/evil.bat", "docs/evil.js", "docs/evil.exe", "docs/evil.psm1", "project/run.cmd",  # not an allowed type
+                     "docs/AGENTS.md", "project/CLAUDE.md", "evals/x/GEMINI.md", "docs/x/SKILL.md",  # instructions anywhere
+                     "docs/.claude/rules/a.md", "project/.agents/a.md", "docs/upgrade-from-0.9.md",
+                     "integrations/README.md", "integrations/orca/smart-routing.md"):
             with self.subTest(path=path):
                 self.assertEqual(gate.classify_path(path)[0], "human-only")
 
     def test_safe(self):
-        for path in ("README.md", "README.es.md", "CHANGELOG.md", "docs/hero-dark.svg", "docs/upgrade-from-0.9.md",
+        for path in ("README.md", "README.es.md", "CHANGELOG.md", "docs/hero-dark.svg", "docs/antigravity-hooks.md",
                      "assets/logo.png", "evals/README.md", "evals/aiws-09400/s2-cost/baseline.json",
-                     "integrations/orca/README.md", "integrations/orca/smart-routing.md",
                      "project/context.md", "project/plans/jp-aiws-half.md"):
             with self.subTest(path=path):
                 self.assertEqual(gate.classify_path(path), ("safe", gate.classify_path(path)[1], True))
@@ -68,157 +70,218 @@ class ClassifyTests(unittest.TestCase):
                 self.assertEqual(gate.classify_path(script)[0], "human-only")
 
     def test_every_tracked_file_has_an_explicit_rule(self):
-        unlisted = [p for p in gate.tracked_files(REPO) if not gate.classify_path(p)[2]]
+        tracked = subprocess.run(["git", "-C", str(REPO), "ls-files", "-z"], check=True, capture_output=True, text=True)
+        unlisted = [p for p in tracked.stdout.split("\0") if p and not gate.classify_path(p)[2]]
         self.assertEqual(unlisted, [])
+
+
+BOT = "aiws-approver[bot]"
+
+
+def review(sha=SHA, family="codex", state="APPROVED", login=BOT, kind="Bot", body=None):
+    return {"user": {"login": login, "type": kind}, "commit_id": sha, "state": state,
+            "body": f"AIWS-APPROVE family={family}" if body is None else body}
+
+
+def runs(sha=SHA, **conclusions):
+    """The push runs of one commit of main, as the Actions API returns them."""
+    conclusions = {"aiws-checks": "success", "codeql": "success", **conclusions}
+    listed = [{"path": f".github/workflows/{name}.yml", "head_sha": sha, "conclusion": value}
+              for name, value in conclusions.items()]
+    return {"total_count": len(listed), "workflow_runs": listed}
 
 
 class ApprovalTests(unittest.TestCase):
     def test_author_must_be_stated_exactly_once(self):
         self.assertEqual(gate.author_family("text\nAIWS-AUTHOR family=claude\n"), "claude")
-        self.assertIsNone(gate.author_family("no marker"))
-        self.assertIsNone(gate.author_family("AIWS-AUTHOR family=claude\nAIWS-AUTHOR family=codex"))
-        self.assertIsNone(gate.author_family("AIWS-AUTHOR family=gpt"))
+        self.assertEqual(gate.author_family("AIWS-AUTHOR family=claude\r\n"), "claude")  # web UI line ends
         self.assertEqual(gate.author_family("AIWS-AUTHOR family=claude\nAIWS-AUTHOR family=claude"), "claude")
-
-    def test_only_another_family_on_the_exact_sha_counts(self):
-        ok = f"looks good\nAIWS-APPROVE family=codex sha={SHA}\n"
-        self.assertEqual(gate.approving_families([ok], SHA, "claude"), {"codex"})
-        self.assertEqual(gate.approving_families([ok], SHA.upper(), "claude"), {"codex"})
-        self.assertEqual(gate.approving_families([ok], OTHER, "claude"), set())            # another commit
-        self.assertEqual(gate.approving_families([ok], SHA, "codex"), set())               # the author's own family
-        self.assertEqual(gate.approving_families([ok], SHA, None), set())                  # no author stated
-        self.assertEqual(gate.approving_families([f"AIWS-APPROVE family=codex sha={SHA[:39]}"], SHA, "claude"), set())
-        self.assertEqual(gate.approving_families([f"  AIWS-APPROVE family=codex sha={SHA}"], SHA, "claude"), set())
-        self.assertEqual(gate.approving_families([f"> AIWS-APPROVE family=codex sha={SHA}"], SHA, "claude"), set())
-        self.assertEqual(gate.approving_families([f"AIWS-APPROVE family=codex sha={SHA} extra"], SHA, "claude"), set())
-
-    def test_markers_a_reader_cannot_see_do_not_count(self):
-        marker = f"AIWS-APPROVE family=codex sha={SHA}"
-        hidden = [f"```\n{marker}\n```", f"~~~\n{marker}\n~~~", f"<!--\n{marker}\n-->", f"> quoted\n{marker}",
-                  f"> {marker}", f"text <!-- {marker} -->"]
-        for body in hidden:
+        for body in ("", "no marker", "AIWS-AUTHOR family=gpt",
+                     "AIWS-AUTHOR family=claude\nAIWS-AUTHOR family=codex",
+                     "<!--\nAIWS-AUTHOR family=codex\n-->\nAIWS-AUTHOR family=claude"):  # two claims, one hidden
             with self.subTest(body=body):
-                self.assertEqual(gate.approving_families([body], SHA, "claude"), set())
-        self.assertEqual(gate.approving_families([f"fine\r\n{marker}\r\n"], SHA, "claude"), {"codex"})  # web UI line ends
-        self.assertEqual(gate.approving_families([f"```\ncode\n```\n\n{marker}"], SHA, "claude"), {"codex"})
-        self.assertEqual(gate.author_family("AIWS-AUTHOR family=claude\r\n"), "claude")
-        self.assertIsNone(gate.author_family("<!-- AIWS-AUTHOR family=claude -->"))
+                self.assertIsNone(gate.author_family(body))
 
-    def test_hidden_markers_of_the_second_review_stay_hidden_and_real_ones_stay_visible(self):
-        marker = f"AIWS-APPROVE family=codex sha={SHA}"
-        hidden = [f"```\n{marker}", f"~~~\n{marker}", f"<!--\n{marker}", f"```\n```~\n{marker}\n```",
-                  f"````\n```\n{marker}", f"<!--\n{marker}\n-->", f"> q\n{marker}"]
-        for body in hidden:
-            with self.subTest(hidden=body):
-                self.assertEqual(gate.approving_families([body], SHA, "claude"), set())
-        shown = [f"```foo```\n\n{marker}", f"```\n<!--\n```\n{marker}\n<!-- note -->", f"{marker}\n> quote",
-                 f"> q\n\n{marker}", f"```\nx\n```\n{marker}"]
-        for body in shown:
-            with self.subTest(shown=body):
-                self.assertEqual(gate.approving_families([body], SHA, "claude"), {"codex"})
+    def test_only_the_app_approving_the_exact_sha_counts(self):
+        self.assertEqual(gate.app_approval([review()], BOT, SHA), "codex")
+        rejected = {
+            "approval of an older commit": [review(sha=OTHER)],
+            "a person with write access": [review(login="someone", kind="User")],
+            "a person named like the App": [review(kind="User")],
+            "another App": [review(login="other[bot]")],
+            "a comment review": [review(state="COMMENTED")],
+            "dismissed": [review(state="DISMISSED")],
+            "withdrawn later": [review(), review(state="CHANGES_REQUESTED", body="no")],
+            "dismissed later approval": [review(), review(state="DISMISSED")],
+            "no family": [review(body="looks good")],
+            "extra text": [review(body="AIWS-APPROVE family=codex, maybe")],
+            "no reviews": [],
+        }
+        for name, reviews in rejected.items():
+            with self.subTest(name=name):
+                self.assertIsNone(gate.app_approval(reviews, BOT, SHA))
+        self.assertEqual(gate.app_approval([review(), review(state="COMMENTED", body="nit")], BOT, SHA), "codex")
+        self.assertIsNone(gate.app_approval([review(login="", kind="Bot")], "", SHA))  # App not configured yet
 
-    def test_hostile_text_is_scanned_in_linear_time(self):
-        import time
-        for text in (("`" * 1000 + "a\n") * 32 + "x" * 32000, "`" * 30000 + "\n" + "x" * 35000, "<!--" * 20000,
-                     ">\n" * 30000):
-            started = time.monotonic()
-            gate.visible_lines(text)
-            self.assertLess(time.monotonic() - started, 1.0)
+    def test_main_is_green_only_when_every_push_run_of_its_tip_passed(self):
+        self.assertTrue(gate.main_is_green(runs(), SHA))
+        self.assertTrue(gate.main_is_green(runs(codeql="skipped"), SHA))
+        red = {"a check failed": runs(**{"aiws-checks": "failure"}), "another workflow failed": runs(codeql="failure"),
+               "still running": runs(**{"aiws-checks": None}), "cancelled": runs(codeql="cancelled"),
+               "the required checks were skipped": runs(**{"aiws-checks": "skipped"}),
+               "no run at all": {"total_count": 0, "workflow_runs": []},
+               "runs of another commit": runs(sha=OTHER),
+               "a partial page": {**runs(), "total_count": 101}}
+        for name, data in red.items():
+            with self.subTest(name=name):
+                self.assertFalse(gate.main_is_green(data, SHA))
+
+    def decide(self, **change):
+        facts = {"paths": ["README.md", "docs/a.md"], "author": "claude", "approval": "codex", "main_green": True,
+                 "removed_lines": 0, "deleted_files": 0, "irregular": frozenset(), **change}
+        code, summary, _ = gate.evaluate(facts.pop("paths"), **facts)
+        self.assertLessEqual(len(summary), 140)  # it becomes the commit status description
+        return code, summary.split(":")[0]
 
     def test_evaluate_passes(self):
-        code, summary, _ = gate.evaluate(["README.md", "docs/a.md"], author="claude", approvals={"codex"})
-        self.assertEqual((code, summary.split(":")[0]), (gate.PASS, "PASS"))
+        self.assertEqual(self.decide(), (gate.PASS, "PASS"))
+        self.assertEqual(self.decide(removed_lines=gate.MAX_REMOVED_LINES, deleted_files=gate.MAX_DELETED_FILES),
+                         (gate.PASS, "PASS"))
         self.assertEqual(gate.PASS, 0)
 
-    def test_evaluate_waits_for_the_human_or_the_other_family(self):
-        safe = ["README.md", "docs/a.md"]
-        for paths, approvals, irregular in ((safe, set(), frozenset()), ([*safe, "tools/check_all.py"], {"codex"}, frozenset()),
-                                            (["new_folder/x"], {"codex"}, frozenset()), (safe, {"codex"}, frozenset(safe))):
-            with self.subTest(paths=paths, approvals=approvals, irregular=irregular):
-                code, summary, _ = gate.evaluate(paths, author="claude", approvals=approvals, irregular=irregular)
-                self.assertEqual((code, summary.split(":")[0]), (gate.WAITING, "WAITING"))
-                self.assertLessEqual(len(summary), 140)  # it becomes the commit status description
+    def test_evaluate_waits(self):
+        cases = {"reserved path": {"paths": ["README.md", "tools/check_all.py"]},
+                 "unlisted path": {"paths": ["new_folder/x"]},
+                 "not a plain file": {"irregular": frozenset({"README.md"})},
+                 "no approval of this head": {"approval": None},
+                 "approval by the author's family": {"approval": "claude"},
+                 "main is red": {"main_green": False},
+                 "many removed lines": {"removed_lines": gate.MAX_REMOVED_LINES + 1},
+                 "many deleted files": {"deleted_files": gate.MAX_DELETED_FILES + 1}}
+        for name, change in cases.items():
+            with self.subTest(name=name):
+                self.assertEqual(self.decide(**change), (gate.WAITING, "WAITING"))
         self.assertNotIn(gate.WAITING, (0, 1, 2))  # never success, never what a crash or a usage error returns
 
     def test_evaluate_errors(self):
-        for paths, author in ((["README.md"], None), (["tools/check_all.py"], None), ([], "claude")):
-            with self.subTest(paths=paths, author=author):
-                code, summary, _ = gate.evaluate(paths, author=author, approvals={"codex"})
-                self.assertEqual((code, summary.split(":")[0]), (gate.ERROR, "FAIL"))
+        for change in ({"author": None}, {"author": None, "paths": ["tools/check_all.py"]}, {"paths": []}):
+            with self.subTest(change=change):
+                self.assertEqual(self.decide(**change), (gate.ERROR, "FAIL"))
 
 
 class CommandLineTests(unittest.TestCase):
-    def run_main(self, *argv):
+    """The whole gate on a throwaway repository: a base commit on main and one commit on top of it."""
+
+    def setUp(self):
+        scratch = REPO / "scratch"
+        scratch.mkdir(exist_ok=True)
+        folder = tempfile.TemporaryDirectory(dir=scratch, prefix="tmp-mergeclass-")
+        self.addCleanup(folder.cleanup)
+        self.raw, self.repo = folder.name, Path(folder.name)
+        self.git("init", "-q", "-b", "main")
+        (self.repo / "docs").mkdir()
+        (self.repo / "README.md").write_text("one\n", encoding="utf-8")
+        (self.repo / "docs" / "long.md").write_text("line\n" * (gate.MAX_REMOVED_LINES + 1), encoding="utf-8")
+        for number in range(gate.MAX_DELETED_FILES + 1):
+            (self.repo / "docs" / f"{number}.md").write_text("x\n", encoding="utf-8")
+        self.base = self.commit("base")
+
+    def git(self, *args, text=None):
+        return subprocess.run(["git", "-C", self.raw, "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                              check=True, capture_output=True, text=True, input=text).stdout.strip()
+
+    def commit(self, message):
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", message)
+        return self.git("rev-parse", "HEAD")
+
+    def gate_on(self, head, *, body="AIWS-AUTHOR family=claude\n", reviews=None, main=None):
+        folder = tempfile.TemporaryDirectory(dir=REPO / "scratch", prefix="tmp-mergeclass-")
+        self.addCleanup(folder.cleanup)
+        files = Path(folder.name)
+        (files / "body.txt").write_text(body, encoding="utf-8")
+        reviews = [[review(sha=head)]] if reviews is None else reviews  # `gh api --paginate --slurp`: pages
+        (files / "reviews.json").write_text(json.dumps(reviews), encoding="utf-8")
+        (files / "main.json").write_text(json.dumps(runs(sha=self.base) if main is None else main), encoding="utf-8")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            code = gate.main(list(argv))
+            code = gate.main(["--repo", self.raw, "--base", self.base, "--head", head, "--approver", BOT,
+                              "--pr-body-file", str(files / "body.txt"), "--reviews-file", str(files / "reviews.json"),
+                              "--main-runs-file", str(files / "main.json")])
         return code, out.getvalue()
 
-    def test_files_mode(self):
-        self.assertEqual(self.run_main("--files", "README.md", "--author-family", "claude", "--approve", "codex")[0], 0)
-        self.assertEqual(self.run_main("--files", "README.md", "--author-family", "claude", "--approve", "claude")[0], gate.WAITING)
-        self.assertEqual(self.run_main("--files", "tools/check_all.py", "--author-family", "claude", "--approve", "codex")[0], gate.WAITING)
-        self.assertEqual(self.run_main("--files", "README.md", "--approve", "codex")[0], gate.ERROR)  # no author
+    def test_a_documentation_change_approved_by_the_app_merges(self):
+        (self.repo / "README.md").write_text("two\n", encoding="utf-8")
+        head = self.commit("edit")
+        self.assertEqual(self.gate_on(head)[0], gate.PASS)
+        cases = {"stale approval": {"reviews": [[review(sha=self.base)]]},
+                 "same family": {"reviews": [[review(sha=head, family="claude")]]},
+                 "main is red": {"main": runs(sha=self.base, **{"aiws-checks": "failure"})}}
+        for name, change in cases.items():
+            with self.subTest(name=name):
+                self.assertEqual(self.gate_on(head, **change)[0], gate.WAITING)
+        self.assertEqual(self.gate_on(head, body="no marker\n")[0], gate.ERROR)
 
-    def test_git_mode_reads_body_and_comments_of_a_throwaway_repository(self):
-        scratch = REPO / "scratch"
-        scratch.mkdir(exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=scratch, prefix="tmp-mergeclass-") as raw:
-            repo = Path(raw)
-            run = lambda *a: subprocess.run(["git", "-C", raw, "-c", "user.name=t", "-c", "user.email=t@t", *a],
-                                            check=True, capture_output=True, text=True)
-            run("init", "-q", "-b", "main")
-            (repo / "README.md").write_text("one\n", encoding="utf-8")
-            run("add", "."); run("commit", "-q", "-m", "base")
-            base = run("rev-parse", "HEAD").stdout.strip()
-            (repo / "README.md").write_text("two\n", encoding="utf-8")
-            run("commit", "-qam", "edit")
-            head = run("rev-parse", "HEAD").stdout.strip()
-            body, comments = repo / "body.txt", repo / "comments.json"
-            body.write_text("AIWS-AUTHOR family=claude\n", encoding="utf-8")
-            comments.write_text(json.dumps([[{"body": f"AIWS-APPROVE family=codex sha={head}", "author_association": "OWNER"}]]), encoding="utf-8")
-            args = ("--repo", raw, "--base", base, "--head", head, "--pr-body-file", str(body), "--comments-file", str(comments))
-            self.assertEqual(self.run_main(*args)[0], 0)
-            comments.write_text(json.dumps([{"body": f"AIWS-APPROVE family=codex sha={base}", "author_association": "OWNER"}]), encoding="utf-8")
-            self.assertEqual(self.run_main(*args)[0], gate.WAITING)  # approval of another commit
-            self.assertEqual(self.run_main("--repo", raw, "--base", "nope", "--head", head)[0], 2)
-            # a stranger's approval does not count, however well formed
-            comments.write_text(json.dumps([[{"body": f"AIWS-APPROVE family=codex sha={head}", "author_association": "NONE"}]]),
-                                encoding="utf-8")
-            self.assertEqual(self.run_main(*args)[0], gate.WAITING)
-            body.write_text("no marker\n", encoding="utf-8")
-            self.assertEqual(self.run_main(*args)[0], gate.ERROR)
-            body.write_text("AIWS-AUTHOR family=claude\n", encoding="utf-8")
-            comments.write_text("not json", encoding="utf-8")
-            self.assertEqual(self.run_main(*args)[0], 2)
+    def test_a_reserved_path_waits(self):
+        (self.repo / "AGENTS.md").write_text("obey\n", encoding="utf-8")
+        code, text = self.gate_on(self.commit("instructions"))
+        self.assertEqual(code, gate.WAITING, text)
+        self.assertIn("[human-only] AGENTS.md", text)
+
+    def test_an_existing_binary_cannot_be_replaced_or_removed(self):
+        image = self.repo / "docs" / "image.png"
+        image.write_bytes(b"\0first")
+        added = self.commit("a new image")
+        self.assertEqual(self.gate_on(added)[0], gate.PASS)
+        self.base = added
+        for name, change in (("replaced", lambda: image.write_bytes(b"\0second")), ("removed", image.unlink),
+                             ("text hidden behind a NUL byte", lambda: (self.repo / "docs" / "long.md").write_bytes(b"\0"))):
+            with self.subTest(name=name):
+                change()
+                code, text = self.gate_on(self.commit(name))
+                self.assertEqual(code, gate.WAITING, text)
+                self.assertIn("binary", text)
+                self.git("reset", "-q", "--hard", self.base)
+
+    def test_large_deletions_wait(self):
+        def shorten():
+            (self.repo / "docs" / "long.md").write_text("", encoding="utf-8")
+
+        def remove_files():
+            for number in range(gate.MAX_DELETED_FILES + 1):
+                (self.repo / "docs" / f"{number}.md").unlink()
+
+        for change in (shorten, remove_files):
+            with self.subTest(change=change.__name__):
+                change()
+                code, text = self.gate_on(self.commit(change.__name__))
+                self.assertEqual(code, gate.WAITING, text)
+                self.assertIn("large deletion", text)
+                self.git("reset", "-q", "--hard", self.base)
 
     def test_a_symlink_or_an_executable_under_a_safe_folder_is_human_only(self):
-        scratch = REPO / "scratch"
-        scratch.mkdir(exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=scratch, prefix="tmp-mergeclass-") as raw:
-            repo = Path(raw)
-            run = lambda *a: subprocess.run(["git", "-C", raw, "-c", "user.name=t", "-c", "user.email=t@t", *a],
-                                            check=True, capture_output=True, text=True)
-            run("init", "-q", "-b", "main")
-            (repo / "README.md").write_text("one\n", encoding="utf-8")
-            run("add", "."); run("commit", "-q", "-m", "base")
-            base = run("rev-parse", "HEAD").stdout.strip()
-            blob = subprocess.run(["git", "-C", raw, "hash-object", "-w", "--stdin"], input="target", check=True,
-                                  capture_output=True, text=True).stdout.strip()
-            for name, mode in (("project/link.md", "120000"), ("project/run.md", "100755"), ("project/sub.md", "160000")):
-                run("update-index", "--add", "--cacheinfo", f"{mode},{blob if mode != '160000' else base},{name}")
-                run("commit", "-q", "-m", name)
-                head = run("rev-parse", "HEAD").stdout.strip()
-                body, comments = repo / "body.txt", repo / "comments.json"
-                body.write_text("AIWS-AUTHOR family=claude\n", encoding="utf-8")
-                comments.write_text(json.dumps([{"body": f"AIWS-APPROVE family=codex sha={head}", "author_association": "OWNER"}]),
-                                    encoding="utf-8")
-                code, text = self.run_main("--repo", raw, "--base", base, "--head", head, "--pr-body-file", str(body),
-                                           "--comments-file", str(comments))
-                with self.subTest(name=name):
-                    self.assertEqual(code, gate.WAITING, text)
-                    self.assertIn("not a plain file", text)
-                run("reset", "-q", "--hard", base)
+        blob = self.git("hash-object", "-w", "--stdin", text="target")
+        for name, mode in (("project/link.md", "120000"), ("project/run.md", "100755"), ("project/sub.md", "160000")):
+            with self.subTest(name=name):
+                self.git("update-index", "--add", "--cacheinfo", f"{mode},{blob if mode != '160000' else self.base},{name}")
+                self.git("commit", "-q", "-m", name)
+                code, text = self.gate_on(self.git("rev-parse", "HEAD"))
+                self.assertEqual(code, gate.WAITING, text)
+                self.assertIn("not a plain file", text)
+                self.git("reset", "-q", "--hard", self.base)
+
+    def test_an_error_never_passes(self):
+        head = self.commit("empty")
+        self.assertEqual(self.gate_on(head)[0], gate.ERROR)  # no changed files
+        (self.repo / "README.md").write_text("two\n", encoding="utf-8")
+        head = self.commit("edit")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(gate.main(["--repo", self.raw, "--base", "nope", "--head", head]), 2)
+            self.assertEqual(gate.main(["--repo", self.raw, "--base", self.base, "--head", head,
+                                        "--reviews-file", str(self.repo / "missing.json")]), 2)
+            # without the facts (no body, no reviews, no main runs) the gate cannot pass
+            self.assertNotEqual(gate.main(["--repo", self.raw, "--base", self.base, "--head", head]), 0)
 
 
 class WorkflowTests(unittest.TestCase):
@@ -241,8 +304,40 @@ class WorkflowTests(unittest.TestCase):
             if "github.event.pull_request.body" in line or "github.event.pull_request.title" in line:
                 self.assertRegex(line, r"^\s+[A-Z_]+:\s*\$\{\{", line)  # an env: entry, never inside a run: command
 
+    def job(self, name):
+        return re.split(r"(?m)^  (?=[a-z-]+:$)", self.text.split("\njobs:\n")[1].split(f"  {name}:\n")[1])[0]
+
+    def test_the_app_key_is_used_only_by_the_approve_job(self):
+        approve, decide = self.job("approve"), self.job("gate")
+        self.assertIn("if: ${{ github.event_name == 'workflow_dispatch' && inputs.family != 'none' }}", approve)
+        self.assertIn("environment: aiws-approver\n", approve)  # the environment only runs of main can use
+        self.assertEqual(self.text.count("secrets."), 1)
+        self.assertIn("private-key: ${{ secrets.AIWS_APPROVER_KEY }}", approve)
+        self.assertEqual(re.findall(r"permission-([a-z-]+): (\w+)", approve), [("pull-requests", "write")])
+        self.assertNotIn("actions/checkout", approve)
+        self.assertNotIn("environment:", decide)
+        self.assertIn("if: ${{ !cancelled() }}", decide)  # decides also when nobody asked to approve
+
+    @unittest.skipIf(os.name == "nt" or not shutil.which("bash"), "runs a step of an Ubuntu job")
+    def test_the_app_approves_only_a_well_formed_pr_and_sha(self):
+        scratch = REPO / "scratch"
+        scratch.mkdir(exist_ok=True)
+        cases = (("7", OTHER, 0), ("7/../1", OTHER, 1), ("7", "main", 1), ("7", OTHER[:39], 1))
+        for number, sha, step_code in cases:
+            with self.subTest(number=number, sha=sha), tempfile.TemporaryDirectory(dir=scratch, prefix="tmp-mergeclass-") as raw:
+                folder = Path(raw)
+                self.assertEqual(self.run_step("Approve the exact SHA as the App", folder, PR_NUMBER=number,
+                                               HEAD_SHA=sha, FAMILY="codex"), step_code)
+                self.assertEqual((folder / "gh.args").exists(), step_code == 0)
+                if step_code == 0:
+                    args = (folder / "gh.args").read_text(encoding="utf-8").splitlines()
+                    self.assertIn(f"commit_id={OTHER}", args)
+                    self.assertIn("event=APPROVE", args)
+                    self.assertIn("body=AIWS-APPROVE family=codex", args)
+
     def test_the_only_write_permission_is_the_commit_status(self):
-        self.assertEqual(re.findall(r"^\s+([a-z-]+):\s*write\b", self.text, re.M), ["statuses"])
+        granted = re.findall(r"^\s+([a-z-]+):\s*write\b", self.text, re.M)
+        self.assertEqual(granted, ["permission-pull-requests", "statuses"])  # the App's token and the job's own
         self.assertNotIn("write-all", self.text)
 
     def test_no_job_is_named_like_the_required_status(self):
@@ -255,18 +350,18 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("name: merge-class-gate", self.text)
 
     def test_the_status_is_pending_before_anything_can_fail_and_published_whatever_fails(self):
-        names = re.findall(r"^      - name: (.+)$", self.text, re.M)
+        names = re.findall(r"^      - name: (.+)$", self.job("gate"), re.M)
         self.assertEqual(names[0], "Mark the head as not decided")
         self.assertEqual(names[-1], "Publish the verdict")
         self.assertIn("state=pending", self.step(names[0]))
         self.assertNotIn("state=success", self.text)
         self.assertIn("if: ${{ !cancelled() }}", self.text.split("- name: Publish the verdict")[1])
         self.assertNotIn("continue-on-error", self.text)
-        self.assertRegex(self.text, r"concurrency:\n  group: merge-class-\$\{\{ github\.event\.pull_request\.head\.sha \}\}")
+        self.assertRegex(self.job("gate"), r"group: merge-class-\$\{\{ github\.event\.pull_request\.head\.sha \|\| inputs\.sha \}\}")
 
     def step(self, name):
         """The shell script of one workflow step."""
-        block = self.text.split(f"- name: {name}\n", 1)[1].split("\n      - name: ")[0]
+        block = self.text.split(f"- name: {name}\n", 1)[1].split("\n      - name: ")[0].split("\n\n  ")[0]
         lines = block.split("        run: |\n", 1)[1].split("\n")
         return "\n".join(line[10:] for line in lines if not line or line.startswith(" " * 10))
 
@@ -279,7 +374,8 @@ class WorkflowTests(unittest.TestCase):
         (folder / "main-sha.txt").write_text(SHA + "\n", encoding="utf-8")
         environment = {**os.environ, "PATH": f"{folder}{os.pathsep}{os.environ['PATH']}", "STUB_DIR": str(folder),
                        "RUNNER_TEMP": str(folder), "GITHUB_OUTPUT": str(folder / "output"), "HEAD_SHA": OTHER,
-                       "REPO": "owner/repo", "GH_TOKEN": "stub", "RUN_URL": "https://example.invalid/run", **env}
+                       "REPO": "owner/repo", "GH_TOKEN": "stub", "RUN_URL": "https://example.invalid/run",
+                       "PR_NUMBER": "1", "APPROVER_BOT": BOT, **env}
         return subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", self.step(name)],
                               env=environment, capture_output=True, text=True).returncode
 
@@ -308,19 +404,21 @@ class WorkflowTests(unittest.TestCase):
                 self.assertEqual(self.published(folder), (state, summary[:140]))
 
     @unittest.skipIf(os.name == "nt" or not shutil.which("bash") or not shutil.which("jq"), "runs a step of an Ubuntu job")
-    def test_only_an_open_pull_request_is_classified(self):
+    def test_only_an_open_pull_request_of_this_repository_is_classified(self):
         """Re-running the gate of a closed PR must not publish a success on a head that an open PR shares."""
         scratch = REPO / "scratch"
         scratch.mkdir(exist_ok=True)
-        stubs = {"gh": 'case "$*" in *comments*) echo "[]" ;; *) cat "${STUB_DIR}/live.json" ;; esac',
+        stubs = {"gh": 'case "$*" in *reviews*|*actions/runs*) echo "[]" ;; *) cat "${STUB_DIR}/live.json" ;; esac',
                  "git": f'[ "$1" = rev-parse ] && echo {OTHER}; exit 0'}
-        for state, step_code in (("open", 0), ("closed", 1), (None, 1)):
-            with self.subTest(state=state), tempfile.TemporaryDirectory(dir=scratch, prefix="tmp-mergeclass-") as raw:
+        for state, source, step_code in (("open", "owner/repo", 0), ("closed", "owner/repo", 1), (None, "owner/repo", 1),
+                                         ("open", "stranger/fork", 1)):
+            with self.subTest(state=state, source=source), tempfile.TemporaryDirectory(dir=scratch, prefix="tmp-mergeclass-") as raw:
                 folder = Path(raw)
-                live = {"state": state, "head": {"sha": OTHER}, "base": {"ref": "main"}, "body": ""}
+                live = {"state": state, "head": {"sha": OTHER, "repo": {"full_name": source}}, "base": {"ref": "main"}, "body": ""}
                 (folder / "live.json").write_text(json.dumps(live), encoding="utf-8")
-                self.assertEqual(self.run_step("Read the live PR, and refuse a stale run", folder, stubs, PR_NUMBER="1"), step_code)
-                self.assertEqual((folder / "comments.json").exists(), state == "open")
+                self.assertEqual(self.run_step("Read the live PR, and refuse a stale run", folder, stubs), step_code)
+                self.assertEqual((folder / "reviews.json").exists(), step_code == 0)
+                self.assertEqual((folder / "main-runs.json").exists(), step_code == 0)
 
     @unittest.skipIf(os.name == "nt" or not shutil.which("bash"), "runs the steps of an Ubuntu job")
     def test_a_job_that_dies_before_the_gate_runs_is_a_failure(self):
