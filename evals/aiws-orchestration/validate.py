@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 import re
-import sys
 from pathlib import Path
 
 
@@ -17,12 +16,9 @@ SKILL = ROOT / "skills" / "aiws-orchestration"
 SKILL_FILE = SKILL / "SKILL.md"
 CASES_FILE = Path(__file__).with_name("cases.json")
 
-REQUIRED_HEADINGS = ("## Trigger", "## Workflow principal", "## Routing", "## DONE")
+REQUIRED_HEADINGS = ("## Trigger", "## Authority and roles", "## Workflow principal", "## Routing", "## DONE")
 REQUIRED_REFERENCES = (
-    "references/operating-principles.md",
-    "references/planning-and-continuity.md",
-    "references/worker-routing.md",
-    "references/development-and-model-work.md",
+    "references/continuity-and-integration.md",
 )
 FORBIDDEN_DEPENDENCY_TERMS = ("chatgpt", "codex", "claude", "mcp")
 REQUIRED_WORKFLOW_TERMS = ("trigger", "workflow", "gates", "evidence", "done")
@@ -49,8 +45,25 @@ REQUIRED_NEGATIVE_BEHAVIORS = {
     "direct-text-transformation",
     "direct-small-calculation",
 }
+REQUIRED_SKILL_CONCEPTS = (
+    "Fast lane:",
+    "self-contained task prompt",
+    "recommend Worker",
+    "consciously enables",
+    "read-only or plan mode",
+    "normal mode",
+    "Permission mode controls",
+    "Stop and report",
+    "never globally accepts",
+    "different agent family",
+    "aiws_report.py check",
+    "two correction cycles",
+    "orca skills get orchestration",
+    "consultant model",
+    "integrations/orca/smart-routing.md",
+)
 REQUIRED_REFERENCE_CONCEPTS = {
-    "references/planning-and-continuity.md": (
+    "references/continuity-and-integration.md": (
         "Planning → Execution → Verification → Finalization",
         "project/context.md",
         "project/plans/<mission>.md",
@@ -68,27 +81,10 @@ REQUIRED_REFERENCE_CONCEPTS = {
         "neither isolated nor transported by branch switches",
         "one writer at a time",
         "explicitly delegates",
-        "reconcile it from evidence and the current accepted baseline before integration",
+        "Reconcile divergent project control from evidence and the current accepted baseline before integration",
         "cannot close a mission by its own initiative",
         "Acceptance, integration, and closure are distinct",
         "only when the mission's DONE includes it",
-    ),
-    "references/worker-routing.md": (
-        "Strategic coordinator",
-        "Executor coordinator",
-        "Material work it authors requires independent technical review",
-        "self-contained task prompt",
-        "precedes the task prompt",
-        "consciously enables",
-        "read-only or plan mode",
-        "normal mode",
-        "material change",
-        "Human's decision",
-        "Permission mode controls",
-        "stop and report",
-        "never globally accepts",
-    ),
-    "references/development-and-model-work.md": (
         "working tree",
         "dirty tree",
         "PRD",
@@ -96,13 +92,12 @@ REQUIRED_REFERENCE_CONCEPTS = {
         "YAGNI",
         "semantic diff review",
         "reversible/read-only path",
-        "Repository-owned executable tooling",
+        "repository-owned executable tooling",
         "uv sync",
         "uv run",
         "optional AIWS Development Skill (`aiws-development`, package `aiws-skills`)",
         "conditional Docker use",
         "repository's real commands",
-        "Repository governance and integration",
         "identifies its stable branch",
         "isolated branch or the repository's adopted equivalent",
         "pull or merge request, or an adopted equivalent",
@@ -167,6 +162,9 @@ def check_skill() -> None:
     for heading in REQUIRED_HEADINGS:
         if heading not in text:
             fail(f"missing required Skill section: {heading}")
+    for concept in REQUIRED_SKILL_CONCEPTS:
+        if concept not in text:
+            fail(f"SKILL.md loses required concept {concept!r}")
     portable_text = "\n".join(path.read_text(encoding="utf-8") for path in SKILL.rglob("*.md")).lower()
     for term in REQUIRED_WORKFLOW_TERMS:
         if term not in portable_text:

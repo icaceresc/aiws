@@ -1,6 +1,6 @@
 # Head of Engineering in Orca
 
-The Head of Engineering is the Orca bot that works above the delegates: it matures the Human's ideas, writes the task prompt, puts decisions on items, delegates under the fast-lane rule, answers gates and reviews reports. It is a **profile, not an identity**: the bot's name, personality and settings stay yours. The contract is [head-of-engineering.md](../../../skills/aiws-orchestration/references/head-of-engineering.md); this page is how a bot adopts it.
+The Head of Engineering is the Orca bot that works above the delegates: it matures the Human's ideas, writes the task prompt, puts decisions on items, delegates under the fast-lane rule, answers gates and reviews reports. It is a **profile, not an identity**: the bot's name, personality and settings stay yours. The contract is [AIWS Orchestration](../../../skills/aiws-orchestration/SKILL.md); this page is how a bot adopts it.
 
 ## Adopt it in an existing bot
 
@@ -35,7 +35,7 @@ Then paste the SOUL block into the new bot. It starts by reading and reporting o
 1. You discuss an idea with the bot. It writes the task prompt from [task-prompt-template.md](task-prompt-template.md) and puts it on an item.
 2. Each decision is an item with Needs-you buttons (options and a recommendation). Your answer returns to the bot as item mail.
 3. After your GO the bot starts, linked to the item and routed by the [Smart Routing table](../smart-routing.md), the agent chosen under the fast-lane rule.
-4. A delegate, when delegated, plans, decides how many Workers to spawn and verifies ([loop](../../../skills/aiws-orchestration/references/orca-loop.md)). An independent review of another agent family is for risk only (public code, security, data, anything irreversible) and is dispatched from [reviewer-brief-template.md](reviewer-brief-template.md) (read-only, own scratch folder, exact SHA, report check first, verdict and severities). Its gate questions go to the bot, which answers within the task prompt or escalates to you.
+4. A delegate, when delegated, plans, decides how many Workers to spawn and verifies ([AIWS Orchestration](../../../skills/aiws-orchestration/SKILL.md) and Orca's `orchestration` skill). An independent review of another agent family is for risk only (public code, security, data, anything irreversible) and is dispatched from [reviewer-brief-template.md](reviewer-brief-template.md) (read-only, own scratch folder, exact SHA, report check first, verdict and severities). Its gate questions go to the bot, which answers within the task prompt or escalates to you.
 5. The agent finishes with one `worker_done`. The bot checks the evidence, reports to you, and closes or cancels the item.
 
 Fast lane: one agent does the task directly; a coordinating agent only for hours of work or parallel parts; independent cross-family review only for risk (public code, security, data, anything irreversible); the guard, checks, CI and the Human's decisions stay in every lane.
