@@ -3,10 +3,10 @@
 Usage: python -B evals/aiws-09501/check_routing.py
 
 Read-only. Exit 0 when every check passes, 1 otherwise. It checks: smart-routing.md covers quota reading, escalation,
-cross-family review, named high-risk tiers, selective consultancy and policy-not-automation without a static model
-snapshot or retired model ids; the Antigravity quota command is safe on both shells and the account list is parsed, not
-displayed; the Skill and the SOUL block point at smart-routing.md; every live role file states the canonical delegation
-rule exactly once and has no competing rule.
+cross-family review (never the author's family), named high-risk cases, selective consultancy and policy-not-automation
+without a static model snapshot or retired/retiring model ids; the Antigravity quota command is safe on both shells and
+the account list is parsed, not displayed; the Skill and the SOUL block point at smart-routing.md; every live role file
+states the canonical delegation rule exactly once and has no competing rule.
 """
 import re
 import sys
@@ -37,16 +37,21 @@ OPTIONAL_CONTROL = re.compile(rf"{CONTROL}[^.!?]*{OPTIONAL}|{OPTIONAL}[^.!?]*{CO
 REQUIRED_TOPICS = {
     "minimum sufficient": "Start small, raise on evidence",
     "strongest setup": "Strongest setup",
+    "high-risk irreversible": "irreversible or data-risky",
+    "high-risk security": "security-sensitive",
+    "high-risk human decision": "Human-level decision",
+    "high-risk capability failure": "capability failure",
     "selective consultant": "Selective consultant model",
     "headroom": "## Read the headroom",
     "escalation": "Escalate one step on evidence",
     "cross-family review": "different agent family",
+    "never author's family": "never the author's family",
     "fallback": "**Fallback.**",
     "quota insufficient or unknown": "**Quota insufficient or UNKNOWN:**",
     "policy not automation": "## Policy, not automation",
 }
 STATIC_SNAPSHOT_MARKERS = ("## Models you can route to", "Not routed (observed")
-RETIRED_MODELS = re.compile(r"`(gemini-3\.8-flash|gemini-4-argon)[^`]*`")
+RETIRED_MODELS = re.compile(r"`(gemini-3\.8-flash|gemini-4-argon|gpt-5\.6-(?:sol|terra|luna))[^`]*`")
 
 
 def name(path: Path) -> str:
@@ -71,6 +76,8 @@ def main() -> int:
     skill, soul = SKILL.read_text(encoding="utf-8"), SOUL.read_text(encoding="utf-8")
     if "integrations/orca/smart-routing.md" not in skill or "consultant model" not in skill:
         failures.append("Skill SKILL.md: no link to smart-routing.md or no consultant rule")
+    if "never the author's family" not in skill:
+        failures.append("Skill SKILL.md: missing 'never the author's family' review rule")
     if "integrations/orca/smart-routing.md" not in soul or "Fable only as a selective consultant" not in soul:
         failures.append("SOUL block: no link to smart-routing.md or no Fable rule")
     for role in [SOUL, *ROLE_FILES]:
@@ -83,7 +90,7 @@ def main() -> int:
         if broken:
             failures.append(f"{name(role)}: breaks the delegation rule outside the canonical line: {broken.group(0)!r}")
     if RETIRED_MODELS.search(text + skill + soul):
-        failures.append("routing guide, Skill or SOUL block names a retired Antigravity model")
+        failures.append("routing guide, Skill or SOUL block names a retired or retiring model")
     for failure in failures:
         print("FAIL", failure)
     print(f"{'PASS' if not failures else 'FAIL'}: {len(REQUIRED_TOPICS)} topics, {len(ROLE_FILES) + 1} role files")

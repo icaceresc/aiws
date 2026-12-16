@@ -87,15 +87,25 @@ class CheckRouting(unittest.TestCase):
                     lambda t: t + "\n## Models you can route to\n",
                     "re-introduces static model snapshot")
 
-    def test_retired_model_in_routing_guide_is_rejected(self):
-        self.reject("ROUTING", check_routing.ROUTING, "smart-routing.md",
-                    lambda t: t + "\nUse `gemini-4-argon-low` for drafts.\n",
-                    "retired Antigravity model")
+    def test_retired_and_retiring_models_in_routing_guide_are_rejected(self):
+        for model in ("gemini-4-argon-low", "gpt-5.6-sol"):
+            with self.subTest(model=model):
+                self.reject("ROUTING", check_routing.ROUTING, "smart-routing.md",
+                            lambda t, m=model: t + f"\nUse `{m}` for drafts.\n",
+                            "retired or retiring model")
 
-    def test_missing_cross_family_review_guidance_is_rejected(self):
+    def test_missing_cross_family_or_same_family_review_ban_is_rejected(self):
         self.reject("ROUTING", check_routing.ROUTING, "smart-routing.md",
                     lambda t: t.replace("different agent family", "another model"),
                     "topic 'cross-family review'")
+        self.reject("ROUTING", check_routing.ROUTING, "smart-routing.md",
+                    lambda t: t.replace("never the author's family", "same family is fine"),
+                    "topic 'never author's family'")
+
+    def test_missing_high_risk_case_list_is_rejected(self):
+        self.reject("ROUTING", check_routing.ROUTING, "smart-routing.md",
+                    lambda t: t.replace("security-sensitive", "ordinary"),
+                    "topic 'high-risk security'")
 
     def test_bare_agy_usage_without_shell_caveat_is_rejected(self):
         self.reject("ROUTING", check_routing.ROUTING, "smart-routing.md",
