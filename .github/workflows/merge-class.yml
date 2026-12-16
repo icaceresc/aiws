@@ -1,43 +1,75 @@
 name: merge-class
 
 # Which pull requests may merge without the Human. See docs/auto-merge-policy.md.
-# pull_request_target: the workflow and tools/check_merge_class.py always come from the BASE branch, so a PR cannot
+# pull_request_target and a dispatch on main: this workflow and tools/check_merge_class.py come from main, so a PR cannot
 # weaken its own gate. Nothing of the PR is checked out or run; its head is fetched as data for `git diff` only.
-# After an agent of another family comments `AIWS-APPROVE ...`, re-run this job (the approval is read at run time).
-# The required check `merge-class` is ONLY the commit status this job publishes on the PR head: success, pending
-# (waiting for the Human or for the approval; blocks) or failure. The job has another name on purpose: a check run and
-# a status of one name must both pass.
+# The reviewing agent approves the SHA it reviewed; `-f family=none` withdraws the approval:
+#   gh workflow run merge-class.yml -f pr=N -f sha=HEAD_SHA -f family=codex
+# The required check `merge-class` is ONLY the commit status the approver App publishes on the PR head: success, pending
+# (waiting; blocks) or failure. Its key is a secret of the environment aiws-approver, which only runs of main can use,
+# so no other workflow can publish as the App. A pull request event never approves: it can only block.
 on:
   pull_request_target:
     branches: [main]
     types: [opened, reopened, synchronize, edited]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
+      sha:
+        description: Head SHA of the pull request (40 hex)
+        required: true
+      family:
+        description: Model family of the reviewing agent; none withdraws the approval
+        type: choice
+        options: [none, claude, codex, gemini]
+        default: none
 
-permissions:
-  contents: read
-  pull-requests: read
-  statuses: write
-
-# A status belongs to a commit, so only the newest run of a head SHA may publish it.
-concurrency:
-  group: merge-class-${{ github.event.pull_request.head.sha }}
-  cancel-in-progress: true
+permissions: {}
 
 jobs:
   gate:
     name: merge-class-gate
+    # A fork PR gets no environment: nothing reports merge-class for it, and the Human merges it.
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    environment: aiws-approver
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    # A status belongs to a commit, so only the newest run of a head SHA may publish it.
+    concurrency:
+      group: merge-class-${{ github.event.pull_request.head.sha || inputs.sha }}
+      cancel-in-progress: true
     defaults:
       run:
         shell: bash
     env:
       REPO: ${{ github.repository }}
-      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || inputs.sha }}
+      FAMILY: ${{ inputs.family || 'none' }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
+      - name: Refuse malformed inputs
+        run: |
+          set -euo pipefail
+          [[ "${PR_NUMBER}" =~ ^[0-9]+$ && "${HEAD_SHA}" =~ ^[0-9a-f]{40}$ ]]
+
+      - name: Get an App token that can only write commit statuses
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.AIWS_APPROVER_CLIENT_ID }}
+          private-key: ${{ secrets.AIWS_APPROVER_KEY }}
+          permission-statuses: write
+
       - name: Mark the head as not decided
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           set -euo pipefail
           gh api "repos/${REPO}/statuses/${HEAD_SHA}" -f context=merge-class -f state=pending \
@@ -59,7 +91,6 @@ jobs:
       - name: Read the live PR, and refuse a stale run
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
           gh api "repos/${REPO}/pulls/${PR_NUMBER}" > "${RUNNER_TEMP}/pr.json"
@@ -78,8 +109,14 @@ jobs:
             echo "Stale run: the PR head moved to ${live_head}. Re-run on the latest push." >&2
             exit 1
           fi
+          if [ "$(jq -er '.head.repo.full_name' "${RUNNER_TEMP}/pr.json")" != "${REPO}" ]; then
+            echo "The PR comes from a fork: the Human merges it." >&2
+            exit 1
+          fi
           jq -r '.body // ""' "${RUNNER_TEMP}/pr.json" > "${RUNNER_TEMP}/pr-body.txt"
-          gh api --paginate --slurp "repos/${REPO}/issues/${PR_NUMBER}/comments" > "${RUNNER_TEMP}/comments.json"
+          main_sha="$(cat "${RUNNER_TEMP}/main-sha.txt")"
+          gh api "repos/${REPO}/actions/runs?branch=main&event=push&per_page=100&head_sha=${main_sha}" \
+            > "${RUNNER_TEMP}/main-runs.json"
           git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
           test "$(git rev-parse FETCH_HEAD)" = "${live_head}"
 
@@ -89,7 +126,8 @@ jobs:
           set -euo pipefail
           code=0
           python -B tools/check_merge_class.py --base "$(cat "${RUNNER_TEMP}/main-sha.txt")" --head "${HEAD_SHA}" \
-            --head-sha "${HEAD_SHA}" --pr-body-file "${RUNNER_TEMP}/pr-body.txt" --comments-file "${RUNNER_TEMP}/comments.json" \
+            --approval "${FAMILY}" --pr-body-file "${RUNNER_TEMP}/pr-body.txt" \
+            --main-runs-file "${RUNNER_TEMP}/main-runs.json" \
             | tee "${RUNNER_TEMP}/gate.txt" || code=$?
           case "${code}" in
             0) echo "verdict=success" >> "${GITHUB_OUTPUT}" ;;
@@ -99,9 +137,9 @@ jobs:
 
       # No verdict (any earlier failure) means failure. A cancelled or timed-out job leaves `pending`.
       - name: Publish the verdict
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.app.outputs.token != '' }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
           VERDICT: ${{ steps.classify.outputs.verdict }}
         run: |
           set -euo pipefail
