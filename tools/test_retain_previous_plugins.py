@@ -315,6 +315,10 @@ class Retain(unittest.TestCase):
         bare = [f"{path.relative_to(REPO)}:{hit}" for path in files for hit in self.bare_commands(path.read_text(encoding="utf-8"))]
         self.assertEqual(bare, [], "every install/apply command must run through tools/retain_previous_plugins.py")
 
+    def test_the_install_trigger_names_the_former_spelling_as_the_former_names(self):
+        text = (REPO / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn('former names: "install AIEWS", "instalá aiews"', text)
+
     def test_both_spellings_of_the_redirected_root_are_recognized(self):
         sys.path.insert(0, str(REPO / "tools"))
         import retain_previous_plugins as tool
